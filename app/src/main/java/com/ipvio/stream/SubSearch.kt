@@ -32,7 +32,10 @@ object SubSearch {
     }
 
     /** Search result: hits (best first) or an error text (German, gets translated). */
-    class Result(val hits: List<SubSearchLogic.Hit>, val error: String?)
+    class Result(val hits: List<SubSearchLogic.Hit>, val error: String?, val details: String = "")
+
+    /** Last Bulgarian title that was searched (for the details line). */
+    @Volatile private var triedTitle = ""
 
     fun hasKeys() = Config.OS_KEY.isNotEmpty() || Config.SD_KEY.isNotEmpty()
 
@@ -74,12 +77,15 @@ object SubSearch {
             val hits = SubSearchLogic.rank(all, q, AppSettings.ccPref)
             Log.i(TAG, "search found=${all.size} wanted=${hits.size} langs=${q.langs}")
             val errs = parts.filter { it.second.second != null }.joinToString(" · ") { it.first + ": " + it.second.second }
+            // What was searched and what each site answered: shown small under the list, so a failed search can be read at a glance
+            val details = (listOf("\u201e$triedTitle\u201c").filter { bgWanted && triedTitle.isNotEmpty() } +
+                parts.map { it.first + ": " + (it.second.second ?: it.second.first.size.toString()) }).joinToString(" · ")
             Result(hits, when {
                 hits.isNotEmpty() -> null
                 all.isNotEmpty() -> "Keine Untertitel in den gewünschten Sprachen"
                 errs.isNotEmpty() -> "Suche fehlgeschlagen · $errs"
                 else -> null
-            })
+            }, details)
         }
     }
 
@@ -205,6 +211,7 @@ object SubSearch {
     private suspend fun bgHits(q: SubSearchLogic.Query): List<Pair<String, Pair<List<SubSearchLogic.Hit>, String?>>> = coroutineScope {
         var last = emptyList<Pair<String, Pair<List<SubSearchLogic.Hit>, String?>>>()
         for (title in BgSubLogic.titles(q.title, tmdbTitles(q)).take(3)) {
+            triedTitle = title
             val sites = listOf<Pair<String, (String, SubSearchLogic.Query) -> Pair<List<BgSubLogic.Row>, String?>>>(
                 BgSubLogic.UNACS to ::unacsRows, BgSubLogic.SAB to ::sabRows
             ).map { (name, f) ->
@@ -306,7 +313,7 @@ object SubSearch {
         if (q.title.isBlank() || saved(c, itemId) != null || itemId in autoMiss) return null to null
         val r = search(q.copy(langs = listOf("bg")))
         // A network error is not remembered: the next start searches again
-        if (r.hits.isEmpty()) return null to (r.error ?: "nothing found for \u201e${q.title}\u201c").also { if (r.error == null) autoMiss.add(itemId) }
+        if (r.hits.isEmpty()) return null to (r.error ?: "nothing found (${r.details})").also { if (r.error == null) autoMiss.add(itemId) }
         var last: String? = null
         for (h in r.hits.take(3)) {
             val (s, err) = download(c, itemId, h, q.season, q.episode)

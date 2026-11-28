@@ -16,6 +16,9 @@
 -dontobfuscate
 -dontrepackage
 
+# Fork: libarchive reads RAR/7z subtitle archives; its native code calls back into these classes by name
+-keep class me.zhanghai.android.libarchive.** { *; }
+
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 
 # T-049e: WireGuard tunnel library (native Go backend called through JNI, VpnService created by the system)

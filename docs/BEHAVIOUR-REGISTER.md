@@ -174,3 +174,48 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Expected: one switch "Live results" on the Sports Hub settings page (25 Nov 2026).
 - Marker: `ToggleRow("Live-Ergebnisse"` in `app/src/main/java/com/ipvio/stream/SportSettings.kt`
 - Test steps: Settings > Sports Hub: the switch appears once.
+
+### B-F01 Fork: Bulgarian subtitles are downloaded automatically at playback start
+
+- Expected: opening a movie or episode (not live TV) with Bulgarian as the subtitle language and the mode not off searches subsunacs.net and subs.sab.bz, downloads the best hit and shows it. The player shows a notice with the steps or the reason when nothing is found. A subtitle chosen or saved earlier is not replaced.
+- Marker: `SubSearch.auto(ctx, autoSubKey, q)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `fun autoWanted()` in `app/src/main/java/com/ipvio/stream/SubSearch.kt`
+- Test steps: fresh install, play a movie with a Bulgarian subtitle on subsunacs.net: a notice "Bulgarian subtitles: searching ..." appears, then the subtitles show. Play a title with no Bulgarian subtitle: the notice names the reason.
+- Status: not device tested.
+
+### B-F02 Fork: the manual subtitle search always includes the Bulgarian sites
+
+- Expected: "Search subtitles online" lists Bulgarian hits without any API key, also when another subtitle language is set (after the chosen languages). A small details line under the list names the searched title and the answer of each site.
+- Marker: `query.copy(langs = query.langs + "bg")` in `app/src/main/java/com/ipvio/stream/SubSearch.kt`
+- Marker: `result?.details?.takeIf` in `app/src/main/java/com/ipvio/stream/SubSearchUi.kt`
+- Test steps: open the panel for a movie without API keys: hits from SubsUnacs or SabBz and a details line appear. Tap a hit: the subtitle shows.
+- Status: not device tested.
+
+### B-F03 Fork: Stalker portal form on the phone and computer page
+
+- Expected: the transfer page (http://TV-IP:8765) has a form "or Stalker portal" (portal address, MAC address, optional serial number and device IDs); the playlist loads on the TV like the other forms.
+- Marker: `name="portal"` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
+- Marker: `val isStalker get()` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
+- Test steps: Add playlist on the TV, open the address on a phone, fill the Stalker form with the code from the TV: the TV shows the Stalker fields filled in and loads the playlist.
+- Status: unit tested (`PhoneImportTest`). Not device tested.
+
+### B-F04 Fork: a fresh install defaults to Bulgarian subtitles for foreign audio
+
+- Expected: with no earlier subtitle language or mode stored, the language is Bulgarian and the mode is "foreign audio only". An existing choice is never overwritten.
+- Marker: `BgSubLogic.DEFAULT_LANG` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Test steps: fresh install, Settings > Subtitles shows Bulgarian. Change the language, restart: the choice stays.
+- Status: not device tested.
+
+### B-F05 Fork: the update check reads the fork's releases
+
+- Expected: the app looks for updates in github.com/morphin88/IPVIO-Stream releases ("v1.5.2-bg" counts as 1.5.2), not in the upstream project, whose APK has another package name.
+- Marker: `repos/morphin88/IPVIO-Stream/releases/latest` in `app/src/main/java/com/ipvio/stream/AppUpdate.kt`
+- Test steps: with a newer fork release published, the update bell appears; an up-to-date app shows "You have the latest version".
+- Status: version rule unit tested. Not device tested. The update installs only when signed with the same fixed key.
+
+### B-F06 Fork: R8 keeps libarchive (RAR and 7z subtitle archives)
+
+- Expected: RAR archives from subsunacs.net and subs.sab.bz are read in the release build.
+- Marker: `-keep class me.zhanghai.android.libarchive.** { *; }` in `app/src/main/keepRules/reflection.keep`
+- Test steps: in the release APK, download a subtitle whose archive is RAR: the subtitle shows. Not device tested.
+

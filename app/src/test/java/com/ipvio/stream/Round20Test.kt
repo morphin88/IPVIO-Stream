@@ -13,6 +13,9 @@ class Round20Test {
         assertTrue(UpdateLogic.isNewerName("1.0", "v1.1"))
         assertTrue(UpdateLogic.isNewerName("1.9", "1.10"))
         assertFalse(UpdateLogic.isNewerName("1.1", "v1.1"))
+        // Fork releases are tagged "v1.5.2-bg": the suffix is ignored
+        assertFalse(UpdateLogic.isNewerName("1.5.2", "v1.5.2-bg"))
+        assertTrue(UpdateLogic.isNewerName("1.5.2", "v1.5.3-bg"))
         assertFalse(UpdateLogic.isNewerName("1.1.0", "v1.1"))
         assertFalse(UpdateLogic.isNewerName("1.2", "v1.1"))
         assertFalse(UpdateLogic.isNewerName("1.0", "latest"))

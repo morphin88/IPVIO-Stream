@@ -141,4 +141,17 @@ class SubSearchLogicTest {
     @Test fun keysKeepOnlySafeCharacters() {
         assertEquals("subdl_Ab-9", SubSearchLogic.cleanKey(" subdl_Ab-9/?&# "))
     }
+
+    @Test fun releaseWordsAreNormalizedAndMatched() {
+        assertEquals(setOf("2160p", "webdl", "x265"), SubSearchLogic.releaseWords("Movie.2024.4K.WEB-DL.HEVC"))
+        assertEquals(setOf("bluray", "1080p", "x264"), SubSearchLogic.releaseWords("Movie 1080p BluRay H.264"))
+        val q = SubSearchLogic.query("Example Movie (2024) 2160p WEB-DL", 0, 0, 0, "bg", "en")
+        assertEquals("Example Movie", q.title)
+        val web = SubSearchLogic.Hit("SubsUnacs", "a", "bg", "Example.Movie.2024.2160p.WEB-DL.x265", false, 5, "archive")
+        val blu = SubSearchLogic.Hit("SubsUnacs", "b", "bg", "Example.Movie.2024.1080p.BluRay.x264", false, 50, "archive")
+        assertEquals(2, SubSearchLogic.releaseMatch(web, q))
+        assertEquals(0, SubSearchLogic.releaseMatch(blu, q))
+        // The better matching release comes first even with fewer downloads
+        assertEquals(listOf("a", "b"), SubSearchLogic.rank(listOf(blu, web), q, false).map { it.ref })
+    }
 }

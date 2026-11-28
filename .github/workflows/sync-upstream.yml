@@ -133,6 +133,11 @@ jobs:
           else
             NOTE="Signed with a temporary key: uninstall the previous IPVIO Stream BG first."
           fi
+          if gh release view -R "$GITHUB_REPOSITORY" "$TAG-bg" >/dev/null 2>&1; then
+            # Rebuild of a published tag: replace the APK
+            gh release upload -R "$GITHUB_REPOSITORY" "$TAG-bg" "IPVIO-Stream-BG-$TAG.apk" --clobber
+            exit 0
+          fi
           gh release create -R "$GITHUB_REPOSITORY" "$TAG-bg" "IPVIO-Stream-BG-$TAG.apk" --target bg \
             --title "$TAG with Bulgarian subtitles" \
             --notes "Upstream release $TAG from Emrodev/IPVIO-Stream plus Bulgarian subtitles (subsunacs.net, subs.sab.bz) and a Stalker portal form on the phone page. $NOTE"

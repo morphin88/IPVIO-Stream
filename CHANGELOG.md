@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fork: a fresh install starts with Bulgarian subtitles for foreign audio; the subtitle panel shows a details line (searched title and answer of each site); subtitle hits whose release matches the title (2160p, WEB-DL, ...) come first; R8 keeps the RAR library; the update check reads the fork's releases.
 - Phone and computer page: new form "or Stalker portal" (portal address, MAC address, optional serial number and device IDs). It works from any browser in the same network; the playlist loads on the TV like the other forms.
 - Subtitle search panel: the Bulgarian sites (subsunacs.net, subs.sab.bz) are always searched, also without API keys and when another subtitle language is set; Bulgarian hits come after the chosen languages.
 - Bulgarian subtitles, fix (fork build v3): subsunacs.net files are now downloaded one by one from the details page (no archive needed); ZIP archives are read with java.util.zip, libarchive stays for RAR/7z; the search is repeated without the year when the year finds nothing; the automatic search shows what it is doing and why it found nothing (notice on the player), and download errors name the site and the reason. Not tested on a device

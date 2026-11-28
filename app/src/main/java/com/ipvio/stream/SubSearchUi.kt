@@ -82,6 +82,7 @@ fun BoxScope.SubSearchPanel(
                 }
             }
         }
+        result?.details?.takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, fontSize = 13.sp, raw = true, modifier = Modifier.padding(start = 16.dp, top = 8.dp)) }
         error?.let { Text(it, color = PT.Gold, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp)) }
     }
 }

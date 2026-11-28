@@ -25,6 +25,9 @@ object BgSubLogic {
     /** The site's pages and form values are Windows-1251. */
     const val PAGE_CHARSET = "windows-1251"
 
+    /** Subtitle language of a fresh install of the fork (the person can change it in Settings). */
+    const val DEFAULT_LANG = "bg"
+
     /**
      * One row of a result page. [path] = the download: "/subtitles/Name-123/" (subsunacs.net) or the attachment number
      * (subs.sab.bz). [fps] 0.0 = unknown. [pack] = a whole season in one archive (set by [pick]).

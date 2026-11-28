@@ -20,7 +20,9 @@ object SubSearchLogic {
     const val UA = "IPVIO v1.2"
 
     /** What is searched: TMDB ID (0 = unknown) or title/year; [season]/[episode] > 0 for an episode. */
-    data class Query(val title: String, val year: Int?, val tmdbId: Int, val season: Int, val episode: Int, val langs: List<String>) {
+    data class Query(val title: String, val year: Int?, val tmdbId: Int, val season: Int, val episode: Int, val langs: List<String>,
+                 /** Title as given by the player, for release words such as "2160p" or "WEB-DL" ([releaseWords]). */
+                 val release: String = "") {
         val isEpisode get() = season > 0 && episode > 0
     }
 
@@ -47,9 +49,22 @@ object SubSearchLogic {
         var t = SE.replace(title, "")
         t = PREFIX.replace(t, "")
         t = YEAR.replace(t, " ")
+        t = RELEASE_WORDS.replace(t, " ")
         t = TAGS.replace(t, " ").replace(Regex("""[._]+"""), " ").replace(Regex("""\s+"""), " ").trim(' ', '-', '|', ':')
-        return Query(t, year, tmdbId, season, episode, langs(subLang, uiLang))
+        return Query(t, year, tmdbId, season, episode, langs(subLang, uiLang), title)
     }
+
+    private val RELEASE_WORDS = Regex("""(?i)\b(2160p|1080p|720p|480p|4k|uhd|blu-?ray|bdrip|brrip|web-?dl|web-?rip|hdtv|dvdrip|remux|hdr|x265|hevc|x264|h\.?264)\b""")
+
+    /** Release words of a title or release name, normalized ("WEB-DL" = "webdl", "4K" = "2160p", "HEVC" = "x265"). */
+    fun releaseWords(s: String): Set<String> = RELEASE_WORDS.findAll(s).map {
+        when (val w = it.value.lowercase().replace("-", "").replace(".", "")) {
+            "4k", "uhd" -> "2160p"; "hevc" -> "x265"; "h264" -> "x264"; "bluray", "bdrip", "brrip" -> "bluray"; "webrip" -> "webdl"; else -> w
+        }
+    }.toSet()
+
+    /** How many release words of the hit also appear in the player's title (more = better match). */
+    fun releaseMatch(hit: Hit, q: Query): Int = releaseWords(hit.release).intersect(releaseWords(q.release)).size
 
     /** Wanted languages: subtitle setting, then app language, then English. ISO 639-1, lowercase, no duplicates. */
     fun langs(subLang: String, uiLang: String): List<String> =
@@ -204,7 +219,7 @@ object SubSearchLogic {
     fun rank(hits: List<Hit>, q: Query, ccPref: Boolean): List<Hit> {
         fun li(h: Hit) = q.langs.indexOf(h.lang.take(2))
         return hits.distinctBy { it.provider + it.ref }.filter { li(it) >= 0 }.sortedWith(
-            compareBy<Hit>({ li(it) }, { if (fits(it.release, q)) 0 else 1 }, { if (it.pack) 1 else 0 }, { if (FORCED.containsMatchIn(it.release)) 1 else 0 }, { if (it.hi == ccPref) 0 else 1 }, { -it.downloads }, { if (it.provider == OS) 0 else 1 })
+            compareBy<Hit>({ li(it) }, { if (fits(it.release, q)) 0 else 1 }, { -releaseMatch(it, q) }, { if (it.pack) 1 else 0 }, { if (FORCED.containsMatchIn(it.release)) 1 else 0 }, { if (it.hi == ccPref) 0 else 1 }, { -it.downloads }, { if (it.provider == OS) 0 else 1 })
         )
     }
 

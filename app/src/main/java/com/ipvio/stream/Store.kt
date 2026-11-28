@@ -110,9 +110,11 @@ object AppSettings {
         subEdge = p.getInt("sub_edge", 2).coerceIn(0, SubStyle.EDGES.lastIndex)
         audioLang = p.getString("audio_lang", "") ?: ""
         audioLang2 = p.getString("audio_lang2", "") ?: ""
-        subLang = p.getString("sub_lang", "") ?: ""
+        // Fork build: nothing chosen yet = Bulgarian subtitles for foreign audio (see BgSubLogic.DEFAULT_LANG)
+        val fresh = !p.contains("sub_lang") && !p.contains("sub_mode")
+        subLang = if (fresh) BgSubLogic.DEFAULT_LANG else p.getString("sub_lang", "") ?: ""
         // Before: subtitle language empty = off. Derive from that without a new setting.
-        subMode = if (p.contains("sub_mode")) p.getInt("sub_mode", 0).coerceIn(0, 2) else if (subLang.isEmpty()) TrackLogic.SUB_OFF else TrackLogic.SUB_ALWAYS
+        subMode = if (p.contains("sub_mode")) p.getInt("sub_mode", 0).coerceIn(0, 2) else if (fresh) TrackLogic.SUB_FOREIGN else if (subLang.isEmpty()) TrackLogic.SUB_OFF else TrackLogic.SUB_ALWAYS
         ccPref = p.getBoolean("cc_pref", false)
         skipIntro = p.getBoolean("skip_intro", true)
         showInfo = p.getBoolean("show_info", true)
