@@ -97,3 +97,5 @@ The full list with test steps is in `docs/tasks/WORK_STATE-history.md`, section 
 ## Fork note (morphin88/IPVIO-Stream)
 
 Branch `feature/bg-subtitles-1.5.1` = upstream `v1.5.1` + Bulgarian subtitles (subsunacs.net, subs.sab.bz; automatic search at playback start; notices on the player). Merge conflicts resolved in `SubSearch.kt` and `SubSearchLogic.kt` (`Hit` has both `pack` and `fps`). Checks that ran: see the task report. **Not run:** Gradle build locally (CI builds it), device test.
+
+**Automatic upstream sync (fork):** branch `bg` is the maintained line. `.github/workflows/sync-upstream.yml` checks Emrodev/IPVIO-Stream for a new release every day, merges the tag into `bg`, runs the unit tests, builds the release APK, pushes and publishes a release `<tag>-bg` with the APK. A merge conflict or a failing build opens an issue and pushes nothing. Without the secrets `FORK_KEYSTORE_B64` and `FORK_KEYSTORE_PASSWORD` the APK is signed with a temporary key.

@@ -1,0 +1,130 @@
+name: Sync upstream and build
+
+# Fork only. Once a day (and on demand) this looks for a new release of Emrodev/IPVIO-Stream. If there is one, it is
+# merged into branch "bg", tested, built, pushed, and published as a release of this fork with the APK attached.
+# A merge conflict or a failing test stops the run and opens an issue; nothing is pushed in that case.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Upstream tag to merge, e.g. v1.5.2 (empty = latest upstream release)'
+        required: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: bg
+          fetch-depth: 0
+
+      - name: Find the upstream release
+        id: up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-}"
+          if [ -z "$TAG" ]; then TAG=$(gh api repos/Emrodev/IPVIO-Stream/releases/latest --jq .tag_name); fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+(\.[0-9]+){1,3}$'; then echo "Unexpected tag: $TAG"; exit 1; fi
+          git remote add upstream https://github.com/Emrodev/IPVIO-Stream.git
+          git fetch --no-tags upstream "refs/tags/$TAG:refs/tags/$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "$TAG" HEAD; then
+            echo "$TAG is already merged."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge the upstream release
+        if: steps.up.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.up.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git merge --no-commit --no-ff "$TAG"; then
+            git diff --name-only --diff-filter=U > conflicts.txt || true
+            git merge --abort || true
+            gh issue create --title "Upstream $TAG does not merge into the Bulgarian subtitles branch" \
+              --body "The automatic merge of $TAG into branch bg stopped with conflicts in: $(tr '\n' ' ' < conflicts.txt). It has to be merged by hand: git checkout bg && git merge $TAG"
+            exit 1
+          fi
+          # Workflow files stay as they are in this fork (changing them needs a token this job does not have)
+          git restore --source=HEAD --staged --worktree -- .github/workflows
+          if [ -n "$(git diff --cached --name-only HEAD -- .github/workflows)" ]; then echo "Workflow files differ"; exit 1; fi
+          git commit -m "Merge upstream $TAG"
+
+      - uses: actions/setup-java@v6
+        if: steps.up.outputs.new == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.up.outputs.new == 'true'
+
+      - name: Signing key from repository secrets (optional)
+        if: steps.up.outputs.new == 'true'
+        id: key
+        env:
+          KS: ${{ secrets.FORK_KEYSTORE_B64 }}
+          KSP: ${{ secrets.FORK_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > fork.jks
+            printf 'storeFile=fork.jks\nstorePassword=%s\nkeyAlias=fork\nkeyPassword=%s\n' "$KSP" "$KSP" > keystore.properties
+            echo "fixed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fixed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Unit tests and release build
+        if: steps.up.outputs.new == 'true'
+        id: build
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Report a failed build
+        if: failure() && steps.up.outputs.new == 'true' && steps.build.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.up.outputs.tag }}
+        run: |
+          gh issue create --title "Build of upstream $TAG with Bulgarian subtitles failed" \
+            --body "The merge worked but tests or the release build failed. Nothing was pushed. Log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Push and publish
+        if: steps.up.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.up.outputs.tag }}
+          FIXED: ${{ steps.key.outputs.fixed }}
+        run: |
+          set -euo pipefail
+          git push origin HEAD:bg
+          cp app/build/outputs/apk/release/*.apk "IPVIO-Stream-BG-$TAG.apk"
+          if [ "$FIXED" = "true" ]; then
+            NOTE="Signed with the fixed fork key: installs over the previous version."
+          else
+            NOTE="Signed with a temporary key: uninstall the previous IPVIO Stream BG first."
+          fi
+          gh release create "$TAG-bg" "IPVIO-Stream-BG-$TAG.apk" --target bg \
+            --title "$TAG with Bulgarian subtitles" \
+            --notes "Upstream release $TAG from Emrodev/IPVIO-Stream plus Bulgarian subtitles (subsunacs.net, subs.sab.bz) and a Stalker portal form on the phone page. $NOTE"
