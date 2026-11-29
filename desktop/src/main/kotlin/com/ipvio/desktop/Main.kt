@@ -176,7 +176,7 @@ private fun App(player: Result<VlcPlayer>) {
                     Field(id2, "Device ID 2 (optional)") { id2 = it }
                     Chip(if (busy) "Connecting…" else "Connect", on = true) {
                         val src = StalkerSource.source(portal, mac, sn, id1, id2)
-                        if (src == null) status = "Portal address and MAC address are needed (e.g. 00:1A:79:12:34:56)."
+                        if (src == null) status = StalkerSource.problem(portal, mac) ?: "Portal address and MAC address are needed."
                         else {
                             val v = src.encode()
                             load("Connecting…", SavedLists.Saved(SavedLists.nameFor(SavedLists.STALKER, v), SavedLists.STALKER, v)) { StalkerSource.load(src) { status = it } }

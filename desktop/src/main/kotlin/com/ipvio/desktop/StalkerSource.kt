@@ -13,7 +13,20 @@ import java.io.StringWriter
 object StalkerSource {
     /** The login from the form fields; null when the portal address or the MAC address is missing or wrong. */
     fun source(portal: String, mac: String, sn: String = "", id1: String = "", id2: String = ""): StalkerLogic.Source? =
-        StalkerLogic.source(portal, mac, sn, id1, id2)
+        StalkerLogic.source(fixPortal(portal), mac, sn, id1, id2)
+
+    /** A first letter lost when pasting ("ttp://…", "ttps://…") is put back; everything else stays as typed. */
+    fun fixPortal(raw: String): String {
+        val t = raw.trim()
+        return if (t.startsWith("ttp://", true) || t.startsWith("ttps://", true)) "h$t" else t
+    }
+
+    /** Which input is wrong, in words; null when both are usable. */
+    fun problem(portal: String, mac: String): String? = when {
+        StalkerLogic.source(fixPortal(portal), "00:00:00:00:00:00") == null -> "The portal address is not valid (it should look like http://host/c/)."
+        StalkerLogic.normMac(mac) == null -> "The MAC address is not valid (it should look like 00:1A:79:12:34:56)."
+        else -> null
+    }
 
     /** Logs in, writes the portal's list as M3U (as the Android app does) and parses it. Throws on a refused login. */
     suspend fun load(src: StalkerLogic.Source, onPhase: (String) -> Unit): List<Item> = withContext(Dispatchers.IO) {

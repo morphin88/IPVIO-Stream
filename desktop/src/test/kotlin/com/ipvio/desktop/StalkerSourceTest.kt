@@ -38,4 +38,18 @@ class StalkerSourceTest {
         assertTrue(StalkerSource.isPortalAddress("stalker://123/live/abc"))
         assertFalse(StalkerSource.isPortalAddress("http://example.com/live/1.ts"))
     }
+
+    @Test
+    fun aLostFirstLetterOfThePortalAddressIsRestored() {
+        assertEquals("http://p.example/c/", StalkerSource.fixPortal(" ttp://p.example/c/ "))
+        assertEquals("https://p.example/c/", StalkerSource.fixPortal("ttps://p.example/c/"))
+        assertNotNull(StalkerSource.source("ttp://watch.example.io/stalker_portal/c/", "00:1A:79:00:00:32"))
+    }
+
+    @Test
+    fun problemNamesTheWrongInput() {
+        assertNull(StalkerSource.problem("http://p.example/c/", "00:1A:79:12:34:56"))
+        assertTrue(StalkerSource.problem("http://", "00:1A:79:12:34:56")!!.contains("portal"))
+        assertTrue(StalkerSource.problem("http://p.example/c/", "xyz")!!.contains("MAC"))
+    }
 }
