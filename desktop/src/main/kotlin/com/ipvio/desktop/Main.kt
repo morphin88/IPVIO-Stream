@@ -35,6 +35,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.ipvio.stream.Item
 import com.ipvio.stream.Kind
 import com.ipvio.stream.PlaylistLogic
+import com.ipvio.stream.StalkerApi
 import kotlinx.coroutines.launch
 
 private val BG = Color(0xFF14161A)
@@ -71,7 +72,13 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun App(player: Result<VlcPlayer>) {
     val scope = rememberCoroutineScope()
+    var stalker by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf("") }
+    var portal by remember { mutableStateOf("") }
+    var mac by remember { mutableStateOf("") }
+    var sn by remember { mutableStateOf("") }
+    var id1 by remember { mutableStateOf("") }
+    var id2 by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf(Kind.LIVE) }
     var all by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -81,24 +88,44 @@ private fun App(player: Result<VlcPlayer>) {
     val shown = remember(all, kind, query) { PlaylistSource.filter(all, kind, query) }
     val vlc = player.getOrNull()
 
+    fun run(first: String, job: suspend () -> List<Item>) {
+        if (busy) return
+        busy = true; status = first
+        scope.launch {
+            status = try {
+                all = job()
+                "${all.size} entries"
+            } catch (e: Exception) {
+                PlaylistLogic.friendlyError(e)
+            }
+            busy = false
+        }
+    }
+
     Row(Modifier.fillMaxSize().background(BG)) {
         Column(Modifier.width(380.dp).fillMaxHeight().background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(source, "M3U address or file path") { source = it }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("M3U", !stalker) { stalker = false }
+                Chip("Stalker portal", stalker) { stalker = true }
+            }
+            if (!stalker) {
+                Field(source, "M3U address or file path") { source = it }
                 Chip(if (busy) "Loading…" else "Load", on = true) {
-                    if (!busy && source.isNotBlank()) {
-                        busy = true; status = "Loading…"
-                        scope.launch {
-                            status = try {
-                                all = PlaylistSource.load(source)
-                                "${all.size} entries"
-                            } catch (e: Exception) {
-                                PlaylistLogic.friendlyError(e)
-                            }
-                            busy = false
-                        }
-                    }
+                    if (source.isNotBlank()) run("Loading…") { PlaylistSource.load(source) }
                 }
+            } else {
+                Field(portal, "Portal address") { portal = it }
+                Field(mac, "MAC address (00:1A:79:…)") { mac = it }
+                Field(sn, "Serial number (optional)") { sn = it }
+                Field(id1, "Device ID (optional)") { id1 = it }
+                Field(id2, "Device ID 2 (optional)") { id2 = it }
+                Chip(if (busy) "Connecting…" else "Connect", on = true) {
+                    val src = StalkerSource.source(portal, mac, sn, id1, id2)
+                    if (src == null) status = "Portal address and MAC address are needed (e.g. 00:1A:79:12:34:56)."
+                    else run("Connecting…") { StalkerSource.load(src) { status = it } }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Kind.entries.filter { it != Kind.SERIES }.forEach { k -> Chip(k.displayName, kind == k) { kind = k } }
             }
             Field(query, "Search") { query = it }
@@ -108,7 +135,14 @@ private fun App(player: Result<VlcPlayer>) {
                     val sel = current === it
                     Box(Modifier.fillMaxWidth().background(if (sel) ACCENT else PANEL).clickable {
                         current = it
-                        if (vlc != null) { vlc.play(it.url); status = it.title } else status = "No video engine: " + (player.exceptionOrNull()?.message ?: "libVLC not found")
+                        if (vlc == null) {
+                            status = "No video engine: " + (player.exceptionOrNull()?.message ?: "libVLC not found")
+                        } else scope.launch {
+                            status = "Starting " + it.title + "…"
+                            val addr = try { StalkerSource.address(it.url) } catch (e: Exception) { null }
+                            if (addr == null) status = "The portal gave no play address. " + StalkerApi.lastDetail
+                            else { vlc.play(addr); status = it.title }
+                        }
                     }.padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(it.title, style = TEXT, maxLines = 1) }
                 }
             }

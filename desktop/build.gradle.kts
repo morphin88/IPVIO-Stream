@@ -11,10 +11,10 @@ plugins {
 val sharedMain = listOf(
     "BgSubLogic", "CatchupLogic", "HlsLogic", "LangTagLogic", "LinePump", "LiveUrlLogic", "M3uGroupLogic", "Models",
     "ParentalLogic", "PlaybackLogic", "PlaylistLogic", "SeasonMergeLogic", "SeriesKeyLogic", "StalkerLogic",
-    "StalkerModelLogic", "XtreamLogic"
+    "StalkerModelLogic", "XtreamLogic", "StalkerApi", "StalkerLink"
 )
 // Their existing unit tests that need nothing else.
-val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest")
+val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")
 
 val pkg = "com/ipvio/stream"
 val syncMain = tasks.register<Sync>("syncSharedMain") {
@@ -41,6 +41,9 @@ dependencies {
     // Player engine: libVLC through vlcj. The installer will carry its own libVLC (step 5); for now the app uses a
     // "vlc" folder next to it, the IPVIO_VLC_DIR variable, or an installed VLC.
     implementation("uk.co.caprica:vlcj:4.8.3")
+    // Used by the shared StalkerApi (same libraries as the Android app)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.json:json:20250517")
     testImplementation("junit:junit:4.13.2")
 }
 
