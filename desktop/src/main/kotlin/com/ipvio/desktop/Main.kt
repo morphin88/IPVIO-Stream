@@ -114,7 +114,7 @@ private fun App(player: Result<VlcPlayer>) {
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black), contentAlignment = Alignment.Center) {
-            if (vlc != null) SwingPanel(Modifier.fillMaxSize(), factory = { vlc.component })
+            if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = Modifier.fillMaxSize())
             else BasicText("libVLC was not found. Put a portable VLC folder named \"vlc\" next to the app, or set IPVIO_VLC_DIR.", style = DIM)
         }
     }
