@@ -2,6 +2,8 @@
 // build and its tests are untouched. Shared logic is copied from the Android sources by name (no file is moved).
 plugins {
     kotlin("jvm") version "2.2.10"
+    kotlin("plugin.compose") version "2.2.10"
+    id("org.jetbrains.compose") version "1.9.3"
 }
 
 // Android-free files of the app that also compile on a plain JVM (checked with the Kotlin compiler, 29 Nov 2026).
@@ -34,7 +36,18 @@ tasks.named("compileKotlin") { dependsOn(syncMain) }
 tasks.named("compileTestKotlin") { dependsOn(syncTest) }
 
 dependencies {
+    implementation(compose.desktop.currentOs)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+    // Player engine: libVLC through vlcj. The installer will carry its own libVLC (step 5); for now the app uses a
+    // "vlc" folder next to it, the IPVIO_VLC_DIR variable, or an installed VLC.
+    implementation("uk.co.caprica:vlcj:4.8.3")
     testImplementation("junit:junit:4.13.2")
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.ipvio.desktop.MainKt"
+    }
 }
 
 tasks.test { useJUnit() }
