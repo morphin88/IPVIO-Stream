@@ -1,6 +1,6 @@
 # T-079: Windows desktop player (plan, not started)
 
-Status: **step 1 done in code (29 Nov 2026), approved by the maintainer: libVLC engine, Windows credential store.** Step 2 compiles and its tests pass in CI (29 Nov 2026), not run on Windows yet. Step 3 compiles and its tests pass in CI (not run on Windows). Steps 4 and 5 open.
+Status: **step 1 done in code (29 Nov 2026), approved by the maintainer: libVLC engine, Windows credential store.** Step 2 compiles and its tests pass in CI (29 Nov 2026), not run on Windows yet. Step 3 compiles and its tests pass in CI (not run on Windows). Step 4 compiles and its tests pass in CI (not run on Windows). Step 5 open (installer, bundled libVLC, credential store).
 
 ## Goal
 
