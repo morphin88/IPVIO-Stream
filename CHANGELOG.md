@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fork: first step of a Windows desktop app (T-079). A standalone `desktop` build compiles the 16 Android-free logic files (Bulgarian subtitle search, Stalker, Xtream, M3U, HLS) on a plain JVM and runs their 41 unit tests in a new workflow (`desktop.yml`). The Android build is not touched. No player or screen yet
 - Fork: a fresh install starts with Bulgarian subtitles for foreign audio; the subtitle panel shows a details line (searched title and answer of each site); subtitle hits whose release matches the title (2160p, WEB-DL, ...) come first; R8 keeps the RAR library; the update check reads the fork's releases.
 - Phone and computer page: new form "or Stalker portal" (portal address, MAC address, optional serial number and device IDs). It works from any browser in the same network; the playlist loads on the TV like the other forms.
 - Subtitle search panel: the Bulgarian sites (subsunacs.net, subs.sab.bz) are always searched, also without API keys and when another subtitle language is set; Bulgarian hits come after the chosen languages.

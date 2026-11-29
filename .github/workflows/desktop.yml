@@ -1,0 +1,25 @@
+name: Desktop (Windows app)
+
+# T-079: unit tests of the logic shared with the Android app, run through the standalone desktop build.
+on:
+  push:
+    branches: [ main, dev, bg ]
+    paths: [ 'desktop/**', '.github/workflows/desktop.yml' ]
+  pull_request:
+    paths: [ 'desktop/**', '.github/workflows/desktop.yml' ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+      - name: Unit tests of shared logic
+        run: ./gradlew --no-daemon -p desktop test

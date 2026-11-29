@@ -1,0 +1,67 @@
+# T-079: Windows desktop player (plan, not started)
+
+Status: **step 1 done in code (29 Nov 2026), approved by the maintainer: libVLC engine, Windows credential store.** Steps 2 to 5 open.
+
+## Goal
+
+A Windows app (installer, no separate player to install) that plays IPTV playlists with the same Bulgarian subtitle search as the Android app. Sources: M3U, Xtream and **Stalker portals**.
+
+## Requirements from the maintainer
+
+- Stalker portals must work.
+- No external player: the user installs one app. (The player engine may be bundled inside the installer; the user never sees or starts it.)
+
+## What exists today (read from the code, 29 Nov 2026)
+
+- 173 of 325 files in `com.ipvio.stream` have no `android*`, `androidx*`, `coil` or `libarchive` imports. Examples: `BgSubLogic.kt`, `StalkerLogic.kt`, `XtreamLogic.kt`, `HlsLogic.kt`, `ProviderLogic.kt`. **Unverified:** which of them compile on a plain JVM, because they may use other files of the package that do import Android.
+- `StalkerApi.kt` (555 lines): imports `android.content.Context`, OkHttp, `org.json`, coroutines. The Android part is `Context`; `org.json` needs a JVM artifact on desktop.
+- `XtreamApi.kt` (320 lines): imports `android.util.JsonReader` / `JsonToken` (replace with a JVM JSON reader).
+- `SubSearch.kt` and `SubArchive.kt` use Android-dependent code (libarchive for RAR/7z, app storage). ZIP reading is pure (`BgSubLogic.zipSubtitles`).
+
+## Proposed design
+
+1. **New Gradle module `desktop`** (Kotlin/JVM + Compose Multiplatform Desktop). The Android module is not changed. Shared logic is compiled into `desktop` from a fixed list of source files (`srcDir` + include list), so no file is moved and nothing in the Android app changes. Files that need Android get a small desktop twin in `desktop/src`.
+2. **Player engine:** libVLC through the `vlcj` library, with the libVLC runtime bundled in the installer (no VLC install by the user). Reason: IPTV needs MPEG-TS and HLS, which the JavaFX media player does not play reliably (**unverified claim, to confirm in the prototype**). Option B: libmpv (needs a JNI binding). Option C: JavaCV/FFmpeg (large, no ready video widget). *Decision needed:* libVLC (recommended) or another engine.
+3. **Stalker:** use `StalkerLogic` and `StalkerApi` as they are; replace only `Context` with a small interface (portal data cache folder). Stalker form on the Add screen: portal, MAC, optional serial and device IDs, same fields as the phone page.
+4. **Subtitles:** `BgSubLogic` plus a desktop `SubSearch` that calls the same two sites (subsunacs.net, subs.sab.bz). ZIP only in the first version; RAR/7z later (libarchive is Android only).
+5. **UI (first version):** playlist list, add playlist (M3U URL/file, Xtream, Stalker), channel list with search, player window with audio and subtitle track menus, EPG line if the shared EPG logic compiles.
+6. **Storage:** `%APPDATA%\IPVIO Stream Desktop\`. Own files, no sharing with the Android app. Logins are not stored in plain text (Windows credential store or an encrypted file; **decision needed**).
+7. **CI:** new workflow `windows.yml` on `windows-latest`: unit tests of shared logic, `packageMsi` / `packageExe`, artifact upload. A tagged build publishes the installer to the fork release. Needs approval (section 6).
+
+## Prototype steps (smallest slices)
+
+1. Module compiles with the shared pure files; JUnit tests of `BgSubLogic` and `StalkerLogic` run on JVM in CI.
+2. M3U playlist opens and one channel plays in an embedded video panel.
+3. Stalker login and one channel plays (portal data from the maintainer's own login).
+4. Bulgarian subtitle search for a movie, attached to the playing stream.
+5. Installer built by CI.
+
+## Risks
+
+- libVLC bundle makes the installer large (size not measured).
+- Stalker portals that bind the MAC to one device: playing on PC and TV with the same MAC at the same time may be refused by the provider.
+- Subtitle attach on desktop depends on the engine (libVLC takes an external subtitle file; behaviour **unverified**).
+- No Windows machine and no Gradle in the assistant's environment: only CI builds and the maintainer's tests show if it works. Nothing is reported as tested before that.
+
+## Acceptance criteria
+
+- Installer from CI installs on Windows 10/11 without any other software.
+- A Stalker channel, an Xtream channel and an M3U channel play.
+- A Bulgarian subtitle for a test movie is found and shown.
+- Android build and its tests are unchanged and green.
+
+## Documentation needed
+
+`docs/ARCHITECTURE.md` (new module), `docs/TESTING.md`, `CHANGELOG.md`, `docs/BEHAVIOUR-REGISTER.md` (desktop entries, marked not device tested), release notes when released.
+
+## Test results
+
+- Step 1, local (Kotlin compiler 2.0.21 + JUnit, no Gradle): the 16 shared files compile on a plain JVM; 41 tests (`BgSubLogicTest`, `HlsLogicTest`, `StalkerModelLogicTest`, `XtreamLogicTest`, `PlaylistLogicTest`, `M3uGroupLogicTest`) passed.
+- Step 1, Gradle build of `desktop/` and workflow `desktop.yml`: **not run yet** (no Maven access in the assistant's environment). CI shows it.
+
+## Step 1 notes
+
+- `desktop/` is a standalone Gradle build (own `settings.gradle.kts`), run with `./gradlew -p desktop test`. It is not in the root settings, so the Android build is unchanged.
+- Shared files are copied by name from `app/src/main/java` (list in `desktop/build.gradle.kts`); nothing is moved.
+- Still Android-bound and needing a desktop twin: `StalkerApi.kt` (Context), `XtreamApi.kt` (android JsonReader), `Net.kt` (needs the app's DNS and failover classes), `SubSearch.kt`, `SubArchive.kt`.
+- The workflow runs only when `desktop/**` changes; a change of a shared Android file alone does not start it (use "Run workflow").
