@@ -11,7 +11,7 @@ plugins {
 val sharedMain = listOf(
     "BgSubLogic", "CatchupLogic", "HlsLogic", "LangTagLogic", "LinePump", "LiveUrlLogic", "M3uGroupLogic", "Models",
     "ParentalLogic", "PlaybackLogic", "PlaylistLogic", "SeasonMergeLogic", "SeriesKeyLogic", "StalkerLogic",
-    "StalkerModelLogic", "XtreamLogic", "StalkerApi", "StalkerLink"
+    "StalkerModelLogic", "XtreamLogic", "StalkerApi", "StalkerLink", "SubSearchLogic"
 )
 // Their existing unit tests that need nothing else.
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")

@@ -36,6 +36,7 @@ import com.ipvio.stream.Item
 import com.ipvio.stream.Kind
 import com.ipvio.stream.PlaylistLogic
 import com.ipvio.stream.StalkerApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val BG = Color(0xFF14161A)
@@ -84,6 +85,7 @@ private fun App(player: Result<VlcPlayer>) {
     var all by remember { mutableStateOf<List<Item>>(emptyList()) }
     var status by remember { mutableStateOf("Paste an M3U address or a file path, then press Load.") }
     var busy by remember { mutableStateOf(false) }
+    var bgSubs by remember { mutableStateOf(true) }
     var current by remember { mutableStateOf<Item?>(null) }
     val shown = remember(all, kind, query) { PlaylistSource.filter(all, kind, query) }
     val vlc = player.getOrNull()
@@ -127,6 +129,7 @@ private fun App(player: Result<VlcPlayer>) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Kind.entries.filter { it != Kind.SERIES }.forEach { k -> Chip(k.displayName, kind == k) { kind = k } }
+                Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs }
             }
             Field(query, "Search") { query = it }
             BasicText(status, style = DIM)
@@ -141,7 +144,16 @@ private fun App(player: Result<VlcPlayer>) {
                             status = "Starting " + it.title + "…"
                             val addr = try { StalkerSource.address(it.url) } catch (e: Exception) { null }
                             if (addr == null) status = "The portal gave no play address. " + StalkerApi.lastDetail
-                            else { vlc.play(addr); status = it.title }
+                            else {
+                                vlc.play(addr); status = it.title
+                                if (bgSubs && it.kind == Kind.MOVIE) {
+                                    val item = it
+                                    status = item.title + " · searching Bulgarian subtitles…"
+                                    val out = BgSubtitles.find(item, BgSubtitles.defaultDir())
+                                    out.found?.let { f -> delay(1500); vlc.addSubtitle(f.file) }
+                                    status = item.title + " · " + out.message
+                                }
+                            }
                         }
                     }.padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(it.title, style = TEXT, maxLines = 1) }
                 }

@@ -32,6 +32,11 @@ class VlcPlayer {
         component.mediaPlayer().media().play(url)
     }
 
+    /** Shows a subtitle file (UTF-8 text) on the running video. */
+    fun addSubtitle(file: File) {
+        component.mediaPlayer().subpictures().setSubTitleFile(file)
+    }
+
     fun stop() {
         component.mediaPlayer().controls().stop()
     }
