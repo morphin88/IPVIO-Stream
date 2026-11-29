@@ -1,6 +1,6 @@
 # T-079: Windows desktop player (plan, not started)
 
-Status: **step 1 done in code (29 Nov 2026), approved by the maintainer: libVLC engine, Windows credential store.** Steps 2 to 5 open.
+Status: **step 1 done in code (29 Nov 2026), approved by the maintainer: libVLC engine, Windows credential store.** Step 2 compiles and its tests pass in CI (29 Nov 2026), not run on Windows yet. Steps 3 to 5 open.
 
 ## Goal
 
@@ -59,7 +59,12 @@ A Windows app (installer, no separate player to install) that plays IPTV playlis
 - Step 1, local (Kotlin compiler 2.0.21 + JUnit, no Gradle): the 16 shared files compile on a plain JVM; 41 tests (`BgSubLogicTest`, `HlsLogicTest`, `StalkerModelLogicTest`, `XtreamLogicTest`, `PlaylistLogicTest`, `M3uGroupLogicTest`) passed.
 - Step 1, Gradle build of `desktop/` and workflow `desktop.yml`: **not run yet** (no Maven access in the assistant's environment). CI shows it.
 
-## Step 1 notes
+## Step 2 notes
+
+- `desktop/src/main/kotlin/com/ipvio/desktop/`: `Main.kt` (Compose window: M3U address or file, Live/Movies filter, search, channel list, video area), `PlaylistSource.kt` (loads and parses with the shared `M3uParser`), `VlcPlayer.kt` (vlcj with `EmbeddedMediaPlayerComponent`; `VlcLocator` looks for `libvlc.dll` in `IPVIO_VLC_DIR`, a `vlc` folder next to the app, or falls back to an installed VLC).
+- CI (`desktop.yml`): `compileKotlin` and `test` green, including 4 new tests (`PlaylistSourceTest`). The window itself and playback are **not tested** (no Windows machine here).
+- Series are not listed yet. The video area is a Swing component, so controls cannot be drawn over it.
+- libVLC is not bundled yet: until step 5 the app needs a portable VLC folder or an installed VLC.
 
 - `desktop/` is a standalone Gradle build (own `settings.gradle.kts`), run with `./gradlew -p desktop test`. It is not in the root settings, so the Android build is unchanged.
 - Shared files are copied by name from `app/src/main/java` (list in `desktop/build.gradle.kts`); nothing is moved.
