@@ -32,10 +32,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.ipvio.stream.Episode
 import com.ipvio.stream.Item
 import com.ipvio.stream.Kind
 import com.ipvio.stream.PlaylistLogic
 import com.ipvio.stream.StalkerApi
+import com.ipvio.stream.StalkerLogic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -73,7 +75,7 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun App(player: Result<VlcPlayer>) {
     val scope = rememberCoroutineScope()
-    var stalker by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(0) } // 0 = M3U, 1 = Stalker, 2 = saved
     var source by remember { mutableStateOf("") }
     var portal by remember { mutableStateOf("") }
     var mac by remember { mutableStateOf("") }
@@ -83,19 +85,23 @@ private fun App(player: Result<VlcPlayer>) {
     var query by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf(Kind.LIVE) }
     var all by remember { mutableStateOf<List<Item>>(emptyList()) }
+    var saved by remember { mutableStateOf(SavedLists.read()) }
     var status by remember { mutableStateOf("Paste an M3U address or a file path, then press Load.") }
     var busy by remember { mutableStateOf(false) }
     var bgSubs by remember { mutableStateOf(true) }
     var current by remember { mutableStateOf<Item?>(null) }
+    var openSeries by remember { mutableStateOf<Item?>(null) }
+    var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     val shown = remember(all, kind, query) { PlaylistSource.filter(all, kind, query) }
     val vlc = player.getOrNull()
 
-    fun run(first: String, job: suspend () -> List<Item>) {
+    fun load(first: String, login: SavedLists.Saved?, job: suspend () -> List<Item>) {
         if (busy) return
-        busy = true; status = first
+        busy = true; status = first; openSeries = null
         scope.launch {
             status = try {
                 all = job()
+                if (login != null) { saved = SavedLists.upsert(saved, login); SavedLists.write(saved) }
                 "${all.size} entries"
             } catch (e: Exception) {
                 PlaylistLogic.friendlyError(e)
@@ -104,58 +110,121 @@ private fun App(player: Result<VlcPlayer>) {
         }
     }
 
+    fun loadSaved(s: SavedLists.Saved) {
+        if (s.kind == SavedLists.STALKER) {
+            val src = StalkerLogic.parse(s.value)
+            if (src == null) status = "This saved portal login cannot be read."
+            else load("Connecting…", s) { StalkerSource.load(src) { status = it } }
+        } else load("Loading…", s) { PlaylistSource.load(s.value) }
+    }
+
+    /** [sub] = the entry to search subtitles for (null = none, e.g. live TV); [season]/[episode] for a series. */
+    fun play(title: String, url: String, sub: Item?, season: Int, episode: Int) {
+        if (vlc == null) {
+            status = "No video engine: " + (player.exceptionOrNull()?.message ?: "libVLC not found")
+            return
+        }
+        scope.launch {
+            status = "Starting $title…"
+            val addr = try { StalkerSource.address(url) } catch (e: Exception) { null }
+            if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; return@launch }
+            vlc.play(addr); status = title
+            if (bgSubs && sub != null) {
+                status = "$title · searching Bulgarian subtitles…"
+                val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url)
+                out.found?.let { f -> delay(1500); vlc.addSubtitle(f.file) }
+                status = "$title · " + out.message
+            }
+        }
+    }
+
+    fun openEpisodes(s: Item) {
+        if (busy) return
+        busy = true; status = "Loading episodes…"
+        scope.launch {
+            val l = try { SeriesSource.episodes(s) } catch (e: Exception) { null }
+            busy = false
+            if (l == null) status = "The portal gave no episodes."
+            else { episodes = l; openSeries = s; status = "${s.title}: ${l.size} episodes" }
+        }
+    }
+
     Row(Modifier.fillMaxSize().background(BG)) {
         Column(Modifier.width(380.dp).fillMaxHeight().background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("M3U", !stalker) { stalker = false }
-                Chip("Stalker portal", stalker) { stalker = true }
+                Chip("M3U", mode == 0) { mode = 0 }
+                Chip("Stalker portal", mode == 1) { mode = 1 }
+                Chip("Saved (${saved.size})", mode == 2) { mode = 2 }
             }
-            if (!stalker) {
-                Field(source, "M3U address or file path") { source = it }
-                Chip(if (busy) "Loading…" else "Load", on = true) {
-                    if (source.isNotBlank()) run("Loading…") { PlaylistSource.load(source) }
+            when (mode) {
+                0 -> {
+                    Field(source, "M3U address or file path") { source = it }
+                    Chip(if (busy) "Loading…" else "Load", on = true) {
+                        if (source.isNotBlank()) {
+                            val s = source.trim()
+                            // Only addresses are kept: a file path on this computer is not a login
+                            val login = if (PlaylistSource.isUrl(s)) SavedLists.Saved(SavedLists.nameFor(SavedLists.M3U, s), SavedLists.M3U, s) else null
+                            load("Loading…", login) { PlaylistSource.load(s) }
+                        }
+                    }
                 }
-            } else {
-                Field(portal, "Portal address") { portal = it }
-                Field(mac, "MAC address (00:1A:79:…)") { mac = it }
-                Field(sn, "Serial number (optional)") { sn = it }
-                Field(id1, "Device ID (optional)") { id1 = it }
-                Field(id2, "Device ID 2 (optional)") { id2 = it }
-                Chip(if (busy) "Connecting…" else "Connect", on = true) {
-                    val src = StalkerSource.source(portal, mac, sn, id1, id2)
-                    if (src == null) status = "Portal address and MAC address are needed (e.g. 00:1A:79:12:34:56)."
-                    else run("Connecting…") { StalkerSource.load(src) { status = it } }
+                1 -> {
+                    Field(portal, "Portal address") { portal = it }
+                    Field(mac, "MAC address (00:1A:79:…)") { mac = it }
+                    Field(sn, "Serial number (optional)") { sn = it }
+                    Field(id1, "Device ID (optional)") { id1 = it }
+                    Field(id2, "Device ID 2 (optional)") { id2 = it }
+                    Chip(if (busy) "Connecting…" else "Connect", on = true) {
+                        val src = StalkerSource.source(portal, mac, sn, id1, id2)
+                        if (src == null) status = "Portal address and MAC address are needed (e.g. 00:1A:79:12:34:56)."
+                        else {
+                            val v = src.encode()
+                            load("Connecting…", SavedLists.Saved(SavedLists.nameFor(SavedLists.STALKER, v), SavedLists.STALKER, v)) { StalkerSource.load(src) { status = it } }
+                        }
+                    }
+                }
+                else -> {
+                    if (saved.isEmpty()) BasicText("Nothing saved yet. A list you load is kept here (protected with your Windows account).", style = DIM)
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                        items(saved, key = { it.kind + it.value }) { s ->
+                            Row(Modifier.fillMaxWidth().background(PANEL), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f).clickable { loadSaved(s) }.padding(8.dp)) { BasicText(s.name, style = TEXT, maxLines = 1) }
+                                Box(Modifier.clickable { saved = saved.filterNot { it === s }; SavedLists.write(saved) }.padding(8.dp)) { BasicText("✕", style = DIM) }
+                            }
+                        }
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Kind.entries.filter { it != Kind.SERIES }.forEach { k -> Chip(k.displayName, kind == k) { kind = k } }
+                Kind.entries.forEach { k -> Chip(k.displayName, kind == k) { kind = k; openSeries = null } }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs }
             }
             Field(query, "Search") { query = it }
             BasicText(status, style = DIM)
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(shown, key = { it.id + it.url }) { it ->
-                    val sel = current === it
-                    Box(Modifier.fillMaxWidth().background(if (sel) ACCENT else PANEL).clickable {
-                        current = it
-                        if (vlc == null) {
-                            status = "No video engine: " + (player.exceptionOrNull()?.message ?: "libVLC not found")
-                        } else scope.launch {
-                            status = "Starting " + it.title + "…"
-                            val addr = try { StalkerSource.address(it.url) } catch (e: Exception) { null }
-                            if (addr == null) status = "The portal gave no play address. " + StalkerApi.lastDetail
-                            else {
-                                vlc.play(addr); status = it.title
-                                if (bgSubs && it.kind == Kind.MOVIE) {
-                                    val item = it
-                                    status = item.title + " · searching Bulgarian subtitles…"
-                                    val out = BgSubtitles.find(item, BgSubtitles.defaultDir())
-                                    out.found?.let { f -> delay(1500); vlc.addSubtitle(f.file) }
-                                    status = item.title + " · " + out.message
-                                }
+            val series = openSeries
+            if (series != null && kind == Kind.SERIES) {
+                Chip("← " + series.title, on = false) { openSeries = null }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(episodes) { e ->
+                        Box(Modifier.fillMaxWidth().background(PANEL).clickable { play(series.title + " " + SeriesSource.label(e), e.url, series, e.season, e.num) }
+                            .padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(SeriesSource.label(e), style = TEXT, maxLines = 1) }
+                    }
+                }
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(shown, key = { it.id + it.url }) { it ->
+                        val sel = current === it
+                        Box(Modifier.fillMaxWidth().background(if (sel) ACCENT else PANEL).clickable {
+                            current = it
+                            when (it.kind) {
+                                Kind.SERIES -> openEpisodes(it)
+                                Kind.MOVIE -> play(it.title, it.url, it, 0, 0)
+                                else -> play(it.title, it.url, null, 0, 0)
                             }
-                        }
-                    }.padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(it.title, style = TEXT, maxLines = 1) }
+                        }.padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(it.title, style = TEXT, maxLines = 1) }
+                    }
                 }
             }
         }

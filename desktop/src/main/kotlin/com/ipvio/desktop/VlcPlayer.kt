@@ -1,5 +1,6 @@
 package com.ipvio.desktop
 
+import com.sun.jna.NativeLibrary
 import uk.co.caprica.vlcj.player.component.EmbeddedMediaPlayerComponent
 import java.io.File
 
@@ -19,7 +20,12 @@ object VlcLocator {
     /** Points JNA at a bundled libVLC when there is one. Returns that folder, or null (installed VLC is used). */
     fun prepare(): File? {
         val dir = find(candidates(System.getenv("IPVIO_VLC_DIR"), System.getProperty("compose.application.resources.dir"), System.getProperty("user.dir")))
-        if (dir != null) System.setProperty("jna.library.path", dir.absolutePath)
+        if (dir != null) {
+            System.setProperty("jna.library.path", dir.absolutePath)
+            // libvlc needs libvlccore from the same folder
+            NativeLibrary.addSearchPath("libvlccore", dir.absolutePath)
+            NativeLibrary.addSearchPath("libvlc", dir.absolutePath)
+        }
         return dir
     }
 }

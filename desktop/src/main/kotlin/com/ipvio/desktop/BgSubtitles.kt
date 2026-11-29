@@ -37,8 +37,8 @@ object BgSubtitles {
     }
 
     /** The search question for a list entry: cleaned title, year from the title or from the list, release words kept. */
-    fun query(item: Item): SubSearchLogic.Query {
-        val q = SubSearchLogic.query(item.title, item.tmdb, 0, 0, "bg", "en")
+    fun query(item: Item, season: Int = 0, episode: Int = 0): SubSearchLogic.Query {
+        val q = SubSearchLogic.query(item.title, item.tmdb, season, episode, "bg", "en")
         return if (q.year == null && item.year != null) q.copy(year = item.year) else q
     }
 
@@ -48,9 +48,10 @@ object BgSubtitles {
         return "s" + Integer.toHexString(url.hashCode()) + "_bg." + ext
     }
 
-    suspend fun find(item: Item, dir: File): Outcome = withContext(Dispatchers.IO) {
+    /** [season]/[episode] > 0 for an episode of a series ([item] is then the series); [key] names the saved file (the played address). */
+    suspend fun find(item: Item, dir: File, season: Int = 0, episode: Int = 0, key: String = item.url): Outcome = withContext(Dispatchers.IO) {
         try {
-            val q = query(item)
+            val q = query(item, season, episode)
             var tried = q.title
             var notes = emptyList<String>()
             var hits = emptyList<SubSearchLogic.Hit>()
@@ -73,9 +74,9 @@ object BgSubtitles {
             var why = ""
             for (h in SubSearchLogic.rank(hits, q, false).take(4)) {
                 try {
-                    val (name, data) = bgFile(h)
+                    val (name, data) = bgFile(h, season, episode)
                     dir.mkdirs()
-                    val f = File(dir, localName(item.url, name))
+                    val f = File(dir, localName(key, name))
                     f.writeBytes(BgSubLogic.decode(data, true).toByteArray(Charsets.UTF_8))
                     return@withContext Outcome(Found(f, SubSearchLogic.label(h)), "Bulgarian subtitles: " + SubSearchLogic.label(h))
                 } catch (e: Fail) {
@@ -146,7 +147,7 @@ object BgSubtitles {
     }
 
     /** subsunacs.net: the details page lists the files and each can be downloaded alone, so no archive is needed. */
-    private fun unacsEntryFile(h: SubSearchLogic.Hit): Pair<String, ByteArray>? {
+    private fun unacsEntryFile(h: SubSearchLogic.Hit, season: Int, episode: Int): Pair<String, ByteArray>? {
         val path = BgSubLogic.unacsPath(h.ref) ?: throw Fail("SubsUnacs: bad link")
         val html = String(fetchBytes(BgSubLogic.UNACS_BASE + path, null, "SubsUnacs", 2_000_000), charset(BgSubLogic.PAGE_CHARSET))
         val left = BgSubLogic.unacsEntries(html).toMutableList()
@@ -154,7 +155,7 @@ object BgSubtitles {
         val total = left.size
         var tries = 0
         while (left.isNotEmpty() && tries++ < 3) {
-            val name = BgSubLogic.pickEntry(left.map { it.second }, 0, 0, h.format == PACK) ?: break
+            val name = BgSubLogic.pickEntry(left.map { it.second }, season, episode, h.format == PACK) ?: break
             val e = left.removeAt(left.indexOfFirst { it.second == name })
             val bytes = fetchBytes(BgSubLogic.UNACS_BASE + e.first, null, "SubsUnacs", 4_000_000)
             BgSubLogic.normalize(name, bytes, h.fps)?.let { return "sub." + it.first to it.second }
@@ -162,9 +163,9 @@ object BgSubtitles {
         throw Fail("SubsUnacs: no usable subtitle file ($total files listed)")
     }
 
-    private fun bgFile(h: SubSearchLogic.Hit): Pair<String, ByteArray> {
+    private fun bgFile(h: SubSearchLogic.Hit, season: Int, episode: Int): Pair<String, ByteArray> {
         val site = if (h.provider == BgSubLogic.SAB) "subs.sab.bz" else "SubsUnacs"
-        if (h.provider != BgSubLogic.SAB) unacsEntryFile(h)?.let { return it }
+        if (h.provider != BgSubLogic.SAB) unacsEntryFile(h, season, episode)?.let { return it }
         val bytes = if (h.provider == BgSubLogic.SAB) {
             fetchBytes(BgSubLogic.sabDownload(h.ref) ?: throw Fail("$site: bad link"), BgSubLogic.SAB_BASE + "/", site, MAX_ARCHIVE)
         } else {
@@ -180,7 +181,7 @@ object BgSubtitles {
         if (files.isEmpty()) throw Fail("$site: the ZIP archive could not be read")
         val total = files.size
         while (files.isNotEmpty()) {
-            val name = BgSubLogic.pickEntry(files.map { it.first }, 0, 0, h.format == PACK) ?: break
+            val name = BgSubLogic.pickEntry(files.map { it.first }, season, episode, h.format == PACK) ?: break
             val i = files.indexOfFirst { it.first == name }
             BgSubLogic.normalize(name, files[i].second, h.fps)?.let { return "sub." + it.first to it.second }
             files.removeAt(i)

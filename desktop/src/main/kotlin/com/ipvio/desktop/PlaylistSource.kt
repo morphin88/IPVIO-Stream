@@ -27,7 +27,7 @@ object PlaylistSource {
 
     /** Items of one kind whose title contains [query] (empty = all), at most [limit] of them. */
     fun filter(items: List<Item>, kind: Kind, query: String, limit: Int = 2000): List<Item> =
-        items.asSequence().filter { it.kind == kind && it.url.isNotBlank() && (query.isBlank() || it.title.contains(query.trim(), ignoreCase = true)) }
+        items.asSequence().filter { it.kind == kind && (kind == Kind.SERIES || it.url.isNotBlank()) && (query.isBlank() || it.title.contains(query.trim(), ignoreCase = true)) }
             .take(limit).toList()
 
     suspend fun load(source: String): List<Item> = withContext(Dispatchers.IO) {

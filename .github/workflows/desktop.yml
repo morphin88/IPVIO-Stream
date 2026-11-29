@@ -1,6 +1,6 @@
 name: Desktop (Windows app)
 
-# T-079: unit tests of the logic shared with the Android app, run through the standalone desktop build.
+# T-079: unit tests of the logic shared with the Android app, and the Windows package (portable ZIP, MSI) with a bundled VLC.
 on:
   push:
     branches: [ main, dev, bg ]
@@ -8,6 +8,11 @@ on:
   pull_request:
     paths: [ 'desktop/**', '.github/workflows/desktop.yml' ]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Attach the ZIP and MSI to the release "desktop-v<version>"'
+        type: boolean
+        default: false
 
 jobs:
   test:
@@ -23,3 +28,70 @@ jobs:
         run: chmod +x gradlew
       - name: Unit tests of shared logic
         run: ./gradlew --no-daemon -p desktop test
+
+  package:
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Portable VLC (libVLC for the app)
+        shell: pwsh
+        run: |
+          # vlcj needs VLC 3.x. Take the newest 3.0.x folder that has a 64-bit ZIP.
+          $root = 'https://download.videolan.org/pub/videolan/vlc/'
+          $index = (Invoke-WebRequest -Uri $root -UseBasicParsing).Content
+          $versions = [regex]::Matches($index, 'href="(3\.0\.\d+)/"') | ForEach-Object { $_.Groups[1].Value } |
+            Sort-Object { [version]$_ } -Descending -Unique
+          $zip = $null
+          foreach ($v in $versions) {
+            $url = "$root$v/win64/vlc-$v-win64.zip"
+            try { Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing | Out-Null; $zip = $url; $ver = $v; break } catch { }
+          }
+          if (-not $zip) { throw 'No portable 64-bit VLC 3.0.x ZIP found' }
+          Write-Host "Using VLC $ver"
+          Invoke-WebRequest -Uri $zip -OutFile vlc.zip -UseBasicParsing
+          Expand-Archive vlc.zip -DestinationPath vlcx
+          $dir = (Get-ChildItem vlcx -Directory | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force desktop/resources/windows | Out-Null
+          Move-Item $dir desktop/resources/windows/vlc
+          if (-not (Test-Path desktop/resources/windows/vlc/libvlc.dll)) { throw 'libvlc.dll missing' }
+      - name: Portable app folder
+        run: ./gradlew --no-daemon -p desktop createDistributable
+      - name: Check that libVLC is inside the app
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem desktop/build/compose/binaries -Recurse -Filter libvlc.dll | Select-Object -First 1
+          if (-not $f) { throw 'libvlc.dll is not in the packaged app' }
+          Write-Host $f.FullName
+          Compress-Archive -Path 'desktop/build/compose/binaries/main/app/*' -DestinationPath IPVIO-Stream-Desktop-portable.zip
+      - name: MSI installer (best effort)
+        continue-on-error: true
+        run: ./gradlew --no-daemon -p desktop packageMsi
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item IPVIO-Stream-Desktop-portable.zip out/
+          Get-ChildItem desktop/build/compose/binaries -Recurse -Filter *.msi | ForEach-Object { Copy-Item $_.FullName out/IPVIO-Stream-Desktop.msi }
+          Get-ChildItem out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ipvio-stream-desktop
+          path: out/*
+      - name: Publish to the fork release (manual run only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'desktop-v0.1.0'
+          gh release view $tag -R $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag -R $env:GITHUB_REPOSITORY --title "IPVIO Stream Desktop 0.1.0 (Windows)" --notes "Windows app: portable ZIP (unpack and run IPVIO Stream Desktop.exe) and MSI installer. Includes VLC. Not tested on every Windows version." --prerelease }
+          gh release upload $tag out/* --clobber -R $env:GITHUB_REPOSITORY

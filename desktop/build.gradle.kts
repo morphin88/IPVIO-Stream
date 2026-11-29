@@ -50,6 +50,22 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.ipvio.desktop.MainKt"
+        nativeDistributions {
+            targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
+            packageName = "IPVIO Stream Desktop"
+            packageVersion = "0.1.0"
+            vendor = "IPVIO Stream (fork)"
+            // The jlink runtime must hold every module the app uses at run time (java.net.http, the Swing/AWT video surface, ...)
+            includeAllModules = true
+            // "resources/windows/vlc" is filled by the CI with a portable VLC (libVLC); it is not stored in Git
+            appResourcesRootDir.set(layout.projectDirectory.dir("resources"))
+            windows {
+                menuGroup = "IPVIO Stream"
+                upgradeUuid = "6f1c1d2e-8a57-4c3b-9e4a-2b7d5c0a91f3"
+                dirChooser = true
+                perUserInstall = true
+            }
+        }
     }
 }
 
