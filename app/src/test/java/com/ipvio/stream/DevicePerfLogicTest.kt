@@ -76,4 +76,13 @@ class DevicePerfLogicTest {
         // Provider images (not TMDB) stay as they are
         assertEquals("http://provider/logo.png", DevicePerfLogic.cardPoster("http://provider/logo.png", true))
     }
+
+    @Test
+    fun onlyPickingWeakByHandSwitchesToTheGrid() {
+        assertTrue(DevicePerfLogic.switchesToGrid(DevicePerfLogic.AUTO, DevicePerfLogic.WEAK))
+        assertTrue(DevicePerfLogic.switchesToGrid(DevicePerfLogic.STRONG, DevicePerfLogic.WEAK))
+        assertFalse(DevicePerfLogic.switchesToGrid(DevicePerfLogic.WEAK, DevicePerfLogic.WEAK))
+        assertFalse(DevicePerfLogic.switchesToGrid(DevicePerfLogic.WEAK, DevicePerfLogic.AUTO))
+        assertFalse(DevicePerfLogic.switchesToGrid(DevicePerfLogic.AUTO, DevicePerfLogic.STRONG))
+    }
 }

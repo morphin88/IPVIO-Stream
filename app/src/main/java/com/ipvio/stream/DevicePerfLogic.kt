@@ -67,6 +67,12 @@ object DevicePerfLogic {
         }
     }
 
+    /**
+     * T-097: the Movies/Series view switches to the grid only when the viewer picks "Weak device" by hand (from Automatic or
+     * Strong). "Automatic" on a weak device never changes the saved view, and leaving "Weak device" keeps the view as it is.
+     */
+    fun switchesToGrid(old: Int, new: Int): Boolean = new == WEAK && old != WEAK
+
     /** TMDB poster address for a card: w342 (as before), w185 with [small]. */
     fun cardPoster(url: String, small: Boolean): String =
         url.replace("/t/p/w500/", if (small) "/t/p/w185/" else "/t/p/w342/")

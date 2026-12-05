@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
@@ -31,7 +32,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -103,6 +108,14 @@ private fun ipvioGroups(list: List<Item>): Map<String, List<Item>> {
     return sorted.associate { it.key to it.value }
 }
 
+/** T-099: each category with one entry per title across languages (same map when nothing changes). */
+private fun mergeGroups(g: Map<String, List<Item>>): Map<String, List<Item>> {
+    var changed = false
+    val out = LinkedHashMap<String, List<Item>>(g.size)
+    for ((k, v) in g) { val m = LangVersions.merge(v); if (m !== v) changed = true; out[k] = m }
+    return if (changed) out else g
+}
+
 private fun providerGroups(list: List<Item>): Map<String, List<Item>> {
     val g = list.groupBy { it.group }
     val order = PlaylistStore.catOrder
@@ -132,14 +145,20 @@ private fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<String>,
     val genresOk = MetaRepo.enabled() && Classifier.supported(moviesAll.size + series0.size)
     val ipvio = ipvioWanted && genresOk
     // Provider categories keep everything; private categories (T-028) are left out of "All", genres, rows and Top lists
-    val movieP = providerGroups(moviesAll)
-    val seriesP = providerGroups(series0)
-    val movies = PrivateCats.filter(moviesAll)
-    val series = PrivateCats.filter(series0)
+    // T-099: inside a category the same title in several languages is shown once (categories of one language stay as they are)
+    val movieP = mergeGroups(providerGroups(moviesAll))
+    val seriesP = mergeGroups(providerGroups(series0))
+    // T-099: rows, genres, Top lists, "Popular" and "All": one card per title across languages (the app language first);
+    // the other languages are on the detail page
+    val movies = LangVersions.merge(PrivateCats.filter(moviesAll))
+    val series = LangVersions.merge(PrivateCats.filter(series0))
     // Home rows never show adult titles if wanted; categories, "All movies" and Live TV keep them (whoever looks finds them there)
     val rm = if (noAdult) movies.filterNot { ParentalLogic.isAdult(it.group, it.title) } else movies
     val rs = if (noAdult) series.filterNot { ParentalLogic.isAdult(it.group, it.title) } else series
-    val trendItems = if (trend.isEmpty()) emptyList() else (rm.asSequence() + rs.asSequence()).filter { Trending.norm(it.title) in trend }.toList()
+    // T-099: the trending list matches by title only, so a title is taken once (also when the provider gives versions with
+    // different years)
+    val trendItems = if (trend.isEmpty()) emptyList() else (rm.asSequence() + rs.asSequence()).filter { Trending.norm(it.title) in trend }
+        .distinctBy { it.kind.name + "|" + Trending.norm(it.title) }.toList()
     val rowMP = if (rm === movies) movieP else providerGroups(rm)
     val rowSP = if (rs === series) seriesP else providerGroups(rs)
     return HomeData(
@@ -147,6 +166,31 @@ private fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<String>,
         if (ipvio) ipvioGroups(rm) else rowMP, if (ipvio) ipvioGroups(rs) else rowSP,
         topRated(rm), topRated(rs), all.associateBy { it.id }, trendItems, genresOk, rm, rs
     )
+}
+
+/** The categories page of movies (tab 1) or series (tab 2) from the computed home data. */
+private suspend fun catReqOf(ctx: Context, tab: Int, data: HomeData): CatReq {
+    val vodBase = if (tab == 1) data.movies else data.series
+    val g = if (data.genresOk) withContext(Dispatchers.Default) { ipvioGroups(vodBase) } else emptyMap()
+    // Own imported lists (Letterboxd, Trakt, MyAnimeList) come first, next to the genres
+    val imported = ImportedLists.groups(ctx, if (tab == 1) Kind.MOVIE else Kind.SERIES, data.byId)
+    val prov = if (tab == 1) data.movieP else data.seriesP
+    val vodNoun = if (tab == 1) "Filme" else "Serien"
+    return CatReq("$vodNoun · Kategorien", imported + g, imported + prov, SORT_NEW, area = if (tab == 1) CatOrder.MOVIE else CatOrder.SERIES)
+}
+
+/**
+ * T-098: the categories page again for the current playlist selection of the section (1 movies, 2 series), used when the
+ * selection is changed on the categories page itself (the home screen is not composed then). Same steps as the home screen.
+ */
+internal suspend fun catReqFor(ctx: Context, tab: Int): CatReq {
+    val data = withContext(Dispatchers.Default) {
+        val raw = PlaylistStore.channels
+        val ks = AreaSource.sources(ctx, tab)
+        val all = if (ks.isEmpty()) raw else AreaCache.get(raw, tab, ks)
+        buildHome(all, AppSettings.ipvioFilter, HomeVer.trend, Parental.adultOffHome)
+    }
+    return catReqOf(ctx, tab, data)
 }
 
 /**
@@ -248,7 +292,16 @@ fun HomeScreen(
     val order = PlaylistStore.catOrder
     // Adopt genre progress at most every 45 s: every adoption recomputes rows and top lists
     var ver by remember { mutableIntStateOf(HomeVer.value.takeIf { it >= 0 } ?: Classifier.version) }
-    LaunchedEffect(Unit) { while (true) { delay(45_000); if (ver != Classifier.version) { ver = Classifier.version; HomeVer.value = ver } } }
+    // T-096: and only after 8 s without a key, so the rows do not change while the viewer moves through them
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(45_000)
+            while (!Calm.isCalm(CalmLogic.HOME_QUIET_MS)) delay(2_000)
+            if (ver != Classifier.version) { ver = Classifier.version; HomeVer.value = ver }
+        }
+    }
+    // T-093: the stored metadata index is read right after the start: take it over at once, not at the next 45 s step
+    LaunchedEffect(MetaRepo.indexReady) { if (MetaRepo.indexReady && ver != Classifier.version) { ver = Classifier.version; HomeVer.value = ver } }
     var trend by remember { mutableStateOf(HomeVer.trend) }
     LaunchedEffect(all.isNotEmpty()) { if (all.isNotEmpty()) { trend = Trending.titles(); HomeVer.trend = trend } }
     val wantIpvio = AppSettings.ipvioFilter
@@ -333,7 +386,9 @@ fun HomeScreen(
             for (x in l) found.putIfAbsent(x.id, x)
         }
         val src = label
-        if (src != null && BecauseLogic.show(found.size)) value = src to found.values.take(20)
+        // T-099: one card per title across languages
+        val merged = LangVersions.merge(found.values.toList())
+        if (src != null && BecauseLogic.show(merged.size)) value = src to merged.take(20)
         HomeLookCache.because = HomeLookCache.Because(becauseIds, byId, value)
     }
 
@@ -362,13 +417,7 @@ fun HomeScreen(
     val vodTop = if (tab == 1) topM else topS
     val vodNoun = if (tab == 1) "Filme" else "Serien"
     val openCats: () -> Unit = {
-        scope.launch {
-            val g = if (data.genresOk) withContext(Dispatchers.Default) { ipvioGroups(vodBase) } else emptyMap()
-            // Own imported lists (Letterboxd, Trakt, MyAnimeList) come first, next to the genres
-            val imported = ImportedLists.groups(ctx, if (tab == 1) Kind.MOVIE else Kind.SERIES, byId)
-            val prov = if (tab == 1) movieP else seriesP
-            onCategories(CatReq("$vodNoun · Kategorien", imported + g, imported + prov, SORT_NEW, area = if (tab == 1) CatOrder.MOVIE else CatOrder.SERIES))
-        }
+        scope.launch { onCategories(catReqOf(ctx, tab, data)) }
     }
     // One header button per imported service (Letterboxd, Trakt, MyAnimeList) that has titles in this area
     val importedTabs = if (!isVod) emptyList() else remember(tab, byId) {
@@ -624,16 +673,23 @@ fun HomeScreen(
     // Info at the top only for the normal title rows (from "Top 10 today" or "Newly added"), not for tiles, Live TV, Continue watching,
     // My list and Recently watched. And only if the row is low enough not to cover the info.
     val listTop = remember { floatArrayOf(0f) }
-    val noBb = remember { setOf("hero", "top", "tiles", "resume", "chnow", "hero1", "hero2", "top1", "top2", "res1", "res2", "wl1", "wl2", "hr1", "hr2", "hint1", "hint2") }
+    // T-103: also in Continue watching, My list and Recently watched (the preview stays while the focus is in any title row)
+    // T-106: in the live preview of Settings > View, tab "Start page", the big preview is shown with a sample title so the
+    // choice "Big preview" / "Classic" is visible at once (the focus is in the settings bar, not on a card)
+    val viewDemo = ViewLive.active && ViewLive.tab == 3
+    LaunchedEffect(viewDemo, rowMovies) {
+        if (viewDemo && (Billboard.focused == null || Billboard.focused?.kind == Kind.LIVE)) rowMovies.firstOrNull()?.let { Billboard.focused = it }
+    }
     val bbOnState = remember(tab) {
         derivedStateOf {
+            if (bbTab && ViewLive.active && ViewLive.tab == 3 && Billboard.focused != null) return@derivedStateOf true
             if (!bbTab || !Billboard.cardFocus || Billboard.focused == null) return@derivedStateOf false
             val co = Billboard.focusCo
             if (co == null || !co.isAttached) return@derivedStateOf false
             val li = bbState.layoutInfo
             val y = co.positionInRoot().y - listTop[0]
             val row = li.visibleItemsInfo.lastOrNull { it.offset <= y } ?: return@derivedStateOf false
-            (row.key as? String) !in noBb && row.index > 0 &&
+            BillboardLogic.showsFor(row.key as? String, General.homeClassic) && row.index > 0 &&
                 row.offset >= (li.viewportEndOffset - li.viewportStartOffset) * 0.33f
         }
     }
@@ -658,14 +714,61 @@ fun HomeScreen(
     }
     // Read only in draw / layer lambdas and in BillboardLayer (no recomposition per animation frame)
     val bbA: () -> Float = remember(bbAnim) { { bbAnim.value } }
-    val pivotSpec = remember(tab) { PivotSpec(0.5f) { states[tab.coerceIn(0, states.lastIndex)] } }
-    Box(Modifier.fillMaxSize()) {
-        if (bbTab) BillboardLayer(bbA, bbItemState, Modifier.padding(start = SideStart + dpx(56), top = dpx(64) + (if (SidebarPrefs.pos == SidebarPrefs.TOP) TopBarH else 0.dp)))
+    // T-107: calm trailer. While the trailer is on the screen and no key was pressed for 3 s, everything but the two buttons
+    // ("Watch now", "Stop trailer") fades out. Any other key brings everything back (and is not passed on).
+    val hiddenNow by rememberUpdatedState(hidden)
+    val calmAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            (BillboardLogic.calmWanted(TrailerHole.rect != null, Billboard.active, hiddenNow) && Billboard.focused?.kind != Kind.LIVE) to Billboard.keyTick
+        }.collectLatest { (wanted, _) ->
+            Billboard.calm = false
+            if (wanted) { delay(BillboardLogic.CALM_IDLE_MS); Billboard.calmSel = BillboardLogic.CALM_PLAY; Billboard.calm = true }
+        }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { Billboard.calm }.collect { on ->
+            if (Look.motion == 0) calmAnim.snapTo(if (on) 1f else 0f)
+            else calmAnim.animateTo(if (on) 1f else 0f, tween(if (on) BillboardLogic.CALM_FADE_MS else BillboardLogic.CALM_WAKE_MS))
+        }
+    }
+    val calmA: () -> Float = remember(calmAnim) { { calmAnim.value } }
+    val swallowed = remember { HashSet<Key>() }
+    val pivotSpec = remember(tab, General.homeClassic) { PivotSpec(BillboardLogic.rowPivot(General.homeClassic)) { states[tab.coerceIn(0, states.lastIndex)] } }
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
+        val k = ev.key
+        if (ev.type == KeyEventType.KeyUp) return@onPreviewKeyEvent swallowed.remove(k)
+        if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        // T-107: Back while the trailer is on the screen = "Stop trailer" (not "leave to the top of the home screen")
+        if (k == Key.Back && BillboardLogic.calmWanted(TrailerHole.rect != null, Billboard.active, hidden) && !Billboard.trailerStopped && Billboard.focused?.kind != Kind.LIVE) {
+            swallowed.add(k); Billboard.trailerStopped = true; Billboard.keyTick++
+            return@onPreviewKeyEvent true
+        }
+        if (!Billboard.calm) { Billboard.keyTick++; return@onPreviewKeyEvent false }
+        swallowed.add(k)
+        when (k) {
+            Key.DirectionLeft -> Billboard.calmSel = BillboardLogic.calmMove(Billboard.calmSel, -1)
+            Key.DirectionRight -> Billboard.calmSel = BillboardLogic.calmMove(Billboard.calmSel, 1)
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter ->
+                if (Billboard.calmSel == BillboardLogic.CALM_PLAY) bbItemState.value?.let { onPlayNow(it) }
+                else { Billboard.trailerStopped = true; Billboard.keyTick++ }
+            else -> Billboard.keyTick++
+        }
+        true
+    }) {
+        if (bbTab) BillboardLayer(bbA, calmA, bbItemState, hidden, Modifier.padding(start = SideStart + dpx(56), top = dpx(64) + (if (SidebarPrefs.pos == SidebarPrefs.TOP) TopBarH else 0.dp)))
         BoxWithConstraints(Modifier.fillMaxSize().sidebarPad()) {
             // Card widths and height of the big picture from the available space (as in the design: everything at a glance)
-            val grid = remember(maxWidth, Design.k, General.cardSize) { cardGrid(maxWidth - RowPadX * 2) }
+            // T-107: the new home shows 8 poster cards per row (the "Large" size showed 6); "Small" keeps its 10
+            val grid = remember(maxWidth, Design.k, General.cardSize, General.homeClassic) {
+                cardGrid(maxWidth - RowPadX * 2, perRow = BillboardLogic.posterPerRow(General.cardSize, General.homeClassic))
+            }
             // Design: big picture 420 px high (start), 345 px (movies/series)
-            val heroH = dpx(if (tab == 0) 540 else 450)
+            // T-107: in the new home screen the big picture fills the screen down to the Live TV row (reference picture)
+            val heroH = if (tab == 0) {
+                val screenDp = (maxHeight.value / dpx(1).value).toInt()
+                dpx(BillboardLogic.heroHeightDp(screenDp, General.homeClassic, 540))
+            } else dpx(450)
             val keepSettings = AddFlowLogic.keepsSettingsPage(tab, PlaylistStore.lists.isNotEmpty())
             when {
                 // Download/parse without a shown list: loading screen with progress (and possibly language selection)
@@ -704,7 +807,7 @@ fun HomeScreen(
                 else -> CompositionLocalProvider(
                     LocalCardGrid provides grid, LocalScrollTop provides { states[tab].scrollToItem(0) },
                     androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides (if (bbTab) pivotSpec else SmoothSpec)
-                ) { LazyColumn(Modifier.fillMaxSize().onGloballyPositioned { listTop[0] = it.positionInRoot().y }.drawWithContent {
+                ) { LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmA() }.onGloballyPositioned { listTop[0] = it.positionInRoot().y }.drawWithContent {
                     // While the info is at the top (also while fading out): everything above the selected row is gone, the big picture always.
                     val ct = if (bbTab && bbA() > 0.01f) {
                         val li = states[tab].layoutInfo
@@ -733,7 +836,7 @@ fun HomeScreen(
                             if (ready.isNotEmpty() && HomeLayout.shown("hero")) item(key = "hero") { Hero(ready.toList(), heroH, true, onOpen, onPlayNow, header, { heroScroll(states[0]) }) { scope.launch { states[0].animateScrollToItem(0) } } }
                             else item(key = "top") { header(Modifier) }
                             val wl = wlVod
-                            for (blockId in HomeLayout.order) {
+                            for (blockId in BillboardLogic.homeOrder(HomeLayout.order, General.homeClassic)) {
                                 if (blockId == "hero") continue
                                 val editing = HomeEdit.active
                                 if (editing) item(key = "eb$blockId") { HomeEditBar(ctx, blockId) }
@@ -911,11 +1014,40 @@ fun HomeScreen(
             BackHandler(enabled = !hidden) { picker = false }
             ProfilePicker { id -> picker = false; if (id != Profiles.active) Profiles.switchTo(ctx, id) }
         }
+        // T-107: the two buttons of the calm trailer (not focusable: the keys are handled above)
+        if (bbTab) CalmButtons(calmA, Modifier.align(Alignment.BottomStart).padding(start = SideStart + dpx(56), bottom = dpx(64)))
         Sidebar(
             tab,
             { id -> scope.launch { states.getOrNull(id)?.scrollToItem(0) }; onTab(id) },
-            Modifier.align(SidebarPrefs.align()), sideFocus
+            Modifier.align(SidebarPrefs.align()).graphicsLayer { alpha = 1f - calmA() }, sideFocus
         ) { inSidebar = it }
+    }
+}
+
+/** T-107: "Watch now" and "Stop trailer" over the calm trailer. Drawn only while visible; the selected one is filled. */
+@Composable
+private fun CalmButtons(fade: () -> Float, modifier: Modifier) {
+    val shown by remember { derivedStateOf { fade() > 0.01f } }
+    if (!shown) return
+    Row(modifier.graphicsLayer { alpha = fade() }, horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
+        CalmButton("Jetzt ansehen", AIcon.Play, Billboard.calmSel == BillboardLogic.CALM_PLAY)
+        CalmButton("Trailer stoppen", AIcon.Close, Billboard.calmSel == BillboardLogic.CALM_STOP)
+    }
+}
+
+@Composable
+private fun CalmButton(text: String, icon: AIcon, selected: Boolean) {
+    val h = 52
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.height(dpx(h)).clip(shape)
+            .background(if (selected) DS.FocusFill else Color(0x66000000))
+            .border(1.dp, if (selected) DS.FocusFill else Color(0x80FFFFFF), shape)
+            .padding(horizontal = dpx(h * 0.6f)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(h * 0.28f))
+    ) {
+        AppIcon(icon, if (selected) DS.FocusInk else Color.White, size = dpx(h * 0.4f))
+        Text(text, color = if (selected) DS.FocusInk else Color.White, fontSize = spx(h * 0.34f), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -1069,9 +1201,12 @@ private fun Hero(
                 Column(verticalArrangement = Arrangement.spacedBy(dpx(if (home) 10 else 8))) {
                     // Only the picture quality: the filter above already says movie or series
                     qualityOf(c)?.let { Kicker(it.uppercase()) }
+                    // T-107: the home slideshow uses the size of the big preview (one line), Classic keeps 80
+                    val big = home && !General.homeClassic
+                    val hsz = if (big) BillboardLogic.titleSp(c.title.length) else if (home) 80 else 72
                     Text(
-                        raw = true, text = c.title, color = Tok.TextHi, fontSize = spx(if (home) 80 else 72), lineHeight = spx(if (home) 80 else 72),
-                        fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                        raw = true, text = c.title, color = Tok.TextHi, fontSize = spx(hsz), lineHeight = spx(if (big) BillboardLogic.titleLineSp(hsz) else hsz),
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = if (big) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                     HeroMetaLine(c, m, dots = !home)
                     m?.overview?.takeIf { it.isNotBlank() }?.let {
@@ -1120,9 +1255,11 @@ private fun Hero(
 @Composable
 private fun SkeletonHome() {
     val t = rememberInfiniteTransition(label = "sk")
-    val a by t.animateFloat(0.05f, 0.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "ska")
-    val col = Color.White.copy(alpha = a)
-    Column(Modifier.fillMaxSize().padding(horizontal = DS.PageX).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    val a = t.animateFloat(0.05f, 0.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "ska")
+    // T-096: the pulse is applied as layer opacity (draw phase only). Before, the color was read here and the skeleton
+    // was recomposed on every frame while the first list loaded. The blocks do not overlap, so the look is the same.
+    val col = Color.White
+    Column(Modifier.fillMaxSize().padding(horizontal = DS.PageX).padding(top = 24.dp).graphicsLayer { alpha = a.value }, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(DS.RadiusXl)).background(col))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             repeat(5) { Box(Modifier.width(150.dp).height(225.dp).clip(RoundedCornerShape(DS.RadiusM)).background(col)) }
@@ -1132,14 +1269,15 @@ private fun SkeletonHome() {
 
 /** Background and info of the selected title. Reads the fade value only here and in layer lambdas, so fading does not recompose the home screen. */
 @Composable
-private fun BillboardLayer(fade: () -> Float, item: State<Item?>, infoMod: Modifier) {
+private fun BillboardLayer(fade: () -> Float, calm: () -> Float, item: State<Item?>, hidden: Boolean, infoMod: Modifier) {
     val shown by remember { derivedStateOf { fade() > 0.01f } }
     if (!shown) return
     val bi = item.value
     // Trailer only while the picture is fully there (not while it fades in or out)
     val full by remember { derivedStateOf { fade() > 0.95f } }
-    BillboardBackdrop(bi, Modifier.fillMaxSize().graphicsLayer { alpha = fade() }, trailerOn = General.trailerHome && full)
-    bi?.let { BillboardInfo(it, infoMod.graphicsLayer { alpha = fade(); translationY = (1f - fade()) * 20.dp.toPx() }) }
+    // T-104: the muted live preview only while the picture is fully there and the home screen is not hidden under a page
+    BillboardBackdrop(bi, Modifier.fillMaxSize().graphicsLayer { alpha = fade() }, trailerOn = General.trailerHome && full && !Billboard.trailerStopped, liveOn = full && !hidden, calmFade = calm, cinema = !General.homeClassic)
+    bi?.let { BillboardInfo(it, infoMod.graphicsLayer { alpha = fade() * (1f - calm()); translationY = (1f - fade()) * 20.dp.toPx() }) }
 }
 
 /** Home rows without adult titles when Parental control > "never on the home pages" is on ([on]). */

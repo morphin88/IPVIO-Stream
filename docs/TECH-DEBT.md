@@ -1,22 +1,24 @@
 # Technical debt
 
-Source: refactoring audit of 2026-11-11, section 6 (state at commit `b65e838`, tag `V1.3`), plus findings from sections 1, 3 and 5. Line counts are from the audit; they change as files are split (P5). File references are to `app/src/main/java/com/ipvio/stream/`.
+Source: refactoring audit of 2026-11-11, section 6 (state at commit `b65e838`, tag `V1.3`), plus findings from sections 1, 3 and 5. Counts were updated on 2026-11-30 (T-091) from the code on `main` 1.5.3; the audit numbers are kept in the text where they differ. File references are to `app/src/main/java/com/ipvio/stream/`.
 
 ## Large files
 
+Line counts measured on 2026-11-30 (audit value in brackets where it was known):
+
 | File | Lines |
 |---|---|
-| `PlayerScreen.kt` | 1870 |
-| `SettingsHub.kt` | 1356 |
-| `PlaylistStore.kt` | 1185 |
-| `HomeScreen.kt` | 972 |
-| `HomeParts.kt` | 891 |
-| `SportLeague.kt` | 857 |
-| `DetailScreen.kt` | 813 |
-| `Boomer.kt` | 679 |
-| `Store.kt` | 676 |
-| `LiveTab.kt` | 622 |
-| `PlayerGuide.kt` | 617 |
+| `PlaylistStore.kt` | 2051 (audit 1185) |
+| `PlayerScreen.kt` | 2002 (audit 1870) |
+| `SettingsHub.kt` | 1832 (audit 1356) |
+| `HomeScreen.kt` | 1147 (audit 972) |
+| `HomeParts.kt` | 945 (audit 891) |
+| `DetailScreen.kt` | 915 (audit 813) |
+| `LiveTab.kt` | 877 (audit 622) |
+| `SportLeague.kt` | 857 (audit 857) |
+| `Store.kt` | 821 (audit 676) |
+| `Boomer.kt` | 680 (audit 679) |
+| `PlayerGuide.kt` | 690 (audit 617) |
 
 Planned split order (P5, each with tests and approval): `SettingsHub`, `LiveTab`, `HomeScreen`/`HomeParts`, `PlaylistStore`, `PlayerScreen` last.
 
@@ -31,8 +33,8 @@ Planned split order (P5, each with tests and approval): `SettingsHub`, `LiveTab`
 | 5 | Outdated comment | "9 languages" (`PhoneImport.kt:40`); the app has 10 | P2 |
 | 6 | R8 keep rules in a clean-up folder | `app/src/main/_to_delete_keepRules/` is committed; see [ADR 0001](adr/0001-no-r8-for-now.md) | later |
 | 7 | German text outside UI strings | about 136 German comment lines in 44 files (many in tests); also `AndroidManifest.xml`, `app/build.gradle.kts:41, 60-61`, `gradle/libs.versions.toml:1`, `res/xml/file_paths.xml:2`; some test names (e.g. `handySeiteInDerSpracheDesHandys`). Heuristic count; full list comes in P4 | P2, P4 |
-| 8 | Global state | 179 `object` singletons in 110 files; global Compose states; no ViewModel, no DI | later (no change planned) |
-| 9 | Flat package | 162 files in one package | later (target structure in [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| 8 | Global state | 288 top-level `object` declarations in 208 files (audit: 179 in 110; measured 2026-11-30 with a line-start grep, may include helper objects); global Compose states; no ViewModel, no DI | later (no change planned) |
+| 9 | Flat package | 332 Kotlin files directly in one package (audit: 162; measured 2026-11-30) | later (target structure in [ARCHITECTURE.md](ARCHITECTURE.md)) |
 | 10 | Dependencies declared inline | versions in `app/build.gradle.kts`; version catalog holds only two plugins | later |
 | 11 | Undeclared direct use | `androidx.core` (FileProvider) and lifecycle are used without own declaration (`AppUpdate.kt:10`, `PlayerScreen.kt:76-77`) | later |
 | 12 | Media3 and FFmpeg decoder versions differ | 1.11.1 vs `1.9.0+1`, not tested on a device | later |

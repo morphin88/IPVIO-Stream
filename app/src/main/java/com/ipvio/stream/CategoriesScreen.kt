@@ -103,13 +103,24 @@ private val TILE_COLORS = listOf(
 
 @Composable
 fun CategoriesScreen(
-    req: CatReq, tab: Int,
+    start: CatReq, tab: Int,
     /** The last argument is the genre when an IPVIO genre category was opened, otherwise null (#27). */
     onPick: (String, List<Item>, Int, String?) -> Unit, onOpen: (Item) -> Unit,
     onBack: () -> Unit, onGoTab: (Int) -> Unit
 ) {
     val ctx = LocalContext.current
     CatPrefs.init(ctx)
+    // T-098: playlist selection on this page (same selection as the movies/series home screen). A change rebuilds the
+    // categories for the selected playlists; until then the page keeps showing the previous ones.
+    val section = when (start.area) { CatOrder.MOVIE -> 1; CatOrder.SERIES -> 2; else -> 0 }
+    var cur by remember(start) { mutableStateOf(start) }
+    val req = cur
+    val areaVer = AreaSource.version
+    val srcNames = PlaylistStore.sourceNames
+    val openedWith = remember(start) { areaVer to srcNames }
+    LaunchedEffect(areaVer, srcNames) {
+        if (section != 0 && (areaVer to srcNames) != openedWith) runCatching { cur = catReqFor(ctx, section) }
+    }
     var mode by remember { mutableIntStateOf(if (AppSettings.ipvioFilter && req.ipvio.isNotEmpty()) 0 else 1) }
     var az by remember { mutableStateOf(false) }
     val area = req.area
@@ -150,6 +161,7 @@ fun CategoriesScreen(
         if (req.watch.isNotEmpty()) top.add(CAT_WATCH to req.watch)
         top + base
     }
+    BrowseSiblings.entries = entries   // #27: the Category pill of the opened list switches between these
     val restoring = remember { CatMemory.restore[req.title] == true }
     var bgItem by remember { mutableStateOf<Item?>(null) }
     LaunchedEffect(Unit) { if (!restoring) runCatching { firstFocus.requestFocus() } }
@@ -190,6 +202,8 @@ fun CategoriesScreen(
                         val pi = pr.indexOf(General.perRow).let { if (it < 0) 0 else it }
                         DropdownPill("Spalten", prl[pi], prl, pi, icon = FIcon.View) { General.setPerRow(ctx, pr[it]) }
                     }
+                    // T-098: which playlists the categories come from (checkbox per playlist, as on the home screen)
+                    if (section != 0 && PlaylistStore.lists.size > 1) SectionPlaylistPill(section)
                     Text("${entries.size} Kategorien", color = Muted, fontSize = 14.sp)
                 }
             }
@@ -329,7 +343,10 @@ private fun ListMode(
     // Without this, the focus search picks the row at the same height, which can be another category.
     fun backToCategory() {
         scope.launch {
-            catState.scrollToItem(maxOf(sel - 3, 0))
+            // Scroll only when the category is not on screen: an unneeded scroll here moves the list, and the focus
+            // then centres it again (a visible jump). A visible category keeps the list still.
+            val visible = catState.layoutInfo.visibleItemsInfo.any { it.index == sel }
+            if (!visible) catState.scrollToItem(maxOf(sel - 3, 0))
             withFrameNanos { }
             runCatching { firstFocus.requestFocus() }
         }
@@ -477,9 +494,10 @@ private fun CatTile(name: String, items: List<Item>, modifier: Modifier, onClick
     val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, label = "tile")
     val shape = RoundedCornerShape(DS.RadiusL)
     val picks = remember(items) { (if (isTopEntry(name)) items.take(3) else items.takeLast(3).reversed()) }
-    val ver = Classifier.version
-    val posters = remember(picks, ver) { picks.mapNotNull { MetaRepo.cached(it)?.poster?.let { p -> cardPoster(p) } } }
-    val backdrop = remember(picks, ver) { picks.firstNotNullOfOrNull { MetaRepo.cached(it)?.backdrop } }
+    // T-096: derived from the genre detection step, so a tile is recomposed only when its images really change
+    // (before: every tile at every step, about every 96 titles)
+    val posters by remember(picks) { derivedStateOf { Classifier.version; picks.mapNotNull { MetaRepo.cached(it)?.poster?.let { p -> cardPoster(p) } } } }
+    val backdrop by remember(picks) { derivedStateOf { Classifier.version; picks.firstNotNullOfOrNull { MetaRepo.cached(it)?.backdrop } } }
     val tint = TILE_COLORS[(name.hashCode() and 0x7fffffff) % TILE_COLORS.size]
     Box(
         modifier.graphicsLayer { scaleX = s; scaleY = s }.fillMaxWidth().height(132.dp).focusGlow(f, shape).clip(shape)

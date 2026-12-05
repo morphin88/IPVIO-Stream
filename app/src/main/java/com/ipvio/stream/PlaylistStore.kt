@@ -81,7 +81,7 @@ object PlaylistStore {
     @Volatile private var filteredBase = -1
     @Volatile private var pendingVer = -1
     private var refilterJob: Job? = null
-    private val refilterScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val refilterScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BgWork.guard)   // T-093
 
     /**
      * Only the "ignore" filter changed (categories or bundles switched in settings): filter the whole list in the background
@@ -1434,6 +1434,56 @@ object PlaylistStore {
     private val switchScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Add a playlist sent from the phone settings (issue 18): loaded and adopted like "Add playlist" on the TV. */
+    /**
+     * T-082: changes the address of list [i] (main server, Xtream login). The new address is checked first: its list is
+     * downloaded and cached under the new address. Only then the settings of the old address move to it (content mode,
+     * refresh plan, backup servers, "shown additionally", user-agent option, sublists) and the old files are removed.
+     * Returns null on success, otherwise a message; on failure nothing is changed. Call from a background scope.
+     */
+    suspend fun replaceAddress(c: Context, i: Int, newUrl: String): String? {
+        ensure(c)
+        val u = PlaylistLogic.normalizeUrl(newUrl) ?: return "Bitte eine gültige Adresse eingeben (beginnt mit http:// oder https://)."
+        if (i !in lists.indices) return "Diese Playlist gibt es nicht mehr."
+        val old = lists[i].url
+        if (PlaylistLogic.normalizeUrl(old) == u) return null
+        if (lists.any { PlaylistLogic.normalizeUrl(it.url) == u }) return "Diese Adresse ist schon als Playlist gespeichert."
+        if (loadLock.isLocked) return "Gerade wird eine Playlist geladen. Bitte gleich erneut versuchen."
+        // Check the new address: downloads and caches its list (nothing else changes if this fails)
+        if (!refreshCacheOnly(c, u)) return "Die neue Adresse konnte nicht geladen werden. Die Playlist bleibt unverändert."
+        // Settings of the old address, read before anything is removed
+        val mode = PlaylistMode.get(c, old)
+        val refresh = PlaylistRefresh.get(c, old)
+        val backups = backups(c, old)
+        val ua = nativeUa(c, old)
+        val shown = key(old) in multi
+        val subs = SublistStore.allFor(c, key(old))
+        val subActive = SublistStore.active(c, key(old))
+        // The same settings under the new address
+        PlaylistMode.set(c, u, mode)
+        PlaylistRefresh.set(c, u, refresh)
+        PlaylistRefresh.markFor(c, u)   // just downloaded
+        setNativeUa(c, u, ua)
+        if (backups.isNotEmpty()) setBackups(c, u, backups)
+        SublistStore.saveFor(c, key(u), subs)
+        SublistStore.setActive(c, key(u), subActive)
+        // List entry, then the files and remembered entries of the old address
+        lists[i] = PL(lists[i].name, u)
+        multi = (multi - key(old)) + (if (shown) setOf(key(u)) else emptySet())
+        extras.remove(old)
+        deleteFiles(c, old)
+        PlaylistRefresh.clear(c, old)
+        prefs(c).edit().remove(backupKey(old)).apply()
+        persist(c)
+        if (i == active) switchTo(c, i)
+        return null
+    }
+
+    /** T-082: runs [replaceAddress] in the background. A message is shown in the playlist settings (extraError). */
+    fun replaceAddressAsync(c: Context, i: Int, newUrl: String) {
+        val app = c.applicationContext
+        switchScope.launch { extraError = replaceAddress(app, i, newUrl) }
+    }
+
     fun addAsync(c: Context, url: String) {
         val app = c.applicationContext
         switchScope.launch { if (!loadLock.isLocked) load(app, url, true) }
@@ -1771,7 +1821,9 @@ object PlaylistStore {
         val before = sig(primaryItems)
         heavy = true
         if (loadStarted == 0L) loadStarted = System.currentTimeMillis()
-        val ok = withContext(Dispatchers.IO) {
+        // T-093: the silent refresh at the start (stored list already on screen) runs at background priority, so the
+        // screens stay smooth while the new list is downloaded and parsed. A load the user started keeps full speed.
+        val ok = withContext(if (usedCache && startup) BgWork.io else Dispatchers.IO) {
             try {
                 val (src, cs) = downloadWithRetry(c, u)
                 val gzTmp = tmp(gzFile(c, u))
@@ -1792,6 +1844,7 @@ object PlaylistStore {
                 if (sig(list) != before || !usedCache || b.hidden != shownHidden) show(c, u, list, urls, order, parsed.counts, parsed.bytes, b.hidden)
                 else { primaryEpg = urls; primaryOrder = order; langCounts = parsed.counts; langBytes = parsed.bytes; restartCatchup(c) }
                 reportLoad(u, parsed, b.hidden)
+                StalkerApi.probeEpg(u)   // T-083: diagnostics only (no-op for other playlists)
                 // Renew further shown playlists from the server as well
                 loadExtras(c, network = true)
                 if (save) finishSave(c, u)
@@ -1829,6 +1882,8 @@ object PlaylistStore {
             val filters = Parental.hideAdult || DeadLinks.hide || !IgnoredGroups.isEmpty
             val shown = if (filters) shownOf(p.items).size else p.items.size
             Diag.note(LoadReportLogic.line(hostOf(u), p.report, live, movies, series, shown, p.items.size, hidden - LangTagLogic.PSEUDO))
+            // #73: memory side of the size check (numbers only), so a "too large" report can be read from the log
+            Diag.note(LoadReportLogic.memoryLine(Runtime.getRuntime().maxMemory(), budget(), langBytes, hidden))
         }
     }
 

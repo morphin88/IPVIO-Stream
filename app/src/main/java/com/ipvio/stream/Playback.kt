@@ -234,7 +234,8 @@ object DeadLinks {
 
 /**
  * Several sources of the same movie (e.g. "Matrix" in 4K, FHD and HD as separate entries of the provider):
- * same kind, same cleaned title and same year. The language stays the same – the app never switches the language by itself.
+ * same kind, same cleaned title and same year. The language stays the same – the app never switches the language by itself
+ * (T-099: other languages only when chosen on the detail page, see [withLanguages]).
  */
 object Sources {
     /** T-069c: number index of the movies of the shown playlist, built in the background ([buildIndex], [use]); null until then. */
@@ -253,11 +254,25 @@ object Sources {
     /** Frees the index (new playlist, low memory); [alternatives] then scans until [prepare] runs again. */
     fun clearIndex() { index = null }
 
+    /**
+     * T-099: the sources of [item] in its language first, then the same movie in the other languages with their sources.
+     * Lists show one language version per title; the detail page offers the others here. Choosing one is the only way the
+     * language changes: playback never switches the language by itself (see MainActivity.start).
+     */
+    fun withLanguages(item: Item, all: List<Item>): List<Item> {
+        val own = alternatives(item, all)
+        val others = LangVersions.others(item)
+        if (item.kind != Kind.MOVIE || others.isEmpty()) return own
+        return (own + others.flatMap { alternatives(it, all) }).distinctBy { it.id }
+    }
+
     fun asVariants(list: List<Item>): List<Variant> {
         // Make labels unique (same quality in the same folder: "HD · Movies (2)") so they can be selected
         val seen = HashMap<String, Int>()
+        // T-099: with versions in several languages the language comes first in the label (one language: as before)
+        val multiLang = list.map { it.lang }.distinct().size > 1
         return list.map {
-            val base = listOfNotNull(it.quality, it.group.take(18)).joinToString(" · ").ifBlank { "Quelle" }
+            val base = listOfNotNull(if (multiLang) LangTagLogic.name(it.lang) else null, it.quality, it.group.take(18)).joinToString(" · ").ifBlank { "Quelle" }
             val n = (seen[base] ?: 0) + 1
             seen[base] = n
             Variant(it.url, if (n == 1) base else "$base ($n)", it.quality, it.lang)

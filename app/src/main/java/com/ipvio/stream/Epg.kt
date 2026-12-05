@@ -67,7 +67,8 @@ object Xmltv {
     var channelCount by mutableStateOf(0)
     private val progs = ConcurrentHashMap<String, List<EpgEntry>>()
     private val client = Net.withTimeouts(20, 180)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // T-093: background priority, so parsing the guide does not slow down the screens and the player
+    private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
     private var job: Job? = null
 
     private fun prefs(c: Context) = c.getSharedPreferences("ipvio_epg", Context.MODE_PRIVATE)
@@ -91,13 +92,22 @@ object Xmltv {
     }
     fun hasItem(i: Item): Boolean = if (i.tvgId != null) has(i.tvgId) else byItem[i.id]?.let { progs.containsKey(it) } == true
 
+    /** T-093: addresses key, channels key and save time of the guide data in [progs] (0 = nothing loaded yet). */
+    @Volatile private var memKey = 0L
+    @Volatile private var memSig = 0L
+    @Volatile private var memAt = 0L
+
     /**
      * Loads the XMLTV program for the visible channels (hidden languages do not even arrive).
      * Only what is needed is stored: window −1 h to +36 h, at most 80 shows per channel, description shortened,
      * equal titles only once. If memory gets tight, parsing stops and keeps what has been read so far.
+     *
+     * [delayMs]: at app start the guide waits a little so the home screen and the playlist get the CPU first.
+     * T-093: the parsed guide is stored in the cache folder ([EpgCacheLogic]). A start shows the stored guide at once and
+     * downloads the file again only when the stored copy is older than 12 h, the guide addresses or the channels changed,
+     * or [force] is set (reload by the user). A failed download keeps the stored guide instead of emptying it.
      */
-    /** [delayMs]: at app start the guide waits a little so the home screen and the playlist get the CPU first. */
-    fun start(c: Context, urls: List<String>, items: List<Item>, delayMs: Long = 0L) {
+    fun start(c: Context, urls: List<String>, items: List<Item>, delayMs: Long = 0L, force: Boolean = false) {
         val all = (urls + listOf(customUrl(c))).filter { it.startsWith("http") }.distinct()
         if (all.isEmpty()) { status = "Keine EPG-Adresse gefunden"; return }
         val liveItems = items.filter { it.kind == Kind.LIVE }
@@ -105,10 +115,38 @@ object Xmltv {
         // T-067: channels without tvg-id are matched by name, so a list without IDs can still get the program
         if (liveItems.isEmpty()) { status = "Playlist enthält keine Sender-IDs (tvg-id)"; return }
         val chans = liveItems.map { EpgMatchLogic.Channel(it.id, it.title, it.tvgId, it.lang) }
+        val app = c.applicationContext
         job?.cancel()
         job = scope.launch {
+            val uk = EpgCacheLogic.urlsKey(all)
+            val sig = EpgCacheLogic.channelSig(chans)
+            val file = java.io.File(app.cacheDir, EpgCacheLogic.FILE)
+            val inMemory = memKey == uk && progs.isNotEmpty()
+            val head = when {
+                force -> null
+                inMemory -> Triple(memKey, memSig, memAt)
+                else -> runCatching { file.inputStream().buffered(4096).use { EpgCacheLogic.readHeader(it) } }.getOrNull()
+            }
+            val use = EpgCacheLogic.decide(head, uk, sig, System.currentTimeMillis(), force)
+            if (use != EpgCacheLogic.Use.NETWORK && !inMemory) {
+                // Short pause: the first frame of the home screen comes first
+                if (delayMs > 0) kotlinx.coroutines.delay(minOf(delayMs, 1_500L))
+                val t0 = System.currentTimeMillis()
+                val d = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { Mem.heapTight(0.70) } } }.getOrNull()
+                if (d != null && d.urlsKey == uk && d.progs.isNotEmpty()) {
+                    publish(d.progs, d.redirect, d.byItem, d.truncated, null)
+                    memKey = uk; memSig = d.channelSig; memAt = d.savedAt
+                    Diag.note("Guide: stored copy used, ${d.progs.size} channels, read in ${System.currentTimeMillis() - t0} ms, ${(System.currentTimeMillis() - d.savedAt) / 60_000} min old")
+                } else if (use == EpgCacheLogic.Use.ONLY_CACHE) {
+                    runCatching { file.delete() }   // damaged or emptied: load from the network below
+                }
+                if (use == EpgCacheLogic.Use.ONLY_CACHE && d != null && d.urlsKey == uk && d.progs.isNotEmpty()) return@launch
+            } else if (use == EpgCacheLogic.Use.ONLY_CACHE) return@launch
             if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
-            status = "Wird geladen …"
+            // T-096: with a stored guide on screen the download waits for a moment without keys (the XML parse is the
+            // heaviest CPU work after the start). Without a guide, or with "Reload", it starts at once.
+            if (!force && progs.isNotEmpty()) Calm.await()
+            if (progs.isEmpty()) status = "Wird geladen …"
             val map = HashMap<String, MutableList<EpgEntry>>()
             var err: String? = null
             truncated = false
@@ -124,17 +162,44 @@ object Xmltv {
             val bi = HashMap<String, String>()
             for (u in all) {
                 try { parse(u, wanted, map, past, chans, red, bi) } catch (e: Exception) { err = if (e is PlaylistError) e.message else e.javaClass.simpleName }
+                catch (e: OutOfMemoryError) {
+                    // T-093: a guide too large for the memory: keep what was read (like the heap check in parse), no crash
+                    truncated = true; err = "OutOfMemoryError"; break
+                }
             }
-            progs.clear()
-            for ((k, v) in map) progs[k] = v.sortedBy { it.start }
-            redirect = red
-            byItem = bi
+            // T-093: nothing came from the network but the stored guide is shown: keep it (next try at the next start)
+            if (map.isEmpty() && progs.isNotEmpty() && memKey == uk) {
+                Diag.note("Guide: download failed (${err ?: "empty"}), stored copy kept")
+                return@launch
+            }
+            val sorted = HashMap<String, List<EpgEntry>>(map.size * 2)
+            for ((k, v) in map) sorted[k] = v.sortedBy { it.start }
+            map.clear()
+            publish(sorted, red, bi, truncated, err)
             if (red.isNotEmpty() || bi.isNotEmpty()) Diag.note("Guide: ${red.size} channels matched by a similar ID or name, ${bi.size} channels without tvg-id matched by name")
-            channelCount = progs.size
-            status = if (progs.isEmpty()) "Keine Programmdaten erhalten (${err ?: "leer"})"
-            else if (truncated) "Geladen: ${progs.size} Sender mit Programm (gekürzt, Speicher knapp)"
-            else "Geladen: ${progs.size} Sender mit Programm"
+            if (sorted.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                memKey = uk; memSig = sig; memAt = now
+                // Stored for the next start (temporary file first, so a crash never leaves half a file)
+                runCatching {
+                    val tmp = java.io.File(app.cacheDir, EpgCacheLogic.FILE + ".tmp")
+                    tmp.outputStream().buffered(1 shl 16).use { EpgCacheLogic.write(it, EpgCacheLogic.Data(uk, sig, now, sorted, red, bi, truncated)) }
+                    if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+                }.onFailure { runCatching { java.io.File(app.cacheDir, EpgCacheLogic.FILE + ".tmp").delete() } }
+            }
         }
+    }
+
+    /** Puts a guide on screen (network or stored copy) and sets the status line. */
+    private fun publish(m: Map<String, List<EpgEntry>>, red: Map<String, String>, bi: Map<String, String>, cut: Boolean, err: String?) {
+        progs.clear()
+        progs.putAll(m)
+        redirect = red
+        byItem = bi
+        channelCount = progs.size
+        status = if (progs.isEmpty()) "Keine Programmdaten erhalten (${err ?: "leer"})"
+        else if (cut) "Geladen: ${progs.size} Sender mit Programm (gekürzt, Speicher knapp)"
+        else "Geladen: ${progs.size} Sender mit Programm"
     }
 
     private fun parseTime(s: String?): Long? = xmltvTime(s)

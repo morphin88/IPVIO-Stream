@@ -25,7 +25,7 @@ object StalkerMore {
     /** This close to the end of the list (in titles) the next portion is fetched. */
     const val AHEAD = 30
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + BgWork.guard)   // T-093: errors logged, no app crash
     private val lock = Any()
     private var job: Job? = null
     /** The view currently open; only it is extended. */

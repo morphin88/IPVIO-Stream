@@ -137,10 +137,17 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
             }
             // T-077: Down at the last control goes to the Back arrow (no wrap, no page jump); the page only moves when a control is cut off
             val fm = LocalFocusManager.current
+            // T-085: some remotes send a held key as separate presses without a repeat count, so a Down within 350 ms of
+            // the previous one counts as a repeat too
+            var lastDownAt by remember { mutableLongStateOf(0L) }
             Column(
                 Modifier.onKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) {
-                        if (!fm.moveFocus(FocusDirection.Down)) runCatching { backFocus.requestFocus() }
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val repeat = e.nativeKeyEvent.repeatCount > 0 || now - lastDownAt < 350L
+                        lastDownAt = now
+                        // Holding Down stops at the last control; a new press (after releasing the key) goes on to the Back arrow
+                        if (!fm.moveFocus(FocusDirection.Down) && !repeat) runCatching { backFocus.requestFocus() }
                         true
                     } else false
                 }.fillMaxWidth().clip(RoundedCornerShape(dpx(18))).background(Color(0x0DFFFFFF))
@@ -162,7 +169,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                 11 -> ApiKeysPage(ctx)
                 12 -> ParentalPage(ctx) { page = -1 }
                 13 -> StoragePage(ctx)
-                14 -> DiagPage(ctx, reload)
+                14 -> DiagPage(ctx)
                 15 -> ListImportPage(ctx)
                 16 -> BoomerPage(ctx) { page = -1 }
                 SettingsNav.HOME -> HomeLayoutPage(ctx)
@@ -525,7 +532,12 @@ private fun GeneralPage(ctx: Context) {
     ToggleRow("Bildschirm beim Stöbern wach halten", "An: Der Fernseher geht nicht in den Bildschirmschoner oder Ruhezustand, solange die App offen ist. Aus: nur während der Wiedergabe.", General.keepAwakeBrowse) { General.setKeepAwakeBrowse(ctx, it) }
     // T-070: device performance (Automatic / Weak device / Strong device), see DevicePerfLogic
     val perfNames = listOf("Automatisch", "Schwaches Gerät", "Starkes Gerät")
-    SelectRow("Geräteleistung", perfNames[DevicePerf.mode], perfNames, DevicePerf.mode) { DevicePerf.set(ctx, it) }
+    SelectRow("Geräteleistung", perfNames[DevicePerf.mode], perfNames, DevicePerf.mode) {
+        // T-097: picking "Weak device" by hand also switches Movies/Series to the lighter grid view (can be switched back there)
+        val was = DevicePerf.mode
+        DevicePerf.set(ctx, it)
+        if (DevicePerfLogic.switchesToGrid(was, it)) { BrowsePrefs.init(ctx); BrowsePrefs.set(ctx, false) }
+    }
     Hint("Schwaches Gerät: keine Animationen, kein Hintergrundbild, keine Vorschau, kleinere Bilder und weniger Arbeit im Hintergrund – für Sticks und Boxen, die ruckeln. Starkes Gerät: alles an, auch bei wenig Arbeitsspeicher. Automatisch: spart bei wenig Arbeitsspeicher nur, was man nicht sieht.")
     ToggleRow("Trailer automatisch abspielen", "Auf der Detailseite startet der Trailer nach 2 Sekunden hinter dem Titel, solange die Knöpfe oben ausgewählt sind. Braucht einen TMDB-Schlüssel.", General.trailerPreview) { General.setTrailerPreview(ctx, it) }
     ToggleRow("Trailer auf der Startseite", "Auf der Startseite startet der Trailer des ausgewählten Titels nach 2 Sekunden hinter dem großen Bild. Braucht einen TMDB-Schlüssel.", General.trailerHome) { General.setTrailerHome(ctx, it) }
@@ -961,7 +973,7 @@ internal fun diagReportLines(ctx: Context): List<Pair<String, String>> {
 }
 
 @Composable
-private fun DiagPage(ctx: Context, reload: () -> Unit) {
+private fun DiagPage(ctx: Context) {
     val lines = diagReportLines(ctx)
     val shown = lines.filter { it.first != "Log" || it.second.isNotEmpty() }
     // T-079: the report to the phone uses the transfer page of "Auf ein anderes Gerät übertragen" (its report entry shows the whole report)
@@ -979,8 +991,9 @@ private fun DiagPage(ctx: Context, reload: () -> Unit) {
         }
         if (!serving) PillButton("Am Handy öffnen", light = true, icon = AIcon.Phone) { serving = server.start() }
         else PillButton("Am Handy beenden", light = true) { server.stop(); serving = false }
-        PillButton("Playlist neu laden", light = true, icon = AIcon.Refresh) { reload() }
     }
+    // T-102: no "Reload playlist" here any more (the same button is in Settings > Playlists); a running load still shows here
+    PlaylistLoadInline()   // T-100
     if (serving) {
         Column(
             Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
@@ -1380,9 +1393,10 @@ private fun LivePage(ctx: Context) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PillButton("Speichern & laden", light = true) {
             Xmltv.setCustom(ctx, url)
-            Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels)
+            Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels, force = true)
         }
-        PillButton("Neu laden") { Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels) }
+        // T-093: a reload by hand always downloads the guide again (the stored copy is skipped)
+        PillButton("Neu laden") { Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels, force = true) }
     }
     Spacer(Modifier.height(4.dp))
     Text("Favoriten: ${Library.favs.size} Sender · ${CatFavs.list.size} Kategorien", color = Color.White, fontSize = 17.sp)
@@ -1440,16 +1454,23 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
     }
     PlaylistStore.extraError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 15.sp) }
     if (editing in PlaylistStore.lists.indices) PlaylistEditDialog(ctx, editing, scope, onAdd) { editing = -1 }
+    // T-082: edit the playlists (name, main server, backup servers, content) on the phone
+    var phoneEdit by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PillButton("+ Weitere Playlist hinzufügen", light = true) { onAdd() }
         PillButton("Aktive Playlist neu laden", icon = AIcon.Refresh) { reload() }
+        PillButton("Mit Handy bearbeiten", light = true) { phoneEdit = true }
     }
+    // T-100: live status of the reload right below the buttons (the full loading screen does not appear while a list is shown)
+    PlaylistLoadInline()
     PlaylistStore.refreshError?.let { Text(Lang.tr("Aktualisierung fehlgeschlagen: {0}").replace("{0}", Lang.tr(it)), color = DS.Danger, fontSize = 15.sp, raw = true) }
     // Stored list broken or incomplete (e.g. a cut-off download): forget everything stored and download it again
     if (PlaylistStore.lists.isNotEmpty()) {
         ConfirmPill("Playlist komplett neu laden") { scope.launch { PlaylistStore.reloadFromScratch(ctx) } }
+        PillButton("Mit Handy bearbeiten", light = true) { phoneEdit = true }
         Hint("Discards everything stored for the active playlist and downloads it again from the provider. Helps when categories or channels are missing. Name, backup servers and language selection are kept.")
     }
+    if (phoneEdit) PhoneEditDialog { phoneEdit = false }
     // The language filter lives on the filter page now (Genres & categories), together with the other filters
     SectionTitle("Sprachen der Inhalte")
     Hint("Which languages are loaded, and which groups and categories are hidden, is set on the page Genres & categories.")

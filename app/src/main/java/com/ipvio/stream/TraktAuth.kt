@@ -16,7 +16,15 @@ import org.json.JSONObject
  * - Nothing here logs tokens or codes.
  */
 object TraktAuth {
-    enum class Outcome { OK, NO_KEYSTORE, NETWORK, REJECTED }
+    enum class Outcome {
+        OK, NO_KEYSTORE, NETWORK, REJECTED,
+        /** No sign-in is open on the TV (the app was restarted, or it was finished already). */
+        NO_ATTEMPT,
+        /** The open sign-in ran out (10 minutes). */
+        EXPIRED,
+        /** The pasted text belongs to another sign-in attempt. */
+        WRONG_STATE,
+    }
 
     private const val PREFS = "ipvio_trakt"
     private const val KEY = "tokens"
@@ -26,23 +34,41 @@ object TraktAuth {
         val form = TraktLogic.tokenBody(code, verifier, BuildConfig.TRAKT_CLIENT_ID.trim(), TraktLogic.REDIRECT_URI)
         // JSON body, as the Trakt clients send it (trakt.tv for Node, trakt.py)
         val body = TraktSyncLogic.exchangeBody(form).toRequestBody("application/json".toMediaType())
-        val raw: String = try {
-            Net.base.newCall(
-                Request.Builder().url(TraktLogic.TOKEN_URL).header("User-Agent", "IPVIO Stream/" + BuildConfig.VERSION_NAME).post(body).build()
-            ).execute().use { r ->
-                if (!r.isSuccessful) return Outcome.REJECTED
-                r.body?.string().orEmpty()
+        // One more try after a lost connection; an answer from Trakt is never repeated (the code works once)
+        var raw: String? = null
+        for (attempt in 1..2) {
+            try {
+                Net.base.newCall(
+                    Request.Builder().url(TraktLogic.TOKEN_URL)
+                        .header("User-Agent", "IPVIO Stream/" + BuildConfig.VERSION_NAME)
+                        .header("Accept", "application/json")
+                        .header("trakt-api-version", "2")
+                        .header("trakt-api-key", BuildConfig.TRAKT_CLIENT_ID.trim())
+                        .post(body).build()
+                ).execute().use { r ->
+                    if (!r.isSuccessful) {
+                        // Numbers only: no code, token or body goes into the log
+                        Diag.note("Trakt sign-in: Trakt answered HTTP ${r.code} to the code exchange")
+                        return if (TraktLogic.isTemporaryHttp(r.code)) Outcome.NETWORK else Outcome.REJECTED
+                    }
+                    raw = r.body?.string().orEmpty()
+                }
+                break
+            } catch (e: Exception) {
+                Diag.note("Trakt sign-in: code exchange failed (${e.javaClass.simpleName}), try $attempt of 2")
+                if (attempt == 2) return Outcome.NETWORK
             }
-        } catch (e: Exception) {
-            return Outcome.NETWORK
         }
-        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return Outcome.REJECTED
+        val json = runCatching { JSONObject(raw.orEmpty()) }.getOrNull() ?: return Outcome.REJECTED
         val tokens = TraktLogic.tokensFrom(
             access = json.optString("access_token"),
             refresh = json.optString("refresh_token"),
             expiresInSeconds = json.optLong("expires_in", 0L),
             nowMs = nowMs,
-        ) ?: return Outcome.REJECTED
+        ) ?: run {
+            Diag.note("Trakt sign-in: Trakt's answer had no usable tokens")
+            return Outcome.REJECTED
+        }
         return if (save(context, tokens)) Outcome.OK else Outcome.NO_KEYSTORE
     }
 

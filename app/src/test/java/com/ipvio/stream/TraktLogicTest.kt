@@ -120,4 +120,39 @@ class TraktLogicTest {
         assertEquals(null, TraktLogic.parseCallback("abc|STATE22CHARSXXXXXXXXXX"))
         assertEquals(null, TraktLogic.parseCallback("abcdefgh12|STATE 22CHARS"))
     }
+
+    @Test fun parseCallbackIgnoresSpacesQuotesAndInvisibleCharacters() {
+        val want = Pair("abcdefgh12", "STATE22CHARSXXXXXXXXXX")
+        assertEquals(want, TraktLogic.parseCallback("  abcdefgh12 | STATE22CHARSXXXXXXXXXX \n"))
+        assertEquals(want, TraktLogic.parseCallback("\"abcdefgh12|STATE22CHARSXXXXXXXXXX\""))
+        assertEquals(want, TraktLogic.parseCallback("\u200Babcdefgh12|STATE22CHARSXXXXXXXXXX\u00A0"))
+        assertEquals(want, TraktLogic.parseCallback("abcdefgh12|\nSTATE22CHARSXXXXXXXXXX"))
+    }
+
+    @Test fun parseCallbackAcceptsTheWholeHelperPageAddress() {
+        val want = Pair("abcdefgh12", "STATE22CHARSXXXXXXXXXX")
+        assertEquals(want, TraktLogic.parseCallback("https://emrodev.github.io/IPVIO-Stream/trakt-callback/?code=abcdefgh12&state=STATE22CHARSXXXXXXXXXX"))
+        assertEquals(want, TraktLogic.parseCallback("?state=STATE22CHARSXXXXXXXXXX&code=abcdefgh12"))
+        // An address with only one of the two parts never skips the state check
+        assertEquals(null, TraktLogic.parseCallback("https://example.org/?code=abcdefgh12"))
+        assertEquals(null, TraktLogic.parseCallback("https://example.org/?state=STATE22CHARSXXXXXXXXXX"))
+    }
+
+    @Test fun attemptCheckTellsWhyAnAttemptFails() {
+        val p = PendingSignIn(verifier = "v".repeat(43), state = "STATE", startedMs = 1_000L, ttlMs = 1_000L)
+        assertEquals(TraktLogic.AttemptCheck.NONE, TraktLogic.checkAttempt(null, "STATE", 1_500L))
+        assertEquals(TraktLogic.AttemptCheck.EXPIRED, TraktLogic.checkAttempt(p, "STATE", 2_000L))
+        assertEquals(TraktLogic.AttemptCheck.WRONG_STATE, TraktLogic.checkAttempt(p, "OTHER", 1_500L))
+        assertEquals(TraktLogic.AttemptCheck.WRONG_STATE, TraktLogic.checkAttempt(p, null, 1_500L))
+        assertEquals(TraktLogic.AttemptCheck.OK, TraktLogic.checkAttempt(p, "STATE", 1_500L))
+    }
+
+    @Test fun onlyBusyAnswersCountAsTemporary() {
+        assertTrue(TraktLogic.isTemporaryHttp(429))
+        assertTrue(TraktLogic.isTemporaryHttp(500))
+        assertTrue(TraktLogic.isTemporaryHttp(503))
+        assertFalse(TraktLogic.isTemporaryHttp(400))
+        assertFalse(TraktLogic.isTemporaryHttp(401))
+        assertFalse(TraktLogic.isTemporaryHttp(403))
+    }
 }

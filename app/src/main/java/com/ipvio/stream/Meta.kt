@@ -1,8 +1,12 @@
 package com.ipvio.stream
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -82,17 +86,24 @@ object MetaRepo {
     private val missTs = ConcurrentHashMap<String, Long>()
     @Volatile private var dirty = false
     private val indexLoaded = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** T-093: a second caller (genre detection) waits for a load that is still running instead of going on without the index. */
+    private val indexLock = Mutex()
+    /** T-093: true once the stored index is in memory (the home screen then takes the covers, ratings and genres at once). */
+    var indexReady by androidx.compose.runtime.mutableStateOf(false)
+        private set
 
     /**
      * Slim overall index on the device (one file instead of thousands of single files). Without it the app re-read the single file for
      * every title at EVERY start to know genre/country/rating. With the index this is there in seconds, and with an
      * updated playlist only really new titles are queried at TMDB.
      */
-    suspend fun loadIndex(c: Context) = withContext(Dispatchers.IO) {
-        if (!indexLoaded.compareAndSet(false, true)) return@withContext
+    suspend fun loadIndex(c: Context) = withContext(Dispatchers.IO) { indexLock.withLock { loadIndexLocked(c) } }
+
+    private fun loadIndexLocked(c: Context) {
+        if (!indexLoaded.compareAndSet(false, true)) return
         try {
             val f = File(dir(c), "_slim.idx")
-            if (!f.exists()) return@withContext
+            if (!f.exists()) return
             val now = System.currentTimeMillis()
             f.bufferedReader().useLines { lines ->
                 for (line in lines) {
@@ -124,6 +135,10 @@ object MetaRepo {
                 }
             }
         } catch (e: Exception) {
+        } finally {
+            // T-093: new version first, so a screen that reacts to [indexReady] already sees it
+            if (slim.isNotEmpty()) Classifier.version++
+            indexReady = true
         }
     }
 

@@ -52,18 +52,44 @@ object SportWatch {
     var version by mutableIntStateOf(0)
         private set
 
-    fun setSlots(s: List<SportLogic.Slot>) { slots = s; version++ }
+    // T-101: the same shows sorted by start, and the running ones: a game looks only at the shows of its time window
+    // (all channels are compared now, so scanning every show for every game card would cost too much)
+    @Volatile private var byStart: List<SportLogic.Slot> = emptyList()
+    @Volatile private var starts: LongArray = LongArray(0)
+    @Volatile private var running: List<SportLogic.Slot> = emptyList()
+
+    fun setSlots(s: List<SportLogic.Slot>) {
+        val sorted = s.sortedBy { it.prog.start }
+        byStart = sorted
+        starts = LongArray(sorted.size) { sorted[it].prog.start }
+        running = s.filter { it.live }
+        slots = s
+        version++
+    }
+
+    /** Shows starting in [from]..[to] (from the sorted list). */
+    private fun window(from: Long, to: Long): List<SportLogic.Slot> {
+        val st = starts
+        val list = byStart
+        if (st.size != list.size || from > to) return emptyList()
+        var lo = java.util.Arrays.binarySearch(st, from).let { if (it < 0) -it - 1 else it }
+        while (lo > 0 && st[lo - 1] >= from) lo--
+        var hi = lo
+        while (hi < st.size && st[hi] <= to) hi++
+        return list.subList(lo, hi)
+    }
 
     private val RACE = Regex("""formel\s?1|formula\s?1|\bf1\b|grand\s?prix""", RegexOption.IGNORE_CASE)
     private val GOLF = Regex("""\bgolf\b|\bpga\b""", RegexOption.IGNORE_CASE)
     private val UFC = Regex("""\bufc\b""", RegexOption.IGNORE_CASE)
 
     /** Does a show text belong to this event? */
-    fun showMatches(g: SportData.Game, text: String): Boolean = when (SportData.kindOf(g)) {
+    /** Does a show text belong to this event? [startDiffSec] = |show start − event start| (T-101: see [SportData.matchesAt]). */
+    fun showMatches(g: SportData.Game, text: String, startDiffSec: Long? = null): Boolean = when (SportData.kindOf(g)) {
         SportData.KIND_RACE -> RACE.containsMatchIn(text)
         SportData.KIND_GOLF -> GOLF.containsMatchIn(text)
-        SportData.KIND_FIGHT -> UFC.containsMatchIn(text) || SportData.matches(g, text)
-        else -> SportData.matches(g, text)
+        SportData.KIND_FIGHT -> UFC.containsMatchIn(text) || SportData.matchesAt(g, text, startDiffSec)
+        else -> SportData.matchesAt(g, text, startDiffSec)
     }
 
     private val cache = HashMap<String, Pair<Int, List<Hit>>>()
@@ -89,10 +115,17 @@ object SportWatch {
         val out = ArrayList<Hit>()
         if (fixed != null) live.firstOrNull { it.id == fixed }?.let { out.add(Hit(it, 0, "")) }
         val multiDay = g.end > g.start
-        for (s in slots) {
-            val timeOk = (s.live && g.state == 1) || kotlin.math.abs(s.prog.start - g.start) <= 3 * 3600 ||
+        // Only shows that can pass the time check below: ±3 h around the start, running ones for a running game, and for an
+        // event over several days the shows inside it (same check as before, without scanning every show)
+        val cand = LinkedHashSet<SportLogic.Slot>()
+        cand.addAll(window(g.start - 3 * 3600, g.start + 3 * 3600))
+        if (g.state == 1) cand.addAll(running)
+        if (multiDay && g.state != 2) cand.addAll(window(g.start, g.end))
+        for (s in cand) {
+            val diff = kotlin.math.abs(s.prog.start - g.start)
+            val timeOk = (s.live && g.state == 1) || diff <= 3 * 3600 ||
                 (multiDay && s.prog.start in g.start..g.end && g.state != 2)
-            if (timeOk && showMatches(g, s.prog.title + " " + s.prog.desc)) out.add(Hit(s.ch, 1, s.prog.title))
+            if (timeOk && showMatches(g, s.prog.title + " " + s.prog.desc, diff)) out.add(Hit(s.ch, 1, s.prog.title))
         }
         SportData.channelsFor(g, sportChannels(live)).forEach { out.add(Hit(it, 2, "")) }
         val r = out.distinctBy { it.ch.id }

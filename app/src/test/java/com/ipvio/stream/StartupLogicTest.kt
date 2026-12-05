@@ -19,4 +19,14 @@ class StartupLogicTest {
         assertTrue(StartupLogic.REFRESH_DELAY_MS in 1_000L..10_000L)
         assertTrue(StartupLogic.CATCHUP_DELAY_MS in 1_000L..10_000L)
     }
+
+    @Test fun startJobsKeepTheirOrder() {
+        val o = StartupLogic.ORDER
+        assertTrue(o.zipWithNext().all { (a, b) -> a < b })
+    }
+
+    @Test fun updateCheckNoLongerRunsWithTheSearchIndex() {
+        assertTrue(StartupLogic.UPDATE_CHECK_DELAY_MS > StartupLogic.SEARCH_INDEX_DELAY_MS)
+        assertTrue(StartupLogic.UPDATE_CHECK_DELAY_MS > DevicePerfLogic.GENRE_DELAY_MS)
+    }
 }

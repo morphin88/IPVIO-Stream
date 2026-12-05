@@ -28,4 +28,12 @@ class MotionTimingTest {
         assertEquals(ThemeMath.SCROLL_MS, ThemeMath.scrollMs(false))
         assertTrue(ThemeMath.scrollMs(true) < ThemeMath.SCROLL_MS)
     }
+
+    @Test
+    fun newScreenIsVisibleFromItsFirstFrame() {
+        // T-093: before, a new screen started fully transparent
+        assertTrue(ThemeMath.SCREEN_ENTER_FROM >= 0.5f)
+        assertEquals(1f, ThemeMath.screenEnterShift(ThemeMath.SCREEN_ENTER_FROM), 0.0001f)
+        assertEquals(0f, ThemeMath.screenEnterShift(1f), 0.0001f)
+    }
 }

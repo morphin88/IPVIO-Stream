@@ -87,11 +87,13 @@ fun ArtPlaceholder(item: Item, modifier: Modifier = Modifier, showTitle: Boolean
 @Composable
 fun Modifier.screenEnter(key: Any? = Unit): Modifier {
     if (Look.motion == 0) return this
-    val a = remember(key) { Animatable(0f) }
+    // T-093: the new screen is visible from its first frame (before: it started fully transparent, so a screen change
+    // looked delayed by the length of the fade); only a short, light settle remains
+    val a = remember(key) { Animatable(ThemeMath.SCREEN_ENTER_FROM) }
     LaunchedEffect(key) { a.animateTo(1f, tween(ThemeMath.screenEnterMs(Look.motion), easing = FastOutSlowInEasing)) }
     return this.graphicsLayer {
         alpha = a.value
-        translationY = (1f - a.value) * 18.dp.toPx()
+        translationY = ThemeMath.screenEnterShift(a.value) * 8.dp.toPx()
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 }

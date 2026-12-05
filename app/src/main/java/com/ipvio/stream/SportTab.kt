@@ -70,12 +70,21 @@ fun SportTab(live: List<Item>, onPlay: (Item, List<Item>) -> Unit) {
     SportLeagues.init(ctx)
     val channels = remember(live) { live.filter { SportLogic.isSportChannel(it) } }
     var tick by remember { mutableLongStateOf(0L) }
+    var matchPool by remember { mutableStateOf<List<SportLogic.Slot>>(emptyList()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); tick++ } }
-    val slots by produceState<Pair<List<SportLogic.Slot>, List<SportLogic.Slot>>?>(null, live, tick, Xmltv.channelCount) {
-        value = withContext(Dispatchers.Default) {
-            SportLogic.slots(live, { Xmltv.forItem(it) }, System.currentTimeMillis() / 1000, 48 * 3600L, 600)
-        }
+    // T-101: every sports show of every channel, read when the list or the guide changes; the display lists stay capped,
+    // the matching with the games below uses all shows (before: both were cut after 1,200 shows in playlist order)
+    val pool by produceState<List<SportLogic.Slot>?>(null, live, Xmltv.channelCount, tick / 30) {
+        value = withContext(Dispatchers.Default) { SportLogic.collect(live, { Xmltv.forItem(it) }, System.currentTimeMillis() / 1000) }
     }
+    val shown by produceState<Pair<List<SportLogic.Slot>, List<SportLogic.Slot>>?>(null, pool, tick) {
+        val p = pool ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val cur = SportLogic.current(p, System.currentTimeMillis() / 1000, 48 * 3600L)
+            Pair(SportLogic.display(cur, 600), cur)
+        }.let { (d, cur) -> matchPool = cur; d }
+    }
+    val slots = shown
     val allNow = slots?.first.orEmpty()
     val allSoon = slots?.second.orEmpty()
     // Day: -1 = yesterday (results only), 0 = today, 1 = tomorrow; sport: -1 = all
@@ -141,13 +150,15 @@ fun SportTab(live: List<Item>, onPlay: (Item, List<Item>) -> Unit) {
     // Computed off the main thread (every game is compared with every sports show). The page shows at once; the channels
     // of a game appear when the result is there, and the previous result stays visible while a new one is computed.
     val fixes = SportFix.map.toMap()
-    val matched by produceState(emptyMap<String, List<Item>>(), games, allNow, allSoon, channels, live, fixes) {
+    val matched by produceState(emptyMap<String, List<Item>>(), games, matchPool, channels, live, fixes) {
         value = withContext(Dispatchers.Default) {
-            val all = allNow + allSoon
+            val all = matchPool
             val pool = live + channels
             games.associate { g ->
+                // T-101: all shows (not only the shown ones); one clearly named team is enough at the same start time
                 val auto = all.filter { s ->
-                    (kotlin.math.abs(s.prog.start - g.start) <= 3 * 3600 || (s.live && g.state == 1)) && SportData.matches(g, s.prog.title + " " + s.prog.desc)
+                    val diff = kotlin.math.abs(s.prog.start - g.start)
+                    (diff <= 3 * 3600 || (s.live && g.state == 1)) && SportData.matchesAt(g, s.prog.title + " " + s.prog.desc, diff)
                 }.map { it.ch }.distinctBy { it.id }
                 val fixed = fixes[SportFix.key(g)]?.let { id -> pool.firstOrNull { it.id == id } }
                 g.id + "|" + g.league to (if (fixed != null) listOf(fixed) + auto.filter { it.id != fixed.id } else auto)

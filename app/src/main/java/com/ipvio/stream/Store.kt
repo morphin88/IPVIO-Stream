@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -99,6 +98,13 @@ object AppSettings {
         val p = prefs(c)
         // Default: provider categories; automatic genres only if chosen (setting or view "Categories")
         ipvioFilter = p.getBoolean("ipvio_filter", false)
+        // #151: "Combine seasons" is on for new installs only. Users with a saved playlist keep off (their series ids stay).
+        // The first start decides and stores the value once, so it does not change when a playlist is added later.
+        if (!p.contains("merge_seasons")) {
+            val old = c.getSharedPreferences("ipvio", Context.MODE_PRIVATE)
+            val existingUser = old.contains("lists_enc") || old.contains("lists")
+            p.edit().putBoolean("merge_seasons", !existingUser).apply()
+        }
         mergeSeasons = p.getBoolean("merge_seasons", false)
         gridCols = p.getInt("grid_cols", 6).coerceIn(3, 10)
         gridRows = p.getInt("grid_rows", 3).coerceIn(2, 8)
@@ -750,7 +756,8 @@ object Classifier {
     var running by mutableStateOf(false)
     var phase by mutableStateOf("Metadaten")
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // T-093: background priority (the detection runs for minutes on large lists; the screens come first)
+    private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
     private var job: Job? = null
 
     /**
@@ -779,17 +786,23 @@ object Classifier {
             total = items.size
             progress = items.size - todo.size
             if (todo.isNotEmpty()) version++   // nothing new: no home rebuild
+            // T-096: fewer requests at once and a longer pause on weak devices; the version still steps about every 96 titles
+            val light = DevicePerf.profile.reduceVisuals || DevicePerf.profile.genreDelayMs >= DevicePerfLogic.GENRE_DELAY_LIGHT_MS
+            val batch = CalmLogic.genreBatch(light)
+            val step = CalmLogic.batchesPerStep(batch)
             var n = 0
-            for (chunk in todo.chunked(12)) {
+            for (chunk in todo.chunked(batch)) {
                 if (lowMemory()) { MetaRepo.trim(); if (lowMemory()) { version++; return } }
                 coroutineScope { chunk.map { async { MetaRepo.basic(ctx, it) } }.awaitAll() }
                 progress += chunk.size
                 n++
-                if (n % 8 == 0) version++
+                if (n % step == 0) version++
                 // Gentle on weak boxes: short pause between batches, and none at all while something plays
-                kotlinx.coroutines.delay(150)
+                kotlinx.coroutines.delay(CalmLogic.genrePauseMs(light))
                 while (AppNav.playing) kotlinx.coroutines.delay(2000)
-                if (n % 200 == 0) MetaRepo.saveIndex(ctx)
+                // T-096: no requests while the viewer presses keys (at most 30 s per batch)
+                Calm.await(CalmLogic.QUIET_MS, CalmLogic.PAUSE_MAX_MS)
+                if (n % (200 * 12 / batch) == 0) MetaRepo.saveIndex(ctx)
             }
             if (todo.isNotEmpty()) { version++; MetaRepo.saveIndex(ctx) }
             phase = "Länder"
@@ -797,15 +810,16 @@ object Classifier {
             total = need.size
             progress = 0
             n = 0
-            for (chunk in need.chunked(12)) {
+            for (chunk in need.chunked(batch)) {
                 if (lowMemory()) { MetaRepo.trim(); if (lowMemory()) { version++; return } }
                 coroutineScope { chunk.map { async { MetaRepo.fillCountry(ctx, it) } }.awaitAll() }
                 progress += chunk.size
                 n++
-                if (n % 8 == 0) version++
-                kotlinx.coroutines.delay(150)
+                if (n % step == 0) version++
+                kotlinx.coroutines.delay(CalmLogic.genrePauseMs(light))
                 while (AppNav.playing) kotlinx.coroutines.delay(2000)
-                if (n % 100 == 0) MetaRepo.saveIndex(ctx)
+                Calm.await(CalmLogic.QUIET_MS, CalmLogic.PAUSE_MAX_MS)   // T-096
+                if (n % (100 * 12 / batch) == 0) MetaRepo.saveIndex(ctx)
             }
             if (need.isNotEmpty()) version++
         } finally {

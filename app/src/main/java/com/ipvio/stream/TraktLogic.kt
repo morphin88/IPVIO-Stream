@@ -100,16 +100,44 @@ object TraktLogic {
         return Tokens(access, refresh, accessExpiresAt(nowMs, expiresInSeconds))
     }
 
-    /** Splits the "code|state" text copied from the helper page. Null when a part is missing or has unexpected characters. */
+    /** Removes what phones add to copied text: invisible characters, non-breaking spaces, quotes and brackets around it. */
+    private fun cleanPasted(text: String): String =
+        text.filterNot { it in "\u200B\u200C\u200D\u2060\uFEFF" }.replace('\u00A0', ' ').trim().trim('"', '\'', '`', '<', '>').trim()
+
+    /**
+     * Reads the text pasted on the phone page: "code|state" (as the helper page shows it), or the whole address of the
+     * helper page with `?code=...&state=...` in it. Spaces around the parts are ignored. Null when a part is missing or
+     * has unexpected characters. Only the form with both parts is accepted, so the state check is never skipped.
+     */
     fun parseCallback(text: String): Pair<String, String>? {
-        val parts = text.trim().split('|')
-        if (parts.size != 2) return null
-        val code = parts[0]
-        val state = parts[1]
+        val t = cleanPasted(text)
+        val (code, state) = if (t.contains("code=") && t.contains("state=")) {
+            val query = t.substringAfter('?', t).substringBefore('#')
+            val params = query.split('&').filter { it.contains('=') }.associate { it.substringBefore('=') to it.substringAfter('=') }
+            (params["code"] ?: return null) to (params["state"] ?: return null)
+        } else {
+            val parts = t.split('|')
+            if (parts.size != 2) return null
+            parts[0].trim() to parts[1].trim()
+        }
         if (code.length !in 8..512 || state.length !in 8..128) return null
         if (code.any { it.isWhitespace() } || state.any { it.isWhitespace() }) return null
         return code to state
     }
+
+    /** Result of looking at the open sign-in attempt when the phone sends its text. */
+    enum class AttemptCheck { OK, NONE, EXPIRED, WRONG_STATE }
+
+    /** Decides whether the pending attempt can take this [returnedState]: none open, run out, another state, or fine. */
+    fun checkAttempt(pending: PendingSignIn?, returnedState: String?, nowMs: Long): AttemptCheck = when {
+        pending == null -> AttemptCheck.NONE
+        pending.expired(nowMs) -> AttemptCheck.EXPIRED
+        !stateMatches(pending.state, returnedState) -> AttemptCheck.WRONG_STATE
+        else -> AttemptCheck.OK
+    }
+
+    /** Answers after which the same request may work a little later (busy or limited), not a refusal of the code. */
+    fun isTemporaryHttp(code: Int): Boolean = code == 429 || code in 500..599
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 

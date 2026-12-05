@@ -42,6 +42,10 @@ Since 15 Nov 2026, `.github/workflows/release.yml` does steps 1 to 6 after a mer
 
 **Required before the first automatic release:** the GitHub secrets `ANDROID_KEYSTORE_BASE64` (base64 of the keystore file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` must hold the **same key** that signed 1.4.2. A different key means that no user can install the update over the app. **Check this before every release**, see "Signature check before every release" below: the log of 1.5.1 shows the release job signed with the Android debug key, not with the secrets key.
 
+### Pre-release check (run before every release)
+
+Run `/pre-release-check` in Claude Code, or `python3 .claude/scripts/pre-release-check.py` in a terminal, on the release branch. It checks versions, translations of the new texts, the signing digest, the documentation, the menu paths in the What's new notes and the behaviour register. Exit code 1 means an error must be fixed first. Details and the list of manual steps: `.claude/skills/pre-release-check/SKILL.md` (T-092).
+
 ### Signature check before every release (mandatory)
 
 A new version only installs over the old one when both APKs have the **same signing certificate**. If they differ, Android refuses the update and every user has to uninstall the app and lose local data. That must never happen. Do this **before** merging `dev` into `main` (the merge starts the release):
@@ -54,6 +58,8 @@ A new version only installs over the old one when both APKs have the **same sign
 **Known state (checked 27 Nov 2026):** the release job of 1.5.1 (run 45681691599, job `release`) signed the APK with the **Android debug key**, `V2 Signer: certificate DN: C=US, O=Android, CN=Android Debug`, SHA-256 digest `e447a64b67fa17ad8caf0372e93e8b52fc9809b9e4c17c75e8477538ebe8b560`. The secrets keystore was not used in that run, although the secrets were set. So 1.5.2 can only be installed over 1.5.1 while the runner keeps producing the same debug key. The release job now compares the digest with this value before it publishes anything (step "Refuse a signing certificate other than the published one"). A different key stops the release, so nothing reaches users.
 
 **Digest of the currently published release (update this after each release):** `e447a64b67fa17ad8caf0372e93e8b52fc9809b9e4c17c75e8477538ebe8b560` (1.5.1).
+
+**Maintainer release key digest (SHA-256 of the project key, public fingerprint, not the key):** `e447a64b67fa17ad8caf0372e93e8b52fc9809b9e4c17c75e8477538ebe8b560`. This is the Android debug certificate that signs every published release from 1.0 to 1.5.3 (checked in the release job log of 1.5.3, run 46472455459, "V2 Signer: certificate CN=Android Debug"). The maintainer decided on 1 Dec 2026 to keep this key as the project key, so installed apps keep updating. Changing it would break updates for all users.
 
 1. In `app/build.gradle.kts` raise `versionCode` (by 1) and `versionName` (e.g. `"1.2"`).
 2. Build the signed APK: `gradlew assembleRelease` (or Build > Generate Signed App Bundle / APK).

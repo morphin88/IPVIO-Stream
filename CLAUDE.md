@@ -145,6 +145,7 @@ The status list lives only in `docs/tasks/WORK_STATE.md` and `docs/REFACTORING-P
 - Merge `dev` into `main` with **"Create a merge commit"**, not squash. This keeps `dev` related to `main`.
 - Prepare a release in `dev`: raise `versionCode` and `versionName` in `app/build.gradle.kts`, add the CHANGELOG entry. After the merge into `main`, `release.yml` publishes `v<versionName>`. Manual fallback: `docs/RELEASE.md`.
 - No force pushes to `main` or `dev`.
+- **Before every release** (before the `dev` to `main` merge, before any "release" step, and whenever the maintainer says "release"): run the skill `/pre-release-check` (`.claude/skills/pre-release-check/SKILL.md`, script `.claude/scripts/pre-release-check.py`). Show the maintainer every ERROR and WARN. Do not call a release ready while an ERROR is open.
 
 ## 17. Tests for every change
 

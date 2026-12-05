@@ -327,3 +327,54 @@ private fun LangTile(code: String, count: String, checked: Boolean, onClick: () 
 private fun mb(b: Long): String =
     if (b < 1_048_576) String.format(Locale.getDefault(), "%d KB", b / 1024)
     else String.format(Locale.getDefault(), "%.1f MB", b / 1_048_576.0)
+
+/**
+ * T-100: live status of a playlist load inside the settings (Settings > Playlists and Settings > Diagnostics). "Reload"
+ * there keeps the shown list, so the full loading screen does not appear; before, nothing showed that the load ran.
+ * Shows the phase, a progress line with MB and percent while loading, and "Done" for a few seconds afterwards.
+ * Errors are shown by the pages themselves (refresh error line), as before.
+ */
+@Composable
+fun PlaylistLoadInline() {
+    val loading = PlaylistStore.loading
+    var wasLoading by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(false) }
+    LaunchedEffect(loading) {
+        val err = PlaylistStore.error ?: PlaylistStore.refreshError
+        if (ReloadStatusLogic.showDone(wasLoading, loading, err)) { done = true; delay(ReloadStatusLogic.DONE_SHOWN_MS); done = false }
+        wasLoading = loading
+        if (loading) done = false
+    }
+    if (!loading && !done) return
+    val shape = RoundedCornerShape(DS.RadiusM)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Color(0x14FFFFFF)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (!loading) {
+            Text("Fertig", color = Accent2, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            return@Column
+        }
+        Text("Playlist wird geladen", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        if (PlaylistStore.phase.isNotBlank()) Text(PlaylistStore.phase, color = Muted, fontSize = 14.sp)
+        val read = PlaylistStore.bytesRead
+        val f = ReloadStatusLogic.fraction(PlaylistStore.totalBytes, read, PlaylistStore.downloadDone)
+        val frac by animateFloatAsState(f ?: 0f, tween(400), label = "reloadFrac")
+        val line = Accent1.copy(alpha = 0.85f)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))) {
+            if (f != null) Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(line))
+            else {
+                // Size unknown: a short segment moves through (still with "Animations: off", then it stays in the middle)
+                val seg = maxWidth * 0.28f
+                val t = rememberInfiniteTransition(label = "reloadSweep")
+                val sweep by t.animateFloat(-0.3f, 1.05f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "reloadSweepX")
+                val x = if (Look.motion > 0) (maxWidth + seg) * sweep - seg else (maxWidth - seg) / 2
+                Box(Modifier.offset(x = x).width(seg).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color.Transparent, line, Color.Transparent))))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (read > 0) mb(read) else "", color = Muted, fontSize = 13.sp, raw = true)
+            Text(if (f != null) ((frac * 100).toInt()).toString() + " %" else "", color = Muted, fontSize = 13.sp, raw = true)
+        }
+    }
+}

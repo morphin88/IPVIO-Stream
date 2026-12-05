@@ -74,6 +74,8 @@ class MainActivity : ComponentActivity() {
 
     /** T-049a: OK on a sports alert (goal, kick-off) jumps to a channel that shows the game; every other key as usual. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // T-096: background work waits while the viewer presses keys
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) Calm.onKey()
         val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER
         if (ok && SportAlerts.current?.game != null && SportAlerts.jumpTarget(SportAlerts.current) != null) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) SportAlerts.jump()
@@ -142,6 +144,8 @@ class MainActivity : ComponentActivity() {
 /** T-077: set by the settings page while it is open (read by [SmoothSpec] on every focus step). */
 object FocusScrollMode {
     var edgeOnly = false
+    /** Detail page of a movie or series (full page, not embedded): no centring, Compose's default scroll (before T-074). */
+    var off = false
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -150,8 +154,10 @@ val SmoothSpec = object : BringIntoViewSpec {
     override val scrollAnimationSpec get() = tween<Float>(ThemeMath.scrollMs(DevicePerf.reduceVisuals), easing = FastOutSlowInEasing)
     // T-074 (focus): focused item kept in the middle; at the end of a list the scroll stops and the focus moves on
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        // Detail pages of movies and series: move only as far as needed, no centring (switched off by DetailScreen)
+        if (FocusScrollMode.off) FocusCenterLogic.stockDistance(offset, size, containerSize)
         // T-077: on the settings page the page moves only when a control is cut off (edge mode), no centring
-        if (FocusScrollMode.edgeOnly) FocusCenterLogic.edgeDistance(offset, size, containerSize)
+        else if (FocusScrollMode.edgeOnly) FocusCenterLogic.edgeDistance(offset, size, containerSize)
         else FocusCenterLogic.scrollDistance(offset, size, containerSize)
 }
 
@@ -176,7 +182,8 @@ fun App(pick: Boolean = false) {
         var picked by remember { mutableStateOf(!pick) }
         if (!picked) ProfilePicker { id -> Profiles.select(c, id); AppSettings.init(c); Parental.init(c); LangFilter.init(c); Boomer.init(c); HomeLayout.init(c); BoomerLayout.init(c); picked = true }
         else {
-            LaunchedEffect(Unit) { delay(10_000); runCatching { SportAlerts.run(c.applicationContext) } }   // after the start: the playlist and the home screen come first
+            // after the start: the playlist and the home screen come first (T-096: and a moment without keys)
+            LaunchedEffect(Unit) { delay(StartupLogic.SPORT_ALERTS_DELAY_MS); Calm.await(); runCatching { SportAlerts.run(c.applicationContext) } }
             Box(Modifier.fillMaxSize()) { AppContent(); SportAlertHost() }
         }
         // New version available: dialog with one button (above every screen)
@@ -197,6 +204,15 @@ fun Modifier.fitScreenInset(on: Boolean): Modifier = if (!on || (General.fitX ==
     val inner = c.copy(maxWidth = (c.maxWidth - 2 * dx).coerceAtLeast(0), maxHeight = (c.maxHeight - 2 * dy).coerceAtLeast(0), minWidth = 0, minHeight = 0)
     val pl = m.measure(inner)
     layout(c.maxWidth, c.maxHeight) { pl.place(dx, dy) }
+}
+
+/**
+ * T-093: waits while a playlist load or refresh runs (at most [BgWorkLogic.LIST_WAIT_MAX_MS]). Background jobs that are
+ * restarted by a new list then do their work once, after the load, instead of twice and at the same time as the load.
+ */
+private suspend fun awaitListIdle() {
+    var waited = 0L
+    while (BgWorkLogic.keepWaiting(PlaylistStore.loading, waited)) { delay(500); waited += 500 }
 }
 
 private val SE_RE = Regex("""S(\d+)E(\d+)""")
@@ -260,6 +276,10 @@ private fun AppContent() {
 
     // W-004: "What's new" once after an update to a new version
     LaunchedEffect(Unit) { runCatching { WhatsNew.check(ctx) } }
+    // T-093: the stored covers, ratings and genres of the titles (TMDB index) are read right at the start, at the same time
+    // as the playlist. Before, only the genre detection read them, 8 s after the start, and the home screen took them over
+    // at its next 45 s step, so top lists and genre rows filled in late.
+    LaunchedEffect(Unit) { runCatching { MetaRepo.loadIndex(ctx.applicationContext) } }
     // T-056: the search index is built in the background as soon as the list is there (and again after every list change),
     // so opening the search does not wait for it. Same list object as the search screen uses, so the cache is hit.
     val searchList = PlaylistStore.channels
@@ -268,17 +288,20 @@ private fun AppContent() {
         val perf = DevicePerf.profile
         if (perf.searchOnDemand) return@LaunchedEffect
         delay(perf.searchDelayMs)   // T-069: the home rows and the first scrolling get the CPU first
-        withContext(Dispatchers.Default) { runCatching { SearchCache.build(PrivateCats.visible(searchList)) } }
+        awaitListIdle()   // T-093: a running refresh brings a new list (and a new index) anyway
+        Calm.await()   // T-096: not while the viewer presses keys
+        withContext(BgWork.io) { runCatching { SearchCache.build(PrivateCats.visible(searchList)) } }
     }
     // T-031: Trakt history and watchlist into the app once the playlist is there (at most every 6 hours, needs a sign-in).
-    // Waits 8 s so the first screens and the playlist refresh get the CPU and the network first.
+    // Waits 12 s (T-096, before 8 s) and a calm moment, so the first screens and the playlist refresh get the CPU and the network first.
     val traktReady = searchList.isNotEmpty() && !PlaylistStore.loading
     LaunchedEffect(traktReady) {
-        if (traktReady) { kotlinx.coroutines.delay(8_000); runCatching { TraktSync.autoSync(ctx) } }
+        if (traktReady) { kotlinx.coroutines.delay(StartupLogic.TRAKT_DELAY_MS); Calm.await(); runCatching { TraktSync.autoSync(ctx) } }
     }
     // New app version on GitHub? Check silently once a day; a find appears in the bell at the top right.
     LaunchedEffect(Unit) {
-        delay(3_000)   // only after the start, the playlist takes priority
+        delay(StartupLogic.UPDATE_CHECK_DELAY_MS)   // only after the start, the playlist takes priority (T-096: 15 s, before 3 s)
+        Calm.await()
         runCatching { AppUpdate.startCheck(ctx) }
     }
 
@@ -291,7 +314,8 @@ private fun AppContent() {
             val ok = PlaylistStore.load(ctx, u, false, skip, startup = true)
             if (ok && !skip) PlaylistRefresh.markFor(ctx, u)
             // Other playlists with their own plan that is due: in the background, after the first screens
-            delay(20_000)
+            delay(StartupLogic.OTHER_PLAYLISTS_DELAY_MS)
+            Calm.await()   // T-096
             runCatching { PlaylistStore.refreshOthersDue(ctx) }
         }
     }
@@ -323,7 +347,11 @@ private fun AppContent() {
     KeepScreenOn("playlist", PlaylistStore.loading)
     // Genre detection in the background; restarts cleanly with every new list (reload, language filter, parental control)
     // T-070: 30 s instead of 8 s on weak devices and with little memory (DevicePerfLogic)
-    LaunchedEffect(all) { kotlinx.coroutines.delay(DevicePerf.profile.genreDelayMs); if (!DemoMode.active) Classifier.restart(ctx, all) }
+    // T-093: not while a playlist load is running (its new list would restart the detection anyway)
+    // T-096: and only in a moment without keys (the detection itself also pauses while keys are pressed)
+    LaunchedEffect(all) { kotlinx.coroutines.delay(DevicePerf.profile.genreDelayMs); awaitListIdle(); Calm.await(); if (!DemoMode.active) Classifier.restart(ctx, all) }
+    // T-099: language versions of every title (detail page and language filter reach the versions that lists leave out)
+    LaunchedEffect(all) { if (all.isNotEmpty()) withContext(BgWork.io) { runCatching { LangVersions.build(all) } } }
     // Private categories (T-028): ids of their titles, so history and resume can skip them
     LaunchedEffect(all) { PrivateCats.reload(all) }   // after the first screen is up, and debounced while the list is still changing
     // T-069: lists kept for the next screen visit belong to one playlist; a new list must not keep the old titles in memory.
@@ -332,13 +360,17 @@ private fun AppContent() {
         ScreenCaches.clear()
         if (all.isEmpty()) return@LaunchedEffect
         delay(StartupLogic.SOURCES_INDEX_DELAY_MS)
+        awaitListIdle()   // T-093
+        Calm.await()   // T-096
         // Assigned only if this list is still the current one (a list change cancels the effect, and the result is dropped)
-        val idx = withContext(Dispatchers.Default) { runCatching { Sources.buildIndex(all) }.getOrNull() } ?: return@LaunchedEffect
+        val idx = withContext(BgWork.io) { runCatching { Sources.buildIndex(all) }.getOrNull() } ?: return@LaunchedEffect
         Sources.use(idx)
     }
 
     fun start(item: Item, title: String, url: String, startMs: Long = 0L) {
         if (DemoMode.active) return   // sample entries have no stream address
+        // T-104: end the muted live preview of the home screen first (one connection per login with many providers)
+        LivePreviewHub.stopNow()
         History.add(ctx, item.id)
         val sm = SE_RE.find(title)
         val season = sm?.groupValues?.get(1)?.toIntOrNull() ?: 0
@@ -349,9 +381,13 @@ private fun AppContent() {
         var note: String? = null
         if (item.kind == Kind.MOVIE && !item.id.startsWith("rec:")) {
             // Same movie in other qualities (own entries of the provider): choose to suit the device, the rest as fallbacks
-            val list = Sources.alternatives(item, all)
-            if (list.size > 1) {
-                alts = Sources.asVariants(list)
+            // T-099: the labels are built from the same list as on the detail page (with the other languages), but the
+            // automatic choice and the fallbacks stay in the language of the chosen source: never another language by itself
+            val variants = Sources.asVariants(Sources.withLanguages(item, all))
+            val lang = variants.firstOrNull { it.url == url }?.lang ?: item.lang
+            val sameLang = variants.filter { it.lang == lang }
+            if (sameLang.size > 1) {
+                alts = sameLang
                 val chosen = alts.indexOfFirst { it.url == url }.coerceAtLeast(0)
                 val cap = PlaybackPrefs.cap(ctx)
                 val best = QualityLogic.order(alts.map { it.quality }, cap).first()
@@ -534,14 +570,18 @@ private fun AppContent() {
         }
         when {
             p != null -> {
-                val zap = if (p.live || p.archive != null) {
-                    val ctxList = ZapContext.list
-                    if (ctxList.any { it.id == p.itemId }) ctxList
-                    else {
-                        val g = liveAll.firstOrNull { it.id == p.itemId }?.group
-                        liveAll.filter { it.group == g }
-                    }
-                } else emptyList()
+                // T-096: remembered. Before, every recomposition of this screen went through all channels and handed the
+                // player a new list object, so the whole player screen was recomposed with it.
+                val ctxList = ZapContext.list
+                val zap = remember(p, liveAll, ctxList) {
+                    if (p.live || p.archive != null) {
+                        if (ctxList.any { it.id == p.itemId }) ctxList
+                        else {
+                            val g = liveAll.firstOrNull { it.id == p.itemId }?.group
+                            liveAll.filter { it.group == g }
+                        }
+                    } else emptyList()
+                }
                 val seriesBase = remember(p.itemId, all) {
                     if (p.live || p.archive != null) null else all.firstOrNull { it.id == p.itemId }?.let { LazySeries.full(it) }
                 }
@@ -583,7 +623,11 @@ private fun AppContent() {
             ) }
             c != null -> Box(Modifier.fillMaxSize().screenEnter()) { CategoriesScreen(
                 c, tab,
-                onPick = { name, list, sort, genre -> browse = BrowseState(BrowseReq(name, list, sort, genre)) },
+                onPick = { name, list, sort, genre ->
+                    // #27: a provider category keeps the categories of its page, so the Category pill can switch between them
+                    val sibs = BrowseSiblings.entries.takeIf { genre == null && it.any { e -> e.first == name } }
+                    browse = BrowseState(BrowseReq(name, list, sort, genre, category = if (genre == null) name else null, siblings = sibs))
+                },
                 onOpen = open,
                 onBack = { cats = null },
                 onGoTab = { if (it != MenuLogic.EPG) cats = null; goTab(it) }

@@ -104,7 +104,14 @@ Not checked: library freshness and known vulnerabilities (OSV-Scanner has not be
 
 ## 6. Runtime view
 
-TODO: not covered by the audit. Candidates: app start, playback start, playlist refresh, phone import.
+**App start** (checked against the code, T-047, T-069, T-093):
+
+1. `MainActivity.onCreate` reads the settings, then starts two helper threads: the stored playlist is read ahead (`PlaylistStore.preread`) and the dictionary of the UI language is parsed (`Lang.prewarm`).
+2. The first composition (`AppContent`) loads the stored playlist (`PlaylistStore.load(..., startup = true)`, takes the read-ahead result) and, at the same time, the stored TMDB metadata index (`MetaRepo.loadIndex`, T-093). The home screen takes the index over as soon as it is in memory (`MetaRepo.indexReady`).
+3. The stored TV guide is read from the cache folder about 1.5 s after the list is shown (`Xmltv.start`, `EpgCacheLogic`, T-093). The guide file is downloaded again only when the stored copy is older than 12 h, the guide addresses or the channels changed, or the user reloads by hand.
+4. A due playlist refresh starts 4 s after the list is shown and runs at background priority (`BgWork.io`). The genre detection, the search index and the movie source index wait until that load has finished (at most 2 minutes, `BgWorkLogic`), so they run once on the new list.
+
+TODO: playback start, playlist refresh by the user, phone import.
 
 ## 7. Deployment view
 
@@ -117,6 +124,7 @@ TODO: not covered by the audit. Candidates: app start, playback start, playlist 
 
 - **Security configuration**: `allowBackup=false`, `usesCleartextTraffic=true`, `largeHeap=true`, no `networkSecurityConfig` (`AndroidManifest.xml:35-37`). Details: [SECURITY.md](SECURITY.md).
 - **Memory**: the Coil image memory share depends on the RAM class (`Mem.kt:23`); the manifest sets `largeHeap`. TODO: other memory handling is not verified.
+- **Background work** (T-093): long jobs the viewer does not wait for (TV guide, archive list, genre detection, search and movie source index, silent refresh at start) run on `BgWork.io`, the IO threads at a lower thread priority (nice 5) while such a job runs. The long-lived background scopes (guide, archive, genre detection, downloads, Trakt, Stalker, list filter) carry `BgWork.guard`: an error that escapes a job is written to Settings > Diagnostics instead of ending the app.
 - **Profiles**: up to 5; profile files use the suffix `_p<ID>`, profile 0 keeps the original names (`Profiles.kt:49, 113`, CLAUDE.md section 5).
 - **Lint**: `UnsafeOptInUsageError` is disabled globally (`app/build.gradle.kts:85-87`).
 

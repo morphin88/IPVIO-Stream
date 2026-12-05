@@ -519,10 +519,33 @@ object SportData {
     fun has(text: String, key: String) = (" $text ").contains(" $key ")
 
     /** Do both teams appear in the show text? Field events (F1, golf) never match by team names. */
-    fun matches(g: Game, text: String): Boolean {
-        if (g.solo) return false
-        val n = normCached(text)
-        return keysCached(g.home).any { has(n, it) } && keysCached(g.away).any { has(n, it) }
+    fun matches(g: Game, text: String): Boolean = matchesAt(g, text, null)
+
+    // T-101: keys and texts folded for matching only (SportMatchLogic); [norm] stays as it is for the stored favorite keys
+    private class MatchKeys(val all: List<String>, val strong: List<String>)
+    private val matchKeys = java.util.concurrent.ConcurrentHashMap<String, MatchKeys>()
+    private fun matchKeysOf(t: Team): MatchKeys = matchKeys.getOrPut(t.id + "|" + t.name + "|" + t.short) {
+        if (matchKeys.size > 5_000) matchKeys.clear()
+        MatchKeys(SportMatchLogic.keys(t.name, t.short), SportMatchLogic.strongKeys(t.name, t.short))
+    }
+    private val matchNorm = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private fun matchNormOf(s: String): String {
+        matchNorm[s]?.let { return it }
+        if (matchNorm.size > 60_000) matchNorm.clear()
+        return SportMatchLogic.norm(s).also { matchNorm[s] = it }
+    }
+
+    /**
+     * T-101: does [text] (show title and description, or a channel name) name this game? Both teams, also by their other
+     * names ("Köln" for "Cologne", "Man Utd"); with [startDiffSec] (|show start − game start|) at most
+     * [SportMatchLogic.SAME_START_SEC], one clearly named team is enough.
+     */
+    fun matchesAt(g: Game, text: String, startDiffSec: Long?): Boolean {
+        if (g.solo || g.home.name.isBlank() || g.away.name.isBlank()) return false
+        val n = matchNormOf(text)
+        val h = matchKeysOf(g.home)
+        val a = matchKeysOf(g.away)
+        return SportMatchLogic.matches(n, h.all, a.all, h.strong, a.strong, startDiffSec)
     }
 
     private val chanCache = HashMap<String, Pair<Int, List<Item>>>()

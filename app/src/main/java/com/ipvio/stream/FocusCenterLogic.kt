@@ -32,4 +32,19 @@ object FocusCenterLogic {
             else -> trailing - containerSize + peek
         }
     }
+
+    /**
+     * T-085: the behaviour before T-074 for the detail pages: the page moves only as far as needed to show the focused item,
+     * and not at all while it is visible.
+     */
+    fun stockDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val leading = offset
+        val trailing = offset + size
+        return when {
+            leading < 0f && trailing > containerSize -> 0f
+            leading < 0f -> leading
+            trailing > containerSize -> trailing - containerSize
+            else -> 0f
+        }
+    }
 }

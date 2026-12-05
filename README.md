@@ -190,6 +190,8 @@ The app ships **without any API keys**. You can add your own free keys under **S
 
 *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
+*IPVIO Stream uses Trakt but is not endorsed or certified by Trakt.*
+
 ---
 
 ## Privacy and security
@@ -200,6 +202,8 @@ The app ships **without any API keys**. You can add your own free keys under **S
 - **Cleartext traffic** is allowed in the app, because many IPTV providers serve their streams over plain HTTP.
 - **VPN** (*Settings > General > VPN*, new in 1.4.8): there is no kill switch yet. If the tunnel drops, traffic continues without the VPN.
 - **Own DNS server** (*Settings > General > DNS server*): plain DNS sends the names of visited hosts unencrypted. Use an https address for encrypted lookups. The setting does not cover the video stream.
+
+- **Trakt** (optional): the app only reads your watch history and watchlist and never changes your Trakt account. IPVIO Stream uses Trakt but is not endorsed or certified by Trakt. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 The full list of known items is in [docs/SECURITY.md](docs/SECURITY.md).
 

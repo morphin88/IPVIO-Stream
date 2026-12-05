@@ -70,6 +70,68 @@ fun FilterPill(text: String, active: Boolean, modifier: Modifier = Modifier, ico
     }
 }
 
+/**
+ * T-079: filter tile for the Movies and Series header: icon, value in bold, small setting name below (instead of the round pill).
+ * Same focus and click behaviour as [FilterPill]; only used where the tile look is wanted.
+ */
+@Composable
+fun FilterTile(value: String, label: String?, active: Boolean, modifier: Modifier = Modifier, icon: FIcon? = null, caret: Boolean = false, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, label = "ft")
+    val shape = RoundedCornerShape(DS.RadiusS)
+    val ink = if (f) DS.FocusInk else Color.White
+    Row(
+        modifier.graphicsLayer { scaleX = s; scaleY = s }
+            .widthIn(min = dpx(150)).height(dpx(54))
+            .clip(shape)
+            .background(if (f) DS.FocusFill else if (active) Color(0x4DFFFFFF) else Color(0x26FFFFFF))
+            .border(1.dp, if (f) DS.FocusFill else if (active) Color(0xB3FFFFFF) else Color(0x33FFFFFF), shape)
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = dpx(14)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (icon != null) FilterIcon(icon, ink, 20.dp)
+        Column(verticalArrangement = Arrangement.Center) {
+            Text(value, color = ink, fontSize = spx(15f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (label != null) Text(label, color = if (f) ink else Muted, fontSize = spx(11f), maxLines = 1)
+        }
+        if (caret) AppIcon(AIcon.Caret, ink, size = 16.dp)
+    }
+}
+
+@Composable
+fun DropdownTile(
+    label: String, value: String, options: List<String>, selected: Int,
+    active: Boolean = false, modifier: Modifier = Modifier, icon: FIcon? = null, onPick: (Int) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterTile(value, label, active, modifier, icon, caret = true) { open = true }
+        if (open) OptionPopup(options, selected, { open = false }) { onPick(it); open = false }
+    }
+}
+
+/** T-079: chip for an active filter; OK removes the filter. [close] draws the small cross. */
+@Composable
+fun ActiveChip(text: String, close: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(DS.RadiusS)
+    val ink = if (f) DS.FocusInk else Color.White
+    Row(
+        modifier.height(dpx(32)).clip(shape)
+            .background(if (f) DS.FocusFill else Color(0x26FFFFFF))
+            .border(1.dp, if (f) DS.FocusFill else Color(0x33FFFFFF), shape)
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = dpx(12)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(text, color = ink, fontSize = spx(13f), maxLines = 1)
+        if (close) AppIcon(AIcon.Close, ink, size = 14.dp)
+    }
+}
+
 internal val belowAnchor = object : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize

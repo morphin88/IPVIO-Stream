@@ -30,4 +30,12 @@ class FocusCenterLogicTest {
         // item from 950 to 1050 in a 1000 container: scroll by 50 + the 90 px margin
         assertEquals(140f, FocusCenterLogic.edgeDistance(950f, 100f, 1000f), 0.001f)
     }
+
+    @Test
+    fun stockDistanceMovesOnlyWhenCutOff() {
+        assertEquals(0f, FocusCenterLogic.stockDistance(100f, 100f, 1000f), 0.001f)
+        assertEquals(-50f, FocusCenterLogic.stockDistance(-50f, 100f, 1000f), 0.001f)
+        assertEquals(50f, FocusCenterLogic.stockDistance(950f, 100f, 1000f), 0.001f)
+        assertEquals(0f, FocusCenterLogic.stockDistance(-200f, 1500f, 1000f), 0.001f)
+    }
 }

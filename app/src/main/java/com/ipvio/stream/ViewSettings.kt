@@ -321,6 +321,9 @@ private fun HomeTab(ctx: Context) {
     val heroOpts = listOf(0, 6, 9, 15)
     val hHero = remember { mutableStateOf<Int?>(null) }
     val sec = hHero.value?.let { heroOpts[it] } ?: General.heroSec
+    // T-106: start page with the big preview (T-103 to T-105) or as before; the mini preview shows the title size
+    val hHome = remember { mutableStateOf<Int?>(null) }
+    val classic = hHome.value?.let { it == 1 } ?: General.homeClassic
     val imgs = rememberImgs()
     TabLayout(preview = {
         MiniScreen(SidebarPrefs.pos, SidebarPrefs.labels) { maxWidth, maxHeight ->
@@ -333,7 +336,8 @@ private fun HomeTab(ctx: Context) {
                     Img(imgs.getOrNull(0)?.second, Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xDD000000), Color.Transparent))))
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Bar(86.dp, 7.dp, Color(0xEEFFFFFF)); Bar(54.dp); Bar(110.dp)
+                        if (classic) { Bar(110.dp, 10.dp, Color(0xEEFFFFFF)); Bar(54.dp); Bar(110.dp) }
+                        else { Bar(80.dp, 7.dp, Color(0xEEFFFFFF)); Bar(54.dp); Bar(110.dp); Bar(96.dp) }
                     }
                     if (sec > 0) {
                         val t = rememberInfiniteTransition(label = "hero")
@@ -354,6 +358,9 @@ private fun HomeTab(ctx: Context) {
             }
         }
     }) {
+        Text("Startseite", color = Muted, fontSize = 15.sp)
+        Chips(listOf("Große Vorschau", "Klassisch"), if (General.homeClassic) 1 else 0, hHome) { General.setHomeClassic(ctx, it == 1) }
+        Hint("Große Vorschau: oben das große Bild des markierten Titels oder Senders, auch bei Live TV mit stummer Sender-Vorschau und Standbildern auf den Live-Karten. Klassisch: die Startseite wie bisher, mit größeren Titeln und ohne Live-Vorschau.")
         Text("Banner wechselt", color = Muted, fontSize = 15.sp)
         Chips(heroOpts.map { if (it == 0) "nie" else "alle $it s" }, heroOpts.indexOf(General.heroSec).coerceAtLeast(0), hHero) { General.setHeroSec(ctx, heroOpts[it]) }
         StepRow("Kartengröße (Reihen)", AppSettings.cardW.toString(),

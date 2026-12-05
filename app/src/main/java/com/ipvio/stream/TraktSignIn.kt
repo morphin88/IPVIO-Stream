@@ -27,16 +27,33 @@ object TraktSignIn {
         return TraktLogic.authorizeUrl(clientId, TraktLogic.REDIRECT_URI, TraktLogic.challenge(verifier), state)
     }
 
-    /** Finishes the sign-in with the code and state the phone sent. Always consumes the pending sign-in. */
-    fun finish(context: Context, code: String, returnedState: String, nowMs: Long = System.currentTimeMillis()): TraktAuth.Outcome {
-        val p = pending ?: return TraktAuth.Outcome.REJECTED
-        pending = null
-        if (!p.accepts(returnedState, nowMs)) return TraktAuth.Outcome.REJECTED
-        val r = TraktAuth.exchange(context, code, p.verifier, nowMs)
-        // Step 4/5: take history and watchlist into the app right after a successful sign-in
-        if (r == TraktAuth.Outcome.OK) TraktSync.syncAsync(context)
-        return r
-    }
+    private val finishLock = Any()
+
+    /**
+     * Finishes the sign-in with the code and state the phone sent.
+     * The open attempt is kept until the sign-in worked or ran out, so a typing mistake, a busy Trakt or a lost connection
+     * can be retried from the phone page without starting on the TV again (before, every failure used the attempt up).
+     * Two sends at once (double tap) are handled one after the other: the second one finds the finished sign-in and says OK.
+     */
+    fun finish(context: Context, code: String, returnedState: String, nowMs: Long = System.currentTimeMillis()): TraktAuth.Outcome =
+        synchronized(finishLock) {
+            val p = pending
+            val r = when (TraktLogic.checkAttempt(p, returnedState, nowMs)) {
+                TraktLogic.AttemptCheck.NONE ->
+                    if (TraktAuth.isConnected(context)) TraktAuth.Outcome.OK else TraktAuth.Outcome.NO_ATTEMPT
+                TraktLogic.AttemptCheck.EXPIRED -> { pending = null; TraktAuth.Outcome.EXPIRED }
+                TraktLogic.AttemptCheck.WRONG_STATE -> TraktAuth.Outcome.WRONG_STATE
+                TraktLogic.AttemptCheck.OK -> TraktAuth.exchange(context, code, p!!.verifier, nowMs).also { o ->
+                    if (o == TraktAuth.Outcome.OK) {
+                        pending = null
+                        // Step 4/5: take history and watchlist into the app right after a successful sign-in
+                        TraktSync.syncAsync(context)
+                    }
+                }
+            }
+            Diag.note("Trakt sign-in: result $r")
+            r
+        }
 
     fun cancel() { pending = null }
 }

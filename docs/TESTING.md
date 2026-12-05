@@ -36,6 +36,13 @@ Automatic checks:
 | T13 | Guide matching by normalized tvg-id and channel name (T-067) | exists (`EpgMatchLogicTest`) |
 | T14 | Partial `get.php` movie/series categories, playlist switch memory rule (T-067, T-068) | exists (`LoadLogicTest`, `SwitchLogicTest`) |
 | T15 | Screen caches found again by list identity, id lookup in one pass, start delays, home screen kept under a page, movie source index equal to the full pass, fade-in and scroll times, automatic buffer stepping down (T-069) | exists (`ScreenCacheLogicTest`, `StartupLogicTest`, `HomeKeepLogicTest`, `MovieSourcesLogicTest`, `MotionTimingTest`, `BufferRelaxTest`) |
+| T17 | Texts added after 1.5.2 are translated in all 13 other languages, no row repeats the English text (1.5.3) | exists (`DictRel153Test`); the check script for new German texts without a row is described in `docs/tasks/T-090-trakt-sign-in-robustness.md` |
+| T18 | Stored TV guide (file format, damaged file, memory stop, when to download), live recovery timing and server-end counter, background wait limit, screen fade start (T-093) | exists (`EpgCacheLogicTest`, `LiveRecoverLogicTest`, `BgWorkLogicTest`, `MotionTimingTest`; `Media3ContractTest` checks the behind-live-window code) |
+| T23 | Live still pictures: file name, black pictures dropped, oldest deleted above the limit, size (T-105) | exists (`LiveStillLogicTest`) |
+| T22 | Home preview: title sizes, description lines, rows with and without the preview, live row, show progress, live preview limits, classic home rules and their translations (T-103, T-104, T-106) | exists (`BillboardLogicTest`, `DictT106Test`) |
+| T21 | Sports Hub matching: folded team names, core names, other names, one team at the same start time; all sports shows collected, ended ones dropped, display capped (T-101) | exists (`SportMatchLogicTest`, `SportSlotsTest`) |
+| T20 | One version per title across languages, versions index, switch to the grid only for "Weak device" by hand, reload status progress and "Done" (T-097, T-099, T-100) | exists (`LangMergeLogicTest`, `DevicePerfLogicTest`, `ReloadStatusLogicTest`) |
+| T19 | Calm moment after the last key, longest waits, genre detection batch size and pause on weak devices, version step every 96 titles, fixed order of the start jobs (T-096) | exists (`CalmLogicTest`, `StartupLogicTest`) |
 | T16 | What "Device performance" switches, card image sizes, translations of its texts (T-070) | exists (`DevicePerfLogicTest`, `DictT070Test`) |
 
 Manual checks on a device or Fire TV, for each release:

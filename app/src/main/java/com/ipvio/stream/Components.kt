@@ -3,7 +3,6 @@ package com.ipvio.stream
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -34,6 +38,22 @@ fun kindLabel(k: Kind) = when (k) { Kind.LIVE -> "LIVE"; Kind.MOVIE -> "FILM"; K
 fun qualityOf(item: Item): String? = QualityStore.get(item.id) ?: item.quality
 
 class MetaState(val meta: Meta?, val done: Boolean)
+
+/**
+ * T-096: the same stroke as `border(width, color, RoundedCornerShape(radius))`, but the color is read while drawing. The
+ * animated focus color of a card then only redraws the card; before, every frame of the focus animation (about 10 to 15)
+ * recomposed the whole card with its badges and texts, on the card that loses and the card that gets the focus.
+ */
+fun Modifier.drawnBorder(width: Dp, radius: Dp, color: () -> Color): Modifier = drawWithContent {
+    drawContent()
+    val c = color()
+    if (c.alpha <= 0f) return@drawWithContent
+    val w = width.toPx()
+    drawRoundRect(
+        c, topLeft = Offset(w / 2f, w / 2f), size = Size(size.width - w, size.height - w),
+        cornerRadius = CornerRadius((radius.toPx() - w / 2f).coerceAtLeast(0f)), style = Stroke(w)
+    )
+}
 
 @Composable
 fun rememberMetaState(item: Item): MetaState {
@@ -158,7 +178,7 @@ fun PosterCard(
     val m = st.meta
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "poster")
-    val border by animateColorAsState(if (f) Accent2 else Color.Transparent, label = "pborder")
+    val border = animateColorAsState(if (f) Accent2 else Color.Transparent, label = "pborder")   // T-096: read in the draw phase
     val shape = RoundedCornerShape(DS.RadiusM)
     val live = item.kind == Kind.LIVE
     val img: String? = when {
@@ -180,7 +200,7 @@ fun PosterCard(
         Box(
             posterMod.focusGlow(f, shape).clip(shape)
                 .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
-                .border(DS.FocusBorder, border, shape),
+                .drawnBorder(DS.FocusBorder, DS.RadiusM) { border.value },
             contentAlignment = Alignment.Center
         ) {
             // Round 17: placeholder (gradient, initials, icon, title) below the image, stays visible if it is missing or does not load
@@ -224,13 +244,13 @@ fun LiveCard(item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onL
     val ctx = LocalContext.current
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "live")
-    val border by animateColorAsState(if (f) Accent2 else Color.Transparent, label = "lborder")
+    val border = animateColorAsState(if (f) Accent2 else Color.Transparent, label = "lborder")   // T-096: read in the draw phase
     val shape = RoundedCornerShape(DS.RadiusM)
     Column(
         modifier.graphicsLayer { scaleX = s; scaleY = s }
             .focusGlow(f, shape)
             .clip(shape).background(Surf)
-            .border(DS.FocusBorder, border, shape)
+            .drawnBorder(DS.FocusBorder, DS.RadiusM) { border.value }
             .onFocusChanged { f = it.isFocused }
             // Long OK: toggles the favorite, unless the row gives its own action (e.g. remove from "Recently watched")
             .favKeys { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }

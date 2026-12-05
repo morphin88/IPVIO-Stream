@@ -32,25 +32,43 @@ object SportLogic {
 
     /**
      * What is running now and soon (up to [horizonSec]) on sports channels, plus sports shows on all other channels.
-     * [progs] delivers the program of a channel (from the loaded TV guide).
+     * [progs] delivers the program of a channel (from the loaded TV guide). For display: sorted and at most [limit] each.
      */
-    fun slots(channels: List<Item>, progs: (Item) -> List<EpgEntry>, nowSec: Long, horizonSec: Long = 3 * 3600, limit: Int = 200): Pair<List<Slot>, List<Slot>> {
-        val now = ArrayList<Slot>()
-        val soon = ArrayList<Slot>()
+    fun slots(channels: List<Item>, progs: (Item) -> List<EpgEntry>, nowSec: Long, horizonSec: Long = 3 * 3600, limit: Int = 200): Pair<List<Slot>, List<Slot>> =
+        display(current(collect(channels, progs, nowSec), nowSec, horizonSec), limit)
+
+    /**
+     * T-101: every sports show of the guide that has not ended at [nowSec], over ALL channels. Before, collecting stopped after
+     * 1,200 shows in playlist order, so with many sports channels only the first few dozen channels were compared with the
+     * games of the Sports Hub, and games on later channels never found their channel. Call it when the guide or the channel
+     * list changes (it reads every program), and [current] once a minute.
+     */
+    fun collect(channels: List<Item>, progs: (Item) -> List<EpgEntry>, nowSec: Long): List<Slot> {
+        val out = ArrayList<Slot>()
         val seen = HashSet<String>()
         for (ch in channels) {
-            val sportCh = isSportChannel(ch)
             val list = progs(ch)
             if (list.isEmpty()) continue
+            val sportCh = isSportChannel(ch)
             for (e in list) {
-                if (e.end <= nowSec || e.start > nowSec + horizonSec) continue
+                if (e.end <= nowSec) continue
                 if (!sportCh && !isSportEvent(e.title)) continue
                 // Same show on the same channel only once (duplicates from several sources)
                 if (!seen.add(ch.title.lowercase() + "|" + e.start + "|" + e.title)) continue
-                if (e.start <= nowSec) now.add(Slot(ch, e, true)) else soon.add(Slot(ch, e, false))
+                out.add(Slot(ch, e, e.start <= nowSec))
             }
-            if (now.size + soon.size > limit * 2) break
         }
+        return out
+    }
+
+    /** T-101: the collected shows that run now or start within [horizonSec], with "now" set for [nowSec]. All of them. */
+    fun current(all: List<Slot>, nowSec: Long, horizonSec: Long): List<Slot> =
+        all.filter { it.prog.end > nowSec && it.prog.start <= nowSec + horizonSec }.map { if (it.live == (it.prog.start <= nowSec)) it else Slot(it.ch, it.prog, it.prog.start <= nowSec) }
+
+    /** Display lists: now (sports events first, then by channel name) and soon (by start), at most [limit] each. */
+    fun display(slots: List<Slot>, limit: Int): Pair<List<Slot>, List<Slot>> {
+        val now = slots.filter { it.live }
+        val soon = slots.filter { !it.live }
         // Now: ending-soon first is confusing – by channel name; Soon: by start
         return now.sortedWith(compareBy({ !isSportEvent(it.prog.title) }, { it.ch.title.lowercase() })).take(limit) to
             soon.sortedBy { it.prog.start }.take(limit)

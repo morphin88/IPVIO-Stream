@@ -64,8 +64,21 @@ object DriveSync {
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun init(c: Context) {
-        connected = refreshToken(c) != null
+        // T-093: decided from the stored token first; decrypting it needs the Android keystore, which can take a noticeable
+        // time on the first use after a start. That check runs off the main thread and corrects the state if the token
+        // cannot be read (before, it ran in the first frame of every start).
+        val stored = prefs(c).getString("rt", null)
+        connected = stored != null
         lastBackup = prefs(c).getLong("last", 0L)
+        if (stored != null) {
+            val app = c.applicationContext
+            Thread({
+                val ok = runCatching { Secrets.decrypt(stored) != null }.getOrDefault(false)
+                if (!ok) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (prefs(app).getString("rt", null) == stored) connected = false
+                }
+            }, "drive-token-check").start()
+        }
     }
 
     private fun refreshToken(c: Context): String? = prefs(c).getString("rt", null)?.let { Secrets.decrypt(it) }

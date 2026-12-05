@@ -2,6 +2,7 @@ package com.ipvio.stream
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -331,6 +332,37 @@ object StalkerApi {
         for (i in rows.indices.reversed()) em.video(rows[i], ref.type, ref.id, ref.name)
         val cur = ref.copy(pages = maxOf(ref.pages, r.last), total = if (r.total > 0) r.total else ref.total)
         return Chunk(sb.toString(), cur, r.ok && !r.more, r.ok)
+    }
+
+    private val probed = HashSet<Int>()
+    private val probeScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO + BgWork.guard)
+
+    /**
+     * T-083, diagnostics only: asks the portal once per session for its programme guide (type itv, action get_epg_info)
+     * and writes the shape of the answer to Settings > Diagnostics > Log. Nothing is shown from it yet: the guide is only
+     * used after its answer has been checked on a real portal.
+     */
+    fun probeEpg(url: String) {
+        val src = StalkerLogic.parse(url) ?: return
+        synchronized(probed) { if (!probed.add(src.key)) return }
+        probeScope.launch {
+            val line = try {
+                val s = login(src)
+                val raw = js(src, StalkerLogic.api(s.endpoint, "itv", "get_epg_info", "&period=3"), s.token)
+                describeAnswer(raw) ?: "no usable answer ($note)"
+            } catch (e: Exception) {
+                "failed: " + (e.message ?: e.javaClass.simpleName)
+            }
+            Diag.note("Stalker EPG probe: $line")
+        }
+    }
+
+    /** Short description of an answer: type, size and the first part of the content (no address, no login). */
+    private fun describeAnswer(raw: Any?): String? = when (raw) {
+        null -> null
+        is JSONObject -> "object with ${raw.length()} keys, sample: " + raw.toString().take(240)
+        is org.json.JSONArray -> "array with ${raw.length()} entries, sample: " + raw.toString().take(240)
+        else -> "other: " + raw.toString().take(120)
     }
 
     private fun sourceOf(key: Int): StalkerLogic.Source? =

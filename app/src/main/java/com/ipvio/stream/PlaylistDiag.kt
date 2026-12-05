@@ -26,5 +26,7 @@ object PlaylistDiag {
 
     fun log(step: String, msg: String) {
         runCatching { android.util.Log.i(TAG, "$step: $msg") }
+        // T-083: also in Settings > Diagnostics > Log (the in-app log is what a user can read and send)
+        Diag.note("$step: $msg")
     }
 }

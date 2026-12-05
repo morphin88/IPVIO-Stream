@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -23,7 +22,7 @@ import java.util.TimeZone
  * Stored per playlist in pl_*.cu so the start from the cache works without network. Logic in [CatchupLogic].
  */
 object Catchup {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)   // T-093: background priority
     private val client = Net.withTimeouts(15, 90)
     private const val REFRESH_MS = 24 * 3600_000L
 

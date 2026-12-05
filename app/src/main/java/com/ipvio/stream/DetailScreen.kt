@@ -90,6 +90,11 @@ fun DetailScreen(
     showActions: Boolean = true
 ) {
     val ctx = LocalContext.current
+    // Full detail page of a movie or series: no focus centring, the page does not jump while moving (see SmoothSpec)
+    DisposableEffect(embedded) {
+        if (!embedded) FocusScrollMode.off = true
+        onDispose { if (!embedded) FocusScrollMode.off = false }
+    }
     var tryNo by remember(item.id) { mutableIntStateOf(0) }
     // Cinema preview without buttons (info only) does not need the episodes
     val need = LazySeries.isStub(item) && showActions
@@ -171,7 +176,9 @@ private fun DetailScreenFull(
     val resume = WatchStore.entries.firstOrNull { it.itemId == item.id }
     val resumeSE = remember(resume) { resume?.let { r -> if (r.season > 0 || r.ep > 0) r.season to r.ep else ResumeLogic.seasonEp(r.title) } }
     // Back from the player: open at exactly the episode that played last (once), otherwise at the resume point
-    val retSE = remember(item.id) { DetailReturn.take(item.id)?.takeIf { it.first > 0 || it.second > 0 } }
+    // T-085: read again on every return from the player (the page stays composed under the player)
+    val retVer = DetailReturn.version
+    val retSE = remember(item.id, retVer) { DetailReturn.take(item.id)?.takeIf { it.first > 0 || it.second > 0 } }
     val startSE = retSE ?: resumeSE
     var season by remember(item.id) { mutableIntStateOf(startSE?.first?.takeIf { it in seasons } ?: seasons.firstOrNull() ?: 1) }
     val eps = remember(item, season) { item.episodes.filter { it.season == season } }
@@ -190,11 +197,14 @@ private fun DetailScreenFull(
     val multi = item.kind == Kind.SERIES && item.episodes.any { it.variants.size > 1 }
     // Movies: the same movie in other qualities (own entries of the provider)
     val movieAlts by produceState(listOf(item), item, all) {
-        if (item.kind == Kind.MOVIE) value = withContext(Dispatchers.Default) { Sources.alternatives(item, all) }
+        // T-099: also the same movie in the other languages (lists show one language version per title)
+        if (item.kind == Kind.MOVIE) value = withContext(Dispatchers.Default) { Sources.withLanguages(item, all) }
     }
     val movieQs = remember(movieAlts) { QORDER.filter { q -> movieAlts.any { it.quality == q } } }
     // Round 14: choose the source of a movie explicitly (same movie several times in the playlist, e.g. HD and 4K)
     val movieVars: List<Variant> = remember(movieAlts) { Sources.asVariants(movieAlts) }
+    // T-099: a series in other languages is its own entry of the provider; the language choice opens that version
+    val seriesLangs = remember(item) { if (item.kind == Kind.SERIES) LangVersions.others(item) else emptyList() }
 
     fun save() = VariantPref.set(ctx, item.id, prefQ, prefLang, prefLabel)
     val qCap = remember { PlaybackPrefs.cap(ctx) }
@@ -385,11 +395,18 @@ private fun DetailScreenFull(
 
     LaunchedEffect(jumpOpen) { if (jumpOpen) { delay(80); runCatching { jumpReq.requestFocus() } } }
 
-    // Back from the player: highlight the episode that played last (list and section already stand there)
+    // Back from the player: open the season that played last, then highlight its episode (once per return)
+    var retDone by remember(retSE) { mutableStateOf(false) }
     LaunchedEffect(retSE) {
-        if (retSE == null) return@LaunchedEffect
+        val want = retSE?.first ?: return@LaunchedEffect
+        if (want in seasons && want != season) season = want
+    }
+    LaunchedEffect(retSE, season, eps.size) {
+        val r = retSE ?: return@LaunchedEffect
+        if (retDone || season != r.first) return@LaunchedEffect
+        retDone = true
         delay(120)
-        val idx = EpisodeLogic.indexOfNum(eps, retSE.second)
+        val idx = EpisodeLogic.indexOfNum(eps, r.second)
         if (idx >= 0 && eps.isNotEmpty()) { targetIdx[0] = idx; refocusEp = true; focusTick++ }
         else runCatching { playFocus.requestFocus() }
     }
@@ -660,6 +677,11 @@ private fun DetailScreenFull(
                                 }
                             }
                             Text("gilt für alle Folgen", color = Muted, fontSize = 13.sp)
+                        }
+                        if (!trailerVisible && seriesLangs.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val versions = listOf(item) + seriesLangs
+                            val names = versions.map { LangTagLogic.name(it.lang) }
+                            DropdownPill("Sprache", names[0], names, 0) { if (it > 0) onOpenItem(versions[it]) }
                         }
                         credits?.directors?.takeIf { it.isNotEmpty() }?.let { ds ->
                             if (!trailerVisible) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

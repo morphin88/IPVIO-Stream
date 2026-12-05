@@ -1,5 +1,7 @@
 package com.ipvio.stream
 
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +15,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -242,6 +245,29 @@ fun DownloadsSettings(ctx: Context) {
     var wifi by remember { mutableStateOf(DownloadStore.wifiOnly(ctx)) }
     val dayChoices = listOf(0, 14, 30, 90)
     var autoIdx by remember { mutableStateOf(dayChoices.indexOf(DownloadStore.autoDeleteDays(ctx)).coerceAtLeast(0)) }
+    // T-084: where the downloads are stored (internal storage or SD card / USB stick); moving them restarts the app
+    val scope = rememberCoroutineScope()
+    val places = remember { DownloadStore.baseDirs(ctx) }
+    val labels = places.mapIndexed { i, f -> Recorder.dirLabel(ctx, i, f) }
+    val current = places.indexOfFirst { it.absolutePath == DownloadStore.baseDir(ctx).absolutePath }.coerceAtLeast(0)
+    var chosen by remember { mutableStateOf(current) }
+    var moving by remember { mutableStateOf(false) }
+    var moveMsg by remember { mutableStateOf<String?>(null) }
+    SelectRow("Speicherort der Downloads", labels[chosen], labels, chosen) { i -> chosen = i; moveMsg = null }
+    if (chosen != current) {
+        Text("Die Downloads werden an den neuen Ort verschoben. Danach startet die App neu.", color = Muted, fontSize = 13.sp)
+        ConfirmPill(if (moving) "Verschiebe …" else "Verschieben und neu starten") {
+            if (!moving) {
+                moving = true
+                scope.launch {
+                    val err = DownloadStore.moveTo(ctx, places[chosen])
+                    moving = false
+                    if (err == null) Profiles.restart(ctx) else moveMsg = err
+                }
+            }
+        }
+    }
+    moveMsg?.let { Text(it, color = DS.Danger, fontSize = 14.sp) }
     SelectRow("Automatisch löschen", if (autoIdx == 0) "Aus" else Lang.tr("{0} Tage").replace("{0}", dayChoices[autoIdx].toString()),
         listOf("Aus", "14 Tage", "30 Tage", "90 Tage"), autoIdx, active = autoIdx > 0) { i ->
         autoIdx = i
@@ -258,35 +284,80 @@ fun DownloadsSettings(ctx: Context) {
 /** The list of all downloads with queue actions (used by the settings page and by the Downloads tab). */
 @Composable
 fun DownloadList(ctx: Context, onPlay: ((DownloadStore.Entry) -> Unit)? = null) {
-    // Reading the progress map makes the list update while a download runs
-    val rows = run { DownloadStore.progress.size; DownloadStore.entries(ctx) }
+    // T-085: reading the version redraws the list on every change (pause, resume, finish) – not only when the count changes
+    run { DownloadStore.version }
+    // Live: the list redraws every second, so the percentage moves while a download runs
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+    val rows = run { tick; DownloadStore.progress.size; DownloadStore.entries(ctx) }
     if (rows.isEmpty()) {
         Text("Keine Downloads.", color = Muted, fontSize = 16.sp)
         return
     }
     Text("Gesamt: " + SettingsLogic.fmtBytes(rows.sumOf { it.bytes }), color = Accent2, fontSize = 15.sp)
-    rows.forEach { r ->
-        val status = when (r.state) {
-            DownloadState.COMPLETED -> "Fertig"
-            DownloadState.FAILED -> "Fehlgeschlagen"
-            DownloadState.STOPPED -> "Pausiert"
-            DownloadState.QUEUED -> "Wartet"
-            else -> Lang.tr("Lädt {0} %").replace("{0}", (DownloadStore.progress[r.id] ?: 0).toString())
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column(Modifier.width(420.dp)) {
-                Text(raw = true, text = r.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(status + "  ·  " + SettingsLogic.fmtBytes(r.bytes), color = Muted, fontSize = 13.sp)
+    if (onPlay == null) {
+        rows.forEach { DownloadRow(ctx, it, null) }
+    } else {
+        // T-085: one row per series (its episodes open below it) and one row per movie
+        var openKey by remember { mutableStateOf<String?>(null) }
+        val groups = DownloadGroupLogic.group(rows) { it.title }
+        val open = openKey?.let { k -> groups.firstOrNull { it.first == k } }
+        if (open == null) {
+            groups.forEach { (key, list) ->
+                if (DownloadGroupLogic.seriesName(list.first().title) != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.width(420.dp)) {
+                            Text(raw = true, text = key, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(list.size.toString() + " · " + SettingsLogic.fmtBytes(list.sumOf { it.bytes }), color = Muted, fontSize = 13.sp)
+                        }
+                        PillButton("Folgen anzeigen", light = true) { openKey = key }
+                    }
+                } else {
+                    list.forEach { DownloadRow(ctx, it, onPlay) }
+                }
             }
-            // Queue actions: pause or continue, retry after a failure, delete
-            if (r.state == DownloadState.COMPLETED && onPlay != null) PillButton("Abspielen", light = true) { onPlay(r) }
-            if (r.state == DownloadState.STOPPED) PillButton("Fortsetzen", light = true) { DownloadStore.resume(ctx, r.id) }
-            else if (r.state == DownloadState.DOWNLOADING || r.state == DownloadState.QUEUED) PillButton("Pausieren", light = true) { DownloadStore.pause(ctx, r.id) }
-            if (r.state == DownloadState.FAILED) PillButton("Wiederholen", light = true) { DownloadStore.retry(ctx, r.id) }
-            ConfirmPill("Löschen") { DownloadStore.removeId(ctx, r.id) }
+        } else {
+            PillButton("Zurück", light = true) { openKey = null }
+            Text(raw = true, text = open.first, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            // The cursor lands on the first episode (not on a button): OK on its title plays it
+            val firstEpisode = remember(openKey) { FocusRequester() }
+            LaunchedEffect(openKey) { delay(150); runCatching { firstEpisode.requestFocus() } }
+            open.second.sortedBy { DownloadGroupLogic.order(it.title) }.forEachIndexed { i, r ->
+                DownloadRow(ctx, r, onPlay, if (i == 0) firstEpisode else null)
+            }
         }
     }
     Text("Die Dateien liegen auf diesem Gerät. Löschen gibt den Speicher frei.", color = Muted, fontSize = 13.sp)
+}
+
+/** One download: title, state and size, with its actions. */
+@Composable
+private fun DownloadRow(ctx: Context, r: DownloadStore.Entry, onPlay: ((DownloadStore.Entry) -> Unit)?, focus: FocusRequester? = null) {
+    val status = if (r.missing) "Datei fehlt" else when (r.state) {
+        DownloadState.COMPLETED -> "Fertig"
+        DownloadState.FAILED -> "Fehlgeschlagen"
+        DownloadState.STOPPED -> "Pausiert"
+        DownloadState.QUEUED -> "Wartet"
+        else -> Lang.tr("Lädt {0} %").replace("{0}", r.percent.toString())
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        val playable = r.state == DownloadState.COMPLETED && onPlay != null && !r.missing
+        var titleMod = Modifier.width(420.dp)
+        if (focus != null) titleMod = titleMod.focusRequester(focus)
+        if (playable) titleMod = titleMod.clickable { onPlay?.invoke(r) }
+        Column(titleMod) {
+            Text(raw = true, text = r.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(status + "  ·  " + SettingsLogic.fmtBytes(r.bytes), color = Muted, fontSize = 13.sp)
+        }
+        // Queue actions. Pause and resume are one button (same place in the row), so the focus stays on it when the label changes
+        if (r.state == DownloadState.COMPLETED && onPlay != null && !r.missing) PillButton("Abspielen", light = true) { onPlay(r) }
+        if (r.state == DownloadState.STOPPED || r.state == DownloadState.DOWNLOADING || r.state == DownloadState.QUEUED) {
+            val paused = r.state == DownloadState.STOPPED
+            PillButton(if (paused) "Fortsetzen" else "Pausieren", light = true) { if (paused) DownloadStore.resume(ctx, r.id) else DownloadStore.pause(ctx, r.id) }
+        }
+        if (r.state == DownloadState.FAILED) PillButton("Wiederholen", light = true) { DownloadStore.retry(ctx, r.id) }
+        ConfirmPill("Löschen") { DownloadStore.removeId(ctx, r.id) }
+    }
 }
 
 /** Episode as download item (T-052a): id from the series, season and number. */

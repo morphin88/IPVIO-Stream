@@ -29,7 +29,7 @@ object TraktSync {
     private const val LAST = "lastSync"
     private const val SUMMARY = "lastSummary"
     private val JSON = "application/json".toMediaType()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + BgWork.guard)   // T-093: errors logged, no app crash
 
     /** True while a sync runs (the settings page shows it). */
     var running by mutableStateOf(false)

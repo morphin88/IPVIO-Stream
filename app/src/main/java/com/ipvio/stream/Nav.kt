@@ -53,7 +53,10 @@ object DetailReturn {
     private var id: String? = null
     private var season = 0
     private var ep = 0
-    fun set(itemId: String, s: Int, e: Int) { if (s > 0 || e > 0) { id = itemId; season = s; ep = e } }
+    /** T-085: raised on every set, so a detail page that stays composed under the player reads the episode again. */
+    var version by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    fun set(itemId: String, s: Int, e: Int) { if (s > 0 || e > 0) { id = itemId; season = s; ep = e; version++ } }
     fun take(itemId: String): Pair<Int, Int>? = if (id == itemId) { id = null; season to ep } else null
 }
 
