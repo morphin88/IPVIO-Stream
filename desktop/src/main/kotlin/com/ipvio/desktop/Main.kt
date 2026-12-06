@@ -139,7 +139,6 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var skipSec by remember { mutableStateOf(10) }
     var clock by remember { mutableStateOf("") }
     LaunchedEffect(vlc) { vlc?.onClick = { controlsOn = !controlsOn } }
-    LaunchedEffect(screen) { while (screen == 2 && vlc != null) { clock = runCatching { vlc.clock() }.getOrDefault(""); delay(1000) } }
     fun openTracks(kind: String) {
         if (trackPanel == kind) { trackPanel = null; return }
         trackPanel = kind
@@ -150,6 +149,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     // With a saved list (and "Open the last list at start" on) the app opens at once on the normal screen and the list loads
     // in the background; without one, the add-playlist page shows.
     var screen by remember { mutableStateOf(if (DesktopPrefs.openLast && saved.isNotEmpty()) 1 else 0) }
+    LaunchedEffect(screen) { while (screen == 2 && vlc != null) { clock = runCatching { vlc.clock() }.getOrDefault(""); delay(1000) } }
     var searching by remember { mutableStateOf(false) }
     var tmdb by remember { Config.init(android.content.Context()); mutableStateOf(if (Config.tmdbOwn) Config.TMDB_KEY else "") }
     var keySaved by remember { mutableStateOf(Config.tmdbOwn) }
