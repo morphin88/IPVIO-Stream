@@ -19,7 +19,24 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import com.ipvio.stream.AIcon
+import com.ipvio.stream.BillboardBackdrop
+import com.ipvio.stream.BillboardInfo
+import com.ipvio.stream.CARD_POSTER
+import com.ipvio.stream.CardRow
+import com.ipvio.stream.Config
+import com.ipvio.stream.HeroButton
+import com.ipvio.stream.LocalCardGrid
+import com.ipvio.stream.QuickTile
+import com.ipvio.stream.QuickTiles
+import com.ipvio.stream.RowStates
+import com.ipvio.stream.cardGrid
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +82,7 @@ private val NOTE = TextStyle(color = Color(0xFF9AA0A6), fontSize = 15.sp)
 fun TvShell(items: List<Item>, query: String, onSearch: () -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     remember {
-        AppSettings.init(ctx); Library.init(ctx); QualityStore.init(ctx)
+        AppSettings.init(ctx); Config.init(ctx); Library.init(ctx); QualityStore.init(ctx)
         // only the areas that exist on the desktop appear in the sidebar (nothing is saved)
         AppSettings.menuHidden.clear()
         AppSettings.menuHidden.addAll((0 until MenuLogic.COUNT).filter { it !in SHOWN })
@@ -86,7 +103,7 @@ fun TvShell(items: List<Item>, query: String, onSearch: () -> Unit, onProfile: (
                     if (query.isBlank()) items else items.filter { it.title.contains(query.trim(), ignoreCase = true) }
                 }
                 when (tab) {
-                    MenuLogic.HOME -> Home(shown, onPlay)
+                    MenuLogic.HOME -> Home(shown, onPlay) { tab = it }
                     3 -> Grid(shown.filter { it.kind == Kind.LIVE }, onPlay)
                     1 -> Grid(shown.filter { it.kind == Kind.MOVIE }, onPlay)
                     2 -> Grid(shown.filter { it.kind == Kind.SERIES }, onPlay)
@@ -103,16 +120,58 @@ private const val ROW_LIMIT = 40
 private const val GRID_LIMIT = 600
 
 @Composable
-private fun Home(items: List<Item>, onPlay: (Item) -> Unit) {
+private fun Home(items: List<Item>, onPlay: (Item) -> Unit, onTab: (Int) -> Unit) {
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("Nothing loaded yet. Press the round button at the top right to add a playlist.", style = NOTE) }
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
-        item { Section("Live TV", items.filter { it.kind == Kind.LIVE }, onPlay) }
-        item { Section("Filme", items.filter { it.kind == Kind.MOVIE }, onPlay) }
-        item { Section("Serien", items.filter { it.kind == Kind.SERIES }, onPlay) }
+    // Big picture: a few titles of the list, changing every 9 seconds. The TV app picks by rating and recency; the desktop
+    // app has no such ranking yet, so it takes a stable shuffle of movies and series.
+    val featured = remember(items) { items.filter { it.kind != Kind.LIVE }.shuffled(java.util.Random(7)).take(6) }
+    var idx by remember(featured) { mutableStateOf(0) }
+    LaunchedEffect(featured) { while (featured.size > 1) { delay(9_000); idx = (idx + 1) % featured.size } }
+    val hero = featured.getOrNull(idx)
+    val live = remember(items) { items.filter { it.kind == Kind.LIVE } }
+    val movies = remember(items) { items.filter { it.kind == Kind.MOVIE } }
+    val series = remember(items) { items.filter { it.kind == Kind.SERIES } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val grid = remember(maxWidth, Design.k) { cardGrid(maxWidth) }
+        CompositionLocalProvider(LocalCardGrid provides grid) {
+            Box(Modifier.fillMaxSize()) {
+                BillboardBackdrop(hero, Modifier.fillMaxSize())
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
+                    item {
+                        // the big picture area: info and the two buttons at the bottom of it
+                        Box(Modifier.fillMaxWidth().height(maxHeight * 0.62f)) {
+                            if (hero != null) Column(Modifier.align(Alignment.BottomStart).padding(start = dpx(38), bottom = dpx(18)), verticalArrangement = Arrangement.spacedBy(dpx(14))) {
+                                BillboardInfo(hero)
+                                Row(horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
+                                    HeroButton("Jetzt ansehen", AIcon.Play, true, Modifier, 52) { onPlay(hero) }
+                                    HeroButton("Mehr Infos", AIcon.Info, false, Modifier, 52) { onPlay(hero) }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        QuickTiles(listOf(
+                            QuickTile("Live TV", "${live.size} Sender", 3, Color(0xFF6B3A0E), Color(0xFF2B1708), Color(0xFFF59E0B), logos = live.mapNotNull { it.logo }.take(2)) { onTab(3) },
+                            QuickTile("Filme", "${movies.size} Filme", 1, Color(0xFF1E3A8A), Color(0xFF0F1B45), Color(0xFF60A5FA)) { onTab(1) },
+                            QuickTile("Serien", "${series.size} Serien", 2, Color(0xFF4C1D95), Color(0xFF22104A), Color(0xFFC084FC)) { onTab(2) }
+                        ))
+                    }
+                    item { HomeRow("Live TV", live, onPlay) { onTab(3) } }
+                    item { HomeRow("Filme", movies, onPlay) { onTab(1) } }
+                    item { HomeRow("Serien", series, onPlay) { onTab(2) } }
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun HomeRow(title: String, list: List<Item>, onPlay: (Item) -> Unit, onAll: () -> Unit) {
+    if (list.isEmpty()) return
+    CardRow(title, list, CARD_POSTER, onPlay, onAll, RowStates.get("home|$title"))
 }
 
 @Composable

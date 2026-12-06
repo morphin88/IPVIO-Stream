@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.ipvio.stream.Config
 import com.ipvio.stream.Episode
 import com.ipvio.stream.Item
 import com.ipvio.stream.Kind
@@ -98,6 +99,7 @@ private fun App(player: Result<VlcPlayer>) {
     // 0 = add a playlist, 1 = browse (TV app look), 2 = playing, 3 = episodes of a series
     var screen by remember { mutableStateOf(0) }
     var searching by remember { mutableStateOf(false) }
+    var tmdb by remember { mutableStateOf(if (Config.tmdbOwn) Config.TMDB_KEY else "") }
 
     fun load(first: String, login: SavedLists.Saved?, job: suspend () -> List<Item>) {
         if (busy) return
@@ -199,6 +201,7 @@ private fun App(player: Result<VlcPlayer>) {
         else -> Column(Modifier.fillMaxSize().background(BG), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.width(520.dp).fillMaxHeight().background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (all.isNotEmpty()) Chip("← Back to the list (${all.size} entries)", false) { screen = 1 }
+                Field(tmdb, "TMDB key (optional: pictures and descriptions)") { tmdb = it; Config.save(android.content.Context(), it, "") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("M3U", mode == 0) { mode = 0 }
                 Chip("Stalker portal", mode == 1) { mode = 1 }
