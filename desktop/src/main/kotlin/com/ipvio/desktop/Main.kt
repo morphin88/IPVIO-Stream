@@ -234,7 +234,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             while (!vlc.component.isDisplayable && waited < 60) { delay(50); waited++ }
             var started = false
             for (attempt in 1..3) {
-                try { vlc.play(addr, bufferMs); started = true; break } catch (e: Throwable) {
+                try { vlc.play(addr, bufferMs, if (StalkerSource.isPortalAddress(url)) StalkerLogic.UA else null); started = true; break } catch (e: Throwable) {
                     status = "Cannot play: " + (e.message ?: e.javaClass.simpleName)
                     delay(600)
                 }

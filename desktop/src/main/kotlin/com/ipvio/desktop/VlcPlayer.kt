@@ -87,12 +87,15 @@ class VlcPlayer {
                     retries++
                     onState("reconnecting ($retries/2) …")
                     Thread { runCatching { Thread.sleep(700); start(u, (lastCaching * 2).coerceAtMost(15000)) } }.start()
-                } else onState("ERROR: VLC could not play this address (refused by the server, or an unsupported format)")
+                } else onState("ERROR: VLC could not play this address (refused by the server, or an unsupported format) · $shape")
             }
         })
     }
 
     private var lastUrl: String? = null
+    private var lastAgent: String? = null
+    /** Shown with an error: what the address looks like without host, login or token. */
+    var shape: String = ""
     private var lastCaching = 2000
     private var retries = 0
 
@@ -101,14 +104,16 @@ class VlcPlayer {
      * the server drops the connection, no clock-jitter correction (a common cause of sound dropping out while the picture
      * is fine) and hardware decoding when the PC has it.
      */
-    fun play(url: String, cachingMs: Int = 2000) {
-        lastUrl = url; lastCaching = cachingMs; retries = 0
+    fun play(url: String, cachingMs: Int = 2000, userAgent: String? = null) {
+        lastUrl = url; lastCaching = cachingMs; retries = 0; lastAgent = userAgent
+        shape = url.replace(Regex("(?i)^(https?://)[^/]+"), "$1HOST").replace(Regex("(?i)(token|mac|key|sig|pass\\w*|user\\w*)=[^&]+"), "$1=…")
         start(url, cachingMs)
     }
 
     private fun start(url: String, cachingMs: Int) {
+        val agent = lastAgent?.let { arrayOf(":http-user-agent=$it") } ?: emptyArray()
         component.mediaPlayer().media().play(
-            url, ":network-caching=$cachingMs", ":live-caching=$cachingMs", ":file-caching=$cachingMs",
+            url, *agent, ":network-caching=$cachingMs", ":live-caching=$cachingMs", ":file-caching=$cachingMs",
             ":clock-jitter=0", ":clock-synchro=0", ":http-reconnect=true", ":avcodec-hw=any"
         )
     }
