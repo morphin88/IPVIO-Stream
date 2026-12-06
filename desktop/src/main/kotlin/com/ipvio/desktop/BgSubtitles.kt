@@ -16,7 +16,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
- * Bulgarian subtitles on the desktop: searches subsunacs.net and subs.sab.bz with the same shared logic as the Android app
+ * Bulgarian subtitles on the desktop: searches subsbg.com, subsunacs.net and subs.sab.bz with the same shared logic as the Android app
  * ([BgSubLogic], [SubSearchLogic]), downloads the best match and saves it as UTF-8 text for libVLC.
  * Differences from the Android twin (SubSearch.kt): no API keys, no TMDB titles, no RAR/7z archives (needs a library
  * for the desktop; subsunacs.net files are fetched one by one, so most hits do not need an archive).
@@ -52,6 +52,13 @@ object BgSubtitles {
     suspend fun find(item: Item, dir: File, season: Int = 0, episode: Int = 0, key: String = item.url): Outcome = withContext(Dispatchers.IO) {
         try {
             val q = query(item, season, episode)
+            // subsbg.com first: one catalog, plain SRT files, no archives. A problem there never stops the other sites.
+            subsBg(q, season, episode)?.let { (name, data) ->
+                dir.mkdirs()
+                val f = File(dir, localName(key, name))
+                f.writeBytes(BgSubLogic.decode(data, true).toByteArray(Charsets.UTF_8))
+                return@withContext Outcome(Found(f, "SubsBG"), "Bulgarian subtitles: SubsBG")
+            }
             var tried = q.title
             var notes = emptyList<String>()
             var hits = emptyList<SubSearchLogic.Hit>()
@@ -88,6 +95,30 @@ object BgSubtitles {
             Outcome(null, "Bulgarian subtitles: " + errName(e))
         }
     }
+
+    @Volatile private var catalog: Pair<Long, String>? = null
+
+    /** The catalog of subsbg.com, kept for an hour (about 230 KB). Null when the site cannot be reached. */
+    private fun subsBgCatalog(): String? {
+        catalog?.let { if (System.currentTimeMillis() - it.first < 3_600_000) return it.second }
+        val body = runCatching {
+            client.newCall(Request.Builder().url(SubsBgLogic.CATALOG).header("User-Agent", BROWSER_UA).build()).execute().use { r ->
+                if (r.isSuccessful) r.body?.string() else null
+            }
+        }.getOrNull() ?: return null
+        catalog = System.currentTimeMillis() to body
+        return body
+    }
+
+    /** File name and bytes of the subsbg.com subtitle for the question, or null (not listed, site down, bad answer). */
+    private fun subsBg(q: SubSearchLogic.Query, season: Int, episode: Int): Pair<String, ByteArray>? = runCatching {
+        val cat = subsBgCatalog() ?: return@runCatching null
+        val url = SubsBgLogic.find(cat, BgSubLogic.titles(q.title), q.year, season, episode) ?: return@runCatching null
+        client.newCall(Request.Builder().url(url).header("User-Agent", BROWSER_UA).header("Referer", SubsBgLogic.BASE).build()).execute().use { r ->
+            val data = if (r.isSuccessful) r.body?.bytes() else null
+            if (data == null || data.size < 50 || data.size > 3_000_000) null else "subsbg.srt" to data
+        }
+    }.getOrNull()
 
     private fun siteName(site: String) = if (site == BgSubLogic.SAB) "SabBz" else "SubsUnacs"
 

@@ -117,3 +117,4 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - Start: with "Open the last list at start" on (default) the app opens straight into the TV-look home.
 - Series: an M3U list has no series entries in this app's reading of the list; series appear for Stalker portals. Not changed. **Not tested on Windows.**
 - 0.4.2: Live TV, Movies and Series show the provider's groups first (country/category), then only the chosen group; the search box still searches everything. Groups are the names the provider gives (e.g. "ENGLISH USA"); a real country split is not done. Not tested on Windows.
+- 0.4.3: subsbg.com added as the first Bulgarian subtitle source on the desktop (catalog JSON + direct SRT). The Android app does not search it yet (adding it there changes behaviour for TV users and needs approval and a device test). Not tested on Windows.
