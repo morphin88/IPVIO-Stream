@@ -103,7 +103,7 @@ fun DesktopSettingsPage(
     openLast: Boolean, onOpenLast: (Boolean) -> Unit,
     bgSubs: Boolean, onBgSubs: (Boolean) -> Unit,
     bufferMs: Int, onBuffer: (Int) -> Unit,
-    tmdb: String, onTmdb: (String) -> Unit,
+    tmdb: String, onTmdb: (String) -> Unit, keySaved: Boolean, onSaveKey: () -> Unit,
     saved: List<SavedLists.Saved>, onOpenList: (SavedLists.Saved) -> Unit, onRemoveList: (SavedLists.Saved) -> Unit, onAddList: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -140,6 +140,11 @@ fun DesktopSettingsPage(
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FIELD).padding(horizontal = 14.dp, vertical = 11.dp)) {
                 if (tmdb.isEmpty()) BasicText("TMDB key", style = DIMT)
                 BasicTextField(tmdb, onTmdb, textStyle = T, singleLine = true, cursorBrush = SolidColor(GREEN), modifier = Modifier.fillMaxWidth())
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn("Save key", onSaveKey)
+                if (keySaved && tmdb.isNotBlank()) BasicText("Saved. It is kept for the next start.", style = DIMT)
+                else if (tmdb.isNotBlank()) BasicText("Not saved yet: press Save key.", style = DIMT)
             }
         }
     }

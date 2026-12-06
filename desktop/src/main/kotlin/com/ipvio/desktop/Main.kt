@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -60,12 +62,13 @@ private val DIM = TextStyle(color = Color(0xFF9AA0A6), fontSize = 12.sp)
 fun main() = application {
     VlcLocator.prepare()
     val player = remember { runCatching { VlcPlayer() } }
+    val winState = rememberWindowState(width = 1280.dp, height = 760.dp)
     Window(
         onCloseRequest = { player.getOrNull()?.release(); exitApplication() },
         title = "IPVIO Stream Desktop",
         icon = painterResource(R.drawable.ic_brand_mark),
-        state = rememberWindowState(width = 1280.dp, height = 760.dp)
-    ) { App(player) }
+        state = winState
+    ) { App(player, winState) }
 }
 
 @Composable
@@ -84,7 +87,8 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun App(player: Result<VlcPlayer>) {
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.WindowState) {
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(0) } // 0 = M3U, 1 = Stalker, 2 = saved
     var source by remember { mutableStateOf("") }
@@ -116,7 +120,8 @@ private fun App(player: Result<VlcPlayer>) {
     // in the background; without one, the add-playlist page shows.
     var screen by remember { mutableStateOf(if (DesktopPrefs.openLast && saved.isNotEmpty()) 1 else 0) }
     var searching by remember { mutableStateOf(false) }
-    var tmdb by remember { mutableStateOf(if (Config.tmdbOwn) Config.TMDB_KEY else "") }
+    var tmdb by remember { Config.init(android.content.Context()); mutableStateOf(if (Config.tmdbOwn) Config.TMDB_KEY else "") }
+    var keySaved by remember { mutableStateOf(Config.tmdbOwn) }
 
     fun load(first: String, login: SavedLists.Saved?, job: suspend () -> List<Item>) {
         if (busy) return
@@ -222,7 +227,7 @@ private fun App(player: Result<VlcPlayer>) {
                         openLast, { openLast = it; DesktopPrefs.openLast = it },
                         bgSubs, { bgSubs = it; DesktopPrefs.bgSubs = it },
                         bufferMs, { bufferMs = it; DesktopPrefs.bufferMs = it },
-                        tmdb, { tmdb = it; Config.save(android.content.Context(), it, "") },
+                        tmdb, { tmdb = it; keySaved = false }, keySaved, { Config.save(android.content.Context(), tmdb, ""); keySaved = true },
                         saved, { loadSaved(it) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved) }, { screen = 0 },
                         mod
                     )
@@ -231,8 +236,17 @@ private fun App(player: Result<VlcPlayer>) {
             )
         }
         2 -> Column(Modifier.fillMaxSize().background(Color.Black)) {
-            Row(Modifier.fillMaxWidth().background(PANEL).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Chip("← Back", false) { vlc?.stop(); screen = if (openSeries != null) 3 else 1 }
+            val full = winState.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+            // full screen: the bar hides and shows again when the mouse touches the top edge
+            var barShown by remember { mutableStateOf(true) }
+            if (!full || barShown) Row(
+                Modifier.fillMaxWidth().background(PANEL).padding(8.dp).onPointerEvent(PointerEventType.Exit) { if (full) barShown = false },
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                Chip("← Back", false) {
+                    vlc?.stop(); winState.placement = androidx.compose.ui.window.WindowPlacement.Floating
+                    screen = if (openSeries != null) 3 else 1
+                }
                 val cur = current
                 if (cur != null && cur.kind == Kind.LIVE && ctx.size > 1) {
                     Chip("◀ Prev", false) { step(-1) }
@@ -240,8 +254,12 @@ private fun App(player: Result<VlcPlayer>) {
                 }
                 if (cur != null) Chip(if (cur.url in favs) "★ Favorite" else "☆ Favorite", cur.url in favs) { toggleFav(cur) }
                 Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
+                Chip(if (full) "⤡ Exit full screen" else "⤢ Full screen", full) {
+                    winState.placement = if (full) androidx.compose.ui.window.WindowPlacement.Floating else androidx.compose.ui.window.WindowPlacement.Fullscreen
+                    barShown = false
+                }
                 BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
-            }
+            } else Box(Modifier.fillMaxWidth().height(8.dp).onPointerEvent(PointerEventType.Enter) { barShown = true })
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = Modifier.fillMaxSize())
                 else BasicText("libVLC was not found. Put a portable VLC folder named \"vlc\" next to the app, or set IPVIO_VLC_DIR.", style = DIM)
