@@ -1,8 +1,8 @@
 package com.ipvio.desktop
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 
 class SubsBgTest {
     private val json = """{"titles":[
@@ -15,13 +15,11 @@ class SubsBgTest {
         {"season":0,"episode":0,"language":"bg","published":true,"demo":false,"downloads":5,"url":"api.php?action=download&id=1026"}]}
     ]}"""
 
-    @Test fun `episode of a series is found by season and episode`() =
-        assertEquals("https://subsbg.com/api.php?action=download&id=567", SubsBgLogic.find(json, listOf("Reacher"), null, 4, 1))
+    @Test fun `episode of a series is found by season and episode`() { assertEquals("https://subsbg.com/api.php?action=download&id=567", SubsBgLogic.find(json, listOf("Reacher"), null, 4, 1)) }
 
-    @Test fun `the release with most downloads wins`() =
-        assertEquals("https://subsbg.com/api.php?action=download&id=900", SubsBgLogic.find(json, listOf("reacher"), 2022, 4, 2))
+    @Test fun `the release with most downloads wins`() { assertEquals("https://subsbg.com/api.php?action=download&id=900", SubsBgLogic.find(json, listOf("reacher"), 2022, 4, 2)) }
 
-    @Test fun `unpublished release is skipped`() = assertNull(SubsBgLogic.find(json, listOf("Reacher"), null, 4, 3))
+    @Test fun `unpublished release is skipped`() { assertNull(SubsBgLogic.find(json, listOf("Reacher"), null, 4, 3)) }
 
     @Test fun `movie is found without the leading the and by its Bulgarian title`() {
         val want = "https://subsbg.com/api.php?action=download&id=1026"
@@ -34,5 +32,5 @@ class SubsBgTest {
         assertNull(SubsBgLogic.find(json, listOf("The Man with the Bag"), 2015, 0, 0))
     }
 
-    @Test fun `broken json gives null`() = assertNull(SubsBgLogic.find("not json", listOf("x"), null, 0, 0))
+    @Test fun `broken json gives null`() { assertNull(SubsBgLogic.find("not json", listOf("x"), null, 0, 0)) }
 }
