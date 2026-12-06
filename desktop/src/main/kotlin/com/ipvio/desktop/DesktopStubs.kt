@@ -33,6 +33,8 @@ object PlaylistStore {
     fun savedUrl(c: android.content.Context): String? = lists.getOrNull(active)?.url
     suspend fun reapplyLanguages(c: android.content.Context): Boolean = true
     fun switchAsync(c: android.content.Context, i: Int) { active = i }
+    fun showDemo(items: List<Item>) { }
+    fun clearDemo() { }
 
     fun register(url: String) {
         if (lists.none { it.url == url }) lists.add(PL(url))

@@ -3,6 +3,7 @@ package com.ipvio.stream
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontFamily
 
@@ -67,6 +68,7 @@ object ViewLive {
     var active by mutableStateOf(false)
     var tab by androidx.compose.runtime.mutableIntStateOf(0)
     var atTop by mutableStateOf(false)
+    var demoId by mutableStateOf<String?>(null)
 }
 
 /** Playlist pill of the TV app's section header; empty until the playlist switcher is ported. */
@@ -112,3 +114,41 @@ internal val SORTS = listOf("Neu hinzugefügt", "Beliebtheit", "Rating: beste zu
 private fun fmt(p: String) = java.text.SimpleDateFormat(p, java.util.Locale.getDefault()).also { it.timeZone = General.zone() }
 fun hhmm(sec: Long): String = fmt(SettingsLogic.timePattern(General.timeFmt, General.sys24)).format(java.util.Date(sec * 1000))
 fun dayLabel(sec: Long): String = fmt("EE dd.MM.").format(java.util.Date(sec * 1000))
+
+// ---- stage 4 stand-ins: Home screen pieces that need Android (trailers, live preview, TV guide) ----
+
+/** TV guide data of the TV app (XMLTV and Xtream queries); the desktop app has none yet, so every channel shows no programme. */
+object Epg {
+    suspend fun now(item: Item): List<EpgEntry> = emptyList()
+    fun current(list: List<EpgEntry>): EpgEntry? {
+        val n = System.currentTimeMillis() / 1000
+        return list.firstOrNull { n >= it.start && n < it.end }
+    }
+}
+
+/** Last pictures of live channels (stills grabbed by the TV app's player); none on the desktop. */
+object LiveStills {
+    val version: Int = 0
+    @Suppress("UNUSED_PARAMETER")
+    fun model(c: android.content.Context, item: Item): Any? = null
+}
+
+/** Muted live preview behind the home picture (TV: Media3); not on the desktop. */
+@androidx.compose.runtime.Composable
+fun LivePreview(item: Item, active: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) { }
+
+/** Trailer behind the home picture (TV: YouTube in a web view); not on the desktop. */
+@androidx.compose.runtime.Composable
+fun TrailerPreview(key: String?, active: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, trailerLang: String? = null) { }
+
+/** Place of a playing trailer; there is none, so backgrounds are plain. */
+object TrailerHole { var rect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+fun androidx.compose.ui.Modifier.holeBackground(color: androidx.compose.ui.graphics.Color): androidx.compose.ui.Modifier = this.background(color)
+
+/** Scroll feel of the TV app (focus kept in the middle). Plain Compose scrolling is used on the desktop. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+val SmoothSpec: androidx.compose.foundation.gestures.BringIntoViewSpec = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override val scrollAnimationSpec get() = androidx.compose.animation.core.tween<Float>(250)
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        FocusCenterLogic.stockDistance(offset, size, containerSize)
+}

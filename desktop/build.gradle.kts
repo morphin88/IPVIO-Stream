@@ -20,7 +20,7 @@ val sharedUi = listOf(
     "Lang", "I18nCore", "ThemeMath",
     // stage 2: settings, library, metadata and the main frame (header, sidebar, shared components)
     "General", "Store", "Meta", "PlayerLogic", "MetaBadge", "Components", "Header", "Sidebar",
-    "Brand", "Visuals", "DemoMode", "Billboard", "BillboardLogic", "HomeParts",
+    "Brand", "Visuals", "DemoMode", "Billboard", "BillboardLogic", "HomeParts", "FavReorder", "FocusCenterLogic",
     // pure logic and small stores these files call
     "MenuLogic", "Config", "EpisodeLogic", "MatchLogic", "CalmLogic", "Calm", "AgeRatingLogic", "PrivateCats", "TrailerLogic",
     "ProviderLogic", "FavOrderLogic", "DevicePerfLogic", "Round17Logic", "LangFilter", "Parental",
