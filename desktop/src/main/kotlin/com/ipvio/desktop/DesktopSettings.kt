@@ -50,10 +50,10 @@ object DesktopPrefs {
         get() = runCatching { org.json.JSONArray(p().getString("recent", "[]")).let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrDefault(emptyList())
         set(v) { p().edit().putString("recent", org.json.JSONArray(v.take(20)).toString()).apply() }
 
-    /** libVLC network buffer in milliseconds: 300 fast start, 1000 balanced (default), 3000 stable, 8000 maximum stability. */
+    /** libVLC network buffer in milliseconds: 500 fast start, 2000 balanced (default), 5000 stable, 10000 maximum stability. */
     var bufferMs: Int
-        get() = p().getInt("buffer_ms", 1000)
-        set(v) { p().edit().putInt("buffer_ms", v).apply() }
+        get() = p().getInt("buffer_ms2", 2000)
+        set(v) { p().edit().putInt("buffer_ms2", v).apply() }
 
     /** Search Bulgarian subtitles when something starts (default: on). */
     var bgSubs: Boolean
@@ -117,7 +117,7 @@ fun DesktopSettingsPage(
         Group("Playback buffer") {
             BasicText("Bigger = steadier picture on a weak line, smaller = faster start. Applies to the next thing you play.", style = DIMT)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Fast start" to 300, "Balanced" to 1000, "Stable" to 3000, "Maximum" to 8000).forEach { (name, ms) ->
+                listOf("Fast start" to 500, "Balanced" to 2000, "Stable" to 5000, "Maximum" to 10000).forEach { (name, ms) ->
                     Box(Modifier.clip(RoundedCornerShape(50)).background(if (bufferMs == ms) GREEN else FIELD).clickable { onBuffer(ms) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         BasicText(name, style = T.copy(color = if (bufferMs == ms) Color(0xFF0B0F19) else Color(0xFFE8EAED)))
                     }

@@ -298,6 +298,10 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         Chip("⏯", false) { vlc?.togglePause() }
                         Chip("$skipSec s ⏩", false) { vlc?.skip(skipSec * 1000L) }
                         Chip("Step: $skipSec s", false) { skipSec = when (skipSec) { 5 -> 10; 10 -> 30; 30 -> 60; 60 -> 300; else -> 5 } }
+                        Chip("🔊 −", false) { vlc?.let { it.setVolume(it.volume() - 10) } }
+                        Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
+                        Chip("Mute", false) { vlc?.toggleMute() }
+                        Chip("↻ Refresh", false) { vlc?.refresh() }
                         Chip("Audio", trackPanel == "audio") { openTracks("audio") }
                         Chip("Subtitles", trackPanel == "sub") { openTracks("sub") }
                         Chip("Video", trackPanel == "video") { openTracks("video") }

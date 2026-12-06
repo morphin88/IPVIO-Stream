@@ -79,13 +79,58 @@ class VlcPlayer {
         component.mediaPlayer().events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             override fun opening(mediaPlayer: MediaPlayer) { onState("opening …") }
             override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) { if (newCache < 100f) onState("buffering ${newCache.toInt()} %") }
-            override fun playing(mediaPlayer: MediaPlayer) { onState("playing") }
-            override fun error(mediaPlayer: MediaPlayer) { onState("ERROR: VLC could not play this address (refused by the server, or an unsupported format)") }
+            override fun playing(mediaPlayer: MediaPlayer) { onState("playing"); ensureAudio() }
+            override fun error(mediaPlayer: MediaPlayer) {
+                val u = lastUrl
+                if (u != null && retries < 2) {
+                    // reconnect with a bigger buffer; not from libVLC's own event thread
+                    retries++
+                    onState("reconnecting ($retries/2) …")
+                    Thread { runCatching { Thread.sleep(700); start(u, (lastCaching * 2).coerceAtMost(15000)) } }.start()
+                } else onState("ERROR: VLC could not play this address (refused by the server, or an unsupported format)")
+            }
         })
     }
 
-    fun play(url: String, cachingMs: Int = 1000) {
-        component.mediaPlayer().media().play(url, ":network-caching=$cachingMs", ":live-caching=$cachingMs")
+    private var lastUrl: String? = null
+    private var lastCaching = 2000
+    private var retries = 0
+
+    /**
+     * Starts [url]. The options make a weak or jittery line more forgiving: a network buffer of [cachingMs], reconnect when
+     * the server drops the connection, no clock-jitter correction (a common cause of sound dropping out while the picture
+     * is fine) and hardware decoding when the PC has it.
+     */
+    fun play(url: String, cachingMs: Int = 2000) {
+        lastUrl = url; lastCaching = cachingMs; retries = 0
+        start(url, cachingMs)
+    }
+
+    private fun start(url: String, cachingMs: Int) {
+        component.mediaPlayer().media().play(
+            url, ":network-caching=$cachingMs", ":live-caching=$cachingMs", ":file-caching=$cachingMs",
+            ":clock-jitter=0", ":clock-synchro=0", ":http-reconnect=true", ":avcodec-hw=any"
+        )
+    }
+
+    /** Plays the same address again (a stream that froze or lost its sound). */
+    fun refresh() { lastUrl?.let { play(it, lastCaching) } }
+
+    fun volume(): Int = component.mediaPlayer().audio().volume()
+    fun setVolume(v: Int) { component.mediaPlayer().audio().setVolume(v.coerceIn(0, 200)) }
+    fun toggleMute() { component.mediaPlayer().audio().mute() }
+
+    /** A moment after the start: sound on, a sensible volume and an audio track chosen when none is. */
+    private fun ensureAudio() {
+        Thread {
+            runCatching {
+                Thread.sleep(1800)
+                val a = component.mediaPlayer().audio()
+                a.setMute(false)
+                if (a.volume() < 20) a.setVolume(100)
+                if (a.track() < 0) a.trackDescriptions().firstOrNull { it.id() >= 0 }?.let { a.setTrack(it.id()) }
+            }
+        }.start()
     }
 
     /** Shows a subtitle file (UTF-8 text) on the running video. */
