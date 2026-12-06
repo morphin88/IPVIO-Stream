@@ -313,6 +313,51 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         screen = 0
     }
 
+    @Composable
+    fun MenuBody(tp: String) {
+        when (tp) {
+            "sub" -> {
+                BasicText("Subtitles", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                if (trackList.isEmpty()) BasicText("No subtitle track yet.", style = DIM)
+                trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack("sub", t.id); trackCurrent = t.id } }
+                BasicText("Search online", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                listOf("auto", "subsbg", "unacs", "sab").forEach { k ->
+                    Chip((if (subSource == k) "✓ " else "") + subSourceName(k), subSource == k) { subSource = k; DesktopPrefs.subSource = k; findSubs() }
+                }
+                Chip("Load from file…", false) { loadSubFile() }
+                Chip(if (bgSubs) "Search at start: on" else "Search at start: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
+                BasicText("Timing: ${vlc?.delayMs ?: 0} ms", style = DIM)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("−0.5 s", false) { vlc?.shiftSubtitles(-500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
+                    Chip("+0.5 s", false) { vlc?.shiftSubtitles(500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
+                }
+            }
+            "options" -> {
+                BasicText("Audio track", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                if (optAudio.isEmpty()) BasicText("None reported yet.", style = DIM)
+                optAudio.forEach { t -> Chip((if (t.id == audioCur) "✓ " else "") + t.name, t.id == audioCur) { vlc?.setTrack("audio", t.id); audioCur = t.id } }
+                BasicText("Video track", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                if (optVideo.isEmpty()) BasicText("None reported yet.", style = DIM)
+                optVideo.forEach { t -> Chip((if (t.id == videoCur) "✓ " else "") + t.name, t.id == videoCur) { vlc?.setTrack("video", t.id); videoCur = t.id } }
+                BasicText("Skip step", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(5, 10, 30, 60).forEach { n -> Chip("$n s", skipSec == n) { skipSec = n } } }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chip("5 min", skipSec == 300) { skipSec = 300 } }
+                BasicText("Sound", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("🔊 −", false) { vlc?.let { it.setVolume(it.volume() - 10) } }
+                    Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
+                    Chip("Mute", false) { vlc?.toggleMute() }
+                }
+                Chip("↻ Refresh the stream", false) { vlc?.refresh() }
+            }
+            else -> {
+                BasicText(if (tp == "audio") "Audio track" else "Video track", style = TEXT)
+                if (trackList.isEmpty()) BasicText("None reported yet. Try again in a few seconds.", style = DIM)
+                trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack(tp, t.id); trackCurrent = t.id } }
+            }
+        }
+    }
+
     /** Lets the user pick a subtitle file; it is converted to UTF-8 and shown on the running video. */
     fun loadSubFile() {
         val v = vlc ?: return
@@ -400,22 +445,19 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                     current, ::previewPlay,
                     { mod -> if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = mod) else BasicText("libVLC was not found.", style = DIM) },
                     {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Chip("⏯", false) { vlc?.togglePause() }
-                            Chip("■", false) { vlc?.stop() }
-                            Chip("🔊 −", false) { vlc?.let { it.setVolume(it.volume() - 10) } }
-                            Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
-                            Chip("Mute", false) { vlc?.toggleMute() }
-                            Chip("↻", false) { vlc?.refresh() }
-                            Chip("Audio", false) { toast = "Audio: " + (runCatching { vlc?.cycleTrack("audio") }.getOrNull() ?: "none") }
-                            Chip("Subtitles", false) { toast = "Subtitles: " + (runCatching { vlc?.cycleTrack("sub") }.getOrNull() ?: "none") }
-                            Chip("Sub file…", false) { loadSubFile() }
-                            current?.let { c -> Chip(if (c.url in favs) "★" else "☆", c.url in favs) { toggleFav(c) } }
-                            Chip("⤢ Full screen", false) { if (current != null) screen = 2 }
-                            BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PlayerPanel(vlc, skipSec, null, null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") })
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Chip("■ Stop", false) { vlc?.stop() }
+                                current?.let { c -> Chip(if (c.url in favs) "★ Favorite" else "☆ Favorite", c.url in favs) { toggleFav(c) } }
+                                Chip("⤢ Full screen", false) { if (current != null) screen = 2 }
+                                BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
+                            }
                         }
                     },
-                    { if (screen == 1 && inlineLive) { vlc?.stop(); inlineLive = false } }
+                    { if (screen == 1 && inlineLive) { vlc?.stop(); inlineLive = false } },
+                    menuOpen = trackPanel != null && screen == 1,
+                    menu = { trackPanel?.let { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { MenuBody(it) } } }
                 ),
                 settings = { mod ->
                     DesktopSettingsPage(
@@ -467,47 +509,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 // the track list sits beside the picture: a popup would be hidden behind the video surface
                 val tp = trackPanel
                 if (tp != null && !pip) Column(Modifier.width(280.dp).fillMaxHeight().background(PANEL).padding(10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    when (tp) {
-                        "sub" -> {
-                            BasicText("Subtitles", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                            if (trackList.isEmpty()) BasicText("No subtitle track yet.", style = DIM)
-                            trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack("sub", t.id); trackCurrent = t.id } }
-                            BasicText("Search online", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                            listOf("auto", "subsbg", "unacs", "sab").forEach { k ->
-                                Chip((if (subSource == k) "✓ " else "") + subSourceName(k), subSource == k) { subSource = k; DesktopPrefs.subSource = k; findSubs() }
-                            }
-                            Chip("Load from file…", false) { loadSubFile() }
-                            Chip(if (bgSubs) "Search at start: on" else "Search at start: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
-                            BasicText("Timing: ${vlc?.delayMs ?: 0} ms", style = DIM)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Chip("−0.5 s", false) { vlc?.shiftSubtitles(-500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
-                                Chip("+0.5 s", false) { vlc?.shiftSubtitles(500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
-                            }
-                        }
-                        "options" -> {
-                            BasicText("Audio track", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                            if (optAudio.isEmpty()) BasicText("None reported yet.", style = DIM)
-                            optAudio.forEach { t -> Chip((if (t.id == audioCur) "✓ " else "") + t.name, t.id == audioCur) { vlc?.setTrack("audio", t.id); audioCur = t.id } }
-                            BasicText("Video track", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                            if (optVideo.isEmpty()) BasicText("None reported yet.", style = DIM)
-                            optVideo.forEach { t -> Chip((if (t.id == videoCur) "✓ " else "") + t.name, t.id == videoCur) { vlc?.setTrack("video", t.id); videoCur = t.id } }
-                            BasicText("Skip step", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(5, 10, 30, 60).forEach { n -> Chip("$n s", skipSec == n) { skipSec = n } } }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chip("5 min", skipSec == 300) { skipSec = 300 } }
-                            BasicText("Sound", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Chip("🔊 −", false) { vlc?.let { it.setVolume(it.volume() - 10) } }
-                                Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
-                                Chip("Mute", false) { vlc?.toggleMute() }
-                            }
-                            Chip("↻ Refresh the stream", false) { vlc?.refresh() }
-                        }
-                        else -> {
-                            BasicText(if (tp == "audio") "Audio track" else "Video track", style = TEXT)
-                            if (trackList.isEmpty()) BasicText("None reported yet. Try again in a few seconds.", style = DIM)
-                            trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack(tp, t.id); trackCurrent = t.id } }
-                        }
-                    }
+                    MenuBody(tp)
                 }
             }
             if (controlsOn && !pip && (!full || barShown)) {

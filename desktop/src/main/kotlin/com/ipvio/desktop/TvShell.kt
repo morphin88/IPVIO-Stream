@@ -83,7 +83,10 @@ class LiveHooks(
     val onPreview: (Item) -> Unit,
     val video: @Composable (Modifier) -> Unit,
     val bar: @Composable () -> Unit,
-    val onLeave: () -> Unit
+    val onLeave: () -> Unit,
+    /** The subtitles / options menu of the player: shown in place of the programme while it is open. */
+    val menuOpen: Boolean = false,
+    val menu: @Composable () -> Unit = {}
 )
 
 class ShellNav {
@@ -293,7 +296,7 @@ private fun LiveSplit(list: List<Item>, nav: ShellNav, favs: Set<String>, live: 
         Column(Modifier.width(260.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF141A2A)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText("Programme", style = TextStyle(color = Color.White, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
             BasicText(live.playing?.title ?: "Pick a channel", style = NOTE)
-            ProgrammePanel(live.playing)
+            if (live.menuOpen) live.menu() else ProgrammePanel(live.playing)
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) { live.video(Modifier.fillMaxSize()) }
