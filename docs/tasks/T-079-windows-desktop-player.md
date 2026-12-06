@@ -109,3 +109,10 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - Stand-ins for what needs Android: `Epg` (no programme data), `LiveStills`, `LivePreview`, `TrailerPreview` (no muted live preview or trailer behind the picture), `TrailerHole`, `SmoothSpec` (plain scrolling), `LocalView`.
 - "More info" plays the title for now (no detail page yet). Favorites and "My list" tiles are not shown.
 - Result: CI green (compile, tests, package). Package 0.3.0 (pre-release `desktop-v0.3.0`). Not tested on Windows: how Coil loads pictures from providers (certificate/redirect handling differs from the TV app's own client), memory use with many pictures.
+
+## U5 – fixes from first use of 0.3.0 (0.4.1)
+- Search: the header pill is now a real text field (before, a separate bar opened above and was easy to miss).
+- Playing: the player page opens first and a play error is shown there (before, a failed start showed nothing).
+- Settings: a desktop settings page (open last list at start, Bulgarian subtitles, saved playlists, TMDB key). The TV app's own settings screen is Android-bound and not ported. Stored in `ipvio_desktop`.
+- Start: with "Open the last list at start" on (default) the app opens straight into the TV-look home.
+- Series: an M3U list has no series entries in this app's reading of the list; series appear for Stalker portals. Not changed. **Not tested on Windows.**

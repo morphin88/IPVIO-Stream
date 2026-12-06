@@ -99,7 +99,8 @@ private fun App(player: Result<VlcPlayer>) {
     var saved by remember { mutableStateOf(SavedLists.read()) }
     var status by remember { mutableStateOf("Paste an M3U address or a file path, then press Load.") }
     var busy by remember { mutableStateOf(false) }
-    var bgSubs by remember { mutableStateOf(true) }
+    var bgSubs by remember { mutableStateOf(DesktopPrefs.bgSubs) }
+    var openLast by remember { mutableStateOf(DesktopPrefs.openLast) }
     var current by remember { mutableStateOf<Item?>(null) }
     var openSeries by remember { mutableStateOf<Item?>(null) }
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
@@ -144,7 +145,9 @@ private fun App(player: Result<VlcPlayer>) {
             status = "Starting $title…"
             val addr = try { StalkerSource.address(url) } catch (e: Exception) { null }
             if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; return@launch }
-            vlc.play(addr); screen = 2; status = title
+            // the player page opens at once, so a failure is visible there instead of nothing happening
+            screen = 2; status = title
+            try { vlc.play(addr) } catch (e: Throwable) { status = "Cannot play: " + (e.message ?: e.javaClass.simpleName); return@launch }
             if (bgSubs && sub != null) {
                 status = "$title · searching Bulgarian subtitles…"
                 val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url)
@@ -166,7 +169,7 @@ private fun App(player: Result<VlcPlayer>) {
     }
 
     // Like the TV app: the list used last opens by itself; the add-playlist page only shows when there is none
-    LaunchedEffect(Unit) { saved.firstOrNull()?.let { loadSaved(it) } }
+    LaunchedEffect(Unit) { if (openLast) saved.firstOrNull()?.let { loadSaved(it) } }
 
     fun pick(it: Item) {
         current = it
@@ -179,16 +182,24 @@ private fun App(player: Result<VlcPlayer>) {
 
     when (screen) {
         1 -> Column(Modifier.fillMaxSize().background(BG)) {
-            if (searching) Row(Modifier.fillMaxWidth().background(PANEL).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(query, "Search", Modifier.weight(1f)) { query = it }
-                Chip("Close", false) { searching = false; query = "" }
-            }
-            TvShell(all, query, onSearch = { searching = true }, onProfile = { screen = 0 }, onPlay = ::pick, modifier = Modifier.weight(1f).fillMaxWidth())
+            TvShell(
+                all, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else "",
+                settings = { mod ->
+                    DesktopSettingsPage(
+                        openLast, { openLast = it; DesktopPrefs.openLast = it },
+                        bgSubs, { bgSubs = it; DesktopPrefs.bgSubs = it },
+                        tmdb, { tmdb = it; Config.save(android.content.Context(), it, "") },
+                        saved, { loadSaved(it) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved) }, { screen = 0 },
+                        mod
+                    )
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
         }
         2 -> Column(Modifier.fillMaxSize().background(Color.Black)) {
             Row(Modifier.fillMaxWidth().background(PANEL).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chip("← Back", false) { vlc?.stop(); screen = if (openSeries != null) 3 else 1 }
-                Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs }
+                Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
                 BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

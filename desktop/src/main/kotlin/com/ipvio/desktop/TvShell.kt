@@ -62,6 +62,17 @@ import com.ipvio.stream.PosterCard
 import com.ipvio.stream.QualityStore
 import com.ipvio.stream.SectionHeader
 import com.ipvio.stream.Sidebar
+import com.ipvio.stream.MenuIcon
+import com.ipvio.stream.spx
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import com.ipvio.stream.dpx
 
 /** The areas of the TV app's menu that the desktop app shows so far (ids from [MenuLogic]). */
@@ -75,11 +86,13 @@ private val NOTE = TextStyle(color = Color(0xFF9AA0A6), fontSize = 15.sp)
  * [onPlay]. The other menu areas are not ported yet and show a short note.
  *
  * @param query text from the search box of the desktop app ("" = none)
- * @param onSearch the search pill of the header was pressed
+ * @param onQuery the search pill of the header is a real text field; called on every keystroke
+ * @param notice a short status line shown at the bottom (loading, errors)
+ * @param settings the desktop settings page, shown for the gear in the sidebar
  * @param onProfile the round profile button of the header was pressed (the desktop app opens its "playlists" page)
  */
 @Composable
-fun TvShell(items: List<Item>, query: String, onSearch: () -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, modifier: Modifier = Modifier) {
+fun TvShell(items: List<Item>, query: String, onQuery: (String) -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, notice: String, settings: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     remember {
         AppSettings.init(ctx); Config.init(ctx); Library.init(ctx); QualityStore.init(ctx)
@@ -98,7 +111,22 @@ fun TvShell(items: List<Item>, query: String, onSearch: () -> Unit, onProfile: (
         Row(Modifier.fillMaxSize()) {
             Sidebar(tab, { tab = it }, Modifier, req) { }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                HeaderBar(Modifier, onSearch = onSearch, onReminder = { }, onProfile = onProfile)
+                Box {
+                    HeaderBar(Modifier, onSearch = { }, onReminder = { }, onProfile = onProfile)
+                    // a real text field over the search pill, so typing works with the keyboard
+                    Row(
+                        Modifier.padding(start = dpx(38), top = dpx(14)).width(dpx(467)).height(dpx(50)).clip(RoundedCornerShape(50))
+                            .background(Color(0xFF0E0E12)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50)).padding(horizontal = dpx(20)),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))
+                    ) {
+                        MenuIcon(4, Color(0xFFD0D0D6), Modifier.size(dpx(22)))
+                        Box(Modifier.weight(1f)) {
+                            if (query.isEmpty()) BasicText("Search channels, movies, series …", style = TextStyle(color = Color(0xFF8A8F98), fontSize = spx(16)))
+                            BasicTextField(query, onQuery, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = spx(16)), cursorBrush = SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+                        }
+                        if (query.isNotEmpty()) BasicText("✕", style = TextStyle(color = Color(0xFFD0D0D6), fontSize = spx(16)), modifier = Modifier.clickable { onQuery("") })
+                    }
+                }
                 val shown = remember(items, query) {
                     if (query.isBlank()) items else items.filter { it.title.contains(query.trim(), ignoreCase = true) }
                 }
@@ -107,10 +135,9 @@ fun TvShell(items: List<Item>, query: String, onSearch: () -> Unit, onProfile: (
                     3 -> Grid(shown.filter { it.kind == Kind.LIVE }, onPlay)
                     1 -> Grid(shown.filter { it.kind == Kind.MOVIE }, onPlay)
                     2 -> Grid(shown.filter { it.kind == Kind.SERIES }, onPlay)
-                    else -> Box(Modifier.fillMaxSize().padding(dpx(38)))  {
-                        BasicText("Settings of the desktop app come with the next step. The TV app's settings are not shown here yet.", style = NOTE)
-                    }
+                    else -> settings(Modifier.weight(1f))
                 }
+                if (notice.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF141A2A)).padding(horizontal = dpx(38), vertical = 8.dp)) { BasicText(notice, style = NOTE) }
             }
         }
     }
