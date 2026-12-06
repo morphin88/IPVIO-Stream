@@ -107,7 +107,9 @@ private fun App(player: Result<VlcPlayer>) {
     val shown = remember(all, kind, query) { PlaylistSource.filter(all, kind, query) }
     val vlc = player.getOrNull()
     // 0 = add a playlist, 1 = browse (TV app look), 2 = playing, 3 = episodes of a series
-    var screen by remember { mutableStateOf(0) }
+    // With a saved list (and "Open the last list at start" on) the app opens at once on the normal screen and the list loads
+    // in the background; without one, the add-playlist page shows.
+    var screen by remember { mutableStateOf(if (DesktopPrefs.openLast && saved.isNotEmpty()) 1 else 0) }
     var searching by remember { mutableStateOf(false) }
     var tmdb by remember { mutableStateOf(if (Config.tmdbOwn) Config.TMDB_KEY else "") }
 
@@ -118,7 +120,7 @@ private fun App(player: Result<VlcPlayer>) {
             status = try {
                 all = job()
                 if (login != null) { saved = SavedLists.upsert(saved, login); SavedLists.write(saved) }
-                if (all.isNotEmpty()) screen = 1
+                screen = if (all.isNotEmpty()) 1 else 0
                 "${all.size} entries"
             } catch (e: Exception) {
                 PlaylistLogic.friendlyError(e)
@@ -131,7 +133,7 @@ private fun App(player: Result<VlcPlayer>) {
         if (s.kind == SavedLists.STALKER) {
             val src = StalkerLogic.parse(s.value)
             if (src == null) status = "This saved portal login cannot be read."
-            else load("Connecting…", s) { StalkerSource.load(src) { status = it } }
+            else load("Connecting…", s) { StalkerSource.load(src) { status = english(it) } }
         } else load("Loading…", s) { PlaylistSource.load(s.value) }
     }
 
@@ -260,7 +262,7 @@ private fun App(player: Result<VlcPlayer>) {
                         if (src == null) status = StalkerSource.problem(portal, mac) ?: "Portal address and MAC address are needed."
                         else {
                             val v = src.encode()
-                            load("Connecting…", SavedLists.Saved(SavedLists.nameFor(SavedLists.STALKER, v), SavedLists.STALKER, v)) { StalkerSource.load(src) { status = it } }
+                            load("Connecting…", SavedLists.Saved(SavedLists.nameFor(SavedLists.STALKER, v), SavedLists.STALKER, v)) { StalkerSource.load(src) { status = english(it) } }
                         }
                     }
                 }
@@ -284,3 +286,11 @@ private fun App(player: Result<VlcPlayer>) {
         }
     }
 }
+
+/** The shared portal code reports progress in German; show it in English (the repository text and the screen are English). */
+private fun english(s: String): String = s
+    .replace("Zugang wird geprüft", "Checking access")
+    .replace("Sender werden geladen", "Loading channels")
+    .replace("Kategorien werden geladen", "Loading categories")
+    .replace("Kategorien werden erneut versucht", "Retrying categories")
+    .replace("Portal antwortet nicht, neuer Versuch in", "Portal not answering, trying again in")

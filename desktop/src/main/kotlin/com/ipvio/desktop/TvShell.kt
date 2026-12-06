@@ -129,7 +129,7 @@ fun TvShell(items: List<Item>, query: String, onQuery: (String) -> Unit, onProfi
                     if (query.isBlank()) items else items.filter { it.title.contains(query.trim(), ignoreCase = true) }
                 }
                 when (tab) {
-                    MenuLogic.HOME -> Home(shown, onPlay) { tab = it }
+                    MenuLogic.HOME -> Home(shown, notice.isNotBlank(), onPlay) { tab = it }
                     3 -> Grouped(shown.filter { it.kind == Kind.LIVE }, query.isNotBlank(), "3", onPlay)
                     1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", onPlay)
                     2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", onPlay)
@@ -185,9 +185,9 @@ private const val ROW_LIMIT = 40
 private const val GRID_LIMIT = 600
 
 @Composable
-private fun Home(items: List<Item>, onPlay: (Item) -> Unit, onTab: (Int) -> Unit) {
+private fun Home(items: List<Item>, loading: Boolean, onPlay: (Item) -> Unit, onTab: (Int) -> Unit) {
     if (items.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("Nothing loaded yet. Press the round button at the top right to add a playlist.", style = NOTE) }
+        Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText(if (loading) "Loading your list in the background …" else "Nothing loaded yet. Press the round button at the top right to add a playlist.", style = NOTE) }
         return
     }
     // Big picture: a few titles of the list, changing every 9 seconds. The TV app picks by rating and recency; the desktop
