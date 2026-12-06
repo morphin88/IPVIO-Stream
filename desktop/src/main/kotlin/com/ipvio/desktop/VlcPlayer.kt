@@ -59,6 +59,21 @@ class VlcPlayer {
     }
 
     /** Jump by [ms] milliseconds (negative = back). */
+    fun timeMs(): Long = component.mediaPlayer().status().time()
+    fun lengthMs(): Long = component.mediaPlayer().status().length()
+    fun seekTo(ms: Long) { component.mediaPlayer().controls().setTime(ms.coerceAtLeast(0)) }
+    fun isPlaying(): Boolean = component.mediaPlayer().status().isPlaying
+
+    /** Switches to the next audio/subtitle/video track (after the last one comes the first); returns its name. */
+    fun cycleTrack(kind: String): String {
+        val l = tracks(kind)
+        if (l.isEmpty()) return "none"
+        val i = l.indexOfFirst { it.id == currentTrack(kind) }
+        val n = l[(i + 1) % l.size]
+        setTrack(kind, n.id)
+        return n.name
+    }
+
     fun skip(ms: Long) { component.mediaPlayer().controls().skipTime(ms) }
 
     fun togglePause() { component.mediaPlayer().controls().pause() }

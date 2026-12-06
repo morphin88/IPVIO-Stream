@@ -53,6 +53,16 @@ import com.ipvio.stream.PlaylistLogic
 import com.ipvio.stream.StalkerApi
 import com.ipvio.stream.PlaylistStore
 import com.ipvio.stream.StalkerLogic
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.ipvio.stream.BgSubLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -156,9 +166,20 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         }
     }
     LaunchedEffect(vlc) { vlc?.onClick = { controlsOn = !controlsOn } }
+    var optAudio by remember { mutableStateOf<List<VlcPlayer.Track>>(emptyList()) }
+    var optVideo by remember { mutableStateOf<List<VlcPlayer.Track>>(emptyList()) }
+    var audioCur by remember { mutableStateOf(-1) }
+    var videoCur by remember { mutableStateOf(-1) }
     fun openTracks(kind: String) {
         if (trackPanel == kind) { trackPanel = null; return }
         trackPanel = kind
+        if (kind == "options") {
+            optAudio = runCatching { vlc?.tracks("audio").orEmpty() }.getOrDefault(emptyList())
+            optVideo = runCatching { vlc?.tracks("video").orEmpty() }.getOrDefault(emptyList())
+            audioCur = runCatching { vlc?.currentTrack("audio") ?: -1 }.getOrDefault(-1)
+            videoCur = runCatching { vlc?.currentTrack("video") ?: -1 }.getOrDefault(-1)
+            return
+        }
         trackList = runCatching { vlc?.tracks(kind).orEmpty() }.getOrDefault(emptyList())
         trackCurrent = runCatching { vlc?.currentTrack(kind) ?: -1 }.getOrDefault(-1)
     }
@@ -292,6 +313,25 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         screen = 0
     }
 
+    /** Lets the user pick a subtitle file; it is converted to UTF-8 and shown on the running video. */
+    fun loadSubFile() {
+        val v = vlc ?: return
+        scope.launch(Dispatchers.IO) {
+            val dlg = java.awt.FileDialog(null as java.awt.Frame?, "Load subtitles", java.awt.FileDialog.LOAD)
+            dlg.setFilenameFilter { _, n -> n.lowercase().let { it.endsWith(".srt") || it.endsWith(".ass") || it.endsWith(".ssa") || it.endsWith(".vtt") || it.endsWith(".sub") } }
+            dlg.isVisible = true
+            val f = dlg.file?.let { java.io.File(dlg.directory, it) } ?: return@launch
+            try {
+                val text = BgSubLogic.decode(f.readBytes(), true)
+                val dir = BgSubtitles.defaultDir(); dir.mkdirs()
+                val out = java.io.File(dir, "manual_" + Integer.toHexString(f.absolutePath.hashCode()) + "." + f.extension.lowercase().ifBlank { "srt" })
+                out.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + text.removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
+                v.addSubtitle(out)
+                toast = "Subtitles loaded: " + f.name
+            } catch (e: Exception) { toast = "Could not load the subtitle file: " + (e.message ?: e.javaClass.simpleName) }
+        }
+    }
+
     /** Searches the subtitles again (after changing the source) and attaches the result to the running video. */
     fun findSubs() {
         val v = vlc ?: return
@@ -367,6 +407,9 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                             Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
                             Chip("Mute", false) { vlc?.toggleMute() }
                             Chip("↻", false) { vlc?.refresh() }
+                            Chip("Audio", false) { toast = "Audio: " + (runCatching { vlc?.cycleTrack("audio") }.getOrNull() ?: "none") }
+                            Chip("Subtitles", false) { toast = "Subtitles: " + (runCatching { vlc?.cycleTrack("sub") }.getOrNull() ?: "none") }
+                            Chip("Sub file…", false) { loadSubFile() }
                             current?.let { c -> Chip(if (c.url in favs) "★" else "☆", c.url in favs) { toggleFav(c) } }
                             Chip("⤢ Full screen", false) { if (current != null) screen = 2 }
                             BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
@@ -414,29 +457,6 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         Chip("PiP", false) { onPip(true) }
                         BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
                     }
-                    if (controlsOn) Row(Modifier.fillMaxWidth().background(PANEL).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Chip("⏪ $skipSec s", false) { vlc?.skip(-skipSec * 1000L) }
-                        Chip("⏯", false) { vlc?.togglePause() }
-                        Chip("$skipSec s ⏩", false) { vlc?.skip(skipSec * 1000L) }
-                        Chip("Step: $skipSec s", false) { skipSec = when (skipSec) { 5 -> 10; 10 -> 30; 30 -> 60; 60 -> 300; else -> 5 } }
-                        Chip("🔊 −", false) { vlc?.let { it.setVolume(it.volume() - 10) } }
-                        Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
-                        Chip("Mute", false) { vlc?.toggleMute() }
-                        Chip("↻ Refresh", false) { vlc?.refresh() }
-                        Chip("Audio", trackPanel == "audio") { openTracks("audio") }
-                        Chip("Subtitles", trackPanel == "sub") { openTracks("sub") }
-                        Chip("Video", trackPanel == "video") { openTracks("video") }
-                        Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
-                        Chip("Source: " + subSourceName(subSource), false) {
-                            subSource = when (subSource) { "auto" -> "subsbg"; "subsbg" -> "unacs"; "unacs" -> "sab"; else -> "auto" }
-                            DesktopPrefs.subSource = subSource
-                            findSubs()
-                        }
-                        Chip("Find subtitles", false) { findSubs() }
-                        Chip("Sub −0.5 s", false) { vlc?.shiftSubtitles(-500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
-                        Chip("Sub +0.5 s", false) { vlc?.shiftSubtitles(500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
-                        BasicText(clock, style = DIM)
-                    }
                 } else Box(Modifier.fillMaxWidth().height(8.dp).onPointerEvent(PointerEventType.Enter) { barShown = true })
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -446,11 +466,54 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 }
                 // the track list sits beside the picture: a popup would be hidden behind the video surface
                 val tp = trackPanel
-                if (tp != null && !pip) Column(Modifier.width(260.dp).fillMaxHeight().background(PANEL).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BasicText(when (tp) { "audio" -> "Audio track"; "sub" -> "Subtitle track"; else -> "Video track" }, style = TEXT)
-                    if (trackList.isEmpty()) BasicText("None reported yet. Try again in a few seconds.", style = DIM)
-                    trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack(tp, t.id); trackCurrent = t.id } }
+                if (tp != null && !pip) Column(Modifier.width(280.dp).fillMaxHeight().background(PANEL).padding(10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    when (tp) {
+                        "sub" -> {
+                            BasicText("Subtitles", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            if (trackList.isEmpty()) BasicText("No subtitle track yet.", style = DIM)
+                            trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack("sub", t.id); trackCurrent = t.id } }
+                            BasicText("Search online", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            listOf("auto", "subsbg", "unacs", "sab").forEach { k ->
+                                Chip((if (subSource == k) "✓ " else "") + subSourceName(k), subSource == k) { subSource = k; DesktopPrefs.subSource = k; findSubs() }
+                            }
+                            Chip("Load from file…", false) { loadSubFile() }
+                            Chip(if (bgSubs) "Search at start: on" else "Search at start: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
+                            BasicText("Timing: ${vlc?.delayMs ?: 0} ms", style = DIM)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Chip("−0.5 s", false) { vlc?.shiftSubtitles(-500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
+                                Chip("+0.5 s", false) { vlc?.shiftSubtitles(500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
+                            }
+                        }
+                        "options" -> {
+                            BasicText("Audio track", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            if (optAudio.isEmpty()) BasicText("None reported yet.", style = DIM)
+                            optAudio.forEach { t -> Chip((if (t.id == audioCur) "✓ " else "") + t.name, t.id == audioCur) { vlc?.setTrack("audio", t.id); audioCur = t.id } }
+                            BasicText("Video track", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            if (optVideo.isEmpty()) BasicText("None reported yet.", style = DIM)
+                            optVideo.forEach { t -> Chip((if (t.id == videoCur) "✓ " else "") + t.name, t.id == videoCur) { vlc?.setTrack("video", t.id); videoCur = t.id } }
+                            BasicText("Skip step", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(5, 10, 30, 60).forEach { n -> Chip("$n s", skipSec == n) { skipSec = n } } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Chip("5 min", skipSec == 300) { skipSec = 300 } }
+                            BasicText("Sound", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Chip("🔊 −", false) { vlc?.let { it.setVolume(it.volume() - 10) } }
+                                Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
+                                Chip("Mute", false) { vlc?.toggleMute() }
+                            }
+                            Chip("↻ Refresh the stream", false) { vlc?.refresh() }
+                        }
+                        else -> {
+                            BasicText(if (tp == "audio") "Audio track" else "Video track", style = TEXT)
+                            if (trackList.isEmpty()) BasicText("None reported yet. Try again in a few seconds.", style = DIM)
+                            trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack(tp, t.id); trackCurrent = t.id } }
+                        }
+                    }
                 }
+            }
+            if (controlsOn && !pip && (!full || barShown)) {
+                val cur2 = current
+                val live2 = cur2 != null && cur2.kind == Kind.LIVE && ctx.size > 1
+                PlayerPanel(vlc, skipSec, if (live2) ({ step(-1) }) else null, if (live2) ({ step(1) }) else null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") })
             }
         }
         3 -> Column(Modifier.fillMaxSize().background(BG).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -541,3 +604,74 @@ private fun english(s: String): String = s
 
 /** Name of a subtitle source choice as shown on the button. */
 fun subSourceName(s: String): String = when (s) { "subsbg" -> "SubsBG"; "unacs" -> "Subsunacs"; "sab" -> "Sab.bz"; else -> "Auto (all)" }
+
+@Composable
+private fun RoundBtn(label: String, size: Int = 46, big: Boolean = false, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.size(size.dp).clip(CircleShape).background(if (big) Color(0xFFEDEDED) else if (on) ACCENT else Color(0x33FFFFFF)).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        BasicText(label, style = TextStyle(color = if (big || on) BG else if (enabled) Color.White else Color(0x66FFFFFF), fontSize = if (big) 24.sp else 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+    }
+}
+
+/** The controls under the picture, like the TV app's player: seek bar with times, previous / back / play / forward / next, subtitles and options. */
+@Composable
+private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNext: (() -> Unit)?, subsOpen: Boolean, optsOpen: Boolean, onSubs: () -> Unit, onOpts: () -> Unit) {
+    var time by remember { mutableStateOf(0L) }
+    var len by remember { mutableStateOf(0L) }
+    var playing by remember { mutableStateOf(true) }
+    var drag by remember { mutableStateOf<Float?>(null) }
+    var width by remember { mutableStateOf(1) }
+    LaunchedEffect(vlc) {
+        while (true) {
+            if (vlc != null) {
+                time = runCatching { vlc.timeMs() }.getOrDefault(0L)
+                len = runCatching { vlc.lengthMs() }.getOrDefault(0L)
+                playing = runCatching { vlc.isPlaying() }.getOrDefault(false)
+            }
+            delay(400)
+        }
+    }
+    val seekable = len > 0
+    val frac = drag ?: if (seekable) (time.toFloat() / len).coerceIn(0f, 1f) else 0f
+    val shown = if (seekable) (frac * len).toLong() else time
+    fun t(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60) }
+    val big = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth().background(PANEL).padding(horizontal = 28.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(22.dp).onSizeChanged { width = it.width.coerceAtLeast(1) }
+                .pointerInput(len) { detectTapGestures { o -> if (len > 0) vlc?.seekTo((o.x / width * len).toLong()) } }
+                .pointerInput(len) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> drag = (o.x / width).coerceIn(0f, 1f) },
+                        onDragEnd = { drag?.let { f -> if (len > 0) vlc?.seekTo((f * len).toLong()) }; drag = null },
+                        onDragCancel = { drag = null }
+                    ) { change, _ -> drag = (change.position.x / width).coerceIn(0f, 1f) }
+                },
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x40FFFFFF)))
+            Box(Modifier.fillMaxWidth(frac).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+            if (seekable) Box(Modifier.offset { IntOffset((frac * width).toInt() - 8, 0) }.size(16.dp).clip(CircleShape).background(Color.White))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(t(shown), style = big)
+            BasicText(if (seekable) "−" + t(len - shown) else "LIVE", style = big)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            RoundBtn("⏮", enabled = onPrev != null) { onPrev?.invoke() }
+            RoundBtn("−$skip", enabled = seekable) { vlc?.skip(-skip * 1000L) }
+            RoundBtn(if (playing) "⏸" else "▶", size = 64, big = true) { vlc?.togglePause() }
+            RoundBtn("+$skip", enabled = seekable) { vlc?.skip(skip * 1000L) }
+            RoundBtn("⏭", enabled = onNext != null) { onNext?.invoke() }
+            Box(Modifier.weight(1f))
+            RoundBtn("CC", on = subsOpen) { onSubs() }
+            RoundBtn("⚙", on = optsOpen) { onOpts() }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(if (playing) "Playing" else "Paused", style = DIM)
+            if (seekable) BasicText("Ends at " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(System.currentTimeMillis() + (len - time))), style = DIM)
+        }
+    }
+}
