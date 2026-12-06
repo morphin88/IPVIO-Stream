@@ -94,6 +94,9 @@ private fun App(player: Result<VlcPlayer>) {
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     val shown = remember(all, kind, query) { PlaylistSource.filter(all, kind, query) }
     val vlc = player.getOrNull()
+    // 0 = add a playlist, 1 = browse (TV app look), 2 = playing, 3 = episodes of a series
+    var screen by remember { mutableStateOf(0) }
+    var searching by remember { mutableStateOf(false) }
 
     fun load(first: String, login: SavedLists.Saved?, job: suspend () -> List<Item>) {
         if (busy) return
@@ -102,6 +105,7 @@ private fun App(player: Result<VlcPlayer>) {
             status = try {
                 all = job()
                 if (login != null) { saved = SavedLists.upsert(saved, login); SavedLists.write(saved) }
+                if (all.isNotEmpty()) screen = 1
                 "${all.size} entries"
             } catch (e: Exception) {
                 PlaylistLogic.friendlyError(e)
@@ -128,7 +132,7 @@ private fun App(player: Result<VlcPlayer>) {
             status = "Starting $title…"
             val addr = try { StalkerSource.address(url) } catch (e: Exception) { null }
             if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; return@launch }
-            vlc.play(addr); status = title
+            vlc.play(addr); screen = 2; status = title
             if (bgSubs && sub != null) {
                 status = "$title · searching Bulgarian subtitles…"
                 val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url)
@@ -145,12 +149,55 @@ private fun App(player: Result<VlcPlayer>) {
             val l = try { SeriesSource.episodes(s) } catch (e: Exception) { null }
             busy = false
             if (l == null) status = "The portal gave no episodes."
-            else { episodes = l; openSeries = s; status = "${s.title}: ${l.size} episodes" }
+            else { episodes = l; openSeries = s; screen = 3; status = "${s.title}: ${l.size} episodes" }
         }
     }
 
-    Row(Modifier.fillMaxSize().background(BG)) {
-        Column(Modifier.width(380.dp).fillMaxHeight().background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    fun pick(it: Item) {
+        current = it
+        when (it.kind) {
+            Kind.SERIES -> openEpisodes(it)
+            Kind.MOVIE -> play(it.title, it.url, it, 0, 0)
+            else -> play(it.title, it.url, null, 0, 0)
+        }
+    }
+
+    when (screen) {
+        1 -> Column(Modifier.fillMaxSize().background(BG)) {
+            if (searching) Row(Modifier.fillMaxWidth().background(PANEL).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(query, "Search", Modifier.weight(1f)) { query = it }
+                Chip("Close", false) { searching = false; query = "" }
+            }
+            TvShell(all, query, onSearch = { searching = true }, onProfile = { screen = 0 }, onPlay = ::pick, modifier = Modifier.weight(1f).fillMaxWidth())
+        }
+        2 -> Column(Modifier.fillMaxSize().background(Color.Black)) {
+            Row(Modifier.fillMaxWidth().background(PANEL).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chip("← Back", false) { vlc?.stop(); screen = if (openSeries != null) 3 else 1 }
+                Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs }
+                BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
+            }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = Modifier.fillMaxSize())
+                else BasicText("libVLC was not found. Put a portable VLC folder named \"vlc\" next to the app, or set IPVIO_VLC_DIR.", style = DIM)
+            }
+        }
+        3 -> Column(Modifier.fillMaxSize().background(BG).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val series = openSeries
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chip("← Back", false) { openSeries = null; screen = 1 }
+                BasicText(series?.title ?: "", style = TEXT, maxLines = 1)
+            }
+            BasicText(status, style = DIM)
+            if (series != null) LazyColumn(Modifier.fillMaxSize()) {
+                items(episodes) { e ->
+                    Box(Modifier.fillMaxWidth().background(PANEL).clickable { play(series.title + " " + SeriesSource.label(e), e.url, series, e.season, e.num) }
+                        .padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(SeriesSource.label(e), style = TEXT, maxLines = 1) }
+                }
+            }
+        }
+        else -> Column(Modifier.fillMaxSize().background(BG), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(520.dp).fillMaxHeight().background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (all.isNotEmpty()) Chip("← Back to the list (${all.size} entries)", false) { screen = 1 }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("M3U", mode == 0) { mode = 0 }
                 Chip("Stalker portal", mode == 1) { mode = 1 }
@@ -185,7 +232,7 @@ private fun App(player: Result<VlcPlayer>) {
                 }
                 else -> {
                     if (saved.isEmpty()) BasicText("Nothing saved yet. A list you load is kept here (protected with your Windows account).", style = DIM)
-                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                    LazyColumn(Modifier.fillMaxWidth().height(180.dp)) {
                         items(saved, key = { it.kind + it.value }) { s ->
                             Row(Modifier.fillMaxWidth().background(PANEL), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f).clickable { loadSaved(s) }.padding(8.dp)) { BasicText(s.name, style = TEXT, maxLines = 1) }
@@ -196,41 +243,10 @@ private fun App(player: Result<VlcPlayer>) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Kind.entries.forEach { k -> Chip(k.displayName, kind == k) { kind = k; openSeries = null } }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs }
             }
-            Field(query, "Search") { query = it }
             BasicText(status, style = DIM)
-            val series = openSeries
-            if (series != null && kind == Kind.SERIES) {
-                Chip("← " + series.title, on = false) { openSeries = null }
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(episodes) { e ->
-                        Box(Modifier.fillMaxWidth().background(PANEL).clickable { play(series.title + " " + SeriesSource.label(e), e.url, series, e.season, e.num) }
-                            .padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(SeriesSource.label(e), style = TEXT, maxLines = 1) }
-                    }
-                }
-            } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(shown, key = { it.id + it.url }) { it ->
-                        val sel = current === it
-                        Box(Modifier.fillMaxWidth().background(if (sel) ACCENT else PANEL).clickable {
-                            current = it
-                            when (it.kind) {
-                                Kind.SERIES -> openEpisodes(it)
-                                Kind.MOVIE -> play(it.title, it.url, it, 0, 0)
-                                else -> play(it.title, it.url, null, 0, 0)
-                            }
-                        }.padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(it.title, style = TEXT, maxLines = 1) }
-                    }
-                }
             }
-        }
-        Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black), contentAlignment = Alignment.Center) {
-            if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = Modifier.fillMaxSize())
-            else BasicText("libVLC was not found. Put a portable VLC folder named \"vlc\" next to the app, or set IPVIO_VLC_DIR.", style = DIM)
         }
     }
 }
