@@ -313,6 +313,37 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         screen = 0
     }
 
+    /** Lets the user pick a subtitle file; it is converted to UTF-8 and shown on the running video. */
+    fun loadSubFile() {
+        val v = vlc ?: return
+        scope.launch(Dispatchers.IO) {
+            val dlg = java.awt.FileDialog(null as java.awt.Frame?, "Load subtitles", java.awt.FileDialog.LOAD)
+            dlg.setFilenameFilter { _, n -> n.lowercase().let { it.endsWith(".srt") || it.endsWith(".ass") || it.endsWith(".ssa") || it.endsWith(".vtt") || it.endsWith(".sub") } }
+            dlg.isVisible = true
+            val f = dlg.file?.let { java.io.File(dlg.directory, it) } ?: return@launch
+            try {
+                val text = BgSubLogic.decode(f.readBytes(), true)
+                val dir = BgSubtitles.defaultDir(); dir.mkdirs()
+                val out = java.io.File(dir, "manual_" + Integer.toHexString(f.absolutePath.hashCode()) + "." + f.extension.lowercase().ifBlank { "srt" })
+                out.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + text.removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
+                v.addSubtitle(out)
+                toast = "Subtitles loaded: " + f.name
+            } catch (e: Exception) { toast = "Could not load the subtitle file: " + (e.message ?: e.javaClass.simpleName) }
+        }
+    }
+
+    /** Searches the subtitles again (after changing the source) and attaches the result to the running video. */
+    fun findSubs() {
+        val v = vlc ?: return
+        val (it0, se, ep) = lastSub ?: run { toast = "Nothing to search subtitles for here."; return }
+        scope.launch {
+            toast = "Searching subtitles (${subSourceName(subSource)})…"
+            val out = BgSubtitles.find(it0, BgSubtitles.defaultDir(), se, ep, lastKey, subSource)
+            out.found?.let { f -> v.addSubtitle(f.file) }
+            toast = out.message
+        }
+    }
+
     @Composable
     fun MenuBody(tp: String) {
         when (tp) {
@@ -355,37 +386,6 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 if (trackList.isEmpty()) BasicText("None reported yet. Try again in a few seconds.", style = DIM)
                 trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack(tp, t.id); trackCurrent = t.id } }
             }
-        }
-    }
-
-    /** Lets the user pick a subtitle file; it is converted to UTF-8 and shown on the running video. */
-    fun loadSubFile() {
-        val v = vlc ?: return
-        scope.launch(Dispatchers.IO) {
-            val dlg = java.awt.FileDialog(null as java.awt.Frame?, "Load subtitles", java.awt.FileDialog.LOAD)
-            dlg.setFilenameFilter { _, n -> n.lowercase().let { it.endsWith(".srt") || it.endsWith(".ass") || it.endsWith(".ssa") || it.endsWith(".vtt") || it.endsWith(".sub") } }
-            dlg.isVisible = true
-            val f = dlg.file?.let { java.io.File(dlg.directory, it) } ?: return@launch
-            try {
-                val text = BgSubLogic.decode(f.readBytes(), true)
-                val dir = BgSubtitles.defaultDir(); dir.mkdirs()
-                val out = java.io.File(dir, "manual_" + Integer.toHexString(f.absolutePath.hashCode()) + "." + f.extension.lowercase().ifBlank { "srt" })
-                out.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + text.removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
-                v.addSubtitle(out)
-                toast = "Subtitles loaded: " + f.name
-            } catch (e: Exception) { toast = "Could not load the subtitle file: " + (e.message ?: e.javaClass.simpleName) }
-        }
-    }
-
-    /** Searches the subtitles again (after changing the source) and attaches the result to the running video. */
-    fun findSubs() {
-        val v = vlc ?: return
-        val (it0, se, ep) = lastSub ?: run { toast = "Nothing to search subtitles for here."; return }
-        scope.launch {
-            toast = "Searching subtitles (${subSourceName(subSource)})…"
-            val out = BgSubtitles.find(it0, BgSubtitles.defaultDir(), se, ep, lastKey, subSource)
-            out.found?.let { f -> v.addSubtitle(f.file) }
-            toast = out.message
         }
     }
 
