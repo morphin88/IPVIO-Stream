@@ -100,6 +100,7 @@ private fun App(player: Result<VlcPlayer>) {
     var status by remember { mutableStateOf("Paste an M3U address or a file path, then press Load.") }
     var busy by remember { mutableStateOf(false) }
     var bgSubs by remember { mutableStateOf(DesktopPrefs.bgSubs) }
+    val nav = remember { ShellNav() }
     var openLast by remember { mutableStateOf(DesktopPrefs.openLast) }
     var current by remember { mutableStateOf<Item?>(null) }
     var openSeries by remember { mutableStateOf<Item?>(null) }
@@ -149,6 +150,7 @@ private fun App(player: Result<VlcPlayer>) {
             if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; return@launch }
             // the player page opens at once, so a failure is visible there instead of nothing happening
             screen = 2; status = title
+            vlc.onState = { s -> status = "$title · $s" }
             try { vlc.play(addr) } catch (e: Throwable) { status = "Cannot play: " + (e.message ?: e.javaClass.simpleName); return@launch }
             if (bgSubs && sub != null) {
                 status = "$title · searching Bulgarian subtitles…"
@@ -185,7 +187,7 @@ private fun App(player: Result<VlcPlayer>) {
     when (screen) {
         1 -> Column(Modifier.fillMaxSize().background(BG)) {
             TvShell(
-                all, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else "",
+                nav, all, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else "",
                 settings = { mod ->
                     DesktopSettingsPage(
                         openLast, { openLast = it; DesktopPrefs.openLast = it },

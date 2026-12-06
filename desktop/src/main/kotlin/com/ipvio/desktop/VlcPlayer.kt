@@ -1,6 +1,8 @@
 package com.ipvio.desktop
 
 import com.sun.jna.NativeLibrary
+import uk.co.caprica.vlcj.player.base.MediaPlayer
+import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
 import uk.co.caprica.vlcj.player.component.EmbeddedMediaPlayerComponent
 import java.io.File
 
@@ -33,6 +35,18 @@ object VlcLocator {
 /** The embedded video surface and its basic controls. Creating it fails with an exception when no libVLC can be loaded. */
 class VlcPlayer {
     val component = EmbeddedMediaPlayerComponent()
+
+    /** What libVLC reports (starting, buffering, playing, error); called from libVLC's own thread. */
+    @Volatile var onState: (String) -> Unit = {}
+
+    init {
+        component.mediaPlayer().events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
+            override fun opening(mediaPlayer: MediaPlayer) { onState("opening …") }
+            override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) { if (newCache < 100f) onState("buffering ${newCache.toInt()} %") }
+            override fun playing(mediaPlayer: MediaPlayer) { onState("playing") }
+            override fun error(mediaPlayer: MediaPlayer) { onState("ERROR: VLC could not play this address (refused by the server, or an unsupported format)") }
+        })
+    }
 
     fun play(url: String) {
         component.mediaPlayer().media().play(url)

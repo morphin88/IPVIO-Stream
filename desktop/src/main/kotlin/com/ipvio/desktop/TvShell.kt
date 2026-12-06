@@ -76,6 +76,13 @@ import com.ipvio.stream.dpx
 /** The areas of the TV app's menu that the desktop app shows so far (ids from [MenuLogic]). */
 private val SHOWN = listOf(MenuLogic.HOME, 3, 1, 2, MenuLogic.SETTINGS)
 
+/** What the shell remembers while the player or another page is open: the area, the chosen group per area, list or tiles. */
+class ShellNav {
+    var tab by androidx.compose.runtime.mutableStateOf(MenuLogic.HOME)
+    val chosen = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    var asList by androidx.compose.runtime.mutableStateOf(DesktopPrefs.listView)
+}
+
 private val NOTE = TextStyle(color = Color(0xFF9AA0A6), fontSize = 15.sp)
 
 /**
@@ -90,7 +97,7 @@ private val NOTE = TextStyle(color = Color(0xFF9AA0A6), fontSize = 15.sp)
  * @param onProfile the round profile button of the header was pressed (the desktop app opens its "playlists" page)
  */
 @Composable
-fun TvShell(items: List<Item>, query: String, onQuery: (String) -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, notice: String, settings: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
+fun TvShell(nav: ShellNav, items: List<Item>, query: String, onQuery: (String) -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, notice: String, settings: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     remember {
         AppSettings.init(ctx); Config.init(ctx); Library.init(ctx); QualityStore.init(ctx)
@@ -100,14 +107,14 @@ fun TvShell(items: List<Item>, query: String, onQuery: (String) -> Unit, onProfi
         AppSettings.menuOrder.clear(); AppSettings.menuOrder.addAll(MenuLogic.DEFAULT_ORDER)
         0
     }
-    var tab by remember { mutableStateOf(MenuLogic.HOME) }
+    val tab = nav.tab
     val req = remember { FocusRequester() }
     BoxWithConstraints(modifier.background(Bg)) {
         // same scale rule as the TV app: the design is 1658 "design pixels" wide
         val dk = maxWidth.value / Design.WIDTH
         SideEffect { if (Design.k != dk) Design.k = dk }
         Row(Modifier.fillMaxSize()) {
-            Sidebar(tab, { tab = it }, Modifier, req) { }
+            Sidebar(tab, { nav.tab = it }, Modifier, req) { }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Box {
                     HeaderBar(Modifier, onSearch = { }, onReminder = { }, onProfile = onProfile)
@@ -129,10 +136,10 @@ fun TvShell(items: List<Item>, query: String, onQuery: (String) -> Unit, onProfi
                     if (query.isBlank()) items else items.filter { it.title.contains(query.trim(), ignoreCase = true) }
                 }
                 when (tab) {
-                    MenuLogic.HOME -> Home(shown, notice.isNotBlank(), onPlay) { tab = it }
-                    3 -> Grouped(shown.filter { it.kind == Kind.LIVE }, query.isNotBlank(), "3", onPlay)
-                    1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", onPlay)
-                    2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", onPlay)
+                    MenuLogic.HOME -> Home(shown, notice.isNotBlank(), onPlay) { nav.tab = it }
+                    3 -> Grouped(shown.filter { it.kind == Kind.LIVE }, query.isNotBlank(), "3", nav, onPlay)
+                    1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", nav, onPlay)
+                    2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", nav, onPlay)
                     else -> settings(Modifier.weight(1f))
                 }
                 if (notice.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF141A2A)).padding(horizontal = dpx(38), vertical = 8.dp)) { BasicText(notice, style = NOTE) }
@@ -146,37 +153,70 @@ fun TvShell(items: List<Item>, query: String, onQuery: (String) -> Unit, onProfi
  * what is in the chosen group. While the search box has text, the matching entries of all groups show at once.
  */
 @Composable
-private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, onPlay: (Item) -> Unit) {
-    var chosen by remember(areaKey) { mutableStateOf<String?>(null) }
+private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: ShellNav, onPlay: (Item) -> Unit) {
     val groups = remember(list) {
         list.groupBy { it.group.ifBlank { "Other" } }.map { it.key to it.value }.sortedBy { it.first.lowercase() }
     }
-    val g = chosen
-    when {
-        searching || list.isEmpty() -> Grid(list, onPlay)
-        g == null -> LazyVerticalGrid(
-            GridCells.Adaptive(250.dp), Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 14.dp, bottom = 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            items(groups, key = { it.first }) { (name, entries) ->
-                Column(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A2A)).clickable { chosen = name }.padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    BasicText(name, style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
-                    BasicText("${entries.size}", style = NOTE)
-                }
-            }
-        }
-        else -> Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(start = dpx(38), top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF1B2236)).clickable { chosen = null }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    BasicText("← All groups", style = TextStyle(color = Color(0xFFE8EAED), fontSize = 14.sp))
-                }
+    val g = nav.chosen[areaKey]?.takeIf { name -> groups.any { it.first == name } }
+    if (list.isEmpty()) { Grid(list, onPlay); return }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(38), top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (g != null && !searching) {
+                Pill("← All groups") { nav.chosen.remove(areaKey) }
                 BasicText(g, style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
             }
-            Grid(groups.firstOrNull { it.first == g }?.second.orEmpty(), onPlay)
+            Box(Modifier.weight(1f))
+            Pill(if (nav.asList) "View: List" else "View: Tiles") { nav.asList = !nav.asList; DesktopPrefs.listView = nav.asList }
+        }
+        when {
+            searching -> Entries(list, nav.asList, onPlay)
+            g == null -> if (nav.asList) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(groups.size) { i ->
+                    val (name, entries) = groups[i]
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF141A2A)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(name, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, modifier = Modifier.weight(1f))
+                        BasicText("${entries.size}", style = NOTE)
+                    }
+                }
+            } else LazyVerticalGrid(
+                GridCells.Adaptive(250.dp), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 14.dp, bottom = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(groups, key = { it.first }) { (name, entries) ->
+                    Column(
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A2A)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        BasicText(name, style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
+                        BasicText("${entries.size}", style = NOTE)
+                    }
+                }
+            }
+            else -> Entries(groups.firstOrNull { it.first == g }?.second.orEmpty(), nav.asList, onPlay)
+        }
+    }
+}
+
+@Composable
+private fun Pill(label: String, onClick: () -> Unit) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF1B2236)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        BasicText(label, style = TextStyle(color = Color(0xFFE8EAED), fontSize = 14.sp))
+    }
+}
+
+/** Channels / titles as tiles (the TV look) or as a plain list. */
+@Composable
+private fun Entries(list: List<Item>, asList: Boolean, onPlay: (Item) -> Unit) {
+    if (!asList) { Grid(list, onPlay); return }
+    if (list.isEmpty()) { Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("Nothing in this area.", style = NOTE) }; return }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        items(list.size) { i ->
+            val e = list[i]
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF141A2A)).clickable { onPlay(e) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BasicText(e.title, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, modifier = Modifier.weight(1f))
+                BasicText(listOfNotNull(e.year?.toString(), e.quality).joinToString(" · "), style = NOTE)
+            }
         }
     }
 }

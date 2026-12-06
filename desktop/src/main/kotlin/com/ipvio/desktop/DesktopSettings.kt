@@ -35,6 +35,11 @@ object DesktopPrefs {
         get() = p().getBoolean("open_last", true)
         set(v) { p().edit().putBoolean("open_last", v).apply() }
 
+    /** Channels and titles as a plain list (true) or as tiles (false, default). */
+    var listView: Boolean
+        get() = p().getBoolean("list_view", false)
+        set(v) { p().edit().putBoolean("list_view", v).apply() }
+
     /** Search Bulgarian subtitles when something starts (default: on). */
     var bgSubs: Boolean
         get() = p().getBoolean("bg_subs", true)
