@@ -293,7 +293,7 @@ private fun LiveSplit(list: List<Item>, nav: ShellNav, favs: Set<String>, live: 
         Column(Modifier.width(260.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF141A2A)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText("Programme", style = TextStyle(color = Color.White, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
             BasicText(live.playing?.title ?: "Pick a channel", style = NOTE)
-            BasicText("There is no guide data for this channel.", style = NOTE)
+            ProgrammePanel(live.playing)
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) { live.video(Modifier.fillMaxSize()) }
@@ -391,6 +391,50 @@ private fun Grid(list: List<Item>, onPlay: (Item) -> Unit) {
     ) {
         items(list.take(GRID_LIMIT), key = { it.id + it.url }) { it ->
             if (live) LiveCard(it, { onPlay(it) }) else PosterCard(it, { onPlay(it) })
+        }
+    }
+}
+
+/** The programme of the playing channel from the portal's guide: what is on now (with progress) and what follows. */
+@androidx.compose.runtime.Composable
+private fun ProgrammePanel(ch: Item?) {
+    var shows by remember(ch?.url) { mutableStateOf<List<com.ipvio.stream.EpgEntry>?>(null) }
+    var now by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
+    androidx.compose.runtime.LaunchedEffect(ch?.url) {
+        shows = null
+        val u = ch?.url ?: return@LaunchedEffect
+        if (!StalkerSource.isPortalAddress(u)) { shows = emptyList(); return@LaunchedEffect }
+        while (true) {
+            shows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipvio.stream.StalkerApi.shortEpg(u, 12) }
+            now = System.currentTimeMillis() / 1000
+            delay(120_000)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { delay(20_000); now = System.currentTimeMillis() / 1000 } }
+    val fmt = remember { java.text.SimpleDateFormat("HH:mm") }
+    fun at(sec: Long) = fmt.format(java.util.Date(sec * 1000))
+    val list = shows
+    when {
+        ch == null -> {}
+        list == null -> BasicText("Loading the guide…", style = NOTE)
+        list.isEmpty() -> BasicText(if (StalkerSource.isPortalAddress(ch.url)) "The portal has no guide data for this channel." else "No guide data for this list (only portal lists have it so far).", style = NOTE)
+        else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val upcoming = list.filter { it.end > now }
+            items(upcoming.size) { i ->
+                val e = upcoming[i]
+                val live = e.start <= now
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BasicText((if (live) "NOW  " else "") + at(e.start) + " – " + at(e.end), style = TextStyle(color = if (live) Color(0xFF3DDC84) else Color(0xFF9CA3AF), fontSize = 12.sp))
+                    BasicText(e.title, style = TextStyle(color = Color.White, fontSize = 14.sp))
+                    if (live) {
+                        val p = ((now - e.start).toFloat() / (e.end - e.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF263044))) {
+                            Box(Modifier.fillMaxWidth(p).height(4.dp).background(Color(0xFF3DDC84)))
+                        }
+                        if (e.desc.isNotBlank()) BasicText(e.desc, style = NOTE, maxLines = 5)
+                    }
+                }
+            }
         }
     }
 }

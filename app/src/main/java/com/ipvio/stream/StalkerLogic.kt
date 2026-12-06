@@ -231,6 +231,34 @@ object StalkerLogic {
         return fallback
     }
 
+    // ------------------------------------------------------------------ Programme guide (get_short_epg)
+
+    /** Channel number of a live command ("ffrt http://localhost/ch/1234_" gives "1234"); null when it has none. */
+    fun channelId(cmd: String): String? = Regex("""/ch/(\d+)""").find(cmd)?.groupValues?.get(1)
+
+    /**
+     * Shows of the "js" part of a get_short_epg answer: a list, or an object with the list under "data". Fields as
+     * portals send them: name, descr, start_timestamp, stop_timestamp (in seconds). Entries without a title or time are
+     * skipped; the result is sorted by start.
+     */
+    fun epgEntries(js: Any?): List<EpgEntry> {
+        val arr = when (js) {
+            is org.json.JSONArray -> js
+            is org.json.JSONObject -> js.optJSONArray("data") ?: return emptyList()
+            else -> return emptyList()
+        }
+        val out = ArrayList<EpgEntry>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val title = o.optString("name").trim()
+            val start = o.optString("start_timestamp").toLongOrNull() ?: o.optLong("start_timestamp", 0L)
+            val end = o.optString("stop_timestamp").toLongOrNull() ?: o.optLong("stop_timestamp", 0L)
+            if (title.isEmpty() || start <= 0L || end <= start) continue
+            out.add(EpgEntry(title, o.optString("descr").trim(), start, end))
+        }
+        return out.sortedBy { it.start }
+    }
+
     // ------------------------------------------------------------------ Entries of the list
 
     private fun attr(s: String?) = (s ?: "").replace('"', '\'').replace('\n', ' ').trim()

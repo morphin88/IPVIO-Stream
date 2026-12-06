@@ -357,6 +357,21 @@ object StalkerApi {
         }
     }
 
+    /**
+     * Next shows of a channel ([url] = its "stalker://…/live/…" address) from the portal's own guide (type itv, action
+     * get_short_epg). Blocking. Empty when the portal has no guide for the channel or does not answer; nothing else is
+     * changed by this call.
+     */
+    fun shortEpg(url: String, size: Int = 10): List<EpgEntry> {
+        val ref = StalkerLogic.itemRef(url) ?: return emptyList()
+        val id = StalkerLogic.channelId(ref.cmd) ?: return emptyList()
+        val src = sourceOf(ref.key) ?: return emptyList()
+        return try {
+            val s = login(src)
+            StalkerLogic.epgEntries(js(src, StalkerLogic.api(s.endpoint, "itv", "get_short_epg", "&ch_id=$id&size=$size"), s.token))
+        } catch (e: Exception) { emptyList() }
+    }
+
     /** Short description of an answer: type, size and the first part of the content (no address, no login). */
     private fun describeAnswer(raw: Any?): String? = when (raw) {
         null -> null
