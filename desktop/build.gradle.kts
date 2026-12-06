@@ -80,7 +80,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "IPVIO Stream Desktop"
-            packageVersion = "0.1.0"
+            packageVersion = "0.2.0"
             vendor = "IPVIO Stream (fork)"
             // The jlink runtime must hold every module the app uses at run time (java.net.http, the Swing/AWT video surface, ...)
             includeAllModules = true

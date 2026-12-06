@@ -91,7 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = 'desktop-v0.1.0'
+          $tag = 'desktop-v0.2.0'
           gh release view $tag -R $env:GITHUB_REPOSITORY 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create $tag -R $env:GITHUB_REPOSITORY --title "IPVIO Stream Desktop 0.1.0 (Windows)" --notes "Windows app: portable ZIP (unpack and run IPVIO Stream Desktop.exe) and MSI installer. Includes VLC. Not tested on every Windows version." --prerelease }
+          if ($LASTEXITCODE -ne 0) { gh release create $tag -R $env:GITHUB_REPOSITORY --title "IPVIO Stream Desktop 0.2.0 (Windows)" --notes "Windows app with the look of the TV app (no pictures yet): portable ZIP (unpack and run IPVIO Stream Desktop.exe) and MSI installer. Includes VLC. Not tested on every Windows version." --prerelease }
           gh release upload $tag out/* --clobber -R $env:GITHUB_REPOSITORY

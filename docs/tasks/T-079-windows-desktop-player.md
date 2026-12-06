@@ -91,3 +91,11 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - `PlaylistStore` is still the small desktop stub, not the TV app's store (`PlaylistStore.kt`): wiring it comes with the Home and Live TV screens (U3).
 - Not done: system fonts (`DeviceFontFamilyName` falls back to bundled Inter), key long-press (always false), images (needs Coil: new dependency, approval needed).
 - Result: CI `desktop.yml` green (compile, unit tests, Windows package). Nothing of it is shown in the window yet. Not device tested; the shims have no unit tests yet.
+
+### U3 notes (12/2026) - the window uses the TV app's look
+- `desktop/.../TvShell.kt`: the TV app's own `Sidebar`, `HeaderBar`, `SectionHeader`, `PosterCard` and `LiveCard` (compiled from the Android sources) fed with the list the desktop app loaded. Home = one row each for Live TV, Movies, Series (40 cards per row); Live TV, Movies, Series = grids (600 cards at most). Scale rule as on the TV: design width 1658 px = window width.
+- `Main.kt` now has four screens: add a playlist (M3U / Stalker / saved, as before), browse (TV look), player (back button, subtitle toggle, status above the video) and episodes of a series. The round profile button in the header opens the add-playlist page; the search pill opens a search box.
+- Menu: only Home, Live TV, Movies, Series and Settings are shown (menu changes are not saved). Settings shows a note only.
+- Pictures: posters and logos are empty boxes (Coil for the desktop is a new dependency and needs approval). Cards show title, colour and badges.
+- New tests: `PrefsShimTest` (types, restart, remove/clear, wrong type). Version of the Windows package 0.2.0 (pre-release `desktop-v0.2.0`, the 0.1.0 release stays as it was).
+- Not tested on Windows: keyboard and mouse use of the TV components (they were written for a TV remote; focus colours follow keyboard focus), window sizes, the bell/clock/"View" buttons (View opens the TV app's card-size menu), the phone-search item at the bottom of the sidebar (does nothing useful here).
