@@ -70,3 +70,16 @@ A Windows app (installer, no separate player to install) that plays IPTV playlis
 - Shared files are copied by name from `app/src/main/java` (list in `desktop/build.gradle.kts`); nothing is moved.
 - Still Android-bound and needing a desktop twin: `StalkerApi.kt` (Context), `XtreamApi.kt` (android JsonReader), `Net.kt` (needs the app's DNS and failover classes), `SubSearch.kt`, `SubArchive.kt`.
 - The workflow runs only when `desktop/**` changes; a change of a shared Android file alone does not start it (use "Run workflow").
+
+## Same look as the TV app (stages U1 to U4)
+
+Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV app's own Compose files in the desktop build instead of redrawing them; replace only what needs Android with small desktop stand-ins.
+
+### U1 notes (12/2026) - base layer compiles
+- Measured: 127 Compose files; 30 use only `androidx.compose`. Their name closure pulls in ~36 more files, 28 of which need Android (`Store.kt`, `Meta.kt`, `General.kt`, `PlaylistStore.kt`, `Epg.kt`, ...). So the "30 files compile as they are" estimate was too low: the settings and library layer (`General`, `Store`, `Meta`) has to come first (U2).
+- Compiling in CI (`desktop.yml`, `compileKotlin`) shows the real list. The first probe (18 files) had ~330 errors from about 30 missing symbols (settings `General`, `LocalContext`, `Store`/`Meta`/`Classifier`, `R.drawable`, `Keys` native key events, `Dict*` and `ThemeMath`).
+- Now shared from the Android sources (list `sharedUi` in `desktop/build.gradle.kts`): `Look`, `DesignK`, `PlayerTheme`, `FocusCompat`, `FilterIcons`, `PlayerIcons`, `AppIcons`, `Nav`, `Dropdown`, `Ui`, `Lang`, `I18nCore`, `ThemeMath` and every `Dict*.kt` (all translations, plain Kotlin).
+- Desktop stand-ins (`UiStubs.kt`, `android/os/SystemClock.kt`): `DevicePerf` (no reduced visuals), `General` (only `lang`, `fontFamily()`), `BgWork.guard`, `Diag.note`, `SidebarPrefs.labels`. They are removed one by one when the real files are ported.
+- Side finding: the shared `StalkerApi.kt` of v1.5.3 needs `BgWork` and `Diag`; the desktop build was red after the v1.5.4 merge until these stand-ins were added.
+- Not yet shared (need a desktop twin): `Components`, `Header`, `Sidebar` (use `General`, `Store`, `Meta`, `LocalContext`), `Brand` (`R.drawable`), `Keys` (native KeyEvent), `MetaBadge` (`Classifier`), `Visuals` (`HeroButton` from `HomeParts`).
+- Result: CI `desktop.yml` green (unit tests and Windows package). Nothing is drawn with the TV look yet: the files only compile. Not device tested.
