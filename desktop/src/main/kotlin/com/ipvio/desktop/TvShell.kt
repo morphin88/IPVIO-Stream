@@ -130,13 +130,53 @@ fun TvShell(items: List<Item>, query: String, onQuery: (String) -> Unit, onProfi
                 }
                 when (tab) {
                     MenuLogic.HOME -> Home(shown, onPlay) { tab = it }
-                    3 -> Grid(shown.filter { it.kind == Kind.LIVE }, onPlay)
-                    1 -> Grid(shown.filter { it.kind == Kind.MOVIE }, onPlay)
-                    2 -> Grid(shown.filter { it.kind == Kind.SERIES }, onPlay)
+                    3 -> Grouped(shown.filter { it.kind == Kind.LIVE }, query.isNotBlank(), "3", onPlay)
+                    1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", onPlay)
+                    2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", onPlay)
                     else -> settings(Modifier.weight(1f))
                 }
                 if (notice.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF141A2A)).padding(horizontal = dpx(38), vertical = 8.dp)) { BasicText(notice, style = NOTE) }
             }
+        }
+    }
+}
+
+/**
+ * Live TV, Movies and Series: first the groups of the list (country / category, as the provider names them), then only
+ * what is in the chosen group. While the search box has text, the matching entries of all groups show at once.
+ */
+@Composable
+private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, onPlay: (Item) -> Unit) {
+    var chosen by remember(areaKey) { mutableStateOf<String?>(null) }
+    val groups = remember(list) {
+        list.groupBy { it.group.ifBlank { "Other" } }.map { it.key to it.value }.sortedBy { it.first.lowercase() }
+    }
+    val g = chosen
+    when {
+        searching || list.isEmpty() -> Grid(list, onPlay)
+        g == null -> LazyVerticalGrid(
+            GridCells.Adaptive(250.dp), Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 14.dp, bottom = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            items(groups, key = { it.first }) { (name, entries) ->
+                Column(
+                    Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A2A)).clickable { chosen = name }.padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    BasicText(name, style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
+                    BasicText("${entries.size}", style = NOTE)
+                }
+            }
+        }
+        else -> Column(Modifier.fillMaxSize()) {
+            Row(Modifier.padding(start = dpx(38), top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF1B2236)).clickable { chosen = null }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    BasicText("← All groups", style = TextStyle(color = Color(0xFFE8EAED), fontSize = 14.sp))
+                }
+                BasicText(g, style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+            }
+            Grid(groups.firstOrNull { it.first == g }?.second.orEmpty(), onPlay)
         }
     }
 }

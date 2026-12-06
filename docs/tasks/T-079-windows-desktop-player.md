@@ -116,3 +116,4 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - Settings: a desktop settings page (open last list at start, Bulgarian subtitles, saved playlists, TMDB key). The TV app's own settings screen is Android-bound and not ported. Stored in `ipvio_desktop`.
 - Start: with "Open the last list at start" on (default) the app opens straight into the TV-look home.
 - Series: an M3U list has no series entries in this app's reading of the list; series appear for Stalker portals. Not changed. **Not tested on Windows.**
+- 0.4.2: Live TV, Movies and Series show the provider's groups first (country/category), then only the chosen group; the search box still searches everything. Groups are the names the provider gives (e.g. "ENGLISH USA"); a real country split is not done. Not tested on Windows.
