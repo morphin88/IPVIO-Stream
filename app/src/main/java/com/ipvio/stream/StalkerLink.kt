@@ -84,6 +84,8 @@ object StalkerLink {
             val v = f[k]?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: continue
             strip(v)?.let { return it }
             if (err != null) continue
+            // Only a query string ("?token=…"): the portal means the address of the title itself with this token added
+            if (v.startsWith("?") && v.length > 1) strip(sent)?.takeIf { !it.contains('?') }?.let { return it + v }
             // Path without a server ("/media/…?…", "/play/movie.php?…"): served by the portal installation.
             // Not when the portal only echoes the command it was sent, and not a bare video club command: both mean
             // no address.

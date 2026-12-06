@@ -149,4 +149,13 @@ class StalkerLinkTest {
         val r = StalkerLogic.itemRef(StalkerLogic.itemUrl(1, "efile", stored))!!
         assertEquals("efile", r.type); assertEquals(stored, r.cmd)
     }
+
+    @Test fun queryOnlyAnswerIsAddedToTheTitleAddress() {
+        val sent = "http://h/vod/379152coachcarter.mp4/mono.m3u8"
+        assertEquals("$sent?token=abc", StalkerLink.address(ep, mac, mapOf("cmd" to "?token=abc", "error" to ""), "vod", sent))
+        // an address that already has a query is not changed, and an error still means nothing to play
+        assertNull(StalkerLink.address(ep, mac, mapOf("cmd" to "?token=abc"), "vod", "http://h/a.m3u8?x=1"))
+        assertNull(StalkerLink.address(ep, mac, mapOf("cmd" to "?token=abc", "error" to "nothing_to_play"), "vod", sent))
+        assertNull(StalkerLink.address(ep, mac, mapOf("cmd" to "?token=abc"), "vod", "/media/5.mpg"))
+    }
 }
