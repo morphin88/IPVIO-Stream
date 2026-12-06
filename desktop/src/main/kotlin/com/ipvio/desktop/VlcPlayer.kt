@@ -114,7 +114,7 @@ class VlcPlayer {
         val agent = lastAgent?.let { arrayOf(":http-user-agent=$it") } ?: emptyArray()
         component.mediaPlayer().media().play(
             url, *agent, ":network-caching=$cachingMs", ":live-caching=$cachingMs", ":file-caching=$cachingMs",
-            ":clock-jitter=0", ":clock-synchro=0", ":http-reconnect=true", ":avcodec-hw=any"
+            ":subsdec-encoding=UTF-8", ":clock-jitter=0", ":clock-synchro=0", ":http-reconnect=true", ":avcodec-hw=any"
         )
     }
 
@@ -140,7 +140,25 @@ class VlcPlayer {
 
     /** Shows a subtitle file (UTF-8 text) on the running video. */
     fun addSubtitle(file: File) {
-        component.mediaPlayer().subpictures().setSubTitleFile(file)
+        val sp = component.mediaPlayer().subpictures()
+        sp.setDelay(0); delayMs = 0
+        sp.setSubTitleFile(file)
+        // make sure the new track is the one shown (the file is a slave track added after the start)
+        Thread {
+            runCatching {
+                Thread.sleep(1200)
+                val t = sp.trackDescriptions().filter { it.id() >= 0 }
+                if (t.isNotEmpty() && sp.track() != t.last().id()) sp.setTrack(t.last().id())
+            }
+        }.start()
+    }
+
+    /** Subtitle timing correction in milliseconds (+ = later). */
+    var delayMs: Long = 0
+        private set
+    fun shiftSubtitles(byMs: Long) {
+        delayMs += byMs
+        component.mediaPlayer().subpictures().setDelay(delayMs * 1000)
     }
 
     fun stop() {

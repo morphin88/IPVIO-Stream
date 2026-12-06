@@ -244,7 +244,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 status = "$title · searching Bulgarian subtitles…"
                 val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url)
                 out.found?.let { f -> delay(1500); vlc.addSubtitle(f.file) }
-                status = "$title · " + out.message
+                val cues = out.found?.file?.let { f -> runCatching { "-->".toRegex().findAll(f.readText()).count() }.getOrDefault(0) } ?: 0
+                status = "$title · " + out.message + if (out.found != null) " ($cues lines)" else ""
             }
         }
     }
@@ -372,6 +373,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         Chip("Subtitles", trackPanel == "sub") { openTracks("sub") }
                         Chip("Video", trackPanel == "video") { openTracks("video") }
                         Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
+                        Chip("Sub −0.5 s", false) { vlc?.shiftSubtitles(-500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
+                        Chip("Sub +0.5 s", false) { vlc?.shiftSubtitles(500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
                         BasicText(clock, style = DIM)
                     }
                 } else Box(Modifier.fillMaxWidth().height(8.dp).onPointerEvent(PointerEventType.Enter) { barShown = true })

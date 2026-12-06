@@ -56,7 +56,7 @@ object BgSubtitles {
             subsBg(q, season, episode)?.let { (name, data) ->
                 dir.mkdirs()
                 val f = File(dir, localName(key, name))
-                f.writeBytes(BgSubLogic.decode(data, true).toByteArray(Charsets.UTF_8))
+                f.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + BgSubLogic.decode(data, true).removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
                 return@withContext Outcome(Found(f, "SubsBG"), "Bulgarian subtitles: SubsBG")
             }
             var tried = q.title
@@ -84,7 +84,7 @@ object BgSubtitles {
                     val (name, data) = bgFile(h, season, episode)
                     dir.mkdirs()
                     val f = File(dir, localName(key, name))
-                    f.writeBytes(BgSubLogic.decode(data, true).toByteArray(Charsets.UTF_8))
+                    f.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + BgSubLogic.decode(data, true).removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
                     return@withContext Outcome(Found(f, SubSearchLogic.label(h)), "Bulgarian subtitles: " + SubSearchLogic.label(h))
                 } catch (e: Fail) {
                     why = e.message ?: "download failed"
