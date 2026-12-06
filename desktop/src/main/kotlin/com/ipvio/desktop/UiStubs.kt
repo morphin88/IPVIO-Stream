@@ -61,7 +61,7 @@ object Mem { fun heapTight(limit: Double = 0.75): Boolean { val r = Runtime.getR
 object Boomer { fun isOn(c: android.content.Context): Boolean = false }
 object DownloadStore { fun hasAny(c: android.content.Context): Boolean = false }
 object PlaybackPrefs { fun cap(c: android.content.Context): Int = Int.MAX_VALUE }
-object LazySeries { suspend fun full(i: Item): Item = i }
+object LazySeries { fun full(i: Item): Item = i }
 
 /** State of the TV app's "View" settings page; the page itself is not ported yet. */
 object ViewLive {
@@ -74,9 +74,10 @@ object ViewLive {
 @androidx.compose.runtime.Composable
 fun SectionPlaylistPill(tab: Int) { }
 
-// Android's key repeat data is not part of AWT; the desktop never sees a held-key long press.
-val java.awt.event.KeyEvent.repeatCount: Int get() = 0
-val java.awt.event.KeyEvent.isLongPress: Boolean get() = false
+// Android's key repeat data is not part of the desktop key event (`nativeKeyEvent` is typed as Any there);
+// the desktop never sees a held-key long press.
+internal val Any.repeatCount: Int get() = 0
+internal val Any.isLongPress: Boolean get() = false
 
 /** Boot-time and update scheduling of the TV app (WorkManager); not used on the desktop. */
 object Updater {
