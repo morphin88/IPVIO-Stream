@@ -97,7 +97,7 @@ private val NOTE = TextStyle(color = Color(0xFF9AA0A6), fontSize = 15.sp)
  * @param onProfile the round profile button of the header was pressed (the desktop app opens its "playlists" page)
  */
 @Composable
-fun TvShell(nav: ShellNav, items: List<Item>, query: String, onQuery: (String) -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, notice: String, settings: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
+fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List<Item>, favs: Set<String>, onFav: (Item) -> Unit, query: String, onQuery: (String) -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, notice: String, settings: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     remember {
         AppSettings.init(ctx); Config.init(ctx); Library.init(ctx); QualityStore.init(ctx)
@@ -132,14 +132,18 @@ fun TvShell(nav: ShellNav, items: List<Item>, query: String, onQuery: (String) -
                         if (query.isNotEmpty()) BasicText("✕", style = TextStyle(color = Color(0xFFD0D0D6), fontSize = spx(16)), modifier = Modifier.clickable { onQuery("") })
                     }
                 }
-                val shown = remember(items, query) {
-                    if (query.isBlank()) items else items.filter { it.title.contains(query.trim(), ignoreCase = true) }
+                // channel names without the provider's country prefix ("RS| Name" shows as "Name")
+                val tidy = remember(items) { items.map(::tidyTitle) }
+                val shown = remember(tidy, query) {
+                    if (query.isBlank()) tidy else tidy.filter { it.title.contains(query.trim(), ignoreCase = true) }
                 }
+                val recentRow = remember(recent) { recent.map(::tidyTitle) }
+                val favRow = remember(favItems) { favItems.map(::tidyTitle) }
                 when (tab) {
-                    MenuLogic.HOME -> Home(shown, notice.isNotBlank(), onPlay) { nav.tab = it }
-                    3 -> Grouped(shown.filter { it.kind == Kind.LIVE }, query.isNotBlank(), "3", nav, onPlay)
-                    1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", nav, onPlay)
-                    2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", nav, onPlay)
+                    MenuLogic.HOME -> Home(shown, notice.isNotBlank(), listOf("Continue watching" to recentRow, "Favorites" to favRow), onPlay) { nav.tab = it }
+                    3 -> Grouped(shown.filter { it.kind == Kind.LIVE }, query.isNotBlank(), "3", nav, favs, onFav, onPlay)
+                    1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", nav, favs, onFav, onPlay)
+                    2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", nav, favs, onFav, onPlay)
                     else -> settings(Modifier.weight(1f))
                 }
                 if (notice.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF141A2A)).padding(horizontal = dpx(38), vertical = 8.dp)) { BasicText(notice, style = NOTE) }
@@ -153,9 +157,11 @@ fun TvShell(nav: ShellNav, items: List<Item>, query: String, onQuery: (String) -
  * what is in the chosen group. While the search box has text, the matching entries of all groups show at once.
  */
 @Composable
-private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: ShellNav, onPlay: (Item) -> Unit) {
-    val groups = remember(list) {
-        list.groupBy { it.group.ifBlank { "Other" } }.map { it.key to it.value }.sortedBy { it.first.lowercase() }
+private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: ShellNav, favs: Set<String>, onFav: (Item) -> Unit, onPlay: (Item) -> Unit) {
+    val groups = remember(list, favs) {
+        val normal = list.groupBy { it.group.ifBlank { "Other" } }.map { it.key to it.value }.sortedBy { it.first.lowercase() }
+        val fav = list.filter { it.url in favs }
+        if (fav.isEmpty()) normal else listOf("★ Favorites" to fav) + normal
     }
     val g = nav.chosen[areaKey]?.takeIf { name -> groups.any { it.first == name } }
     if (list.isEmpty()) { Grid(list, onPlay); return }
@@ -169,7 +175,7 @@ private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: 
             Pill(if (nav.asList) "View: List" else "View: Tiles") { nav.asList = !nav.asList; DesktopPrefs.listView = nav.asList }
         }
         when {
-            searching -> Entries(list, nav.asList, onPlay)
+            searching -> Entries(list, nav.asList, favs, onFav, onPlay)
             g == null -> if (nav.asList) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(groups.size) { i ->
                     val (name, entries) = groups[i]
@@ -193,7 +199,7 @@ private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: 
                     }
                 }
             }
-            else -> Entries(groups.firstOrNull { it.first == g }?.second.orEmpty(), nav.asList, onPlay)
+            else -> Entries(groups.firstOrNull { it.first == g }?.second.orEmpty(), nav.asList, favs, onFav, onPlay)
         }
     }
 }
@@ -207,7 +213,7 @@ private fun Pill(label: String, onClick: () -> Unit) {
 
 /** Channels / titles as tiles (the TV look) or as a plain list. */
 @Composable
-private fun Entries(list: List<Item>, asList: Boolean, onPlay: (Item) -> Unit) {
+private fun Entries(list: List<Item>, asList: Boolean, favs: Set<String>, onFav: (Item) -> Unit, onPlay: (Item) -> Unit) {
     if (!asList) { Grid(list, onPlay); return }
     if (list.isEmpty()) { Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("Nothing in this area.", style = NOTE) }; return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -216,16 +222,26 @@ private fun Entries(list: List<Item>, asList: Boolean, onPlay: (Item) -> Unit) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF141A2A)).clickable { onPlay(e) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicText(e.title, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, modifier = Modifier.weight(1f))
                 BasicText(listOfNotNull(e.year?.toString(), e.quality).joinToString(" · "), style = NOTE)
+                BasicText(if (e.url in favs) "★" else "☆", style = TextStyle(color = Color(0xFFFBBF24), fontSize = 20.sp), modifier = Modifier.clickable { onFav(e) }.padding(horizontal = 8.dp))
             }
         }
     }
+}
+
+private val PREFIX = Regex("^\\s*[A-Za-z]{2,3}\\s*[|:]\\s*")
+
+/** Live channel without the provider's country prefix ("RS| Name" -> "Name"); the address and group stay as they are. */
+fun tidyTitle(i: Item): Item {
+    if (i.kind != Kind.LIVE) return i
+    val t = i.title.replace(PREFIX, "")
+    return if (t.isNotBlank() && t != i.title) i.copy(title = t) else i
 }
 
 private const val ROW_LIMIT = 40
 private const val GRID_LIMIT = 600
 
 @Composable
-private fun Home(items: List<Item>, loading: Boolean, onPlay: (Item) -> Unit, onTab: (Int) -> Unit) {
+private fun Home(items: List<Item>, loading: Boolean, extraRows: List<Pair<String, List<Item>>>, onPlay: (Item) -> Unit, onTab: (Int) -> Unit) {
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText(if (loading) "Loading your list in the background …" else "Nothing loaded yet. Press the round button at the top right to add a playlist.", style = NOTE) }
         return
@@ -265,6 +281,7 @@ private fun Home(items: List<Item>, loading: Boolean, onPlay: (Item) -> Unit, on
                             QuickTile("Serien", "${series.size} Serien", 2, Color(0xFF4C1D95), Color(0xFF22104A), Color(0xFFC084FC)) { onTab(2) }
                         ))
                     }
+                    extraRows.forEach { r -> item { HomeRow(r.first, r.second, onPlay) { onTab(MenuLogic.HOME) } } }
                     item { HomeRow("Live TV", live, onPlay) { onTab(3) } }
                     item { HomeRow("Filme", movies, onPlay) { onTab(1) } }
                     item { HomeRow("Serien", series, onPlay) { onTab(2) } }

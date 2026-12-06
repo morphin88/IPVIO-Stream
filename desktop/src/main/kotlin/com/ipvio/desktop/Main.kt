@@ -101,6 +101,10 @@ private fun App(player: Result<VlcPlayer>) {
     var busy by remember { mutableStateOf(false) }
     var bgSubs by remember { mutableStateOf(DesktopPrefs.bgSubs) }
     val nav = remember { ShellNav() }
+    var favs by remember { mutableStateOf(DesktopPrefs.favs) }
+    var recent by remember { mutableStateOf(DesktopPrefs.recent) }
+    var bufferMs by remember { mutableStateOf(DesktopPrefs.bufferMs) }
+    var ctx by remember { mutableStateOf<List<Item>>(emptyList()) }   // the group of the playing channel: for previous / next
     var openLast by remember { mutableStateOf(DesktopPrefs.openLast) }
     var current by remember { mutableStateOf<Item?>(null) }
     var openSeries by remember { mutableStateOf<Item?>(null) }
@@ -156,7 +160,7 @@ private fun App(player: Result<VlcPlayer>) {
             while (!vlc.component.isDisplayable && waited < 60) { delay(50); waited++ }
             var started = false
             for (attempt in 1..3) {
-                try { vlc.play(addr); started = true; break } catch (e: Throwable) {
+                try { vlc.play(addr, bufferMs); started = true; break } catch (e: Throwable) {
                     status = "Cannot play: " + (e.message ?: e.javaClass.simpleName)
                     delay(600)
                 }
@@ -185,8 +189,15 @@ private fun App(player: Result<VlcPlayer>) {
     // Like the TV app: the list used last opens by itself; the add-playlist page only shows when there is none
     LaunchedEffect(Unit) { if (openLast) saved.firstOrNull()?.let { loadSaved(it) } }
 
+    fun toggleFav(i: Item) {
+        favs = if (i.url in favs) favs - i.url else favs + i.url
+        DesktopPrefs.favs = favs
+    }
+
     fun pick(it: Item) {
         current = it
+        ctx = all.filter { x -> x.kind == it.kind && x.group == it.group }
+        if (it.kind != Kind.LIVE) { recent = (listOf(it.url) + recent.filter { u -> u != it.url }).take(20); DesktopPrefs.recent = recent }
         when (it.kind) {
             Kind.SERIES -> openEpisodes(it)
             Kind.MOVIE -> play(it.title, it.url, it, 0, 0)
@@ -194,14 +205,23 @@ private fun App(player: Result<VlcPlayer>) {
         }
     }
 
+    /** Previous / next channel of the same group while something plays (d = -1 or +1). */
+    fun step(d: Int) {
+        val i = ctx.indexOfFirst { x -> x.url == current?.url }
+        if (i >= 0 && ctx.size > 1) pick(ctx[(i + d + ctx.size) % ctx.size])
+    }
+    val recentItems = remember(all, recent) { recent.mapNotNull { u -> all.firstOrNull { x -> x.url == u } } }
+    val favItems = remember(all, favs) { all.filter { x -> x.url in favs }.take(60) }
+
     when (screen) {
         1 -> Column(Modifier.fillMaxSize().background(BG)) {
             TvShell(
-                nav, all, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else "",
+                nav, all, recentItems, favItems, favs, ::toggleFav, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else "",
                 settings = { mod ->
                     DesktopSettingsPage(
                         openLast, { openLast = it; DesktopPrefs.openLast = it },
                         bgSubs, { bgSubs = it; DesktopPrefs.bgSubs = it },
+                        bufferMs, { bufferMs = it; DesktopPrefs.bufferMs = it },
                         tmdb, { tmdb = it; Config.save(android.content.Context(), it, "") },
                         saved, { loadSaved(it) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved) }, { screen = 0 },
                         mod
@@ -213,6 +233,12 @@ private fun App(player: Result<VlcPlayer>) {
         2 -> Column(Modifier.fillMaxSize().background(Color.Black)) {
             Row(Modifier.fillMaxWidth().background(PANEL).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chip("← Back", false) { vlc?.stop(); screen = if (openSeries != null) 3 else 1 }
+                val cur = current
+                if (cur != null && cur.kind == Kind.LIVE && ctx.size > 1) {
+                    Chip("◀ Prev", false) { step(-1) }
+                    Chip("Next ▶", false) { step(1) }
+                }
+                if (cur != null) Chip(if (cur.url in favs) "★ Favorite" else "☆ Favorite", cur.url in favs) { toggleFav(cur) }
                 Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
                 BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
             }

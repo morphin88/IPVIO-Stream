@@ -48,8 +48,8 @@ class VlcPlayer {
         })
     }
 
-    fun play(url: String) {
-        component.mediaPlayer().media().play(url)
+    fun play(url: String, cachingMs: Int = 1000) {
+        component.mediaPlayer().media().play(url, ":network-caching=$cachingMs", ":live-caching=$cachingMs")
     }
 
     /** Shows a subtitle file (UTF-8 text) on the running video. */

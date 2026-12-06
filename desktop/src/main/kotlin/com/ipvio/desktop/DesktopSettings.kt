@@ -40,6 +40,21 @@ object DesktopPrefs {
         get() = p().getBoolean("list_view", false)
         set(v) { p().edit().putBoolean("list_view", v).apply() }
 
+    /** Urls of the favourite channels and titles. */
+    var favs: Set<String>
+        get() = runCatching { org.json.JSONArray(p().getString("favs", "[]")).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }.getOrDefault(emptySet())
+        set(v) { p().edit().putString("favs", org.json.JSONArray(v.toList()).toString()).apply() }
+
+    /** Urls of the movies and episodes played last, newest first (at most 20). */
+    var recent: List<String>
+        get() = runCatching { org.json.JSONArray(p().getString("recent", "[]")).let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrDefault(emptyList())
+        set(v) { p().edit().putString("recent", org.json.JSONArray(v.take(20)).toString()).apply() }
+
+    /** libVLC network buffer in milliseconds: 300 fast start, 1000 balanced (default), 3000 stable, 8000 maximum stability. */
+    var bufferMs: Int
+        get() = p().getInt("buffer_ms", 1000)
+        set(v) { p().edit().putInt("buffer_ms", v).apply() }
+
     /** Search Bulgarian subtitles when something starts (default: on). */
     var bgSubs: Boolean
         get() = p().getBoolean("bg_subs", true)
@@ -87,6 +102,7 @@ private fun Btn(label: String, onClick: () -> Unit) {
 fun DesktopSettingsPage(
     openLast: Boolean, onOpenLast: (Boolean) -> Unit,
     bgSubs: Boolean, onBgSubs: (Boolean) -> Unit,
+    bufferMs: Int, onBuffer: (Int) -> Unit,
     tmdb: String, onTmdb: (String) -> Unit,
     saved: List<SavedLists.Saved>, onOpenList: (SavedLists.Saved) -> Unit, onRemoveList: (SavedLists.Saved) -> Unit, onAddList: () -> Unit,
     modifier: Modifier = Modifier
@@ -97,6 +113,16 @@ fun DesktopSettingsPage(
         }
         Group("Subtitles") {
             Toggle("Bulgarian subtitles", "Search and attach Bulgarian subtitles when a movie or episode starts.", bgSubs, onBgSubs)
+        }
+        Group("Playback buffer") {
+            BasicText("Bigger = steadier picture on a weak line, smaller = faster start. Applies to the next thing you play.", style = DIMT)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Fast start" to 300, "Balanced" to 1000, "Stable" to 3000, "Maximum" to 8000).forEach { (name, ms) ->
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(if (bufferMs == ms) GREEN else FIELD).clickable { onBuffer(ms) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        BasicText(name, style = T.copy(color = if (bufferMs == ms) Color(0xFF0B0F19) else Color(0xFFE8EAED)))
+                    }
+                }
+            }
         }
         Group("Playlists on this computer (${saved.size})") {
             if (saved.isEmpty()) BasicText("Nothing saved yet. A list you load is kept here, protected with your Windows account.", style = DIMT)
