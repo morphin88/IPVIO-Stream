@@ -138,6 +138,16 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var trackCurrent by remember { mutableStateOf(-1) }
     var skipSec by remember { mutableStateOf(10) }
     var clock by remember { mutableStateOf("") }
+    // a failure on the list screen (nothing opens): shown at the bottom for a while, and written to last-error.txt
+    var toast by remember { mutableStateOf("") }
+    LaunchedEffect(toast) { if (toast.isNotBlank()) { delay(20_000); toast = "" } }
+    fun fail(msg: String) {
+        toast = msg
+        runCatching {
+            val d = java.io.File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "IPVIO Stream Desktop"); d.mkdirs()
+            java.io.File(d, "last-error.txt").writeText(java.time.LocalDateTime.now().toString() + "\n" + msg)
+        }
+    }
     LaunchedEffect(vlc) { vlc?.onClick = { controlsOn = !controlsOn } }
     fun openTracks(kind: String) {
         if (trackPanel == kind) { trackPanel = null; return }
@@ -182,12 +192,13 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     fun play(title: String, url: String, sub: Item?, season: Int, episode: Int) {
         if (vlc == null) {
             status = "No video engine: " + (player.exceptionOrNull()?.message ?: "libVLC not found")
+            fail(status)
             return
         }
         scope.launch {
             status = "Starting $title…"
             val addr = try { StalkerSource.address(url) } catch (e: Exception) { null }
-            if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; return@launch }
+            if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; fail("Cannot open \"$title\": " + status); return@launch }
             // the player page opens at once, so a failure is visible there instead of nothing happening
             screen = 2; status = title
             vlc.onState = { s -> status = "$title · $s" }
@@ -252,7 +263,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     when (screen) {
         1 -> Column(Modifier.fillMaxSize().background(BG)) {
             TvShell(
-                nav, all, recentItems, favItems, favs, ::toggleFav, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else "",
+                nav, all, recentItems, favItems, favs, ::toggleFav, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else toast,
                 settings = { mod ->
                     DesktopSettingsPage(
                         openLast, { openLast = it; DesktopPrefs.openLast = it },
