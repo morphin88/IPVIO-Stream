@@ -135,6 +135,7 @@ private fun Home(items: List<Item>, onPlay: (Item) -> Unit, onTab: (Int) -> Unit
     val movies = remember(items) { items.filter { it.kind == Kind.MOVIE } }
     val series = remember(items) { items.filter { it.kind == Kind.SERIES } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val heroH = maxHeight * 0.62f
         val grid = remember(maxWidth, Design.k) { cardGrid(maxWidth) }
         CompositionLocalProvider(LocalCardGrid provides grid) {
             Box(Modifier.fillMaxSize()) {
@@ -142,7 +143,7 @@ private fun Home(items: List<Item>, onPlay: (Item) -> Unit, onTab: (Int) -> Unit
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
                     item {
                         // the big picture area: info and the two buttons at the bottom of it
-                        Box(Modifier.fillMaxWidth().height(maxHeight * 0.62f)) {
+                        Box(Modifier.fillMaxWidth().height(heroH)) {
                             if (hero != null) Column(Modifier.align(Alignment.BottomStart).padding(start = dpx(38), bottom = dpx(18)), verticalArrangement = Arrangement.spacedBy(dpx(14))) {
                                 BillboardInfo(hero)
                                 Row(horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
