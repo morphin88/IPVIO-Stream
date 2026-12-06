@@ -19,7 +19,12 @@ val sharedUi = listOf(
     "Look", "DesignK", "PlayerTheme", "FocusCompat", "FilterIcons", "PlayerIcons", "AppIcons", "Nav", "Dropdown", "Ui",
     "Lang", "I18nCore", "ThemeMath",
     // stage 2: settings, library, metadata and the main frame (header, sidebar, shared components)
-    "General", "Store", "Meta", "PlayerLogic", "MetaBadge", "Components", "Header", "Sidebar"
+    "General", "Store", "Meta", "PlayerLogic", "MetaBadge", "Components", "Header", "Sidebar",
+    "Brand", "Visuals",
+    // pure logic and small stores these files call
+    "MenuLogic", "Config", "EpisodeLogic", "MatchLogic", "CalmLogic", "Calm", "AgeRatingLogic", "PrivateCats", "TrailerLogic",
+    "ViewLive", "ProviderLogic", "FavOrderLogic", "DevicePerfLogic", "Round17Logic", "LangFilter", "LazySeries", "Parental",
+    "SectionPlaylistUi", "Variants", "LiveLogic", "MetaFreshLogic", "NewEpisodeLogic", "SettingsLogic"
 )
 // Their existing unit tests that need nothing else.
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")
@@ -37,13 +42,23 @@ val syncTest = tasks.register<Sync>("syncSharedTests") {
     into(layout.buildDirectory.dir("shared/test/$pkg"))
 }
 
+// Fonts and the brand picture of the TV app, on the class path under the same folder names (see R.kt)
+val syncRes = tasks.register<Sync>("syncSharedRes") {
+    from(rootProject.file("../app/src/main/res")) { include("font/*", "drawable/ic_brand_mark.png") }
+    into(layout.buildDirectory.dir("shared/res"))
+}
+
 kotlin {
     sourceSets {
-        main { kotlin.srcDir(layout.buildDirectory.dir("shared/main")) }
+        main {
+            kotlin.srcDir(layout.buildDirectory.dir("shared/main"))
+            resources.srcDir(layout.buildDirectory.dir("shared/res"))
+        }
         test { kotlin.srcDir(layout.buildDirectory.dir("shared/test")) }
     }
 }
 tasks.named("compileKotlin") { dependsOn(syncMain) }
+tasks.named("processResources") { dependsOn(syncRes) }
 tasks.named("compileTestKotlin") { dependsOn(syncTest) }
 
 dependencies {
