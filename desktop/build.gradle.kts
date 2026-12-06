@@ -20,7 +20,7 @@ val sharedUi = listOf(
     "Lang", "I18nCore", "ThemeMath",
     // stage 2: settings, library, metadata and the main frame (header, sidebar, shared components)
     "General", "Store", "Meta", "PlayerLogic", "MetaBadge", "Components", "Header", "Sidebar",
-    "Brand", "Visuals",
+    "Brand", "Visuals", "DemoMode", "Billboard", "BillboardLogic", "HomeParts",
     // pure logic and small stores these files call
     "MenuLogic", "Config", "EpisodeLogic", "MatchLogic", "CalmLogic", "Calm", "AgeRatingLogic", "PrivateCats", "TrailerLogic",
     "ProviderLogic", "FavOrderLogic", "DevicePerfLogic", "Round17Logic", "LangFilter", "Parental",
@@ -71,6 +71,9 @@ dependencies {
     // Used by the shared StalkerApi (same libraries as the Android app)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.json:json:20250517")
+    // Pictures (posters, logos, scene images). Coil 3 is the desktop-capable version of the image loader the TV app uses.
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     testImplementation("junit:junit:4.13.2")
 }
 

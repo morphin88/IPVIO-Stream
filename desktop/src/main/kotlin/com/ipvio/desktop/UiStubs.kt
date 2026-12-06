@@ -55,7 +55,6 @@ object SubSearch {
     suspend fun checkOs(key: String): String? = null
     suspend fun checkSd(key: String): String? = null
 }
-object DemoMode { val active: Boolean = false }
 object ProviderInfo { suspend fun fetch(ctx: android.content.Context, i: Item): Meta? = null }
 object Mem { fun heapTight(limit: Double = 0.75): Boolean { val r = Runtime.getRuntime(); return (r.totalMemory() - r.freeMemory()).toDouble() / r.maxMemory() > limit } }
 object Boomer { fun isOn(c: android.content.Context): Boolean = false }
@@ -113,21 +112,3 @@ internal val SORTS = listOf("Neu hinzugefügt", "Beliebtheit", "Rating: beste zu
 private fun fmt(p: String) = java.text.SimpleDateFormat(p, java.util.Locale.getDefault()).also { it.timeZone = General.zone() }
 fun hhmm(sec: Long): String = fmt(SettingsLogic.timePattern(General.timeFmt, General.sys24)).format(java.util.Date(sec * 1000))
 fun dayLabel(sec: Long): String = fmt("EE dd.MM.").format(java.util.Date(sec * 1000))
-
-/** Poster and logo images need Coil on the desktop (a new dependency, needs approval); until then a quiet placeholder. */
-@androidx.compose.runtime.Composable
-fun ArtImage(
-    model: String?,
-    contentDescription: String?,
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
-    contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Fit,
-    alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center
-) {
-    androidx.compose.foundation.layout.Box(modifier)
-}
-
-/** Plain version of the TV app's hero button (the real one lives in HomeParts.kt, which needs Coil). */
-@androidx.compose.runtime.Composable
-fun HeroButton(text: String, icon: AIcon, primary: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, h: Int = 50, onClick: () -> Unit) {
-    androidx.compose.foundation.text.BasicText(text, modifier.clickable(onClick = onClick))
-}
