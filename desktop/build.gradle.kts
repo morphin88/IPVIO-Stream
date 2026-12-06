@@ -17,7 +17,9 @@ val sharedMain = listOf(
 // Media3, Coil). Grows file by file; every addition has to compile in CI.
 val sharedUi = listOf(
     "Look", "DesignK", "PlayerTheme", "FocusCompat", "FilterIcons", "PlayerIcons", "AppIcons", "Nav", "Dropdown", "Ui",
-    "Lang", "I18nCore", "ThemeMath"
+    "Lang", "I18nCore", "ThemeMath",
+    // stage 2: settings, library, metadata and the main frame (header, sidebar, shared components)
+    "General", "Store", "Meta", "PlayerLogic", "MetaBadge", "Components", "Header", "Sidebar"
 )
 // Their existing unit tests that need nothing else.
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")

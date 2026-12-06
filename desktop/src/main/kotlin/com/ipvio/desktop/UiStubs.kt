@@ -14,12 +14,6 @@ object DevicePerf {
     val reduceVisuals: Boolean = false
 }
 
-object General {
-    /** Language code of the UI; empty means "follow the system". */
-    var lang by mutableStateOf("")
-    fun fontFamily(): FontFamily? = null
-}
-
 /** The TV app's background-work helpers; the shared Stalker code only needs the error guard. */
 object BgWork {
     val guard = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
@@ -30,7 +24,17 @@ object Diag {
     fun note(msg: String) { }
 }
 
-/** Sidebar settings read by the shared layout code; the real object arrives with Sidebar.kt in stage 2. */
-object SidebarPrefs {
-    var labels by mutableStateOf(false)
+/** Single profile on the desktop: the TV app's profile switch restarts the Android process, which does not apply here. */
+object Profiles {
+    val active: Int = 0
+    fun scopedName(name: String, id: Int = 0) = name
+    fun sp(c: android.content.Context, name: String): android.content.SharedPreferences = c.getSharedPreferences(name, android.content.Context.MODE_PRIVATE)
+}
+
+/** Class referenced by name by [General]'s boot receiver; never started on the desktop. */
+class MainActivity
+
+/** Reminders of the TV app (alarms and notifications); the desktop list is empty until they are ported. */
+object Reminders {
+    val list: List<Reminder> = emptyList()
 }
