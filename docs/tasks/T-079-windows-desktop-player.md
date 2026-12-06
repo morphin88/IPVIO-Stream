@@ -99,3 +99,13 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - Pictures: posters and logos are empty boxes (Coil for the desktop is a new dependency and needs approval). Cards show title, colour and badges.
 - New tests: `PrefsShimTest` (types, restart, remove/clear, wrong type). Version of the Windows package 0.2.0 (pre-release `desktop-v0.2.0`, the 0.1.0 release stays as it was).
 - Not tested on Windows: keyboard and mouse use of the TV components (they were written for a TV remote; focus colours follow keyboard focus), window sizes, the bell/clock/"View" buttons (View opens the TV app's card-size menu), the phone-search item at the bottom of the sidebar (does nothing useful here).
+
+### U4 notes (12/2026) - pictures and the big home picture
+- New dependency (approved by the maintainer with "start step 4", which was announced as beginning with Coil): `io.coil-kt.coil3:coil-compose` and `coil-network-okhttp`, version 3.3.0 (desktop only; the Android app is unchanged). **Unverified:** that 3.3.0 is the best version for Kotlin 2.2.10 / Compose 1.9.3; it resolves and compiles in CI. Newer 3.x versions exist.
+- `desktop/.../coil/compose/AsyncImage.kt`: a wrapper named like the TV app's Coil 2 call (`coil.compose.AsyncImage`) that calls Coil 3 (`coil3.compose`), so the TV files stay unchanged.
+- Shared from the Android sources: `DemoMode` (the real `ArtImage` now), `Billboard`, `BillboardLogic`, `HomeParts` (quick tiles, card rows, hero button and meta line), `FavReorder`, `FocusCenterLogic`.
+- Home (`TvShell.kt`): `BillboardBackdrop` and `BillboardInfo` of the TV app as big picture (six titles of the list, changing every 9 s; stable shuffle, the TV app's ranking is not ported), "Watch now" / "More info" buttons, quick tiles Live TV / Movies / Series, rows with the TV app's `CardRow`.
+- The picture and the description of a title come from TMDB (as on the TV). Without a key the picture area stays dark. The add-playlist page has a field "TMDB key" (stored by the TV app's `Config` in the settings file `ipvio_keys` under `%APPDATA%\IPVIO Stream Desktop\prefs`, not protected like the logins).
+- Stand-ins for what needs Android: `Epg` (no programme data), `LiveStills`, `LivePreview`, `TrailerPreview` (no muted live preview or trailer behind the picture), `TrailerHole`, `SmoothSpec` (plain scrolling), `LocalView`.
+- "More info" plays the title for now (no detail page yet). Favorites and "My list" tiles are not shown.
+- Result: CI green (compile, tests, package). Package 0.3.0 (pre-release `desktop-v0.3.0`). Not tested on Windows: how Coil loads pictures from providers (certificate/redirect handling differs from the TV app's own client), memory use with many pictures.
