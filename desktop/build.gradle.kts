@@ -83,7 +83,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "IPVIO Stream Desktop"
-            packageVersion = "0.3.0"
+            packageVersion = "0.4.0"
             vendor = "IPVIO Stream (fork)"
             // The jlink runtime must hold every module the app uses at run time (java.net.http, the Swing/AWT video surface, ...)
             includeAllModules = true
@@ -92,6 +92,9 @@ compose.desktop {
             windows {
                 menuGroup = "IPVIO Stream"
                 upgradeUuid = "6f1c1d2e-8a57-4c3b-9e4a-2b7d5c0a91f3"
+                iconFile.set(layout.projectDirectory.file("icon/ipvio.ico"))
+                shortcut = true
+                menu = true
                 dirChooser = true
                 perUserInstall = true
             }

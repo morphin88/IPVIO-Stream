@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -34,6 +38,9 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.ipvio.stream.Config
+import androidx.compose.ui.res.painterResource
+import com.ipvio.stream.BrandMark
+import com.ipvio.stream.R
 import com.ipvio.stream.Episode
 import com.ipvio.stream.Item
 import com.ipvio.stream.Kind
@@ -43,9 +50,10 @@ import com.ipvio.stream.StalkerLogic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val BG = Color(0xFF14161A)
-private val PANEL = Color(0xFF1E2127)
-private val ACCENT = Color(0xFF3D8BFF)
+private val BG = Color(0xFF0B0F19)
+private val PANEL = Color(0xFF141A2A)
+private val FIELD = Color(0xFF1B2236)
+private val ACCENT = Color(0xFF4ADE80)   // IPVIO green, as in the TV app
 private val TEXT = TextStyle(color = Color(0xFFE8EAED), fontSize = 14.sp)
 private val DIM = TextStyle(color = Color(0xFF9AA0A6), fontSize = 12.sp)
 
@@ -55,13 +63,14 @@ fun main() = application {
     Window(
         onCloseRequest = { player.getOrNull()?.release(); exitApplication() },
         title = "IPVIO Stream Desktop",
+        icon = painterResource(R.drawable.ic_brand_mark),
         state = rememberWindowState(width = 1280.dp, height = 760.dp)
     ) { App(player) }
 }
 
 @Composable
 private fun Field(value: String, hint: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
-    Box(modifier.background(BG).padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(FIELD).padding(horizontal = 14.dp, vertical = 11.dp)) {
         if (value.isEmpty()) BasicText(hint, style = DIM)
         BasicTextField(value, onChange, textStyle = TEXT, singleLine = true, cursorBrush = SolidColor(ACCENT), modifier = Modifier.fillMaxWidth())
     }
@@ -69,8 +78,8 @@ private fun Field(value: String, hint: String, modifier: Modifier = Modifier, on
 
 @Composable
 private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.background(if (on) ACCENT else BG).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        BasicText(label, style = TEXT)
+    Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) ACCENT else FIELD).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        BasicText(label, style = if (on) TEXT.copy(color = BG) else TEXT)
     }
 }
 
@@ -156,6 +165,9 @@ private fun App(player: Result<VlcPlayer>) {
         }
     }
 
+    // Like the TV app: the list used last opens by itself; the add-playlist page only shows when there is none
+    LaunchedEffect(Unit) { saved.firstOrNull()?.let { loadSaved(it) } }
+
     fun pick(it: Item) {
         current = it
         when (it.kind) {
@@ -200,6 +212,13 @@ private fun App(player: Result<VlcPlayer>) {
         }
         else -> Column(Modifier.fillMaxSize().background(BG), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.width(520.dp).fillMaxHeight().background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 14.dp)) {
+                    BrandMark(Modifier.size(52.dp))
+                    Column {
+                        BasicText("Add playlist", style = TEXT.copy(fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                        BasicText("M3U list or Stalker portal. Your lists are kept protected with your Windows account.", style = DIM)
+                    }
+                }
                 if (all.isNotEmpty()) Chip("← Back to the list (${all.size} entries)", false) { screen = 1 }
                 Field(tmdb, "TMDB key (optional: pictures and descriptions)") { tmdb = it; Config.save(android.content.Context(), it, "") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

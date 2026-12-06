@@ -71,15 +71,24 @@ jobs:
           if (-not $f) { throw 'libvlc.dll is not in the packaged app' }
           Write-Host $f.FullName
           Compress-Archive -Path 'desktop/build/compose/binaries/main/app/*' -DestinationPath IPVIO-Stream-Desktop-portable.zip
-      - name: MSI installer (best effort)
-        continue-on-error: true
-        run: ./gradlew --no-daemon -p desktop packageMsi
+      - name: MSI installer (asks whether to put an icon on the desktop)
+        shell: pwsh
+        run: |
+          # jpackage on the app folder made above: "--win-shortcut-prompt" lets the user choose the desktop icon in the installer
+          $app = 'desktop/build/compose/binaries/main/app/IPVIO Stream Desktop'
+          if (-not (Test-Path $app)) { throw "App folder not found: $app" }
+          New-Item -ItemType Directory -Force msi-out | Out-Null
+          jpackage --type msi --app-image $app --name "IPVIO Stream Desktop" --app-version 0.4.0 --vendor "IPVIO Stream (fork)" `
+            --icon desktop/icon/ipvio.ico --win-shortcut --win-shortcut-prompt --win-menu --win-menu-group "IPVIO Stream" `
+            --win-dir-chooser --win-per-user-install --win-upgrade-uuid 6f1c1d2e-8a57-4c3b-9e4a-2b7d5c0a91f3 --dest msi-out
+          if ($LASTEXITCODE -ne 0) { throw "jpackage failed ($LASTEXITCODE)" }
+          Get-ChildItem msi-out
       - name: Collect files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item IPVIO-Stream-Desktop-portable.zip out/
-          Get-ChildItem desktop/build/compose/binaries -Recurse -Filter *.msi | ForEach-Object { Copy-Item $_.FullName out/IPVIO-Stream-Desktop.msi }
+          Get-ChildItem msi-out -Filter *.msi | ForEach-Object { Copy-Item $_.FullName out/IPVIO-Stream-Desktop.msi }
           Get-ChildItem out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -91,7 +100,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = 'desktop-v0.3.0'
+          $tag = 'desktop-v0.4.0'
           gh release view $tag -R $env:GITHUB_REPOSITORY 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create $tag -R $env:GITHUB_REPOSITORY --title "IPVIO Stream Desktop 0.3.0 (Windows)" --notes "Windows app with the look of the TV app (pictures, big home picture): portable ZIP (unpack and run IPVIO Stream Desktop.exe) and MSI installer. Includes VLC. Not tested on every Windows version." --prerelease }
+          if ($LASTEXITCODE -ne 0) { gh release create $tag -R $env:GITHUB_REPOSITORY --title "IPVIO Stream Desktop 0.4.0 (Windows)" --notes "Windows app in the look of the TV app: opens the saved list at once, app icon, installer asks about the desktop icon. Includes VLC. Not tested on every Windows version." --prerelease }
           gh release upload $tag out/* --clobber -R $env:GITHUB_REPOSITORY
