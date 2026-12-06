@@ -86,7 +86,7 @@ class VlcPlayer {
                     // reconnect with a bigger buffer; not from libVLC's own event thread
                     retries++
                     onState("reconnecting ($retries/2) …")
-                    Thread { runCatching { Thread.sleep(700); start(u, (lastCaching * 2).coerceAtMost(15000)) } }.start()
+                    Thread { runCatching { Thread.sleep(700); val n = runCatching { fresh?.invoke() }.getOrNull() ?: u; lastUrl = n; start(n, (lastCaching * 2).coerceAtMost(15000)) } }.start()
                 } else onState("ERROR: VLC could not play this address (refused by the server, or an unsupported format) · $shape")
             }
         })
@@ -119,7 +119,10 @@ class VlcPlayer {
     }
 
     /** Plays the same address again (a stream that froze or lost its sound). */
-    fun refresh() { lastUrl?.let { play(it, lastCaching) } }
+    fun refresh() { lastUrl?.let { u -> Thread { val n = runCatching { fresh?.invoke() }.getOrNull() ?: u; play(n, lastCaching, lastAgent) }.start() } }
+
+    /** Asks for a new play address (portals give one-use addresses): used for a retry and for Refresh. Null = same address. */
+    @Volatile var fresh: (() -> String?)? = null
 
     fun volume(): Int = component.mediaPlayer().audio().volume()
     fun setVolume(v: Int) { component.mediaPlayer().audio().setVolume(v.coerceIn(0, 200)) }

@@ -241,12 +241,23 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 if (s.startsWith("ERROR") && !probed) {
                     probed = true
                     scope.launch {
-                        val d = withContext(Dispatchers.IO) { StreamProbe.describe(addr, ua) }
+                        // two fresh addresses (portal addresses may work only once): asked plainly, and with the headers of the portal login
+                        val d = withContext(Dispatchers.IO) {
+                            val a1 = StalkerSource.address(url) ?: addr
+                            val plain = StreamProbe.describe(a1, ua)
+                            val src = StalkerSource.sourceFor(url)
+                            if (src == null) plain else {
+                                val a2 = StalkerSource.address(url) ?: addr
+                                val full = StreamProbe.describe(a2, ua, mapOf("Cookie" to StalkerLogic.cookie(src.mac), "X-User-Agent" to com.ipvio.stream.StalkerModelLogic.xUserAgent(src.model), "Referer" to src.portal))
+                                "plain: $plain · with portal headers: $full"
+                            }
+                        }
                         status = "$title · $s · the server answers: $d"
                         fail(status)
                     }
                 }
             }
+            vlc.fresh = if (StalkerSource.isPortalAddress(url)) ({ kotlinx.coroutines.runBlocking { StalkerSource.address(url) } }) else null
             // libVLC can only draw into a panel that is already on screen: wait (at most 3 s) until the player page has shown it
             var waited = 0
             while (!vlc.component.isDisplayable && waited < 60) { delay(50); waited++ }

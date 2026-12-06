@@ -13,11 +13,12 @@ object StreamProbe {
         .replace(Regex("(?i)\\b(play_token|token|mac|key|sig|signature|pass\\w*|user\\w*)=[^&\\s\"']+"), "$1=…")
         .replace(Regex("(?i)/(movie|series|live)/[^/\\s]+/[^/\\s]+/"), "/$1/USER/PASS/")
 
-    fun describe(url: String, userAgent: String?): String = try {
+    fun describe(url: String, userAgent: String?, headers: Map<String, String> = emptyMap()): String = try {
         val c = URL(url).openConnection() as HttpURLConnection
         c.instanceFollowRedirects = false
         c.connectTimeout = 7000; c.readTimeout = 7000
         userAgent?.let { c.setRequestProperty("User-Agent", it) }
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         c.setRequestProperty("Range", "bytes=0-0")
         val code = c.responseCode
         val loc = c.getHeaderField("Location")?.let { " → " + hide(it) } ?: ""

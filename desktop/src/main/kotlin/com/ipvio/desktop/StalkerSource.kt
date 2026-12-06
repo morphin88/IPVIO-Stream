@@ -41,4 +41,10 @@ object StalkerSource {
     /** The address VLC can play: a "stalker://" entry is turned into a fresh portal address, other addresses stay. */
     suspend fun address(url: String): String? =
         if (isPortalAddress(url)) StalkerApi.resolve(Context(), url) else url
+
+    /** The portal login an entry belongs to (to send the same headers as the portal login does); null for other addresses. */
+    fun sourceFor(url: String): StalkerLogic.Source? {
+        val key = StalkerLogic.itemRef(url)?.key ?: return null
+        return PlaylistStore.lists.asSequence().mapNotNull { StalkerLogic.parse(it.url) }.firstOrNull { it.key == key }
+    }
 }
