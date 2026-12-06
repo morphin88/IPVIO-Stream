@@ -77,6 +77,15 @@ import com.ipvio.stream.dpx
 private val SHOWN = listOf(MenuLogic.HOME, 3, 1, 2, MenuLogic.SETTINGS)
 
 /** What the shell remembers while the player or another page is open: the area, the chosen group per area, list or tiles. */
+/** What the Live split view needs from the app: the playing channel, how to start one in the preview, the video and its bar. */
+class LiveHooks(
+    val playing: Item?,
+    val onPreview: (Item) -> Unit,
+    val video: @Composable (Modifier) -> Unit,
+    val bar: @Composable () -> Unit,
+    val onLeave: () -> Unit
+)
+
 class ShellNav {
     var tab by androidx.compose.runtime.mutableStateOf(MenuLogic.HOME)
     val chosen = androidx.compose.runtime.mutableStateMapOf<String, String>()
@@ -93,11 +102,12 @@ private val NOTE = TextStyle(color = Color(0xFF9AA0A6), fontSize = 15.sp)
  * @param query text from the search box of the desktop app ("" = none)
  * @param onQuery the search pill of the header is a real text field; called on every keystroke
  * @param notice a short status line shown at the bottom (loading, errors)
+ * @param live the Live area shows a split view: group and channel list, programme panel, preview video with its bar
  * @param settings the desktop settings page, shown for the gear in the sidebar
  * @param onProfile the round profile button of the header was pressed (the desktop app opens its "playlists" page)
  */
 @Composable
-fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List<Item>, favs: Set<String>, onFav: (Item) -> Unit, query: String, onQuery: (String) -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, notice: String, settings: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
+fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List<Item>, favs: Set<String>, onFav: (Item) -> Unit, query: String, onQuery: (String) -> Unit, onProfile: () -> Unit, onPlay: (Item) -> Unit, notice: String, settings: @Composable (Modifier) -> Unit, live: LiveHooks, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     remember {
         AppSettings.init(ctx); Config.init(ctx); Library.init(ctx); QualityStore.init(ctx)
@@ -141,7 +151,7 @@ fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List
                 val favRow = remember(favItems) { favItems.map(::tidyTitle) }
                 when (tab) {
                     MenuLogic.HOME -> Home(shown, notice.isNotBlank(), listOf("Continue watching" to recentRow, "Favorites" to favRow), onPlay) { nav.tab = it }
-                    3 -> Grouped(shown.filter { it.kind == Kind.LIVE }, query.isNotBlank(), "3", nav, favs, onFav, onPlay)
+                    3 -> if (query.isNotBlank()) Grouped(shown.filter { it.kind == Kind.LIVE }, true, "3", nav, favs, onFav, onPlay) else LiveSplit(shown.filter { it.kind == Kind.LIVE }, nav, favs, live)
                     1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", nav, favs, onFav, onPlay)
                     2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", nav, favs, onFav, onPlay)
                     else -> settings(Modifier.weight(1f))
@@ -235,6 +245,61 @@ fun tidyTitle(i: Item): Item {
     if (i.kind != Kind.LIVE) return i
     val t = i.title.replace(PREFIX, "")
     return if (t.isNotBlank() && t != i.title) i.copy(title = t) else i
+}
+
+/**
+ * Live TV as a split view (list | programme | preview): a channel opens in the preview beside the list, with the group
+ * chosen above the list (arrows step through the groups). Full screen is a button in the preview bar.
+ */
+@Composable
+private fun LiveSplit(list: List<Item>, nav: ShellNav, favs: Set<String>, live: LiveHooks) {
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { live.onLeave() } }
+    val groups = remember(list) { list.groupBy { it.group.ifBlank { "Other" } }.toList().sortedBy { it.first.lowercase() } }
+    if (groups.isEmpty()) { Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("Nothing in this area.", style = NOTE) }; return }
+    var idx by remember { mutableStateOf(groups.indexOfFirst { it.first == nav.chosen["3"] }.coerceAtLeast(0)) }
+    var showGroups by remember { mutableStateOf(false) }
+    val gi = idx.coerceIn(0, groups.lastIndex)
+    val g = groups[gi]
+    fun go(i: Int) { idx = (i + groups.size) % groups.size; nav.chosen["3"] = groups[idx].first; showGroups = false }
+    Row(Modifier.fillMaxSize().padding(start = dpx(38), end = 24.dp, top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill("◀") { go(gi - 1) }
+                Box(Modifier.weight(1f)) { Pill("${g.first} · ${g.second.size}  ▾") { showGroups = !showGroups } }
+                Pill("▶") { go(gi + 1) }
+            }
+            if (showGroups) LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                items(groups.size) { i ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (i == gi) Color(0xFF1F3A2E) else Color(0xFF141A2A)).clickable { go(i) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                        BasicText(groups[i].first, style = TextStyle(color = Color.White, fontSize = 14.sp), maxLines = 1, modifier = Modifier.weight(1f))
+                        BasicText("${groups[i].second.size}", style = NOTE)
+                    }
+                }
+            } else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                items(g.second.size) { i ->
+                    val e = g.second[i]
+                    val on = e.url == live.playing?.url
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF1F3A2E) else Color(0xFF141A2A)).clickable { live.onPreview(e) }.padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BasicText("${i + 1}", style = NOTE, modifier = Modifier.width(30.dp))
+                        BasicText(e.title, style = TextStyle(color = Color.White, fontSize = 14.sp), maxLines = 1, modifier = Modifier.weight(1f))
+                        if (e.url in favs) BasicText("★", style = TextStyle(color = Color(0xFFFBBF24), fontSize = 14.sp))
+                    }
+                }
+            }
+        }
+        Column(Modifier.width(260.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF141A2A)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BasicText("Programme", style = TextStyle(color = Color.White, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+            BasicText(live.playing?.title ?: "Pick a channel", style = NOTE)
+            BasicText("There is no guide data for this channel.", style = NOTE)
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) { live.video(Modifier.fillMaxSize()) }
+            live.bar()
+        }
+    }
 }
 
 private const val ROW_LIMIT = 40

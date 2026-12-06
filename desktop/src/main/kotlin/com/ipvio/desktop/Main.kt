@@ -189,7 +189,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     }
 
     /** [sub] = the entry to search subtitles for (null = none, e.g. live TV); [season]/[episode] for a series. */
-    fun play(title: String, url: String, sub: Item?, season: Int, episode: Int) {
+    fun play(title: String, url: String, sub: Item?, season: Int, episode: Int, full: Boolean = true) {
         if (vlc == null) {
             status = "No video engine: " + (player.exceptionOrNull()?.message ?: "libVLC not found")
             fail(status)
@@ -200,7 +200,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             val addr = try { StalkerSource.address(url) } catch (e: Exception) { null }
             if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; fail("Cannot open \"$title\": " + status); return@launch }
             // the player page opens at once, so a failure is visible there instead of nothing happening
-            screen = 2; status = title
+            if (full) screen = 2
+            status = title
             vlc.onState = { s -> status = "$title · $s" }
             // libVLC can only draw into a panel that is already on screen: wait (at most 3 s) until the player page has shown it
             var waited = 0
@@ -241,6 +242,16 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         DesktopPrefs.favs = favs
     }
 
+    var inlineLive by remember { mutableStateOf(false) }
+
+    /** A channel chosen in the Live split view: plays in the preview beside the list, the page does not change. */
+    fun previewPlay(it: Item) {
+        current = it
+        ctx = all.filter { x -> x.kind == it.kind && x.group == it.group }
+        inlineLive = true
+        play(it.title, it.url, null, 0, 0, full = false)
+    }
+
     fun pick(it: Item) {
         current = it
         ctx = all.filter { x -> x.kind == it.kind && x.group == it.group }
@@ -264,6 +275,24 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         1 -> Column(Modifier.fillMaxSize().background(BG)) {
             TvShell(
                 nav, all, recentItems, favItems, favs, ::toggleFav, query, onQuery = { query = it }, onProfile = { screen = 0 }, onPlay = ::pick, notice = if (busy) status else toast,
+                live = LiveHooks(
+                    current, ::previewPlay,
+                    { mod -> if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = mod) else BasicText("libVLC was not found.", style = DIM) },
+                    {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Chip("⏯", false) { vlc?.togglePause() }
+                            Chip("■", false) { vlc?.stop() }
+                            Chip("🔊 −", false) { vlc?.let { it.setVolume(it.volume() - 10) } }
+                            Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
+                            Chip("Mute", false) { vlc?.toggleMute() }
+                            Chip("↻", false) { vlc?.refresh() }
+                            current?.let { c -> Chip(if (c.url in favs) "★" else "☆", c.url in favs) { toggleFav(c) } }
+                            Chip("⤢ Full screen", false) { if (current != null) screen = 2 }
+                            BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
+                        }
+                    },
+                    { if (screen == 1 && inlineLive) { vlc?.stop(); inlineLive = false } }
+                ),
                 settings = { mod ->
                     DesktopSettingsPage(
                         openLast, { openLast = it; DesktopPrefs.openLast = it },
