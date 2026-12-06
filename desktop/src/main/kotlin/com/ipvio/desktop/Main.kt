@@ -151,7 +151,17 @@ private fun App(player: Result<VlcPlayer>) {
             // the player page opens at once, so a failure is visible there instead of nothing happening
             screen = 2; status = title
             vlc.onState = { s -> status = "$title · $s" }
-            try { vlc.play(addr) } catch (e: Throwable) { status = "Cannot play: " + (e.message ?: e.javaClass.simpleName); return@launch }
+            // libVLC can only draw into a panel that is already on screen: wait (at most 3 s) until the player page has shown it
+            var waited = 0
+            while (!vlc.component.isDisplayable && waited < 60) { delay(50); waited++ }
+            var started = false
+            for (attempt in 1..3) {
+                try { vlc.play(addr); started = true; break } catch (e: Throwable) {
+                    status = "Cannot play: " + (e.message ?: e.javaClass.simpleName)
+                    delay(600)
+                }
+            }
+            if (!started) return@launch
             if (bgSubs && sub != null) {
                 status = "$title · searching Bulgarian subtitles…"
                 val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url)
