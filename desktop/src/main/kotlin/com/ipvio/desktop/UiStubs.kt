@@ -19,3 +19,18 @@ object General {
     var lang by mutableStateOf("")
     fun fontFamily(): FontFamily? = null
 }
+
+/** The TV app's background-work helpers; the shared Stalker code only needs the error guard. */
+object BgWork {
+    val guard = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
+}
+
+/** The TV app's diagnostics log; on the desktop the notes are dropped. */
+object Diag {
+    fun note(msg: String) { }
+}
+
+/** Sidebar settings read by the shared layout code; the real object arrives with Sidebar.kt in stage 2. */
+object SidebarPrefs {
+    var labels by mutableStateOf(false)
+}
