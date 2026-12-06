@@ -13,12 +13,18 @@ val sharedMain = listOf(
     "ParentalLogic", "PlaybackLogic", "PlaylistLogic", "SeasonMergeLogic", "SeriesKeyLogic", "StalkerLogic",
     "StalkerModelLogic", "XtreamLogic", "StalkerApi", "StalkerLink", "SubSearchLogic"
 )
+// T-079 stage 1 of "same look as the TV app": Compose files of the TV app that use only androidx.compose (no Context,
+// Media3, Coil). Grows file by file; every addition has to compile in CI.
+val sharedUi = listOf(
+    "Look", "DesignK", "PlayerTheme", "FocusCompat", "Ui", "Components", "Header", "Sidebar", "Nav", "AppIcons", "Brand",
+    "Dropdown", "FilterIcons", "Keys", "Lang", "Visuals", "PlayerIcons", "MetaBadge"
+)
 // Their existing unit tests that need nothing else.
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")
 
 val pkg = "com/ipvio/stream"
 val syncMain = tasks.register<Sync>("syncSharedMain") {
-    from(rootProject.file("../app/src/main/java/$pkg")) { include(sharedMain.map { "$it.kt" }) }
+    from(rootProject.file("../app/src/main/java/$pkg")) { include((sharedMain + sharedUi).map { "$it.kt" }) }
     into(layout.buildDirectory.dir("shared/main/$pkg"))
 }
 val syncTest = tasks.register<Sync>("syncSharedTests") {
