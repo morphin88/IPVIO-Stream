@@ -49,11 +49,11 @@ object BgSubtitles {
     }
 
     /** [season]/[episode] > 0 for an episode of a series ([item] is then the series); [key] names the saved file (the played address). */
-    suspend fun find(item: Item, dir: File, season: Int = 0, episode: Int = 0, key: String = item.url): Outcome = withContext(Dispatchers.IO) {
+    suspend fun find(item: Item, dir: File, season: Int = 0, episode: Int = 0, key: String = item.url, source: String = "auto"): Outcome = withContext(Dispatchers.IO) {
         try {
             val q = query(item, season, episode)
             // subsbg.com first: one catalog, plain SRT files, no archives. A problem there never stops the other sites.
-            subsBg(q, season, episode)?.let { (name, data) ->
+            (if (source == "auto" || source == "subsbg") subsBg(q, season, episode) else null)?.let { (name, data) ->
                 dir.mkdirs()
                 val f = File(dir, localName(key, name))
                 f.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + BgSubLogic.decode(data, true).removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
@@ -65,7 +65,8 @@ object BgSubtitles {
             for (title in BgSubLogic.titles(q.title).take(3)) {
                 tried = title
                 val results = coroutineScope {
-                    listOf(BgSubLogic.UNACS to { unacsRows(title, q) }, BgSubLogic.SAB to { sabRows(title, q) }).map { (name, f) ->
+                    listOf(BgSubLogic.UNACS to { unacsRows(title, q) }, BgSubLogic.SAB to { sabRows(title, q) })
+                        .filter { source == "auto" || (source == "unacs" && it.first == BgSubLogic.UNACS) || (source == "sab" && it.first == BgSubLogic.SAB) }.map { (name, f) ->
                         async {
                             // Throwable: a problem with one site must not take the other one down
                             name to try { f().let { it.first.map(::hit) to it.second } } catch (e: Throwable) { emptyList<SubSearchLogic.Hit>() to errName(e) }
@@ -76,6 +77,7 @@ object BgSubtitles {
                 hits = results.flatMap { it.second.first }
                 if (hits.isNotEmpty()) break
             }
+            if (hits.isEmpty() && source == "subsbg") return@withContext Outcome(null, "SubsBG has no Bulgarian subtitles for „${q.title}“")
             if (hits.isEmpty()) return@withContext Outcome(null, "no Bulgarian subtitles found for „$tried“ (${notes.joinToString(" · ")})")
 
             var why = ""

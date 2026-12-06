@@ -56,6 +56,10 @@ object DesktopPrefs {
         set(v) { p().edit().putInt("buffer_ms2", v).apply() }
 
     /** Search Bulgarian subtitles when something starts (default: on). */
+    /** Where Bulgarian subtitles are searched: auto (all sites), subsbg, unacs or sab. */
+    var subSource: String
+        get() = p().getString("sub_source", "auto") ?: "auto"
+        set(v) { p().edit().putString("sub_source", v).apply() }
     var bgSubs: Boolean
         get() = p().getBoolean("bg_subs", true)
         set(v) { p().edit().putBoolean("bg_subs", v).apply() }

@@ -124,6 +124,9 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var status by remember { mutableStateOf("Paste an M3U address or a file path, then press Load.") }
     var busy by remember { mutableStateOf(false) }
     var bgSubs by remember { mutableStateOf(DesktopPrefs.bgSubs) }
+    var subSource by remember { mutableStateOf(DesktopPrefs.subSource) }
+    var lastSub by remember { mutableStateOf<Triple<Item, Int, Int>?>(null) }
+    var lastKey by remember { mutableStateOf("") }
     val nav = remember { ShellNav() }
     var favs by remember { mutableStateOf(DesktopPrefs.favs) }
     var recent by remember { mutableStateOf(DesktopPrefs.recent) }
@@ -240,13 +243,26 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 }
             }
             if (!started) return@launch
+            lastSub = sub?.let { Triple(it, season, episode) }; lastKey = url
             if (bgSubs && sub != null) {
                 status = "$title · searching Bulgarian subtitles…"
-                val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url)
+                val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url, subSource)
                 out.found?.let { f -> delay(1500); vlc.addSubtitle(f.file) }
                 val cues = out.found?.file?.let { f -> runCatching { "-->".toRegex().findAll(f.readText()).count() }.getOrDefault(0) } ?: 0
                 status = "$title · " + out.message + if (out.found != null) " ($cues lines)" else ""
             }
+        }
+    }
+
+    /** Searches the subtitles again (after changing the source) and attaches the result to the running video. */
+    fun findSubs() {
+        val v = vlc ?: return
+        val (it0, se, ep) = lastSub ?: run { toast = "Nothing to search subtitles for here."; return }
+        scope.launch {
+            toast = "Searching subtitles (${subSourceName(subSource)})…"
+            val out = BgSubtitles.find(it0, BgSubtitles.defaultDir(), se, ep, lastKey, subSource)
+            out.found?.let { f -> v.addSubtitle(f.file) }
+            toast = out.message
         }
     }
 
@@ -373,6 +389,12 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         Chip("Subtitles", trackPanel == "sub") { openTracks("sub") }
                         Chip("Video", trackPanel == "video") { openTracks("video") }
                         Chip(if (bgSubs) "BG subtitles: on" else "BG subtitles: off", bgSubs) { bgSubs = !bgSubs; DesktopPrefs.bgSubs = bgSubs }
+                        Chip("Source: " + subSourceName(subSource), false) {
+                            subSource = when (subSource) { "auto" -> "subsbg"; "subsbg" -> "unacs"; "unacs" -> "sab"; else -> "auto" }
+                            DesktopPrefs.subSource = subSource
+                            findSubs()
+                        }
+                        Chip("Find subtitles", false) { findSubs() }
                         Chip("Sub −0.5 s", false) { vlc?.shiftSubtitles(-500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
                         Chip("Sub +0.5 s", false) { vlc?.shiftSubtitles(500); toast = "Subtitle delay ${vlc?.delayMs ?: 0} ms" }
                         BasicText(clock, style = DIM)
@@ -478,3 +500,6 @@ private fun english(s: String): String = s
     .replace("Kategorien werden geladen", "Loading categories")
     .replace("Kategorien werden erneut versucht", "Retrying categories")
     .replace("Portal antwortet nicht, neuer Versuch in", "Portal not answering, trying again in")
+
+/** Name of a subtitle source choice as shown on the button. */
+fun subSourceName(s: String): String = when (s) { "subsbg" -> "SubsBG"; "unacs" -> "Subsunacs"; "sab" -> "Sab.bz"; else -> "Auto (all)" }
