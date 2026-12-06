@@ -23,8 +23,9 @@ val sharedUi = listOf(
     "Brand", "Visuals",
     // pure logic and small stores these files call
     "MenuLogic", "Config", "EpisodeLogic", "MatchLogic", "CalmLogic", "Calm", "AgeRatingLogic", "PrivateCats", "TrailerLogic",
-    "ViewLive", "ProviderLogic", "FavOrderLogic", "DevicePerfLogic", "Round17Logic", "LangFilter", "LazySeries", "Parental",
-    "SectionPlaylistUi", "Variants", "LiveLogic", "MetaFreshLogic", "NewEpisodeLogic", "SettingsLogic"
+    "ProviderLogic", "FavOrderLogic", "DevicePerfLogic", "Round17Logic", "LangFilter", "Parental",
+    "Variants", "LiveLogic", "MetaFreshLogic", "NewEpisodeLogic", "SettingsLogic",
+    "StartupLogic", "CatOrderLogic", "PrivateLogic", "MultiLogic", "SectionSourceLogic", "Keys"
 )
 // Their existing unit tests that need nothing else.
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")

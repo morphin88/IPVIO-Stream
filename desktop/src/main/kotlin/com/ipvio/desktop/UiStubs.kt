@@ -11,13 +11,15 @@ import androidx.compose.ui.text.font.FontFamily
  * one, as the settings and library layers are ported (T-079 stage 2). Not Android code.
  */
 object DevicePerf {
-    /** The TV app lowers visual effects on weak boxes; a PC needs none. */
-    val reduceVisuals: Boolean = false
+    /** Desktop PCs are treated as a normal device (no reduced visuals); the profile comes from the shared logic. */
+    val profile = DevicePerfLogic.profile(DevicePerfLogic.AUTO, 1)
+    val reduceVisuals: Boolean get() = profile.reduceVisuals
 }
 
 /** The TV app's background-work helpers; the shared Stalker code only needs the error guard. */
 object BgWork {
     val guard = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
+    val io = kotlinx.coroutines.Dispatchers.IO
 }
 
 /** The TV app's diagnostics log; on the desktop the notes are dropped. */
@@ -38,7 +40,43 @@ class MainActivity
 /** Reminders of the TV app (alarms and notifications); the desktop list is empty until they are ported. */
 object Reminders {
     val list: List<Reminder> = emptyList()
+    fun schedule(c: android.content.Context) { }
 }
+
+/** Build fields of the Android app; the desktop app has no API keys of its own (the user adds them in the settings). */
+object BuildConfig {
+    const val TMDB_KEY = ""
+    const val OMDB_KEY = ""
+    const val VERSION_NAME = "desktop"
+}
+
+/** Subtitle service checks of the TV app (Media3 based); not available on the desktop yet. */
+object SubSearch {
+    suspend fun checkOs(key: String): String? = null
+    suspend fun checkSd(key: String): String? = null
+}
+object DemoMode { val active: Boolean = false }
+object ProviderInfo { suspend fun fetch(ctx: android.content.Context, i: Item): Meta? = null }
+object Mem { fun heapTight(limit: Double = 0.75): Boolean { val r = Runtime.getRuntime(); return (r.totalMemory() - r.freeMemory()).toDouble() / r.maxMemory() > limit } }
+object Boomer { fun isOn(c: android.content.Context): Boolean = false }
+object DownloadStore { fun hasAny(c: android.content.Context): Boolean = false }
+object PlaybackPrefs { fun cap(c: android.content.Context): Int = Int.MAX_VALUE }
+object LazySeries { suspend fun full(i: Item): Item = i }
+
+/** State of the TV app's "View" settings page; the page itself is not ported yet. */
+object ViewLive {
+    var active by mutableStateOf(false)
+    var tab by androidx.compose.runtime.mutableIntStateOf(0)
+    var atTop by mutableStateOf(false)
+}
+
+/** Playlist pill of the TV app's section header; empty until the playlist switcher is ported. */
+@androidx.compose.runtime.Composable
+fun SectionPlaylistPill(tab: Int) { }
+
+// Android's key repeat data is not part of AWT; the desktop never sees a held-key long press.
+val java.awt.event.KeyEvent.repeatCount: Int get() = 0
+val java.awt.event.KeyEvent.isLongPress: Boolean get() = false
 
 /** Boot-time and update scheduling of the TV app (WorkManager); not used on the desktop. */
 object Updater {

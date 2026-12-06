@@ -76,7 +76,7 @@ internal class FilePrefs(private val file: File) : SharedPreferences {
             if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
         }
     }
-    @Synchronized override val all: Map<String, Any?> get() = LinkedHashMap(data)
+    override val all: Map<String, Any?> get() = synchronized(this) { LinkedHashMap(data) }
     @Synchronized override fun contains(key: String) = data.containsKey(key)
     @Synchronized override fun getString(key: String, def: String?) = data[key] as? String ?: def
     @Synchronized override fun getInt(key: String, def: Int) = data[key] as? Int ?: def

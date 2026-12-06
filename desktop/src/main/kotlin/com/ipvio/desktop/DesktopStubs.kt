@@ -23,9 +23,16 @@ object TlsFallback {
 
 /** Logins the shared code looks up by key (StalkerApi finds the portal data of a "stalker://" address here). */
 object PlaylistStore {
-    class PL(val url: String)
+    class PL(val url: String, val name: String = url)
 
     val lists: MutableList<PL> = CopyOnWriteArrayList()
+    var active: Int = 0
+
+    /** Items of the loaded list; the desktop window keeps its own list until the real store is ported. */
+    val channels: List<Item> = emptyList()
+    fun savedUrl(c: android.content.Context): String? = lists.getOrNull(active)?.url
+    suspend fun reapplyLanguages(c: android.content.Context): Boolean = true
+    fun switchAsync(c: android.content.Context, i: Int) { active = i }
 
     fun register(url: String) {
         if (lists.none { it.url == url }) lists.add(PL(url))
