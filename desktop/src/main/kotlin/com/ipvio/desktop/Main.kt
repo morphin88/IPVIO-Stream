@@ -51,8 +51,11 @@ import com.ipvio.stream.Item
 import com.ipvio.stream.Kind
 import com.ipvio.stream.PlaylistLogic
 import com.ipvio.stream.StalkerApi
+import com.ipvio.stream.PlaylistStore
 import com.ipvio.stream.StalkerLogic
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 private val BG = Color(0xFF0B0F19)
@@ -170,7 +173,12 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         scope.launch {
             status = try {
                 all = job()
-                if (login != null) { saved = SavedLists.upsert(saved, login); SavedLists.write(saved) }
+                if (login != null) {
+                    saved = SavedLists.upsert(saved, login); SavedLists.write(saved)
+                    // kept on disk: the next start opens this list at once instead of fetching it again
+                    val keep = all
+                    withContext(Dispatchers.IO) { ListCache.write(login, keep) }
+                }
                 screen = if (all.isNotEmpty()) 1 else 0
                 "${all.size} entries"
             } catch (e: Exception) {
@@ -180,7 +188,25 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         }
     }
 
-    fun loadSaved(s: SavedLists.Saved) {
+    /**
+     * Opens a saved list. From the copy on disk when there is one (no network, nothing fetched again); [reload] fetches it
+     * again from the address. A list entered the first time always comes from the network.
+     */
+    fun loadSaved(s: SavedLists.Saved, reload: Boolean = false) {
+        if (busy) return
+        if (!reload) {
+            busy = true; status = "Opening …"; openSeries = null
+            scope.launch {
+                val cached = withContext(Dispatchers.IO) { ListCache.read(s) }
+                busy = false
+                if (cached != null) {
+                    // a portal entry needs its login known to the shared code for the play address (no network here)
+                    if (s.kind == SavedLists.STALKER) StalkerLogic.parse(s.value)?.let { PlaylistStore.register(it.encode()) }
+                    all = cached; screen = 1; status = "${cached.size} entries (kept from the last visit)"
+                } else loadSaved(s, reload = true)
+            }
+            return
+        }
         if (s.kind == SavedLists.STALKER) {
             val src = StalkerLogic.parse(s.value)
             if (src == null) status = "This saved portal login cannot be read."
@@ -299,7 +325,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         bgSubs, { bgSubs = it; DesktopPrefs.bgSubs = it },
                         bufferMs, { bufferMs = it; DesktopPrefs.bufferMs = it },
                         tmdb, { tmdb = it; keySaved = false }, keySaved, { Config.save(android.content.Context(), tmdb, ""); keySaved = true },
-                        saved, { loadSaved(it) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved) }, { screen = 0 },
+                        saved, { loadSaved(it) }, { loadSaved(it, reload = true) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved); ListCache.delete(s) }, { screen = 0 },
                         mod
                     )
                 },

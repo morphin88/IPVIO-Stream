@@ -104,7 +104,7 @@ fun DesktopSettingsPage(
     bgSubs: Boolean, onBgSubs: (Boolean) -> Unit,
     bufferMs: Int, onBuffer: (Int) -> Unit,
     tmdb: String, onTmdb: (String) -> Unit, keySaved: Boolean, onSaveKey: () -> Unit,
-    saved: List<SavedLists.Saved>, onOpenList: (SavedLists.Saved) -> Unit, onRemoveList: (SavedLists.Saved) -> Unit, onAddList: () -> Unit,
+    saved: List<SavedLists.Saved>, onOpenList: (SavedLists.Saved) -> Unit, onReloadList: (SavedLists.Saved) -> Unit, onRemoveList: (SavedLists.Saved) -> Unit, onAddList: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 38.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -125,11 +125,12 @@ fun DesktopSettingsPage(
             }
         }
         Group("Playlists on this computer (${saved.size})") {
-            if (saved.isEmpty()) BasicText("Nothing saved yet. A list you load is kept here, protected with your Windows account.", style = DIMT)
+            if (saved.isEmpty()) BasicText("Nothing saved yet. A list you load is kept here, protected with your Windows account. Open uses the kept copy; Reload fetches it again.", style = DIMT)
             saved.forEach { s ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BasicText(s.name, style = T, maxLines = 1, modifier = Modifier.weight(1f))
                     Btn("Open") { onOpenList(s) }
+                    Btn("Reload") { onReloadList(s) }
                     Btn("Remove") { onRemoveList(s) }
                 }
             }
