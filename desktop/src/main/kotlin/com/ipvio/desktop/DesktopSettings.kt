@@ -108,7 +108,7 @@ fun DesktopSettingsPage(
     bgSubs: Boolean, onBgSubs: (Boolean) -> Unit,
     bufferMs: Int, onBuffer: (Int) -> Unit,
     tmdb: String, onTmdb: (String) -> Unit, keySaved: Boolean, onSaveKey: () -> Unit,
-    saved: List<SavedLists.Saved>, onOpenList: (SavedLists.Saved) -> Unit, onReloadList: (SavedLists.Saved) -> Unit, onRemoveList: (SavedLists.Saved) -> Unit, onAddList: () -> Unit,
+    saved: List<SavedLists.Saved>, onOpenList: (SavedLists.Saved) -> Unit, onReloadList: (SavedLists.Saved) -> Unit, onEditList: (SavedLists.Saved) -> Unit, onRemoveList: (SavedLists.Saved) -> Unit, onAddList: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 38.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -135,6 +135,7 @@ fun DesktopSettingsPage(
                     BasicText(s.name, style = T, maxLines = 1, modifier = Modifier.weight(1f))
                     Btn("Open") { onOpenList(s) }
                     Btn("Reload") { onReloadList(s) }
+                    Btn("Edit") { onEditList(s) }
                     Btn("Remove") { onRemoveList(s) }
                 }
             }

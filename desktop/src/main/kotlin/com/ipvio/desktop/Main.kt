@@ -123,6 +123,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var saved by remember { mutableStateOf(SavedLists.read()) }
     var status by remember { mutableStateOf("Paste an M3U address or a file path, then press Load.") }
     var busy by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<SavedLists.Saved?>(null) }
     var bgSubs by remember { mutableStateOf(DesktopPrefs.bgSubs) }
     var subSource by remember { mutableStateOf(DesktopPrefs.subSource) }
     var lastSub by remember { mutableStateOf<Triple<Item, Int, Int>?>(null) }
@@ -177,6 +178,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             status = try {
                 all = job()
                 if (login != null) {
+                    // an address that was edited replaces the old one (and its kept copy)
+                    editing?.let { old -> saved = saved.filterNot { it.kind == old.kind && it.value == old.value }; ListCache.delete(old); editing = null }
                     saved = SavedLists.upsert(saved, login); SavedLists.write(saved)
                     // kept on disk: the next start opens this list at once instead of fetching it again
                     val keep = all
@@ -231,13 +234,25 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             // the player page opens at once, so a failure is visible there instead of nothing happening
             if (full) screen = 2
             status = title
-            vlc.onState = { s -> status = "$title · $s" }
+            val ua = if (StalkerSource.isPortalAddress(url)) StalkerLogic.UA else null
+            var probed = false
+            vlc.onState = { s ->
+                status = "$title · $s"
+                if (s.startsWith("ERROR") && !probed) {
+                    probed = true
+                    scope.launch {
+                        val d = withContext(Dispatchers.IO) { StreamProbe.describe(addr, ua) }
+                        status = "$title · $s · the server answers: $d"
+                        fail(status)
+                    }
+                }
+            }
             // libVLC can only draw into a panel that is already on screen: wait (at most 3 s) until the player page has shown it
             var waited = 0
             while (!vlc.component.isDisplayable && waited < 60) { delay(50); waited++ }
             var started = false
             for (attempt in 1..3) {
-                try { vlc.play(addr, bufferMs, if (StalkerSource.isPortalAddress(url)) StalkerLogic.UA else null); started = true; break } catch (e: Throwable) {
+                try { vlc.play(addr, bufferMs, ua); started = true; break } catch (e: Throwable) {
                     status = "Cannot play: " + (e.message ?: e.javaClass.simpleName)
                     delay(600)
                 }
@@ -252,6 +267,18 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 status = "$title · " + out.message + if (out.found != null) " ($cues lines)" else ""
             }
         }
+    }
+
+    /** Opens the add page filled in with a saved address; loading it replaces the saved one. */
+    fun editSaved(s: SavedLists.Saved) {
+        editing = s
+        if (s.kind == SavedLists.STALKER) {
+            val src = StalkerLogic.parse(s.value)
+            if (src == null) { status = "This saved portal login cannot be read."; editing = null; return }
+            portal = src.portal; mac = src.mac; sn = src.sn; id1 = src.id1; id2 = src.id2; mode = 1
+        } else { source = s.value; mode = 0 }
+        status = "Change the address and press " + (if (mode == 1) "Connect" else "Load") + "; the old one is replaced."
+        screen = 0
     }
 
     /** Searches the subtitles again (after changing the source) and attaches the result to the running video. */
@@ -342,7 +369,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         bgSubs, { bgSubs = it; DesktopPrefs.bgSubs = it },
                         bufferMs, { bufferMs = it; DesktopPrefs.bufferMs = it },
                         tmdb, { tmdb = it; keySaved = false }, keySaved, { Config.save(android.content.Context(), tmdb, ""); keySaved = true },
-                        saved, { loadSaved(it) }, { loadSaved(it, reload = true) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved); ListCache.delete(s) }, { screen = 0 },
+                        saved, { loadSaved(it) }, { loadSaved(it, reload = true) }, { editSaved(it) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved); ListCache.delete(s) }, { editing = null; screen = 0 },
                         mod
                     )
                 },
@@ -434,7 +461,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 14.dp)) {
                     BrandMark(Modifier.size(52.dp))
                     Column {
-                        BasicText("Add playlist", style = TEXT.copy(fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                        BasicText(if (editing != null) "Edit playlist" else "Add playlist", style = TEXT.copy(fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                         BasicText("M3U list or Stalker portal. Your lists are kept protected with your Windows account.", style = DIM)
                     }
                 }
