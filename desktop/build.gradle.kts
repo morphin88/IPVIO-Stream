@@ -6,6 +6,14 @@ plugins {
     id("org.jetbrains.compose") version "1.9.3"
 }
 
+// The version of the app: used for the installer and shown in the app (Settings, Updates)
+val appVersion = "0.9.0"
+val versionRes = tasks.register("writeVersion") {
+    val out = layout.buildDirectory.file("gen/res/desktop-version.txt")
+    outputs.file(out)
+    doLast { out.get().asFile.apply { parentFile.mkdirs(); writeText(appVersion) } }
+}
+
 // Android-free files of the app that also compile on a plain JVM (checked with the Kotlin compiler, 29 Nov 2026).
 // Add a file here only after it compiled without any android/androidx import.
 val sharedMain = listOf(
@@ -54,12 +62,13 @@ kotlin {
         main {
             kotlin.srcDir(layout.buildDirectory.dir("shared/main"))
             resources.srcDir(layout.buildDirectory.dir("shared/res"))
+            resources.srcDir(layout.buildDirectory.dir("gen/res"))
         }
         test { kotlin.srcDir(layout.buildDirectory.dir("shared/test")) }
     }
 }
 tasks.named("compileKotlin") { dependsOn(syncMain) }
-tasks.named("processResources") { dependsOn(syncRes) }
+tasks.named("processResources") { dependsOn(syncRes, versionRes) }
 tasks.named("compileTestKotlin") { dependsOn(syncTest) }
 
 dependencies {
@@ -83,7 +92,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "IPVIO Stream Desktop"
-            packageVersion = "0.8.1"
+            packageVersion = appVersion
             vendor = "IPVIO Stream (fork)"
             // The jlink runtime must hold every module the app uses at run time (java.net.http, the Swing/AWT video surface, ...)
             includeAllModules = true

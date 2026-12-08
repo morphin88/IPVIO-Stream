@@ -134,6 +134,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var status by remember { mutableStateOf("Paste an M3U address or a file path, then press Load.") }
     var busy by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<SavedLists.Saved?>(null) }
+    var upd by remember { mutableStateOf(UpdateUi("Installed " + DesktopUpdate.current())) }
+    var autoUpd by remember { mutableStateOf(DesktopPrefs.autoUpdate) }
     var bgSubs by remember { mutableStateOf(DesktopPrefs.bgSubs) }
     var subSource by remember { mutableStateOf(DesktopPrefs.subSource) }
     var lastSub by remember { mutableStateOf<Triple<Item, Int, Int>?>(null) }
@@ -313,6 +315,33 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         screen = 0
     }
 
+    /** Asks GitHub for a newer version; [silent] = the automatic check at start (only a toast when one exists). */
+    fun checkUpdate(silent: Boolean) {
+        if (upd.busy) return
+        upd = upd.copy(busy = true, text = "Checking GitHub …")
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { DesktopUpdate.check() }
+            upd = r
+            if (silent && r.release != null) toast = "New version ${r.release.version} is available: Settings → Updates."
+        }
+    }
+
+    /** Downloads the newest installer from GitHub, closes the app, installs and starts it again. */
+    fun installUpdate() {
+        val rel = upd.release ?: return
+        if (upd.busy) return
+        upd = upd.copy(busy = true, text = "Downloading ${rel.version} …")
+        scope.launch {
+            val f = withContext(Dispatchers.IO) { DesktopUpdate.download(rel) { p -> upd = upd.copy(text = "Downloading ${rel.version} … $p %") } }
+            if (f == null) { upd = upd.copy(busy = false, text = "The download failed or the file was not the expected installer. Try again."); return@launch }
+            upd = upd.copy(text = "Installing ${rel.version}; the app closes and starts again …")
+            val ok = withContext(Dispatchers.IO) { DesktopUpdate.installAndExit(f) }
+            if (!ok) upd = upd.copy(busy = false, text = "Downloaded to ${f.absolutePath}. Automatic install works on Windows only.")
+        }
+    }
+
+    LaunchedEffect(Unit) { if (autoUpd) { delay(5000); checkUpdate(true) } }
+
     /** Lets the user pick a subtitle file; it is converted to UTF-8 and shown on the running video. */
     fun loadSubFile() {
         val v = vlc ?: return
@@ -466,6 +495,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         bufferMs, { bufferMs = it; DesktopPrefs.bufferMs = it },
                         tmdb, { tmdb = it; keySaved = false }, keySaved, { Config.save(android.content.Context(), tmdb, ""); keySaved = true },
                         saved, { loadSaved(it) }, { loadSaved(it, reload = true) }, { editSaved(it) }, { s -> saved = saved.filterNot { it === s }; SavedLists.write(saved); ListCache.delete(s) }, { editing = null; screen = 0 },
+                        upd, { checkUpdate(false) }, { installUpdate() }, autoUpd, { autoUpd = it; DesktopPrefs.autoUpdate = it },
                         mod
                     )
                 },

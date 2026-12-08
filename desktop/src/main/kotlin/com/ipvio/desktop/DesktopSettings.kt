@@ -60,6 +60,9 @@ object DesktopPrefs {
     var subSource: String
         get() = p().getString("sub_source", "auto") ?: "auto"
         set(v) { p().edit().putString("sub_source", v).apply() }
+    var autoUpdate: Boolean
+        get() = p().getBoolean("auto_update", true)
+        set(v) { p().edit().putBoolean("auto_update", v).apply() }
     var bgSubs: Boolean
         get() = p().getBoolean("bg_subs", true)
         set(v) { p().edit().putBoolean("bg_subs", v).apply() }
@@ -109,9 +112,18 @@ fun DesktopSettingsPage(
     bufferMs: Int, onBuffer: (Int) -> Unit,
     tmdb: String, onTmdb: (String) -> Unit, keySaved: Boolean, onSaveKey: () -> Unit,
     saved: List<SavedLists.Saved>, onOpenList: (SavedLists.Saved) -> Unit, onReloadList: (SavedLists.Saved) -> Unit, onEditList: (SavedLists.Saved) -> Unit, onRemoveList: (SavedLists.Saved) -> Unit, onAddList: () -> Unit,
+    upd: UpdateUi, onCheckUpdate: () -> Unit, onInstallUpdate: () -> Unit, autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 38.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Group("Updates") {
+            BasicText(upd.text, style = DIMT)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!upd.busy) Btn("Check for updates") { onCheckUpdate() }
+                if (!upd.busy && upd.release != null) Btn("Update to " + upd.release.version + " and restart") { onInstallUpdate() }
+            }
+            Toggle("Check for updates at start", "On: the app asks GitHub once at start whether a newer version exists. It installs nothing by itself.", autoUpdate, onAutoUpdate)
+        }
         Group("Start") {
             Toggle("Open the last list at start", "On: the app opens straight into your list. Off: it asks for a playlist first.", openLast, onOpenLast)
         }
