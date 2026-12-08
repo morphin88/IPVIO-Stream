@@ -67,6 +67,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git merge --no-commit --no-ff "$TAG"; then
+            # Harmless conflicts are settled here: workflow files keep the fork version, the work log and the changelog keep both sides
+            for f in $(git diff --name-only --diff-filter=U); do
+              case "$f" in
+                .github/workflows/*) git checkout --ours -- "$f" && git add "$f" ;;
+                docs/tasks/WORK_STATE.md|CHANGELOG.md) sed -i -e '/^<<<<<<< /d' -e '/^=======$/d' -e '/^>>>>>>> /d' "$f" && git add "$f" ;;
+              esac
+            done
+          fi
+          if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
             git diff --name-only --diff-filter=U > conflicts.txt || true
             git merge --abort || true
             gh issue create -R "$GITHUB_REPOSITORY" --title "Upstream $TAG does not merge into the Bulgarian subtitles branch" \
