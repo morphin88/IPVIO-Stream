@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.border
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -193,9 +194,9 @@ fun WhatsNewHost() {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus() } }
     Dialog(onDismissRequest = { WhatsNew.dismiss(ctx) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xE6000000)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.widthIn(max = 760.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(20.dp)).background(Tok.GlassStrong).padding(28.dp),
+                Modifier.widthIn(max = 760.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Was ist neu", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
@@ -215,7 +216,7 @@ fun WhatsNewHost() {
                             else -> false
                         }
                     }) { WhatsNew.dismiss(ctx) }
-                    if (scroll.maxValue > 0) Text("Hoch/Runter blättert", color = Muted, fontSize = 14.sp)
+                    if (scroll.maxValue > 0) Text("Hoch/Runter blättert", color = Muted, fontSize = 15.sp)
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,9 +39,9 @@ fun UpdatePromptHost() {
         onDismissRequest = { if (!busy) AppUpdate.promptDismissed = true },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(Modifier.fillMaxSize().background(Color(0xE6000000)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(20.dp)).background(Tok.GlassStrong).padding(32.dp),
+                Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("Update verfügbar", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)

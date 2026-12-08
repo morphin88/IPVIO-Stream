@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,8 +65,26 @@ private const val S_SORT_PLAYLIST = 8
 /** Index of the current list – is kept when leaving and coming back. */
 internal object SearchCache {
     private var idx: SearchIndex? = null
-    @Synchronized fun get(all: List<Item>): SearchIndex? = idx?.takeIf { it.all === all }
-    @Synchronized fun build(all: List<Item>): SearchIndex = get(all) ?: SearchIndex(all).also { idx = it }
+    // T-108: in the database mode movies and series are searched in the database (SearchDb); the in-memory index then
+    // holds only the live channels (before: every title of the window, about 2 s and several MB for 110,000 titles)
+    private var src: List<Item>? = null
+    private var live: List<Item>? = null
+
+    private fun targetOf(all: List<Item>): List<Item> {
+        if (PlaylistStore.dbKey == null) return all
+        live?.let { if (src === all) return it }
+        return all.filter { it.kind == Kind.LIVE }.also { src = all; live = it }
+    }
+
+    @Synchronized fun get(all: List<Item>): SearchIndex? {
+        val t = if (PlaylistStore.dbKey == null) all else (if (src === all) live else null) ?: return null
+        return idx?.takeIf { it.all === t }
+    }
+
+    @Synchronized fun build(all: List<Item>): SearchIndex { val t = targetOf(all); return idx?.takeIf { it.all === t } ?: SearchIndex(t).also { idx = it } }
+
+    /** T-108: releases the index and the word suggestions (before a database-mode reload, to make room). */
+    @Synchronized fun clear() { idx = null; sug = null; src = null; live = null }
 
     private var sug: Pair<List<Item>, WordSuggest>? = null
     @Synchronized fun suggest(all: List<Item>): WordSuggest = sug?.takeIf { it.first === all }?.second ?: WordSuggest(all).also { sug = all to it }
@@ -148,7 +167,9 @@ fun SearchScreen(
     val index by produceState(SearchCache.get(all), all) {
         value = withContext(Dispatchers.Default) {
             if (Mem.heapTight(0.6)) Mem.trim(ctx)
-            try { SearchCache.build(all) } catch (e: OutOfMemoryError) {
+            // T-108b: S4 timing line, only when the index is really built (not when the kept one is reused)
+            val t0 = if (SearchCache.get(all) == null) SpeedLog.now() else -1L
+            try { SearchCache.build(all).also { if (t0 >= 0) SpeedLog.since("S4", "search index built", t0, all.size) } } catch (e: OutOfMemoryError) {
                 Mem.trim(ctx)
                 try { SearchCache.build(all) } catch (e2: OutOfMemoryError) { null }
             }
@@ -215,8 +236,16 @@ fun SearchScreen(
         // Also the de-duplication of movie versions runs here in the background (for short queries it can be tens of
         // thousands of hits, before it ran on the main thread while typing)
         value = q to withContext(Dispatchers.Default) {
+            val t0 = SpeedLog.now()
             // T-099: and one hit per movie or series across languages (the app language first)
-            idx.find(q).let { (m, s, l) -> Triple(LangVersions.merge(PlaylistLogic.firstPerKey(m) { it.mk + "|" + it.lang }), LangVersions.merge(s), l) }
+            // T-108e (E18): database mode: movies and series from the database's search keys (memory holds the window)
+            val db = SearchDb.find(ctx, q)
+            idx.find(q).let { (m0, s0, l) ->
+                val m = db?.first ?: m0
+                val s = db?.second ?: s0
+                Triple(LangVersions.merge(PlaylistLogic.firstPerKey(m) { it.mk + "|" + it.lang }), LangVersions.merge(s), l)
+            }
+                .also { SpeedLog.since("S4", "search", t0, it.first.size + it.second.size + it.third.size, "hits") }   // T-108b, no search text
         }
     }
     val searching = q.length >= 2 && found.first != q
@@ -299,7 +328,8 @@ fun SearchScreen(
                     .drawBehind { drawLine(DS.Hairline, Offset(size.width - 1f, 0f), Offset(size.width - 1f, size.height), 2f) }
                     .padding(start = sk(37), end = sk(37), top = sk(44), bottom = sk(40))
             ) {
-                Text(Lang.tr("Suche"), color = Color.White, fontSize = skf(36), fontWeight = FontWeight.ExtraBold, raw = true)
+                // Typeset: page title 38 sp (was 36 sp)
+                Text(Lang.tr("Suche"), color = Color.White, fontSize = skf(38), fontWeight = FontWeight.ExtraBold, raw = true)
                 Spacer(Modifier.height(sk(22)))
                 Box(Modifier.fillMaxWidth()) {
                     if (AppSettings.systemKeyboard) {
@@ -378,7 +408,7 @@ fun SearchScreen(
                             if (allRecent.size > 3) MiniChip("Alle anzeigen", false) { showAllHistory = true }
                         }
                         if (showAllHistory) Dialog(onDismissRequest = { showAllHistory = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                            Column(Modifier.width(620.dp).heightIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.width(620.dp).heightIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(Lang.tr("Letzte Suchanfragen"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -612,7 +642,8 @@ private fun SuggestionRow(text: String, label: String, typed: String, modifier: 
         }
         Spacer(Modifier.width(sk(10)))
         Box(Modifier.clip(RoundedCornerShape(sk(6))).background(if (f) DS.Overlay2 else DS.Overlay2).padding(horizontal = sk(8), vertical = sk(3))) {
-            Text(label, color = if (f) DS.FocusInk else Tok.TextMid, fontSize = skf(14), fontWeight = FontWeight.Bold, maxLines = 1)
+            // Typeset: chip label 15 sp (B-108 minimum outside the player), was 14 sp
+            Text(label, color = if (f) DS.FocusInk else Tok.TextMid, fontSize = skf(15), fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -669,7 +700,7 @@ private fun SearchRowHeader(title: String, count: Int, headerReq: FocusRequester
     Row(Modifier.fillMaxWidth().padding(start = sk(64), end = sk(64), top = sk(32)), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = Color.White, fontSize = skf(26), fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.width(sk(12)))
-        Box(Modifier.clip(RoundedCornerShape(50)).background(DS.Overlay2).padding(horizontal = sk(10), vertical = sk(2))) {
+        Box(Modifier.clip(RoundedCornerShape(DS.RadiusField)).background(DS.Overlay2).padding(horizontal = sk(10), vertical = sk(2))) {
             Text(count.toString(), color = Tok.TextMid, fontSize = skf(16), fontWeight = FontWeight.SemiBold, raw = true)
         }
         Spacer(Modifier.weight(1f))
@@ -771,12 +802,13 @@ private fun HitRow(
 @Composable
 private fun SportCard(c: HitCard, onClick: () -> Unit, modifier: Modifier) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, label = "sportcard")
-    val shape = RoundedCornerShape(DS.RadiusM)
+    val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "sportcard")
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "sportFb")
+    val shape = RoundedCornerShape(DS.RadiusCard)
     val p = c.program
     Column(
-        modifier.graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape).background(Surf)
-            .border(DS.FocusBorder, if (f) Accent2 else Surf2, shape)
+        modifier.graphicsLayer { scaleX = s; scaleY = s }.clip(shape).background(Surf)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
     ) {
@@ -785,13 +817,13 @@ private fun SportCard(c: HitCard, onClick: () -> Unit, modifier: Modifier) {
                 .background(Brush.linearGradient(listOf(colorFor(c.item).copy(alpha = .8f), Surf2)))
                 .padding(12.dp)
         ) {
-            Text(raw = true, text = c.item.group.ifBlank { c.item.title }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            Text(raw = true, text = c.item.group.ifBlank { c.item.title }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.TopStart))
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(raw = true, text = p?.title ?: c.item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(raw = true, text = (if (p != null) hhmm(p.start) + " – " + hhmm(p.end) + "  ·  " else "") + c.item.title, color = Muted, fontSize = 13.sp,
+            Text(raw = true, text = (if (p != null) hhmm(p.start) + " – " + hhmm(p.end) + "  ·  " else "") + c.item.title, color = Muted, fontSize = 15.sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
@@ -860,9 +892,10 @@ internal fun SearchKeyboard(
 private fun KbKey(label: String, modifier: Modifier, onFocusChange: (Boolean) -> Unit, onRight: (() -> Boolean)?, icon: AIcon? = null, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val sc by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "kbkey")
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(DS.RadiusField)
     Box(
-        modifier.height(42.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
+        // Polish: 48 dp touch height (Android minimum), was 42 dp
+        modifier.height(48.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
             .background(if (f) DS.FocusFill else DS.Overlay2)
             .onPreviewKeyEvent { e ->
                 if (onRight != null && e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) onRight() else false
@@ -999,13 +1032,14 @@ private fun SearchHeroInfo(item: Item?, modifier: Modifier) {
 @Composable
 private fun MiniChip(label: String, selected: Boolean, modifier: Modifier = Modifier, raw: Boolean = false, icon: AIcon? = null, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // Pill style reduced (B-132): chips are rectangles
     val ink = if (f) DS.FocusInk else Color.White
     // Sketch: last searches as chips 44 px high with a clock icon
     Row(
-        modifier.height(sk(44)).clip(shape)
+        // Polish: 48 dp touch height (Android minimum), was 44 dp
+        modifier.height(sk(48)).clip(shape)
             .background(if (f) DS.FocusFill else if (selected) DS.Overlay3 else Surf)
-            .border(DS.Border, if (f) DS.FocusFill else if (selected) Color(0x99FFFFFF) else DS.Hairline, shape)
+            .border(DS.Border, if (f) DS.FocusFill else if (selected) Color.White.copy(alpha = 0.6f) else DS.Hairline, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = sk(16)),

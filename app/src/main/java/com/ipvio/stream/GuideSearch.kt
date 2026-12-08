@@ -1,5 +1,7 @@
 package com.ipvio.stream
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +78,7 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(1180.dp).heightIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(20.dp),
+            Modifier.width(1180.dp).heightIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Im TV-Guide suchen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -101,19 +103,21 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
                     val nowShow by produceState(h.now, h.channel.id) {
                         if (e == null && value == null) value = runCatching { Epg.current(Epg.now(h.channel)) }.getOrNull()
                     }
+                    // T-121 (DESIGN.md 3): focus = white row with dark ink
+                    val rowBg by animateColorAsState(if (f) DS.FocusFill else DS.Overlay1, focusTween(), label = "hitBg")
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusM))
-                            .background(if (f) Color(0x33FFFFFF) else Color(0x0FFFFFFF))
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusField))
+                            .background(rowBg)
                             .onFocusChanged { f = it.isFocused }
                             .clickable { onPick(h.channel) }
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        Text(raw = true, text = e?.title ?: h.channel.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                        Text(raw = true, text = e?.title ?: h.channel.title, color = if (f) DS.FocusInk else Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             raw = true,
                             text = if (e == null) h.channel.group + (nowShow?.let { "  ·  " + Lang.tr("Jetzt") + ": " + it.title + "  " + hhmm(it.start) + " - " + hhmm(it.end) } ?: "") else h.channel.title + "  ·  " + dayLabel(e.start) + " " + hhmm(e.start) + " - " + hhmm(e.end),
-                            color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            color = if (f) DS.FocusInk.copy(alpha = 0.7f) else Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

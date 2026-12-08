@@ -1,11 +1,10 @@
 package com.ipvio.stream
 
+import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -32,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -49,16 +49,19 @@ import java.util.Locale
 
 /**
  * Loading screen when adding a playlist – deliberately kept calm:
- * dark background, the logo fades in gently and barely noticeably "breathes", below it a fine progress line.
+ * dark background, the emblem fades in and turns very slowly (T-137), beside it the wordmark, below them the
+ * counts of channels, movies and series and a fine progress line.
  * If the server knows the size, the line shows the exact state, otherwise a soft light streak glides slowly through.
- * With "Motion: off" everything stays still. If it takes very long: quotes (from 5 min), sayings (from 10 min), hint (from 15 min).
+ * With "Motion: off" everything stays still. If it takes very long: a hint (from 15 min). The quotes (from 5 min) and the sayings
+ * (from 10 min) are gone (T-140, maintainer decision).
  */
 @Composable
 fun PlaylistLoadingOverlay() {
     PlaylistStore.langAsk?.let { LangPicker(it); return }
+    PlaylistStore.contentAsk?.let { ContentPicker(it); return }
     val moving = Look.motion > 0
     val t = rememberInfiniteTransition(label = "load")
-    val breathe by t.animateFloat(0.78f, 1f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
+    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "spin")
     val sweep by t.animateFloat(-0.3f, 1.05f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "sweep")
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(if (moving) 700 else 0)) }
@@ -74,7 +77,7 @@ fun PlaylistLoadingOverlay() {
     }
     val frac by animateFloatAsState(target, tween(600), label = "frac")
     val line = Accent1.copy(alpha = 0.85f)
-    val barW = 360.dp
+    val barW = 480.dp
 
     // An accidental Back does not cancel: only the second press within 3 s
     var lastBack by remember { mutableLongStateOf(0L) }
@@ -93,7 +96,6 @@ fun PlaylistLoadingOverlay() {
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
     val started = PlaylistStore.loadStarted
     val elapsed = if (started > 0) now - started else 0L
-    val fun1 = LoadFun.line(elapsed)
     var hintClosed by remember { mutableStateOf(false) }
     val showHint = LoadFun.stage(elapsed) >= 3 && !hintClosed && !PlaylistStore.askRequested
 
@@ -108,18 +110,29 @@ fun PlaylistLoadingOverlay() {
             Modifier.alpha(enter.value).widthIn(max = 760.dp).padding(horizontal = DS.PageX),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            BrandMark(Modifier.size(64.dp).alpha(if (moving) breathe else 1f))
+            // T-137: the emblem turns slowly (still with Motion: off), the wordmark stays beside it
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                BrandMark(Modifier.size(96.dp).rotate(if (moving) spin else 0f))
+                BrandWordmark(Modifier.height(34.dp))
+            }
             Spacer(Modifier.height(40.dp))
-            Text("Playlist wird geladen", color = Color.White.copy(alpha = 0.92f), fontSize = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
+            Text("Playlist wird geladen", color = Color.White.copy(alpha = 0.92f), fontSize = DS.TextSection, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
             Spacer(Modifier.height(8.dp))
             Crossfade(PlaylistStore.phase, animationSpec = tween(if (moving) 450 else 0), label = "phase") { p ->
-                Text(p, color = Muted, fontSize = 14.sp)
+                Text(p, color = Muted, fontSize = DS.TextLead)
+            }
+            // T-137/T-140: one total of the entries loaded so far, from the lists the app already holds (updated every 5 s)
+            val total = remember(now / 5000L) { PlaylistStore.channels.size }
+            val countLine = if (total > 0) NumberFormat.getIntegerInstance(Locale.getDefault()).format(total) + " " + Lang.tr("Einträge geladen") else ""
+            if (countLine.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(countLine, color = Muted, fontSize = DS.TextLead)
             }
             Spacer(Modifier.height(28.dp))
             // thin progress line
-            Box(Modifier.width(barW).height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))) {
+            Box(Modifier.width(barW).height(4.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color.White.copy(alpha = 0.08f))) {
                 if (known) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).clip(RoundedCornerShape(50)).background(line))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(line))
                 } else {
                     val seg = barW * 0.28f
                     val x = if (moving) (barW + seg) * sweep - seg else (barW - seg) / 2
@@ -131,25 +144,12 @@ fun PlaylistLoadingOverlay() {
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.width(barW), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (read > 0) mb(read) else "", color = Muted.copy(alpha = 0.8f), fontSize = 13.sp)
-                Text(if (known) ((frac * 100).toInt()).toString() + " %" else "", color = Muted.copy(alpha = 0.8f), fontSize = 13.sp)
-            }
-            // From 5 minutes: quotes, from 10 minutes: sayings (deliberately in English)
-            if (fun1 != null) {
-                Spacer(Modifier.height(30.dp))
-                Crossfade(fun1, animationSpec = tween(if (moving) 900 else 0), label = "fun") { (text, author) ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "“$text”", color = Color.White.copy(alpha = 0.78f), fontSize = 17.sp, fontStyle = FontStyle.Italic,
-                            textAlign = TextAlign.Center, lineHeight = 24.sp, raw = true
-                        )
-                        if (author != null) Text("— $author", color = Muted.copy(alpha = 0.8f), fontSize = 13.sp, raw = true, modifier = Modifier.padding(top = 6.dp))
-                    }
-                }
+                Text(if (read > 0) mb(read) else "", color = Muted, fontSize = DS.TextHint)
+                Text(if (known) ((frac * 100).toInt()).toString() + " %" else "", color = Muted, fontSize = DS.TextHint)
             }
             if (PlaylistStore.askRequested) {
                 Spacer(Modifier.height(18.dp))
-                Text("Die Sprachauswahl erscheint, sobald der Download fertig ist.", color = Accent2, fontSize = 14.sp)
+                Text("Die Sprachauswahl erscheint, sobald der Download fertig ist.", color = Accent2, fontSize = DS.TextHint)
             }
             if (showHint) {
                 Spacer(Modifier.height(24.dp))
@@ -158,7 +158,7 @@ fun PlaylistLoadingOverlay() {
             Spacer(Modifier.height(30.dp))
             Text(
                 if (hint) "Noch einmal Zurück drücken zum Abbrechen" else "Deine Angaben sind gespeichert – bei einer Unterbrechung geht es beim nächsten Start weiter.",
-                color = if (hint) Accent2 else Muted.copy(alpha = 0.55f), fontSize = 13.sp, textAlign = TextAlign.Center
+                color = if (hint) Accent2 else Muted.copy(alpha = 0.85f), fontSize = DS.TextHint, textAlign = TextAlign.Center
             )
         }
     }
@@ -169,9 +169,9 @@ fun PlaylistLoadingOverlay() {
 private fun SlowHint(onChoose: () -> Unit, onClose: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); runCatching { first.requestFocus() } }
-    val shape = RoundedCornerShape(DS.RadiusL)
+    val shape = RoundedCornerShape(DS.RadiusPanel)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Surf).border(DS.Border, Accent2.copy(alpha = 0.6f), shape).padding(20.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Surf).border(DS.Line, DS.Hairline, shape).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Das dauert gerade sehr lange.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -181,11 +181,12 @@ private fun SlowHint(onChoose: () -> Unit, onClose: () -> Unit) {
         )
         if (Lang.code() != "en") Text(
             "Das dauert ungewöhnlich lange. Mit der Sprachauswahl lädst du nur die Titel, die du wirklich brauchst.",
-            color = Muted, fontSize = 14.sp, lineHeight = 20.sp
+            color = Muted, fontSize = DS.TextHint, lineHeight = 21.sp
         )
+        // T-140: list buttons, the main action in the accent colour
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
-            FocusButton("Sprachen wählen", Modifier.focusRequester(first), primary = true) { onChoose() }
-            FocusButton("Weiter warten") { onClose() }
+            ListButton("Sprachen wählen", Modifier.weight(1f).focusRequester(first), primary = true, center = true) { onChoose() }
+            ListButton("Weiter warten", Modifier.weight(1f), center = true) { onClose() }
         }
     }
 }
@@ -240,11 +241,11 @@ private fun LangIntro(ask: PlaylistStore.LangAsk, onSelect: () -> Unit) {
         }
         Text(
             "„Alles laden“ lädt alle " + nf.format(ask.titles) + " Titel. Das kann einige Minuten dauern.",
-            color = Muted, fontSize = 14.sp
+            color = Muted, fontSize = 15.sp
         )
         Text(
             if (backHint) "Noch einmal Zurück drücken zum Abbrechen" else "",
-            color = Accent2, fontSize = 13.sp
+            color = Accent2, fontSize = 15.sp
         )
     }
 }
@@ -276,11 +277,11 @@ private fun LangSelect(ask: PlaylistStore.LangAsk, onBack: () -> Unit) {
             Column {
                 Text(
                     if (shown.isEmpty()) "Bitte mindestens eine Sprache wählen." else "Gewählt: " + nf.format(ask.titlesOf(shown)) + " Titel",
-                    color = if (shown.isEmpty()) DS.Danger else Color.White, fontSize = 15.sp
+                    color = if (shown.isEmpty()) DS.Error else Color.White, fontSize = 15.sp
                 )
                 if (shown.isNotEmpty()) Text(
                     if (fits) "Passt in den Speicher dieses Geräts." else "Sehr groß für dieses Gerät – das Laden kann lange dauern.",
-                    color = if (fits) Accent2 else DS.Gold, fontSize = 13.sp
+                    color = if (fits) Accent2 else DS.Warning, fontSize = 15.sp
                 )
             }
         }
@@ -298,29 +299,33 @@ private fun LangSelect(ask: PlaylistStore.LangAsk, onBack: () -> Unit) {
 
 /** One language: name in the language itself (so everyone recognizes theirs), abbreviation and number of titles. */
 @Composable
-private fun LangTile(code: String, count: String, checked: Boolean, onClick: () -> Unit) {
+internal fun LangTile(code: String, count: String, checked: Boolean, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusM)
+    val shape = RoundedCornerShape(DS.RadiusField)
     val unknown = code == LangTagLogic.UNKNOWN
+    // T-120 (DESIGN.md 3): focus = white row with dark ink; a chosen language keeps its accent surface and line
+    val bgC by animateColorAsState(if (f) DS.FocusFill else if (checked) lerp(Surf, Accent1, 0.18f) else Surf, focusTween(), label = "langBg")
+    val ink = if (f) DS.FocusInk else Color.White
+    val inkMuted = if (f) DS.FocusInk.copy(alpha = 0.7f) else Muted
     Row(
         Modifier.fillMaxWidth().height(68.dp).clip(shape)
-            .background(if (f) RowFocus else if (checked) lerp(Surf, Accent1, 0.18f) else Surf)
-            .border(if (checked || f) DS.Border else 1.dp, if (f) Accent2 else if (checked) Accent1 else DS.Hairline, shape)
+            .background(bgC)
+            .border(if (checked && !f) DS.Border else DS.Line, if (f) DS.FocusFill else if (checked) Accent1 else DS.Hairline, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.size(24.dp).clip(RoundedCornerShape(DS.RadiusXs)).background(if (checked) Accent1 else DS.Overlay2),
+            Modifier.size(24.dp).clip(RoundedCornerShape(DS.RadiusBadge)).background(if (checked) Accent1 else DS.Overlay2),
             contentAlignment = Alignment.Center
         ) { if (checked) AppIcon(AIcon.Check, OnAccent, size = 18.dp) }
         Column(Modifier.weight(1f)) {
-            if (unknown) Text("Ohne Kennung", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            else Text(LangTagLogic.name(code), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, raw = true)
-            Text(count, color = Muted, fontSize = 13.sp, maxLines = 1)
+            if (unknown) Text("Ohne Kennung", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            else Text(LangTagLogic.name(code), color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, raw = true)
+            Text(count, color = inkMuted, fontSize = 15.sp, maxLines = 1)
         }
-        if (!unknown) Text(code.uppercase(), color = Muted.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.Bold, raw = true)
+        if (!unknown) Text(code.uppercase(), color = inkMuted, fontSize = 15.sp, fontWeight = FontWeight.Bold, raw = true)
     }
 }
 
@@ -346,9 +351,9 @@ fun PlaylistLoadInline() {
         if (loading) done = false
     }
     if (!loading && !done) return
-    val shape = RoundedCornerShape(DS.RadiusM)
+    val shape = RoundedCornerShape(DS.RadiusCard)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Color(0x14FFFFFF)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(shape).background(DS.Overlay1).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (!loading) {
@@ -356,12 +361,12 @@ fun PlaylistLoadInline() {
             return@Column
         }
         Text("Playlist wird geladen", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        if (PlaylistStore.phase.isNotBlank()) Text(PlaylistStore.phase, color = Muted, fontSize = 14.sp)
+        if (PlaylistStore.phase.isNotBlank()) Text(PlaylistStore.phase, color = Muted, fontSize = 15.sp)
         val read = PlaylistStore.bytesRead
         val f = ReloadStatusLogic.fraction(PlaylistStore.totalBytes, read, PlaylistStore.downloadDone)
         val frac by animateFloatAsState(f ?: 0f, tween(400), label = "reloadFrac")
         val line = Accent1.copy(alpha = 0.85f)
-        BoxWithConstraints(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color.White.copy(alpha = 0.08f))) {
             if (f != null) Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(line))
             else {
                 // Size unknown: a short segment moves through (still with "Animations: off", then it stays in the middle)
@@ -373,8 +378,8 @@ fun PlaylistLoadInline() {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (read > 0) mb(read) else "", color = Muted, fontSize = 13.sp, raw = true)
-            Text(if (f != null) ((frac * 100).toInt()).toString() + " %" else "", color = Muted, fontSize = 13.sp, raw = true)
+            Text(if (read > 0) mb(read) else "", color = Muted, fontSize = 15.sp, raw = true)
+            Text(if (f != null) ((frac * 100).toInt()).toString() + " %" else "", color = Muted, fontSize = 15.sp, raw = true)
         }
     }
 }

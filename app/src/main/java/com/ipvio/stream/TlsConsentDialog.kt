@@ -29,7 +29,7 @@ fun TlsConsentDialog() {
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Column(
-            Modifier.width(720.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(24.dp),
+            Modifier.width(720.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(Lang.tr("Unverschlüsselte Verbindung?"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)

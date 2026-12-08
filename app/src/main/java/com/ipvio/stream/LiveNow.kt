@@ -124,8 +124,9 @@ fun LiveNowPanel(ch: Item?, modifier: Modifier = Modifier, compact: Boolean = fa
                 val frac = ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
                     Text(raw = true, text = hhmm(nowE.start), color = Muted, fontSize = spx(17))
-                    Box(Modifier.weight(1f).height(dpx(6)).clip(RoundedCornerShape(50)).background(Color(0x33FFFFFF))) {
-                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(50)).background(Accent1))
+                    // T-114 (DESIGN.md 4.2): 3 dp line, no track
+                    Box(Modifier.weight(1f).height(DS.ProgressHeight)) {
+                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                     }
                     Text(raw = true, text = hhmm(nowE.end), color = Muted, fontSize = spx(17))
                 }
@@ -133,8 +134,8 @@ fun LiveNowPanel(ch: Item?, modifier: Modifier = Modifier, compact: Boolean = fa
             if (!compact && next.isNotEmpty()) Row(Modifier.padding(top = dpx(12)), horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
                 next.forEachIndexed { i, e ->
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(dpx(18))).background(Color(0x12FFFFFF))
-                            .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(dpx(18))).padding(dpx(18)),
+                        Modifier.weight(1f).clip(RoundedCornerShape(DS.RadiusPanel)).background(DS.Overlay1)
+                            .border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(dpx(18)),
                         verticalArrangement = Arrangement.spacedBy(dpx(6))
                     ) {
                         Text((if (i == 0) Lang.tr("Danach") + " · " else "") + hhmm(e.start), raw = true,
@@ -148,7 +149,7 @@ fun LiveNowPanel(ch: Item?, modifier: Modifier = Modifier, compact: Boolean = fa
     }
 }
 
-/** Red "LIVE" with a pulsing dot (calm without animations). */
+/** "LIVE" with a pulsing dot (calm without animations). T-114 (DESIGN.md 4.2): outline badge in the live red instead of a red block. */
 @Composable
 fun LiveBadge() {
     // The dot pulses in small steps (10 per second) instead of on every frame. The continuous animation made the whole
@@ -163,10 +164,11 @@ fun LiveBadge() {
         }
     }
     Row(
-        Modifier.clip(RoundedCornerShape(dpx(8))).background(Color(0xFFE11D48)).padding(horizontal = dpx(12), vertical = dpx(4)),
+        Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Scrim).border(DS.Line, DS.LiveRed.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge))
+            .padding(horizontal = dpx(12), vertical = dpx(4)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
     ) {
-        Box(Modifier.size(dpx(9)).graphicsLayer { alpha = if (Look.motion == 0) 1f else a }.clip(RoundedCornerShape(50)).background(Color.White))
-        Text(raw = true, text = "LIVE", color = Color.White, fontSize = spx(15), fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+        Box(Modifier.size(dpx(9)).graphicsLayer { alpha = if (Look.motion == 0) 1f else a }.clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.LiveRed))
+        Text(raw = true, text = "LIVE", color = DS.LiveRed, fontSize = spx(15), fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
     }
 }

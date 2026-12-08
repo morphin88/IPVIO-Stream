@@ -483,7 +483,7 @@ internal fun HubFavorites(feed: SportFeed.State, hub: HubCtx) {
     }
     if (SportHubFavs.isEmpty()) {
         HubEmpty(AIcon.StarOutline, "Noch keine Favoriten", "Merke dir Teams, Wettbewerbe, Spieler oder Sportarten. Sie erscheinen hier mit ihren Spielen.", "Sport entdecken",
-            Modifier) { hub.goTab(3, null) }
+            actionModifier = Modifier) { hub.goTab(3, null) }
         return
     }
     val all = (around.orEmpty() + feed.games.filter { SportHubFavs.isFavGame(it) }).associateBy { it.key }.values.map { SportFeed.latest[it.key] ?: it }
@@ -524,7 +524,7 @@ internal fun HubFavorites(feed: SportFeed.State, hub: HubCtx) {
                 }
                 item(key = "add") { LogoTile(Lang.tr("Hinzufügen"), null, "+", raw = true) { hub.goTab(if (sub == "Teams" || sub == "Spieler") 4 else 3, null) } }
             }
-            if (sub == "Sportarten") Text("OK auf eine Sportart merkt sie oder entfernt sie wieder.", color = Muted, fontSize = spx(14))
+            if (sub == "Sportarten") Text("OK auf eine Sportart merkt sie oder entfernt sie wieder.", color = Muted, fontSize = spx(15))
         }
         if (liveNow.isNotEmpty()) {
             item(key = "lt") { HubSectionTitle("Jetzt live") }
@@ -552,7 +552,7 @@ internal fun UpcomingRow(g: SportData.Game, hub: HubCtx) {
             Text("vs", color = Muted, fontSize = spx(15), textAlign = TextAlign.Center, modifier = Modifier.width(dpx(50)))
             TeamName(g.away, 0, Modifier.weight(1f), logoSize = 26)
         }
-        Text(raw = true, text = g.groupName, color = Muted, fontSize = spx(13), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(dpx(180)), textAlign = TextAlign.End)
+        Text(raw = true, text = g.groupName, color = Muted, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(dpx(180)), textAlign = TextAlign.End)
         if (hub.chans(g).isNotEmpty()) AppIcon(AIcon.Play, Accent2, size = dpx(18))
     }
 }
@@ -645,7 +645,7 @@ private fun LazyListScope.leaderItems(c: SportLeaders.Category, l: SportData.Lea
             Text(raw = true, text = x.name, color = Tok.TextHi, fontSize = spx(16), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
             TeamLogo(x.teamLogo, "", dpx(24))
             Text(raw = true, text = x.team, color = Muted, fontSize = spx(15), modifier = Modifier.width(dpx(220)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(raw = true, text = x.detail, color = Muted, fontSize = spx(14), modifier = Modifier.width(dpx(260)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(raw = true, text = x.detail, color = Muted, fontSize = spx(15), modifier = Modifier.width(dpx(260)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(raw = true, text = x.value, color = Accent2, fontSize = spx(18), fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(60)))
         }
     }
@@ -702,7 +702,7 @@ internal fun TeamCenterPage(l: SportData.League, t: SportData.Team, hub: HubCtx)
                             TeamLogo(p.photo, "", dpx(34))
                             Text(raw = true, text = p.name, color = Tok.TextHi, fontSize = spx(16), modifier = Modifier.weight(1f), maxLines = 1)
                             Text(raw = true, text = p.pos, color = Muted, fontSize = spx(15), modifier = Modifier.width(dpx(60)))
-                            Text(raw = true, text = p.extra, color = Muted, fontSize = spx(14), maxLines = 1)
+                            Text(raw = true, text = p.extra, color = Muted, fontSize = spx(15), maxLines = 1)
                             if (SportHubFavs.hasPlayer(p.id)) AppIcon(AIcon.Star, DS.Gold, size = dpx(16))
                         }
                     }
@@ -748,7 +748,7 @@ internal fun TeamCenterPage(l: SportData.League, t: SportData.Team, hub: HubCtx)
                                         val opp = if (n.home.id == t.id) n.away else n.home
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                                             TeamLogo(opp.logo, opp.abbr, dpx(34))
-                                            Text(raw = true, text = (if (n.home.id == t.id) "vs " else "@ ") + opp.short, color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.Bold)
+                                            Text(raw = true, text = (if (n.home.id == t.id) "vs " else "@ ") + opp.short, color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         Text(raw = true, text = hhmm(n.start), color = Accent2, fontSize = spx(22), fontWeight = FontWeight.ExtraBold)
                                     }
@@ -832,7 +832,7 @@ internal fun HubNewsRow(leagues: List<SportData.League>) {
                     Box(Modifier.fillMaxWidth().height(dpx(150)).clip(RoundedCornerShape(DS.RadiusS)).background(Tok.CardFocus)) {
                         if (a.image != null) AsyncImage(a.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
-                    Text(raw = true, text = a.league, color = Accent2, fontSize = spx(13), fontWeight = FontWeight.Bold)
+                    Text(raw = true, text = a.league, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold)
                     Text(raw = true, text = a.headline, color = Tok.TextHi, fontSize = spx(15), fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -847,7 +847,7 @@ internal fun HubNewsRow(leagues: List<SportData.League>) {
                 verticalArrangement = Arrangement.spacedBy(dpx(12))
             ) {
                 if (a.image != null) AsyncImage(a.image, null, Modifier.fillMaxWidth().height(dpx(240)).clip(RoundedCornerShape(DS.RadiusS)), contentScale = ContentScale.Crop)
-                Text(raw = true, text = a.league, color = Accent2, fontSize = spx(14), fontWeight = FontWeight.Bold)
+                Text(raw = true, text = a.league, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold)
                 Text(raw = true, text = a.headline, color = Tok.TextHi, fontSize = spx(24), fontWeight = FontWeight.ExtraBold)
                 if (a.text.isNotBlank()) Text(raw = true, text = a.text, color = Tok.TextMid, fontSize = spx(17))
                 PillButton("Schließen", Modifier.focusRequester(first)) { open = null }

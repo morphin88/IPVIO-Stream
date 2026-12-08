@@ -388,7 +388,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.lineupItems(det: Spor
         item(key = "t$k") {
             Row(Modifier.fillMaxWidth().padding(top = dpx(10), start = dpx(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))) {
                 TeamLogo(t.logo, t.abbr, dpx(28))
-                Text(raw = true, text = t.name + (if (side.formation.isNotBlank()) "  ·  " + side.formation else ""), color = Accent2, fontSize = spx(18), fontWeight = FontWeight.Bold)
+                Text(raw = true, text = t.name + (if (side.formation.isNotBlank()) "  ·  " + side.formation else ""), color = Accent2, fontSize = spx(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         side.blocks.forEachIndexed { bi, b ->
@@ -404,7 +404,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.lineupItems(det: Spor
                 item(key = "h$k$bi") {
                     Row(Modifier.fillMaxWidth().padding(start = dpx(12), end = dpx(12), top = dpx(4)), verticalAlignment = Alignment.CenterVertically) {
                         Text(raw = true, text = b.name.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        cols.forEach { c -> Text(raw = true, text = b.labels[c], color = Muted, fontSize = spx(14), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
+                        cols.forEach { c -> Text(raw = true, text = b.labels[c], color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
                     }
                 }
                 items(b.players.size) { i -> PlayerLine(b.players[i], cols, b.labels, l, hub) }
@@ -419,9 +419,9 @@ private fun PlayerLine(p: SportMatch.Player, cols: List<Int>, labels: List<Strin
         Text(raw = true, text = p.jersey, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(40)))
         Text(raw = true, text = p.name, color = Tok.TextHi, fontSize = spx(16), fontWeight = if (p.starter && cols.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (p.pos.isNotBlank()) Text(raw = true, text = p.pos, color = Muted, fontSize = spx(14), modifier = Modifier.width(dpx(50)))
-        if (p.sub == "in") Text("eingewechselt", color = Accent2, fontSize = spx(13))
-        if (p.sub == "out") Text("ausgewechselt", color = Muted, fontSize = spx(13))
+        if (p.pos.isNotBlank()) Text(raw = true, text = p.pos, color = Muted, fontSize = spx(15), modifier = Modifier.width(dpx(50)))
+        if (p.sub == "in") Text("eingewechselt", color = Accent2, fontSize = spx(15))
+        if (p.sub == "out") Text("ausgewechselt", color = Muted, fontSize = spx(15))
         cols.forEach { c -> Text(raw = true, text = p.stats.getOrElse(c) { "" }, color = Tok.TextHi, fontSize = spx(15), textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
     }
 }
@@ -454,8 +454,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.h2hItems(det: SportMa
 
 @Composable
 private fun FormDot(r: String) {
-    val c = when (r) { "W" -> Accent2; "L" -> DS.Danger; else -> Muted }
+    val c = when (r) { "W" -> DS.Success; "L" -> DS.Error; else -> Muted }
     Box(Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(c.copy(alpha = 0.25f)).padding(horizontal = dpx(8), vertical = dpx(2))) {
-        Text(raw = true, text = when (r) { "W" -> Lang.tr("S"); "L" -> Lang.tr("N"); "D" -> Lang.tr("U"); else -> r }, color = c, fontSize = spx(14), fontWeight = FontWeight.Bold)
+        Text(raw = true, text = when (r) { "W" -> Lang.tr("S"); "L" -> Lang.tr("N"); "D" -> Lang.tr("U"); else -> r }, color = c, fontSize = spx(15), fontWeight = FontWeight.Bold)
     }
 }

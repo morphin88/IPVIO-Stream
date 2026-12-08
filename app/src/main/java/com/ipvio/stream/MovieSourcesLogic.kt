@@ -13,6 +13,23 @@ object MovieSourcesLogic {
         return if (same.isEmpty()) listOf(item) else (listOf(item) + same.filter { it.id != item.id })
     }
 
+    /**
+     * T-108e (E17): database mode: the same result as `Sources.withLanguages` from the rows of the database that share
+     * [item]'s key ([rows]: same kind and `merge_key`, playlist order, [item] among them or not). [item] first, then its other
+     * entries in its language ([scan]), then per other language (in the order its first entry appears, as
+     * [LangMergeLogic.versions]) all entries of that language in playlist order. Each title once.
+     */
+    fun fromRows(item: Item, rows: List<Item>): List<Item> {
+        if (item.kind != Kind.MOVIE) return listOf(item)
+        val out = LinkedHashMap<String, Item>()
+        out[item.id] = item
+        for (r in rows) if (r.lang == item.lang) out.putIfAbsent(r.id, r)
+        val langs = LinkedHashSet<String>()
+        for (r in rows) if (r.lang != item.lang) langs.add(r.lang)
+        for (l in langs) for (r in rows) if (r.lang == l) out.putIfAbsent(r.id, r)
+        return out.values.toList()
+    }
+
     fun keyHash(mk: String, lang: String): Int = mk.hashCode() * 31 + lang.hashCode()
 }
 

@@ -144,6 +144,8 @@ object SportData {
 
     /** Did the last fetch work? (For the hint in the sports area.) */
     @Volatile var lastOk = true
+    /** T-131: short technical reason of the last failed load ("HTTP 503", "UnknownHostException"), empty after a success. Shown in grey in the error state. */
+    @Volatile var lastError = ""
 
     private val cache = HashMap<String, Pair<Long, List<Game>>>()
 
@@ -459,17 +461,19 @@ object SportData {
         return try {
             val req = Request.Builder().url(urlFor(l, ymd)).header("User-Agent", "IPVIO-Stream").build()
             Net.withTimeouts(8, 12).newCall(req).execute().use { r ->
-                if (!r.isSuccessful) { lastOk = false; return hit?.second ?: emptyList() }
+                if (!r.isSuccessful) { lastOk = false; lastError = "HTTP " + r.code; return hit?.second ?: emptyList() }
                 val g = parse(r.body?.string().orEmpty(), l)
                 synchronized(cache) {
                     if (cache.size > 300) cache.clear()
                     cache[key] = now to g
                 }
                 lastOk = true
+                lastError = ""
                 g
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             lastOk = false
+            lastError = e.javaClass.simpleName
             hit?.second ?: emptyList()
         }
     }

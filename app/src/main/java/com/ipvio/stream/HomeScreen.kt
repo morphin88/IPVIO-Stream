@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.animation.animateColorAsState
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
@@ -137,12 +138,14 @@ private class HomeData(
     val rowMovies: List<Item> = movies, val rowSeries: List<Item> = series
 )
 
-private fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<String>, noAdult: Boolean = false): HomeData {
+private fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<String>, noAdult: Boolean = false, dbTotal: Int? = null): HomeData {
     val live = ArrayList<Item>(); val movies0 = ArrayList<Item>(); val series0 = ArrayList<Item>()
     for (i in all) when (i.kind) { Kind.LIVE -> live.add(i); Kind.MOVIE -> movies0.add(i); Kind.SERIES -> series0.add(i) }
     // Show the same movie in several versions (HD, 4K, …) only once; the version is chosen on the detail page (source)
     val moviesAll = PlaylistLogic.firstPerKey(movies0) { it.mk + "|" + it.lang }
-    val genresOk = MetaRepo.enabled() && Classifier.supported(moviesAll.size + series0.size)
+    // T-108 (E19): database mode: automatic genres only when the whole playlist would allow them ([dbTotal]), not the window
+    val genresOk = MetaRepo.enabled() && Classifier.supported(moviesAll.size + series0.size) &&
+        HomeDbLogic.genresAllowed(moviesAll.size + series0.size, dbTotal, Classifier.MAX_TITLES)
     val ipvio = ipvioWanted && genresOk
     // Provider categories keep everything; private categories (T-028) are left out of "All", genres, rows and Top lists
     // T-099: inside a category the same title in several languages is shown once (categories of one language stay as they are)
@@ -157,8 +160,7 @@ private fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<String>,
     val rs = if (noAdult) series.filterNot { ParentalLogic.isAdult(it.group, it.title) } else series
     // T-099: the trending list matches by title only, so a title is taken once (also when the provider gives versions with
     // different years)
-    val trendItems = if (trend.isEmpty()) emptyList() else (rm.asSequence() + rs.asSequence()).filter { Trending.norm(it.title) in trend }
-        .distinctBy { it.kind.name + "|" + Trending.norm(it.title) }.toList()
+    val trendItems = HomeDbLogic.trendOf(rm, rs, trend)
     val rowMP = if (rm === movies) movieP else providerGroups(rm)
     val rowSP = if (rs === series) seriesP else providerGroups(rs)
     return HomeData(
@@ -173,10 +175,34 @@ private suspend fun catReqOf(ctx: Context, tab: Int, data: HomeData): CatReq {
     val vodBase = if (tab == 1) data.movies else data.series
     val g = if (data.genresOk) withContext(Dispatchers.Default) { ipvioGroups(vodBase) } else emptyMap()
     // Own imported lists (Letterboxd, Trakt, MyAnimeList) come first, next to the genres
-    val imported = ImportedLists.groups(ctx, if (tab == 1) Kind.MOVIE else Kind.SERIES, data.byId)
-    val prov = if (tab == 1) data.movieP else data.seriesP
+    val kind = if (tab == 1) Kind.MOVIE else Kind.SERIES
+    val imported = ImportedLists.groups(ctx, kind, data.byId)
+    val prov0 = if (tab == 1) data.movieP else data.seriesP
+    // T-108e (E16): in the database mode every category of the playlist comes from the database (memory holds the window)
+    val db = if (PlaylistStore.dbKey != null) withContext(BgWork.io) { runCatching { dbProvider(ctx, kind, prov0) }.getOrNull() } else null
+    val prov = db?.first ?: prov0
     val vodNoun = if (tab == 1) "Filme" else "Serien"
-    return CatReq("$vodNoun · Kategorien", imported + g, imported + prov, SORT_NEW, area = if (tab == 1) CatOrder.MOVIE else CatOrder.SERIES)
+    return CatReq("$vodNoun · Kategorien", imported + g, imported + prov, SORT_NEW, area = if (tab == 1) CatOrder.MOVIE else CatOrder.SERIES,
+        counts = db?.second ?: emptyMap(), dbKind = if (db != null) kind else null)
+}
+
+/**
+ * T-108e (E16): the provider categories of [kind] in the database mode: every category of the database in the provider's
+ * order and the user's category order ([PlaylistStore.catOrder], as [providerGroups]), without the categories the in-memory
+ * list leaves out (ignored categories; adult categories with parental control). Each maps to its titles in the window, or to
+ * one placeholder card of the category ([CatPlaceholder]); the counts are the database's. Null without a database.
+ */
+private fun dbProvider(ctx: Context, kind: Kind, window: Map<String, List<Item>>): Pair<Map<String, List<Item>>, Map<String, Int>>? {
+    val cat = PlaylistStore.catalog(ctx) ?: return null
+    // T-108 (E16): cards per category (as the old path) once counted in the background, until then entries of the shown languages
+    val shown = DbCats.shown(ctx, cat, kind)
+    val m = LinkedHashMap<String, List<Item>>(shown.size * 2)
+    val counts = HashMap<String, Int>(shown.size * 2)
+    for ((c, n) in shown) {
+        m[c.name] = window[c.name] ?: listOf(CatPlaceholder.of(kind, c.name))
+        counts[c.name] = n
+    }
+    return m to counts
 }
 
 /**
@@ -188,7 +214,7 @@ internal suspend fun catReqFor(ctx: Context, tab: Int): CatReq {
         val raw = PlaylistStore.channels
         val ks = AreaSource.sources(ctx, tab)
         val all = if (ks.isEmpty()) raw else AreaCache.get(raw, tab, ks)
-        buildHome(all, AppSettings.ipvioFilter, HomeVer.trend, Parental.adultOffHome)
+        buildHome(all, AppSettings.ipvioFilter, HomeVer.trend, Parental.adultOffHome, PlaylistStore.dbVodTotal)
     }
     return catReqOf(ctx, tab, data)
 }
@@ -252,7 +278,13 @@ private object HomeCache {
 
     /** For the wait after a change: better show the previous state than an empty skeleton. */
     @Synchronized fun last(): HomeData? = data
+
+    /** T-108 (F36): forget the kept Home data (it holds the whole previous list) before a database-mode reload. */
+    @Synchronized fun clear() { all = null; order = null; trend = null; data = null; ver = -1 }
 }
+
+/** T-108 (F36): see [HomeCache.clear]. */
+internal fun clearHomeCache() = HomeCache.clear()
 
 private val EMPTY_HOME = HomeData(
     emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyMap(),
@@ -312,7 +344,7 @@ fun HomeScreen(
     // When inputs change, the previous state stays visible until the new result (produceState keeps the value)
     val dataState = produceState(cached, all, order, wantIpvio, verP, trend, noAdult) {
         value = HomeCache.get(all, order, wantIpvio, verP, trend, noAdult)
-            ?: withContext(Dispatchers.Default) { keepLiveLists(buildHome(all, wantIpvio, trend, noAdult), HomeCache.last()) }.also { HomeCache.put(all, order, wantIpvio, verP, trend, noAdult, it) }
+            ?: withContext(Dispatchers.Default) { keepLiveLists(buildHome(all, wantIpvio, trend, noAdult, PlaylistStore.dbVodTotal), HomeCache.last()) }.also { HomeCache.put(all, order, wantIpvio, verP, trend, noAdult, it) }
     }
     // While recomputing: show the previous state, the loading skeleton only the very first time
     val prev = HomeCache.last()
@@ -331,8 +363,15 @@ fun HomeScreen(
     val ignVer = IgnoredGroups.version
     val movieG = remember(data.movieG, data.movieP, catVer, ignVer) { orderedGroups(data.movieG, data.movieP, CatOrder.MOVIE, Kind.MOVIE) }
     val seriesG = remember(data.seriesG, data.seriesP, catVer, ignVer) { orderedGroups(data.seriesG, data.seriesP, CatOrder.SERIES, Kind.SERIES) }
-    val topM = data.topM
-    val topS = data.topS
+    // T-108 (E19): database mode: Top lists and trending row over the whole database (read in the background; until then,
+    // and outside the database mode, the lists of the in-memory data)
+    val dbLists by produceState(HomeDb.cached(data), data) {
+        if (PlaylistStore.dbKey == null || data.byId.isEmpty()) { value = null; return@produceState }
+        if (HomeDb.cached(data) != null) return@produceState
+        value = withContext(BgWork.io) { runCatching { HomeDb.lists(data, trend, noAdult) { topRated(it) } }.getOrNull() } ?: value
+    }
+    val topM = dbLists?.topM ?: data.topM
+    val topS = dbLists?.topS ?: data.topS
     val byId = data.byId
     val cardW = AppSettings.cardW
     // Adult titles never show up in the history rows (home, movie/series tab, history page), independent of the parental switch
@@ -350,8 +389,11 @@ fun HomeScreen(
     // Row lists that were built anew inside the rows on every recomposition
     val newMovies = remember(rowMovies) { RecentSortLogic.newestN(rowMovies, 40) { it.added } }   // #125: same order as the "Neu hinzugefügt" page
     val newSeries = remember(rowSeries) { RecentSortLogic.newestN(rowSeries, 40) { it.added } }
-    val histTop = remember(histHome) { histHome.take(30) }
-    val trendItems = data.trendItems
+    // Movies and series in "Recently watched"; live channels get their own row ("histlive")
+    val histVod = remember(histHome) { histHome.filter { it.kind != Kind.LIVE } }
+    val histTop = remember(histVod) { histVod.take(30) }
+    val histLiveRow = remember(histHome) { histHome.filter { it.kind == Kind.LIVE }.take(30) }
+    val trendItems = dbLists?.trend ?: data.trendItems
     val trendTop = remember(trendItems) { trendItems.take(10) }
     val wlVod = remember(watchHome) { watchHome.filter { it.kind != Kind.LIVE } }
     // Live TV opens faster: genres and quality bundling of all channels are prepared in the background (both keep their result)
@@ -380,7 +422,8 @@ fun HomeScreen(
             if (m.tmdbId <= 0) continue
             val c = CreditsRepo.credits(ctx, m) ?: continue
             val l = withContext(Dispatchers.Default) {
-                homeSafe(LibMatch.matches(PlaylistStore.channels, c.similar, 40).filter { it.id != src.id && it.id !in seen && it.kind != Kind.LIVE }, noAdult)
+                // T-108 (E20): database mode: matched against the whole database
+                homeSafe((DbMatch.matches(c.similar, 40) ?: LibMatch.matches(PlaylistStore.channels, c.similar, 40)).filter { it.id != src.id && it.id !in seen && it.kind != Kind.LIVE }, noAdult)
             }
             if (l.isNotEmpty() && label == null) label = src
             for (x in l) found.putIfAbsent(x.id, x)
@@ -414,6 +457,8 @@ fun HomeScreen(
     // Movies/series: tabs at the top next to the search (instead of the big buttons under the picture)
     val isVod = tab == 1 || tab == 2
     val vodBase = if (tab == 1) movies else series
+    // T-108e: "All" and "Newly added" are the whole kind; the test build can page them from the database
+    val vodDb = if (tab in 1..2) BrowseDbReq(if (tab == 1) Kind.MOVIE else Kind.SERIES, null) else null
     val vodTop = if (tab == 1) topM else topS
     val vodNoun = if (tab == 1) "Filme" else "Serien"
     val openCats: () -> Unit = {
@@ -434,7 +479,7 @@ fun HomeScreen(
     // Asked by the View settings' live preview (consumed at once so a later visit does not open it again)
     LaunchedEffect(AppNav.openCatsSignal) { if (AppNav.openCatsSignal > 0) { AppNav.openCatsSignal = 0; if (tab == 1) openCats() } }
     LaunchedEffect(AppNav.openBrowseSignal) {
-        if (AppNav.openBrowseSignal > 0) { AppNav.openBrowseSignal = 0; if (tab == 1) onBrowse(BrowseReq("Alle $vodNoun", vodBase, SORT_NEW)) }
+        if (AppNav.openBrowseSignal > 0) { AppNav.openBrowseSignal = 0; if (tab == 1) onBrowse(BrowseReq("Alle $vodNoun", vodBase, SORT_NEW, db = vodDb)) }
     }
     // Asked by the View settings preview: bring the home rows into view (they are far down the list)
     LaunchedEffect(AppNav.homeScrollKey) {
@@ -455,8 +500,8 @@ fun HomeScreen(
     val navTabs = if (!isVod) emptyList() else listOf(
         HeaderTab("Kategorien", AIcon.Categories, "tb:cats$tab") { openCats() },
         HeaderTab("Top bewertet", AIcon.Star, "tb:top$tab") { onBrowse(BrowseReq("Top bewertet · $vodNoun", vodTop, SORT_RATING)) },
-        HeaderTab("Neu hinzugefügt", AIcon.Sparkle, "tb:new$tab") { onBrowse(BrowseReq("Neu hinzugefügt · $vodNoun", vodBase, SORT_NEW)) },
-        HeaderTab("Alle $vodNoun", AIcon.Grid, "tb:all$tab") { onBrowse(BrowseReq("Alle $vodNoun", vodBase, SORT_NEW)) }
+        HeaderTab("Neu hinzugefügt", AIcon.Sparkle, "tb:new$tab") { onBrowse(BrowseReq("Neu hinzugefügt · $vodNoun", vodBase, SORT_NEW, db = vodDb)) },
+        HeaderTab("Alle $vodNoun", AIcon.Grid, "tb:all$tab") { onBrowse(BrowseReq("Alle $vodNoun", vodBase, SORT_NEW, db = vodDb)) }
     ) + importedTabs.map { (src, l, id) -> HeaderTab(src, AIcon.Download, id) { onBrowse(BrowseReq("$src · $vodNoun", l, SORT_NEW)) } }
     var inHeader by remember { mutableStateOf(false) }
     // Declared before the header: Left from the search pill goes into the sidebar (see HeaderBar onLeftEdge)
@@ -513,11 +558,11 @@ fun HomeScreen(
     val movieCount = if (movies.isEmpty() && PlaylistStore.loading) lastMovies[0] else movies.size
     val seriesCount = if (series.isEmpty() && PlaylistStore.loading) lastSeries[0] else series.size
     val tiles = listOf(
-        QuickTile("Live TV", "$liveCount Sender", 3, Color(0xFF6B3A0E), Color(0xFF2B1708), Color(0xFFF59E0B), logos = liveLogos) { onTab(3) },
-        QuickTile("Filme", "$movieCount Filme", 1, Color(0xFF1E3A8A), Color(0xFF0F1B45), Color(0xFF60A5FA), image = tileImg[1]) { onTab(1) },
-        QuickTile("Serien", "$seriesCount Serien", 2, Color(0xFF4C1D95), Color(0xFF22104A), Color(0xFFC084FC), image = tileImg[2]) { onTab(2) },
-        QuickTile("Favoriten", "Deine Auswahl", 7, Color(0xFF7F1D1D), Color(0xFF3A0B0B), Color(0xFFFB7185), image = tileImg[MenuLogic.FAVS]) { onTab(MenuLogic.FAVS) },
-        QuickTile("Meine Liste", "${watchList.count { it.kind != Kind.LIVE }} Titel", 8, Color(0xFF134E4A), Color(0xFF082725), Color(0xFF2DD4BF), image = tileImg[MenuLogic.MYLIST]) { onTab(MenuLogic.MYLIST) }
+        QuickTile("Live TV", "$liveCount Sender", 3, DS.TileLive.top, DS.TileLive.bottom, DS.TileLive.icon, logos = liveLogos) { onTab(3) },
+        QuickTile("Filme", "$movieCount Filme", 1, DS.TileMovies.top, DS.TileMovies.bottom, DS.TileMovies.icon, image = tileImg[1]) { onTab(1) },
+        QuickTile("Serien", "$seriesCount Serien", 2, DS.TileSeries.top, DS.TileSeries.bottom, DS.TileSeries.icon, image = tileImg[2]) { onTab(2) },
+        QuickTile("Favoriten", "Deine Auswahl", 7, DS.TileFavorites.top, DS.TileFavorites.bottom, DS.TileFavorites.icon, image = tileImg[MenuLogic.FAVS]) { onTab(MenuLogic.FAVS) },
+        QuickTile("Meine Liste", "${watchList.count { it.kind != Kind.LIVE }} Titel", 8, DS.TileMyList.top, DS.TileMyList.bottom, DS.TileMyList.icon, image = tileImg[MenuLogic.MYLIST]) { onTab(MenuLogic.MYLIST) }
     )
     DisposableEffect(Unit) { onDispose { HomeReturn.returning = true } }
 
@@ -651,7 +696,7 @@ fun HomeScreen(
     BackHandler(enabled = !hidden && inSidebar && tab == 0 && General.confirmExit) {
         val now = System.currentTimeMillis()
         if (now - lastBack < 2500) exitApp()
-        else { lastBack = now; android.widget.Toast.makeText(ctx, Lang.tr("Noch einmal Zurück drücken zum Beenden"), android.widget.Toast.LENGTH_SHORT).show() }
+        else { lastBack = now; AppToast.show(ctx, Lang.tr("Noch einmal Zurück drücken zum Beenden")) }
     }
 
     val resumeAll by remember(byId) { derivedStateOf { WatchStore.entries.mapNotNull { e -> byId[e.itemId]?.let { e to it } } } }
@@ -757,6 +802,9 @@ fun HomeScreen(
         true
     }) {
         if (bbTab) BillboardLayer(bbA, calmA, bbItemState, hidden, Modifier.padding(start = SideStart + dpx(56), top = dpx(64) + (if (SidebarPrefs.pos == SidebarPrefs.TOP) TopBarH else 0.dp)))
+        // C4 (UI loop): demo mode marker, outline badge in the top right corner
+        // In the free middle of the header (between search and clock), so it covers no content or header button
+        if (DemoMode.active) Box(Modifier.fillMaxSize().padding(top = dpx(22)), contentAlignment = Alignment.TopCenter) { Badge("DEMO", fg = Accent2) }
         BoxWithConstraints(Modifier.fillMaxSize().sidebarPad()) {
             // Card widths and height of the big picture from the available space (as in the design: everything at a glance)
             // T-107: the new home shows 8 poster cards per row (the "Large" size showed 6); "Small" keeps its 10
@@ -774,14 +822,20 @@ fun HomeScreen(
                 // Download/parse without a shown list: loading screen with progress (and possibly language selection)
                 // On the settings tab only when a language choice is waiting: a mode switch re-parses the stored copy (heavy)
                 // and would otherwise unmount the settings, which then reopen on their first page
-                PlaylistStore.loading && all.isEmpty() && PlaylistStore.heavy && (!keepSettings || PlaylistStore.langAsk != null) -> PlaylistLoadingOverlay()
+                PlaylistStore.loading && all.isEmpty() && PlaylistStore.heavy && (!keepSettings || PlaylistStore.langAsk != null || PlaylistStore.contentAsk != null) -> PlaylistLoadingOverlay()
                 // The settings page stays mounted while the list is empty or being rebuilt (e.g. after a playlist mode switch):
                 // replacing it would drop the focus, and the next OK press could land on "Add playlist"
                 !keepSettings && ((PlaylistStore.loading && all.isEmpty()) || computing) -> SkeletonHome()
                 !keepSettings && all.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        BrandMark(Modifier.size(72.dp))
                         val err = PlaylistStore.error
+                        // Load error: a warning icon in an outline circle (maintainer decision, 7 Dec 2026); otherwise the brand mark
+                        if (err != null) Box(
+                            Modifier.size(72.dp).clip(RoundedCornerShape(DS.RadiusPillPercent))
+                                .border(DS.Line, DS.Warning, RoundedCornerShape(DS.RadiusPillPercent)),
+                            contentAlignment = Alignment.Center
+                        ) { AppIcon(AIcon.Warning, DS.Warning, size = 34.dp) }
+                        else BrandMark(Modifier.size(72.dp))
                         // Everything hidden (language filter does not fit this playlist): be able to get it back directly
                         val allHidden = err == null && PlaylistStore.langCounts.isNotEmpty() && PlaylistStore.langCounts.keys.all { it in LangFilter.hidden }
                         Text(
@@ -856,7 +910,9 @@ fun HomeScreen(
                                         item(key = "because") { ItemsRow("Weil du „" + src.title + "“ geschaut hast", l, cardW, onOpen) { onBrowse(BrowseReq("Ähnlich wie " + src.title, l, SORT_PLAYLIST)) } }
                                     } }
                                     "wl" -> { if (wl.isNotEmpty()) item(key = "wl") { ItemsRow("Meine Liste", wl, cardW, onOpen) { onTab(MenuLogic.MYLIST) } } }
-                                    "hist" -> { if (histHome.isNotEmpty()) item(key = "hist") { ItemsRow("Zuletzt geschaut", histTop, cardW, onOpen) { onBrowse(BrowseReq("Zuletzt geschaut", histHome, SORT_PLAYLIST)) } } }
+                                    "hist" -> { if (histVod.isNotEmpty()) item(key = "hist") { ItemsRow("Zuletzt geschaut", histTop, cardW, onOpen) { onBrowse(BrowseReq("Zuletzt geschaut", histVod, SORT_PLAYLIST)) } } }
+                                    // Recently watched live channels: own row with the channel card (see LiveRecentRow)
+                                    "histlive" -> { if (histLiveRow.isNotEmpty()) item(key = "histlive") { LiveRecentRow(Lang.tr("Zuletzt geschaut") + " · " + Lang.tr("Live TV"), histLiveRow, onOpen) { onTab(3) } } }
                                     "newm" -> { if (rowMovies.isNotEmpty()) item(key = "newm") {
                                         ItemsRow("Neu hinzugefügt · Filme", newMovies, cardW, onOpen) { onBrowse(BrowseReq("Neu hinzugefügt · Filme", rowMovies, SORT_NEW)) }
                                     } }
@@ -1038,11 +1094,11 @@ private fun CalmButtons(fade: () -> Float, modifier: Modifier) {
 @Composable
 private fun CalmButton(text: String, icon: AIcon, selected: Boolean) {
     val h = 52
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
     Row(
         Modifier.height(dpx(h)).clip(shape)
-            .background(if (selected) DS.FocusFill else Color(0x66000000))
-            .border(1.dp, if (selected) DS.FocusFill else Color(0x80FFFFFF), shape)
+            .background(if (selected) DS.FocusFill else Color.Black.copy(alpha = 0.4f))
+            .border(DS.Line, if (selected) DS.FocusFill else DS.GlassLine, shape)
             .padding(horizontal = dpx(h * 0.6f)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(h * 0.28f))
     ) {
@@ -1095,8 +1151,9 @@ private fun ResumeRow(list: List<Pair<Entry, Item>>, cardW: Int, onResume: (Entr
     Column {
         val g = LocalCardGrid.current
         Row(Modifier.padding(start = dpx(29), top = dpx(26), end = dpx(28)), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
-            Text("Weiterschauen", color = Color.White, fontSize = spx(23), fontWeight = FontWeight.Bold)
-            Text("OK lange drücken = entfernen", color = Muted, fontSize = spx(13), modifier = Modifier.padding(bottom = dpx(3)))
+            // Typeset: row heading 26 sp, as the other row headings (was 23 sp)
+            Text("Weiterschauen", color = Color.White, fontSize = spx(26), fontWeight = FontWeight.Bold)
+            Text("OK lange drücken = entfernen", color = Muted, fontSize = DS.TextHint, modifier = Modifier.padding(bottom = dpx(3)))
         }
         LazyRow(
             state = RowStates.get("${NavState.tab}|resume"),
@@ -1119,7 +1176,7 @@ private fun ResumeRow(list: List<Pair<Entry, Item>>, cardW: Int, onResume: (Entr
                     item, sub, if (e.dur > 0) (e.pos.toFloat() / e.dur).coerceIn(0f, 1f) else 0f,
                     Modifier.width(g.wide).restoreFocus(item.id).favKeys {
                         WatchStore.remove(ctx, e.itemId)
-                        android.widget.Toast.makeText(ctx, Lang.tr("Aus „Weiterschauen“ entfernt"), android.widget.Toast.LENGTH_SHORT).show()
+                        AppToast.show(ctx, Lang.tr("Aus „Weiterschauen“ entfernt"))
                     }
                 ) { onResume(e, item) }
             }
@@ -1132,25 +1189,26 @@ private fun ResumeRow(list: List<Pair<Entry, Item>>, cardW: Int, onResume: (Entr
 private fun WideCard(item: Item, sub: String?, progress: Float, modifier: Modifier, onClick: () -> Unit) {
     val m = rememberMeta(item)
     var f by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (f) focusScale(1.06f) else 1f, label = "wide")
-    val shape = RoundedCornerShape(DS.RadiusM)
+    val sc by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "wide")
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "wideFb")
+    val shape = RoundedCornerShape(DS.RadiusCard)
     val img = m?.backdrop ?: m?.poster ?: item.logo
     Column(modifier.graphicsLayer { scaleX = sc; scaleY = sc }.billboardFocus(item) { f = it }.clickable(onClick = onClick)) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).focusGlow(f, shape).clip(shape)
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape)
                 .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
-                .border(DS.FocusBorder, if (f) Accent2 else Color.Transparent, shape)
+                .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
         ) {
             if (img != null) ArtImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xDD000000))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.87f))))
             AppIcon(AIcon.Play, Color.White, Modifier.align(Alignment.Center), 30.dp)
             Text(raw = true, text = item.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = if (progress > 0f) 14.dp else 10.dp))
-            if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0x66FFFFFF))) {
+            if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(DS.ProgressHeight)) {
                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Accent2))
             }
         }
-        if (sub != null) Text(sub, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+        if (sub != null) Text(sub, color = Muted, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
     }
 }
 
@@ -1218,7 +1276,8 @@ private fun Hero(
                 Modifier.padding(top = dpx(if (home) 12 else 8)).onFocusChanged { if (it.hasFocus) onFocusTop() },
                 horizontalArrangement = Arrangement.spacedBy(dpx(16))
             ) {
-                val h = if (home) 52 else 46
+                // Polish: 48 dp minimum touch height on the other screens (was 46 dp)
+                val h = if (home) 52 else 48
                 HeroButton("Jetzt ansehen", AIcon.Play, true, Modifier.focusRequester(ContentFocus.req), h) { onPlay(item) }
                 if (home) HeroButton("Mehr Infos", AIcon.Info, false, Modifier.focusRequester(HeroFocus.second), h = h) { onOpen(item) }
                 else {
@@ -1240,13 +1299,13 @@ private fun Hero(
             }
             featured.indices.forEach { i ->
                 // 17c: progress only drawn (no rebuild on every frame)
-                if (i == idx) Box(Modifier.width(dpx(40)).height(dpx(7)).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .3f))) {
+                if (i == idx) Box(Modifier.width(dpx(40)).height(dpx(7)).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color.White.copy(alpha = .3f))) {
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         scaleX = if (runBar) prog.value.coerceIn(0.08f, 1f) else 1f
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                     }.background(Accent1))
                 }
-                else Box(Modifier.width(dpx(7)).height(dpx(7)).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .45f)))
+                else Box(Modifier.width(dpx(7)).height(dpx(7)).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color.White.copy(alpha = .45f)))
             }
         }
     }
@@ -1262,7 +1321,7 @@ private fun SkeletonHome() {
     Column(Modifier.fillMaxSize().padding(horizontal = DS.PageX).padding(top = 24.dp).graphicsLayer { alpha = a.value }, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(DS.RadiusXl)).background(col))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            repeat(5) { Box(Modifier.width(150.dp).height(225.dp).clip(RoundedCornerShape(DS.RadiusM)).background(col)) }
+            repeat(5) { Box(Modifier.width(150.dp).height(225.dp).clip(RoundedCornerShape(DS.RadiusCard)).background(col)) }
         }
     }
 }

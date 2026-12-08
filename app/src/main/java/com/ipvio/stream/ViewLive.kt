@@ -62,18 +62,19 @@ private val LIVE_TABS = listOf("Karten", "Seitenleiste", "Raster", "Startseite",
 @Composable
 private fun LChip(label: String, selected: Boolean, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
+    // T-114: glass with a 1 dp line at rest, white when focused (DESIGN.md 4.1)
     Row(
         Modifier.height(32.dp).clip(shape)
-            .background(if (f) DS.FocusFill else if (selected) Accent1 else Color(0x26FFFFFF))
-            .border(if (f) 2.dp else 1.dp, if (f) Color.White else if (selected) Accent1 else Color(0x33FFFFFF), shape)
+            .background(if (f) DS.FocusFill else if (selected) Accent1 else DS.Overlay3)
+            .border(DS.Line, if (f) DS.FocusFill else if (selected) Accent1 else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         if (selected) AppIcon(AIcon.Check, if (f) DS.FocusInk else OnAccent, size = 14.dp)
-        Text(label, color = if (f) DS.FocusInk else if (selected) OnAccent else Color.White, fontSize = 13.sp,
+        Text(label, color = if (f) DS.FocusInk else if (selected) OnAccent else Color.White, fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
     }
 }
@@ -82,7 +83,7 @@ private fun LChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun LRow(label: String, choices: List<String>, selected: Int, onPick: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = Muted, fontSize = 13.sp, maxLines = 1)
+        Text(label, color = Muted, fontSize = 15.sp, maxLines = 1)
         choices.forEachIndexed { i, c -> LChip(c, selected == i) { onPick(i) } }
     }
 }
@@ -91,7 +92,7 @@ private fun LRow(label: String, choices: List<String>, selected: Int, onPick: (I
 @Composable
 private fun LStep(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = Muted, fontSize = 13.sp, maxLines = 1)
+        Text(label, color = Muted, fontSize = 15.sp, maxLines = 1)
         LChip("−", false, onMinus)
         Text(value, color = Accent2, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp), maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, raw = true)
@@ -109,21 +110,21 @@ private fun CardPreview() {
     val wide = General.previewStyle == 1
     val land = General.cardArt == 1
     val size = intArrayOf(86, 100, 116)[General.cardSize.coerceIn(0, 2)].dp
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(DS.RadiusCard)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("So sieht eine Karte aus: normal und markiert", color = Muted, fontSize = 12.sp, maxLines = 1)
+        Text("So sieht eine Karte aus: normal und markiert", color = Muted, fontSize = 15.sp, maxLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-            Box(Modifier.height(size).width(if (land) size * 16 / 9 else size * 2 / 3).clip(shape).background(Color(0x26FFFFFF))) {
+            Box(Modifier.height(size).width(if (land) size * 16 / 9 else size * 2 / 3).clip(shape).background(DS.Overlay2)) {
                 coil.compose.AsyncImage(if (land) back else poster, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             }
             Box(Modifier.height(size + 14.dp).width(if (wide) (size + 14.dp) * 16 / 9 else (size + 14.dp) * 2 / 3).clip(shape)
-                .border(2.dp, Color.White, shape).background(Color(0x26FFFFFF))) {
+                .border(DS.PictureFocusBorder, DS.FocusFill, shape).background(DS.Overlay2)) {
                 coil.compose.AsyncImage(if (wide) back else poster, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xF2050507))))
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to Color.Transparent, 1f to DS.Scrim)))
                 Column(Modifier.align(Alignment.BottomStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(raw = true, text = pick?.title ?: "", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Box(Modifier.height(3.dp).width(54.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x99FFFFFF)))
-                    Box(Modifier.height(3.dp).width(40.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x66FFFFFF)))
+                    Box(Modifier.height(3.dp).width(54.dp).background(DS.Overlay4))
+                    Box(Modifier.height(3.dp).width(40.dp).background(DS.Overlay3))
                 }
             }
         }
@@ -196,7 +197,7 @@ fun ViewLivePanel(ctx: Context, goTab: (Int) -> Unit, closeCats: () -> Unit, onD
         LaunchedEffect(Unit) { delay(250); runCatching { fm.moveFocus(FocusDirection.Next) } }
         Box(Modifier.fillMaxSize(), contentAlignment = if (ViewLive.atTop) Alignment.TopCenter else Alignment.BottomCenter) {
             Column(
-                Modifier.fillMaxWidth().background(Color(0xEE0A0C14)).padding(horizontal = 24.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().background(Tok.GlassStrong).padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

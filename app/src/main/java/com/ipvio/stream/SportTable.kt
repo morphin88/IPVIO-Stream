@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -105,7 +106,7 @@ fun SportTableDialog(l: SportData.League, onClose: () -> Unit) {
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Bg).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(DS.RadiusM)).padding(dpx(16)),
+            Modifier.clip(RoundedCornerShape(DS.RadiusPanel)).background(Bg).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(dpx(16)),
             verticalArrangement = Arrangement.spacedBy(dpx(8))
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -118,7 +119,7 @@ fun SportTableDialog(l: SportData.League, onClose: () -> Unit) {
             else {
                 TRow("#", null, "Team", "Sp", "S", "U", "N", "TD", "Pkt", head = true)
                 LazyColumn(Modifier.height(dpx(300)).width(dpx(560))) {
-                    itemsIndexed(r, key = { i, x -> x.name + "#" + i }) { _, x -> TRow(x.rank.toString(), x.logo, x.name, x.played, x.w, x.d, x.l, x.diff, x.pts, head = false) }
+                    itemsIndexed(r, key = { i, x -> x.name + "#" + i }) { i, x -> TRow(x.rank.toString(), x.logo, x.name, x.played, x.w, x.d, x.l, x.diff, x.pts, head = false, stripe = i % 2 == 1) }
                 }
             }
         }
@@ -128,18 +129,21 @@ fun SportTableDialog(l: SportData.League, onClose: () -> Unit) {
 @Composable
 private fun TableClose(modifier: Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusS)
+    // T-116: glass rectangle (B-132), white with dark ink on focus
+    val shape = RoundedCornerShape(DS.RadiusField)
+    val bgC by animateColorAsState(if (f) DS.FocusFill else DS.Overlay3, focusTween(), label = "tcl")
     Box(
-        modifier.clip(shape).background(if (f) Color(0x33FFFFFF) else Color(0x14FFFFFF)).border(if (f) 2.dp else 1.dp, if (f) Accent1 else Color(0x1AFFFFFF), shape)
+        modifier.clip(shape).background(bgC).border(DS.Line, if (f) DS.FocusFill else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick).padding(horizontal = dpx(14), vertical = dpx(8))
-    ) { Text("Schließen", color = Color.White, fontSize = spx(15)) }
+    ) { Text("Schließen", color = if (f) DS.FocusInk else Color.White, fontSize = spx(15)) }
 }
 
 @Composable
-private fun TRow(rank: String, logo: String?, name: String, p: String, w: String, d: String, l: String, diff: String, pts: String, head: Boolean) {
+private fun TRow(rank: String, logo: String?, name: String, p: String, w: String, d: String, l: String, diff: String, pts: String, head: Boolean, stripe: Boolean = false) {
     val col = if (head) Muted else Color.White
     val fw = if (head) FontWeight.Bold else FontWeight.Normal
-    Row(Modifier.fillMaxWidth().padding(vertical = dpx(4)), verticalAlignment = Alignment.CenterVertically) {
+    // T-116 (DESIGN.md 4.6): striped rows
+    Row(Modifier.fillMaxWidth().background(if (stripe) DS.Overlay1 else Color.Transparent).padding(vertical = dpx(4)), verticalAlignment = Alignment.CenterVertically) {
         Text(rank, color = col, fontSize = spx(15), fontWeight = fw, modifier = Modifier.width(dpx(34)), raw = true)
         Box(Modifier.width(dpx(30))) { if (logo != null) AsyncImage(model = logo, contentDescription = null, modifier = Modifier.size(dpx(22))) }
         Text(name, color = col, fontSize = spx(15), fontWeight = fw, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), raw = !head)

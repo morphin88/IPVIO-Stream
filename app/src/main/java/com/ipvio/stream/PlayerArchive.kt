@@ -227,7 +227,7 @@ private fun ArchiveRow(
     Row(
         modifier.fillMaxWidth().height(50.dp).clip(shape)
             .background(if (f) RowFocus else if (selected) Accent1.copy(alpha = .18f) else Color.Transparent)
-            .border(if (f) DS.Border else 1.dp, if (f) Accent2 else if (selected) Accent1.copy(alpha = .5f) else Color.Transparent, shape)
+            .border(if (f) DS.Border else 1.dp, if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = .5f) else Color.Transparent, shape)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),

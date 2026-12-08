@@ -61,8 +61,12 @@ class SearchIndex(val all: List<Item>) {
         }
 
         private val MARKS = Regex("""\p{Mn}+""")
-        fun norm(t: String): String =
-            java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(MARKS, "").replace("ß", "ss")
+        fun norm(t: String): String {
+            // T-135: plain ASCII has no accents to take apart, no marks and no "ß": the result is the lower-case text. Saves
+            // a decomposition and a regular expression (both native calls on Android) per title while the database is written.
+            if (t.all { it.code < 0x80 }) return t.lowercase()
+            return java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(MARKS, "").replace("ß", "ss")
+        }
     }
 }
 

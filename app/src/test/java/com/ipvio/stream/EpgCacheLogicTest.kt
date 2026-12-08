@@ -58,6 +58,41 @@ class EpgCacheLogicTest {
         assertEquals(1, r.progs.size)
     }
 
+    // T-132
+    @Test fun aReadStoppedForMemoryIsMarkedStopped() {
+        val many = (0 until 3).associate { c -> "ch$c" to (0 until 2_500).map { EpgEntry("T$it", "", it.toLong(), it + 1L) } }
+        val d = EpgCacheLogic.Data(1L, 2L, 3L, many, emptyMap(), emptyMap(), false)
+        val r = EpgCacheLogic.read(ByteArrayInputStream(bytes(d))) { true }!!
+        assertTrue(r.stopped)
+    }
+
+    @Test fun aCopyStoredAsCutAndReadInFullIsNotStopped() {
+        val d = EpgCacheLogic.Data(1L, 2L, 3L, sample().progs, emptyMap(), emptyMap(), true)
+        val r = EpgCacheLogic.read(ByteArrayInputStream(bytes(d))) { true }!!
+        assertTrue(r.truncated)
+        assertFalse(r.stopped)
+        assertEquals(2, r.progs.size)
+    }
+
+    @Test fun aFullReadIsNotStopped() {
+        assertFalse(EpgCacheLogic.read(ByteArrayInputStream(bytes(sample())))!!.stopped)
+    }
+
+    @Test fun retryDelay_startsWith30sThenGrowsAndEndsAfterAbout15Minutes() {
+        assertNull(EpgCacheLogic.retryDelayMs(0))
+        assertEquals(30_000L, EpgCacheLogic.retryDelayMs(1))
+        assertEquals(30_000L, EpgCacheLogic.retryDelayMs(3))
+        assertEquals(60_000L, EpgCacheLogic.retryDelayMs(4))
+        assertEquals(60_000L, EpgCacheLogic.retryDelayMs(6))
+        assertEquals(120_000L, EpgCacheLogic.retryDelayMs(7))
+        var total = 0L
+        var n = 0
+        while (true) { total += EpgCacheLogic.retryDelayMs(n + 1) ?: break; n++ }
+        assertEquals(11, n)
+        assertTrue(total <= EpgCacheLogic.RETRY_TOTAL_MS)
+        assertTrue(total > 5 * 60_000L)   // covers the 5 min the automatic device test waits
+    }
+
     @Test fun decide_freshCopyForSameAddressesAndChannels_needsNoDownload() {
         val now = 100 * h
         assertEquals(EpgCacheLogic.Use.ONLY_CACHE, EpgCacheLogic.decide(Triple(1L, 2L, now - 2 * h), 1L, 2L, now, false))

@@ -22,6 +22,7 @@ class DictT070Test {
         I18nCore.load(DictT070)
         for ((code, col) in listOf("nl" to DictT070Nl, "ar" to DictT070Ar, "pl" to DictT070Pl, "zh" to DictT070Zh, "pt" to DictT070Pt))
             I18nCore.loadColumn(I18nCore.CODES.indexOf(code), col)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("he"), DictHe1, DictHe2, DictHe3, DictHe4, DictHe5, DictHe6, DictHe7, DictHe8)
         assertEquals("Device performance", I18nCore.translate("Geräteleistung", 1))
         assertEquals("Weak device", I18nCore.translate("Schwaches Gerät", 1))
         assertEquals("Strong device", I18nCore.translate("Starkes Gerät", 1))

@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
 import android.content.Context
@@ -92,11 +93,11 @@ fun VodDownloadButton(item: Item, url: String, h: Int) {
                 else -> askNotice = true
             }
         }
-        if (message.isNotEmpty()) Text(message, color = DS.Danger, fontSize = 14.sp)
+        if (message.isNotEmpty()) Text(message, color = DS.Error, fontSize = 15.sp)
     }
     if (askNotice) Dialog(onDismissRequest = { askNotice = false }) {
         Column(
-            Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(24.dp),
+            Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text("Downloads sind nur für Inhalte gedacht, die du rechtmäßig nutzen darfst. Die Bedingungen deines Anbieters gelten. Die Dateien bleiben auf diesem Gerät.",
@@ -110,7 +111,7 @@ fun VodDownloadButton(item: Item, url: String, h: Int) {
     }
     if (picking) Dialog(onDismissRequest = { picking = false }) {
         Column(
-            Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(24.dp),
+            Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Qualität wählen", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -142,7 +143,7 @@ fun SeasonDownloadButton(item: Item, eps: List<Episode>, urlOf: (Episode) -> Str
     }
     if (askNotice) Dialog(onDismissRequest = { askNotice = false }) {
         Column(
-            Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(24.dp),
+            Modifier.width(560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text("Downloads sind nur für Inhalte gedacht, die du rechtmäßig nutzen darfst. Die Bedingungen deines Anbieters gelten. Die Dateien bleiben auf diesem Gerät.",
@@ -184,7 +185,7 @@ private fun EpisodePickDialog(ctx: Context, item: Item, eps: List<Episode>, urlO
     Dialog(onDismissRequest = onClose) {
         // Fixed height: the list takes the space between title and buttons, so the buttons always stay visible
         Column(
-            Modifier.width(720.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(24.dp),
+            Modifier.width(720.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (askNotice) {
@@ -200,14 +201,14 @@ private fun EpisodePickDialog(ctx: Context, item: Item, eps: List<Episode>, urlO
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(eps) { i, ep ->
                         val on = i in picked.value
-                        // Focus = white frame and lighter background; selected = green box with a check mark and green text.
+                        // T-118 (DESIGN.md 3): focus = white row with dark ink; selected = green box with a check mark and green text.
                         // Both at once are easy to tell apart on the TV.
                         var focused by remember { mutableStateOf(false) }
-                        val rowShape = RoundedCornerShape(12.dp)
+                        val rowShape = RoundedCornerShape(DS.RadiusField)
+                        val rowBg by animateColorAsState(if (focused) DS.FocusFill else if (on) DS.SuccessSoft else DS.Overlay1, focusTween(), label = "epRow")
                         Row(
                             Modifier.fillMaxWidth().clip(rowShape)
-                                .background(if (focused) Color(0x40FFFFFF) else if (on) Color(0x1F6BD39A) else Color(0x08FFFFFF))
-                                .border(if (focused) 3.dp else 0.dp, if (focused) Color.White else Color.Transparent, rowShape)
+                                .background(rowBg)
                                 .onFocusChanged { focused = it.isFocused }
                                 .clickable { picked.value = if (on) picked.value - i else picked.value + i }
                                 .padding(14.dp),
@@ -215,12 +216,12 @@ private fun EpisodePickDialog(ctx: Context, item: Item, eps: List<Episode>, urlO
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(30.dp).clip(RoundedCornerShape(6.dp))
-                                    .background(if (on) Color(0xFF6BD39A) else Color(0x33FFFFFF)),
+                                Modifier.size(30.dp).clip(RoundedCornerShape(DS.RadiusCard))
+                                    .background(if (on) DS.Success else if (focused) DS.Overlay4 else DS.Overlay3),
                                 contentAlignment = Alignment.Center
-                            ) { if (on) AppIcon(AIcon.Check, Color(0xFF05070D), size = 20.dp) }
+                            ) { if (on) AppIcon(AIcon.Check, DS.FocusInk, size = 20.dp) }
                             Text(raw = true, text = "S${ep.season}E${ep.num}  ${ep.title}",
-                                color = if (on) Color(0xFF6BD39A) else Color.White,
+                                color = if (focused) DS.FocusInk else if (on) DS.Success else Color.White,
                                 fontSize = 18.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -255,8 +256,8 @@ fun DownloadsSettings(ctx: Context) {
     var moveMsg by remember { mutableStateOf<String?>(null) }
     SelectRow("Speicherort der Downloads", labels[chosen], labels, chosen) { i -> chosen = i; moveMsg = null }
     if (chosen != current) {
-        Text("Die Downloads werden an den neuen Ort verschoben. Danach startet die App neu.", color = Muted, fontSize = 13.sp)
-        ConfirmPill(if (moving) "Verschiebe …" else "Verschieben und neu starten") {
+        Text("Die Downloads werden an den neuen Ort verschoben. Danach startet die App neu.", color = Muted, fontSize = 15.sp)
+        ConfirmPill(if (moving) "Verschiebe …" else "Verschieben und neu starten", danger = false) {
             if (!moving) {
                 moving = true
                 scope.launch {
@@ -267,13 +268,13 @@ fun DownloadsSettings(ctx: Context) {
             }
         }
     }
-    moveMsg?.let { Text(it, color = DS.Danger, fontSize = 14.sp) }
+    moveMsg?.let { Text(it, color = DS.Error, fontSize = 15.sp) }
     SelectRow("Automatisch löschen", if (autoIdx == 0) "Aus" else Lang.tr("{0} Tage").replace("{0}", dayChoices[autoIdx].toString()),
         listOf("Aus", "14 Tage", "30 Tage", "90 Tage"), autoIdx, active = autoIdx > 0) { i ->
         autoIdx = i
         DownloadStore.setAutoDeleteDays(ctx, dayChoices[i])
     }
-    Text("Nicht genutzte Downloads werden nach der gewählten Zeit gelöscht. Als genutzt gilt der Tag, an dem du den Download zuletzt abgespielt hast.", color = Muted, fontSize = 13.sp)
+    Text("Nicht genutzte Downloads werden nach der gewählten Zeit gelöscht. Als genutzt gilt der Tag, an dem du den Download zuletzt abgespielt hast.", color = Muted, fontSize = 15.sp)
     ToggleRow("Nur im WLAN laden", "Downloads warten, wenn kein ungemessenes Netz (WLAN oder Ethernet) da ist.", wifi) {
         wifi = it
         DownloadStore.setWifiOnly(ctx, it)
@@ -308,7 +309,7 @@ fun DownloadList(ctx: Context, onPlay: ((DownloadStore.Entry) -> Unit)? = null) 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Column(Modifier.width(420.dp)) {
                             Text(raw = true, text = key, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(list.size.toString() + " · " + SettingsLogic.fmtBytes(list.sumOf { it.bytes }), color = Muted, fontSize = 13.sp)
+                            Text(list.size.toString() + " · " + SettingsLogic.fmtBytes(list.sumOf { it.bytes }), color = Muted, fontSize = 15.sp)
                         }
                         PillButton("Folgen anzeigen", light = true) { openKey = key }
                     }
@@ -327,7 +328,7 @@ fun DownloadList(ctx: Context, onPlay: ((DownloadStore.Entry) -> Unit)? = null) 
             }
         }
     }
-    Text("Die Dateien liegen auf diesem Gerät. Löschen gibt den Speicher frei.", color = Muted, fontSize = 13.sp)
+    Text("Die Dateien liegen auf diesem Gerät. Löschen gibt den Speicher frei.", color = Muted, fontSize = 15.sp)
 }
 
 /** One download: title, state and size, with its actions. */
@@ -347,7 +348,11 @@ private fun DownloadRow(ctx: Context, r: DownloadStore.Entry, onPlay: ((Download
         if (playable) titleMod = titleMod.clickable { onPlay?.invoke(r) }
         Column(titleMod) {
             Text(raw = true, text = r.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(status + "  ·  " + SettingsLogic.fmtBytes(r.bytes), color = Muted, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // T-127 (DESIGN.md 4.5): ring that fills while it loads or is paused
+                if (r.state == DownloadState.DOWNLOADING || r.state == DownloadState.STOPPED) ProgressRing(r.percent / 100f, ringSize = 18.dp)
+                Text(status + "  ·  " + SettingsLogic.fmtBytes(r.bytes), color = Muted, fontSize = 15.sp)
+            }
         }
         // Queue actions. Pause and resume are one button (same place in the row), so the focus stays on it when the label changes
         if (r.state == DownloadState.COMPLETED && onPlay != null && !r.missing) PillButton("Abspielen", light = true) { onPlay(r) }
@@ -373,20 +378,20 @@ fun startEpisodeDownload(c: Context, item: Item, ep: Episode, url: String, annou
         else -> null
     }
     if (msg != null) {
-        android.widget.Toast.makeText(c, Lang.tr(msg), android.widget.Toast.LENGTH_LONG).show()
+        AppToast.show(c, Lang.tr(msg), true)
         return
     }
     DownloadStore.startBest(c, episodeDownloadItem(item, ep), url)
     // Short confirmation for a single episode; batches show one message for all (see announceQueued)
     if (announce) {
         val title = episodeDownloadItem(item, ep).title
-        android.widget.Toast.makeText(c, Lang.tr("Download gestartet: {0}").replace("{0}", title), android.widget.Toast.LENGTH_SHORT).show()
+        AppToast.show(c, Lang.tr("Download gestartet: {0}").replace("{0}", title))
     }
 }
 
 /** One short message for a whole batch, so many queued episodes do not stack up as separate pop-ups. */
 fun announceQueued(c: Context, count: Int) {
-    android.widget.Toast.makeText(c, Lang.tr("{0} Folgen in der Warteschlange").replace("{0}", count.toString()), android.widget.Toast.LENGTH_SHORT).show()
+    AppToast.show(c, Lang.tr("{0} Folgen in der Warteschlange").replace("{0}", count.toString()))
 }
 
 /** Downloads tab in the sidebar (T-052a): the list with queue actions, with the sidebar beside it. */

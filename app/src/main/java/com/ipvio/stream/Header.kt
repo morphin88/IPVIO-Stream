@@ -109,24 +109,32 @@ fun HeaderBar(
             ClockPill()
             Spacer(Modifier.width(dpx(14)))
         }
-        BellButton(onReminder, onNewEpisode)
-        Spacer(Modifier.width(dpx(14)))
-        ProfileCircle(onProfile)
+        // A6: bell and profile share one glass group (no surface per icon). Height 52 dp = header height.
+        Row(
+            Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent))
+                .background(DS.Overlay1)
+                .border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusPillPercent))
+                .padding(dpx(2)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BellButton(onReminder, onNewEpisode)
+            ProfileCircle(onProfile)
+        }
     }
 }
 
 @Composable
 private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: the search is an input field, a rectangle
     Row(
         // Left: into the sidebar. Without it Compose found nothing to the left and Android entered the screen again
         // from the right edge, so the focus jumped to the profile circle.
         Modifier.onPreviewKeyEvent { e ->
             e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && SidebarPrefs.pos == SidebarPrefs.LEFT && onLeft()
         }.width(dpx(w)).height(dpx(50)).clip(shape)
-            .background(if (f) DS.FocusFill else Color(0xCC0E0E12))
-            .border(1.dp, if (f) DS.FocusFill else Color(0x33FFFFFF), shape)
+            .background(if (f) DS.FocusFill else Color.Black.copy(alpha = 0.8f))
+            .border(1.dp, if (f) DS.FocusFill else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = onClick)
@@ -134,7 +142,7 @@ private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dpx(14))
     ) {
-        MenuIcon(4, if (f) DS.FocusInk else Color(0xFFD0D0D6), Modifier.size(dpx(22)))
+        MenuIcon(4, if (f) DS.FocusInk else Tok.TextMid, Modifier.size(dpx(22)))
         Text("Suche nach Sendern, Filmen, Serien …", color = if (f) DS.FocusInk else Tok.TextLow, fontSize = spx(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -143,8 +151,8 @@ private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean) {
 @Composable
 private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, label = "navtab")
-    val shape = RoundedCornerShape(50)
+    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "navtab")
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
     // Back from "All …", "Newly added", "Top rated" or "Categories": highlight the same tab again
     // Only ONE focusRequester per element (two on one element: the return focus did not work for the first tab)
     val own = remember { FocusRequester() }
@@ -158,7 +166,9 @@ private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
     }
     Row(
         Modifier.graphicsLayer { scaleX = s; scaleY = s }.height(dpx(44)).clip(shape)
-            .background(if (f) DS.FocusFill else Color(0x14FFFFFF))
+            // T-113: glass pill with a hairline at rest, white on focus (docs/DESIGN.md 4.1)
+            .background(if (f) DS.FocusFill else DS.Overlay1)
+            .border(DS.Line, if (f) DS.FocusFill else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .trackFocus(back)
             .clickable { HeaderFocus.returnTo = t.id; t.onClick() }
@@ -166,7 +176,7 @@ private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dpx(9))
     ) {
-        AppIcon(t.icon, if (f) DS.FocusInk else Color(0xFFD8D8DE), size = dpx(18))
+        AppIcon(t.icon, if (f) DS.FocusInk else Tok.TextMid, size = dpx(18))
         Text(t.label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -176,8 +186,8 @@ private fun RoundHeaderButton(icon: AIcon, modifier: Modifier = Modifier, onClic
     var f by remember { mutableStateOf(false) }
     Box(
         modifier.size(dpx(48)).clip(CircleShape)
-            .background(if (f) DS.FocusFill else Tok.Glass)
-            .border(1.dp, if (f) DS.FocusFill else Color(0x26FFFFFF), CircleShape)
+            // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
+            .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = onClick),
@@ -194,8 +204,8 @@ private fun TextHeaderButton(label: String, modifier: Modifier = Modifier, onCli
     var f by remember { mutableStateOf(false) }
     Box(
         modifier.height(dpx(48)).clip(CircleShape)
-            .background(if (f) DS.FocusFill else Tok.Glass)
-            .border(1.dp, if (f) DS.FocusFill else Color(0x26FFFFFF), CircleShape)
+            // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
+            .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = onClick)
@@ -221,12 +231,12 @@ private fun ViewButton() {
                 onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)
             ) {
                 Column(
-                    Modifier.width(dpx(600)).clip(RoundedCornerShape(dpx(16))).background(Color(0xF5141418))
-                        .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(dpx(16))).padding(dpx(22)),
+                    Modifier.width(dpx(600)).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong)
+                        .border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(dpx(22)),
                     verticalArrangement = Arrangement.spacedBy(dpx(14))
                 ) {
                     Text("Ansicht", color = Color.White, fontSize = spx(20), fontWeight = FontWeight.Bold)
-                    Text("Kartengröße", color = Muted, fontSize = spx(14))
+                    Text("Kartengröße", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         listOf("Klein", "Normal", "Groß").forEachIndexed { i, l ->
                             ChoiceChip(l, General.cardSize == i, if (i == General.cardSize) Modifier.focusRequester(first) else Modifier) {
@@ -234,25 +244,25 @@ private fun ViewButton() {
                             }
                         }
                     }
-                    Text("Bilder bei Filmen und Serien", color = Muted, fontSize = spx(14))
+                    Text("Bilder bei Filmen und Serien", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         listOf("Cover", "Szenenbild").forEachIndexed { i, l ->
                             ChoiceChip(l, General.cardArt == i, Modifier) { General.setCardView(ctx, General.cardSize, i) }
                         }
                     }
-                    Text("Vorschau beim Markieren", color = Muted, fontSize = spx(14))
+                    Text("Vorschau beim Markieren", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         listOf("Infos auf dem Poster", "Breites Szenenbild").forEachIndexed { i, l ->
                             ChoiceChip(l, General.previewStyle == i, Modifier) { General.setPreviewStyle(ctx, i) }
                         }
                     }
-                    Text("Schriftgröße (gilt für die ganze App)", color = Muted, fontSize = spx(14))
+                    Text("Schriftgröße (gilt für die ganze App)", color = Muted, fontSize = spx(15))
                     Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                         General.TEXT_SCALES.forEachIndexed { i, l ->
                             ChoiceChip(l, General.textScaleIdx == i, Modifier) { General.setTextScale(ctx, i) }
                         }
                     }
-                    Text("Zurück schließt dieses Fenster", color = Muted, fontSize = spx(13))
+                    Text("Zurück schließt dieses Fenster", color = Muted, fontSize = spx(15))
                 }
             }
         }
@@ -262,10 +272,10 @@ private fun ViewButton() {
 @Composable
 private fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
     Row(
         modifier.height(dpx(42)).clip(shape)
-            .background(if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = .22f) else Color(0x1AFFFFFF))
+            .background(if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = .22f) else DS.Overlay1)
             .border(1.dp, if (f) DS.FocusFill else if (selected) Accent1 else Color.Transparent, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
@@ -289,7 +299,7 @@ private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) ->
     Box {
         RoundHeaderButton(AIcon.Bell, onClick = { open = true }) {
             // Dot: red for new episodes or an app update, otherwise in the design color once reminders are set
-            if (list.isNotEmpty() || news.isNotEmpty() || upd != null) Box(Modifier.padding(start = dpx(22), bottom = dpx(22)).size(dpx(9)).clip(CircleShape).background(if (news.isNotEmpty() || upd != null) Color(0xFFFF5A5F) else Accent1))
+            if (list.isNotEmpty() || news.isNotEmpty() || upd != null) Box(Modifier.padding(start = dpx(22), bottom = dpx(22)).size(dpx(9)).clip(CircleShape).background(if (news.isNotEmpty() || upd != null) DS.Error else Accent1))
         }
         if (open) {
             if (list.isEmpty() && news.isEmpty() && upd == null) OptionPopup(listOf("Keine Benachrichtigungen"), -1, { open = false }, listOf(AIcon.BellOff)) { open = false }
@@ -305,10 +315,10 @@ private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) ->
                         scope.launch {
                             AppUpdate.downloadAndInstall(ctx, upd) { st ->
                                 upStatus = st
-                                if (!st.startsWith("Lade")) android.widget.Toast.makeText(ctx, Lang.tr(st), android.widget.Toast.LENGTH_LONG).show()
+                                if (!st.startsWith("Lade")) AppToast.show(ctx, Lang.tr(st), true)
                             }
                         }
-                        android.widget.Toast.makeText(ctx, Lang.tr("Update wird geladen …"), android.widget.Toast.LENGTH_SHORT).show()
+                        AppToast.show(ctx, Lang.tr("Update wird geladen …"))
                         return@OptionPopup
                     }
                     val i = i0 - up.size
@@ -336,7 +346,7 @@ private fun ClockPill() {
     dfmt.timeZone = General.zone()
     Column(horizontalAlignment = Alignment.End) {
         Text(fmt.format(java.util.Date(now)), color = Color.White, fontSize = spx(20), fontWeight = FontWeight.SemiBold, maxLines = 1, raw = true)
-        Text(dfmt.format(java.util.Date(now)), color = Tok.TextLow, fontSize = spx(12), maxLines = 1, raw = true)
+        Text(dfmt.format(java.util.Date(now)), color = Tok.TextLow, fontSize = spx(15), maxLines = 1, raw = true)
     }
 }
 

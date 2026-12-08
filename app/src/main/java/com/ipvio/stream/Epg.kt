@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -132,7 +133,10 @@ object Xmltv {
                 // Short pause: the first frame of the home screen comes first
                 if (delayMs > 0) kotlinx.coroutines.delay(minOf(delayMs, 1_500L))
                 val t0 = System.currentTimeMillis()
-                val d = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { Mem.heapTight(0.70) } } }.getOrNull()
+                val g = memGate()
+                val d = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { g.tight(0.70) } } }.getOrNull()
+                // T-108 (F47): freed meanwhile ([release]): the stored copy read in the meantime is not put back into memory
+                if (!isActive) return@launch
                 if (d != null && d.urlsKey == uk && d.progs.isNotEmpty()) {
                     publish(d.progs, d.redirect, d.byItem, d.truncated, null)
                     memKey = uk; memSig = d.channelSig; memAt = d.savedAt
@@ -140,7 +144,30 @@ object Xmltv {
                 } else if (use == EpgCacheLogic.Use.ONLY_CACHE) {
                     runCatching { file.delete() }   // damaged or emptied: load from the network below
                 }
-                if (use == EpgCacheLogic.Use.ONLY_CACHE && d != null && d.urlsKey == uk && d.progs.isNotEmpty()) return@launch
+                if (use == EpgCacheLogic.Use.ONLY_CACHE && d != null && d.urlsKey == uk && d.progs.isNotEmpty()) {
+                    // T-108 (F42), T-132: the read stopped for memory (right after a reload the heap is still full, and a
+                    // database-mode reload fills it again with the whole window about 30 s later): read the stored copy
+                    // again for about 15 min ([EpgCacheLogic.retryDelayMs]), each try after a quiet moment, and show it when
+                    // it has more channels. A copy stored as cut but read in full is not read again (it is not `stopped`).
+                    var cur: EpgCacheLogic.Data = d
+                    var tries = 0
+                    while (cur.stopped) {
+                        val wait = EpgCacheLogic.retryDelayMs(tries + 1) ?: break
+                        tries++
+                        kotlinx.coroutines.delay(wait)
+                        Calm.await()
+                        val g2 = memGate()
+                        val d2 = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { g2.tight(0.70) } } }.getOrNull() ?: break
+                        if (!isActive || d2.urlsKey != uk) break
+                        if (d2.progs.size > progs.size) {
+                            publish(d2.progs, d2.redirect, d2.byItem, d2.truncated, null)
+                            Diag.note("Guide: stored copy read again after memory got free, ${d2.progs.size} channels")
+                        }
+                        cur = d2
+                    }
+                    if (cur.stopped && isActive) Diag.note("Guide: stored copy still read only in part after $tries tries, ${progs.size} channels (memory)")
+                    return@launch
+                }
             } else if (use == EpgCacheLogic.Use.ONLY_CACHE) return@launch
             if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
             // T-096: with a stored guide on screen the download waits for a moment without keys (the XML parse is the
@@ -160,13 +187,18 @@ object Xmltv {
             }
             val red = HashMap<String, String>()
             val bi = HashMap<String, String>()
+            val job0 = coroutineContext[Job]
             for (u in all) {
-                try { parse(u, wanted, map, past, chans, red, bi) } catch (e: Exception) { err = if (e is PlaylistError) e.message else e.javaClass.simpleName }
+                if (!isActive) break
+                try { parse(u, wanted, map, past, chans, red, bi) { job0?.isActive != false } } catch (e: Exception) { err = if (e is PlaylistError) e.message else e.javaClass.simpleName }
                 catch (e: OutOfMemoryError) {
                     // T-093: a guide too large for the memory: keep what was read (like the heap check in parse), no crash
                     truncated = true; err = "OutOfMemoryError"; break
                 }
             }
+            // T-108 (F47): freed while downloading ([release], a database-mode reload needs the memory): the download is dropped
+            // instead of being put on screen and stored (the parse stops at its next check); the guide starts again after the load
+            if (!isActive) return@launch
             // T-093: nothing came from the network but the stored guide is shown: keep it (next try at the next start)
             if (map.isEmpty() && progs.isNotEmpty() && memKey == uk) {
                 Diag.note("Guide: download failed (${err ?: "empty"}), stored copy kept")
@@ -190,10 +222,43 @@ object Xmltv {
         }
     }
 
+    /** T-110 (automatic device test): a guide load or read is running. */
+    val busy: Boolean get() = job?.isActive == true
+
+    /** T-110 (automatic device test): the shown guide was cut for memory. */
+    val cut: Boolean get() = truncated
+
+    /**
+     * T-108 (F37): frees the guide held in memory (the stored copy in the cache folder stays) when a database-mode read
+     * runs out of memory. The next [start] reads the stored copy again. Returns the channels and shows freed (0, 0 = none).
+     */
+    fun release(): Pair<Int, Int> {
+        job?.cancel()
+        val ch = progs.size
+        if (ch == 0) return 0 to 0
+        val shows = progs.values.sumOf { it.size }
+        progs.clear()
+        redirect = emptyMap(); byItem = emptyMap()
+        memKey = 0L; memSig = 0L; memAt = 0L
+        channelCount = 0
+        status = "Wird geladen …"
+        return ch to shows
+    }
+
+    /**
+     * T-108 (F39): memory check of the guide reads. On Android System.gc() normally does not collect, so the heap use includes
+     * garbage; the check decides after a real collection, forced at most every 5 s ([GcGate]).
+     */
+    private fun memGate(): GcGate {
+        val rt = Runtime.getRuntime()
+        return GcGate(5_000L, { (rt.totalMemory() - rt.freeMemory()).toDouble() / rt.maxMemory() }, { System.nanoTime() / 1_000_000 }, { rt.gc() })
+    }
+
     /** Puts a guide on screen (network or stored copy) and sets the status line. */
     private fun publish(m: Map<String, List<EpgEntry>>, red: Map<String, String>, bi: Map<String, String>, cut: Boolean, err: String?) {
         progs.clear()
         progs.putAll(m)
+        truncated = cut   // T-108 (F42): also for a stored copy read only in part
         redirect = red
         byItem = bi
         channelCount = progs.size
@@ -213,7 +278,8 @@ object Xmltv {
 
     private fun parse(
         url: String, wantedIds: Set<String>, out: HashMap<String, MutableList<EpgEntry>>, past: Map<String, Int> = emptyMap(),
-        chans: List<EpgMatchLogic.Channel> = emptyList(), red: HashMap<String, String> = HashMap(), bi: HashMap<String, String> = HashMap()
+        chans: List<EpgMatchLogic.Channel> = emptyList(), red: HashMap<String, String> = HashMap(), bi: HashMap<String, String> = HashMap(),
+        active: () -> Boolean = { true }
     ) {
         // T-067: the <channel> elements come before the programmes (XMLTV order); collected first, matched at the first programme
         val guide = HashMap<String, List<String>>()
@@ -231,6 +297,7 @@ object Xmltv {
             p.setInput(ins, null)
             val now = System.currentTimeMillis() / 1000
             val pool = StringPool()
+            val gate = memGate()
             var seen = 0
             var ev = p.eventType
             while (ev != XmlPullParser.END_DOCUMENT) {
@@ -281,7 +348,11 @@ object Xmltv {
                         if (l.size < MAX_PER_CHANNEL + pd * 48) l.add(EpgEntry(pool.of(title), shortDesc(desc), s, e))
                     }
                     // Memory is getting tight: stop and keep what has been read so far (better gaps in the program than a crash)
-                    if (++seen % 5000 == 0 && Mem.heapTight(0.70)) { truncated = true; return }
+                    // T-108 (F39): decided after a real collection (GcGate, as the playlist guards since F26): garbage counted as
+                    // used memory cut the guide on a weak device ("truncated, memory tight", 3,048 of 3,062 channels)
+                    if (++seen % 5000 == 0 && gate.tight(0.70)) { truncated = true; return }
+                    // T-108 (F47): the load was stopped ([release]): stop reading (the caller drops what was read)
+                    if (seen % 500 == 0 && !active()) return
                 }
                 ev = p.next()
             }

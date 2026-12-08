@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -28,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -117,7 +117,7 @@ fun BillboardBackdrop(item: Item?, modifier: Modifier = Modifier, dim: Float = 0
             if (it0 != null && it0.kind == Kind.LIVE) {
                 // T-104: a live channel: its logo where the video will be, the muted preview on top once it plays
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).aspectRatio(16f / 9f).background(Color(0xFF0B0B10))) {
+                    Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).aspectRatio(16f / 9f).background(Bg)) {
                         // T-105: the last picture seen of the channel until the preview plays; without one the logo
                         val ctx = androidx.compose.ui.platform.LocalContext.current
                         val still = remember(it0.id, LiveStills.version) { LiveStills.model(ctx, it0) }
@@ -144,15 +144,13 @@ fun BillboardBackdrop(item: Item?, modifier: Modifier = Modifier, dim: Float = 0
                 // T-107: the trailer uses the whole screen, centred and not cut (largest 16:9 picture that fits)
                 modifier = Modifier.align(Alignment.Center).fillMaxSize().aspectRatio(16f / 9f))
         }
-        // Gradients: strong on the left (text), at the bottom into the background (rows), subtle at the top
-        // T-107: the calm trailer fades the gradients out too, so the video is seen as it is
+        // T-115 (DESIGN.md 4.6): the picture is free above; one fade from the bottom only, into the background (rows)
+        // T-107: the calm trailer fades the gradient out too, so the video is seen as it is
         if (cinema) {
-            // Cinema view: the cover fills the screen; only a soft shade at the left (title) and at the bottom (rows)
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.horizontalGradient(0f to Bg.copy(alpha = .8f), 0.3f to Bg.copy(alpha = .45f), 0.6f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.verticalGradient(0f to Bg.copy(alpha = .45f), 0.2f to Color.Transparent, 0.45f to Color.Transparent, 0.62f to Bg.copy(alpha = .6f), 1f to Bg.copy(alpha = .85f))))
+            // Cinema view: the cover fills the screen; only a soft shade at the bottom
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Transparent, 0.62f to Bg.copy(alpha = .6f), 1f to Bg.copy(alpha = .85f))))
         } else {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.horizontalGradient(0f to Bg, 0.24f to Bg.copy(alpha = .94f), 0.48f to Bg.copy(alpha = .5f), 0.72f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.verticalGradient(0f to Bg.copy(alpha = .5f), 0.16f to Color.Transparent, 0.38f to Color.Transparent, 0.58f to Bg.copy(alpha = .82f), 0.78f to Bg)))
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.verticalGradient(0f to Color.Transparent, 0.38f to Color.Transparent, 0.58f to Bg.copy(alpha = .82f), 0.78f to Bg)))
         }
         // Optional extra darkening (search): white text stays readable on bright scene images
         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
@@ -207,8 +205,8 @@ private fun LiveBillboardInfo(c: Item) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
                 Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end), color = Tok.TextMid, fontSize = spx(17), maxLines = 1)
                 val frac = BillboardLogic.progress(System.currentTimeMillis() / 1000, nowE.start, nowE.end)
-                Box(Modifier.width(dpx(220)).height(dpx(4)).clip(RoundedCornerShape(50)).background(Color(0x33FFFFFF))) {
-                    Box(Modifier.fillMaxWidth(frac).height(dpx(4)).background(Accent1))
+                Box(Modifier.width(dpx(220)).height(DS.ProgressHeight)) {   // T-115: 3 dp line, no track
+                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                 }
             }
             nowE.desc.takeIf { it.isNotBlank() }?.let {
@@ -221,13 +219,12 @@ private fun LiveBillboardInfo(c: Item) {
     }
 }
 
-/** Small overline with a glowing bar (kind, New, quality). */
+/** Small overline with a bar (kind, New, quality). T-115: no glow around the bar (DESIGN.md 3). */
 @Composable
 fun Kicker(text: String, raw: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
         Box(
-            Modifier.width(dpx(5)).height(dpx(24)).shadow(dpx(10), RoundedCornerShape(50), ambientColor = Accent1, spotColor = Accent1)
-                .clip(RoundedCornerShape(50)).background(Accent1)
+            Modifier.width(dpx(5)).height(dpx(24)).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Accent1)
         )
         Text(raw = raw, text = text, color = Accent2, fontSize = spx(17), fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, maxLines = 1)
     }

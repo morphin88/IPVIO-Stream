@@ -157,16 +157,12 @@ http://h/x
         assertEquals("nb", LoadLogic.langCodeOf("no"))
     }
 
-    @Test fun ladezeitHinweise() {
-        assertNull(LoadFun.line(4 * 60_000L))
-        assertEquals(0, LoadFun.stage(299_999))
-        assertEquals(1, LoadFun.stage(5 * 60_000L))
-        assertEquals("Rome wasn't built in a day.", LoadFun.line(5 * 60_000L)!!.first)
-        assertEquals(LoadFun.QUOTES[1], LoadFun.line(5 * 60_000L + LoadFun.ROTATE))
-        assertEquals(2, LoadFun.stage(10 * 60_000L))
-        assertNull(LoadFun.line(10 * 60_000L)!!.second)
+    @Test fun slowLoadHintAppearsOnlyAfterFifteenMinutes() {
+        assertEquals(0, LoadFun.stage(4 * 60_000L))
+        assertEquals(0, LoadFun.stage(10 * 60_000L))
+        assertEquals(0, LoadFun.stage(15 * 60_000L - 1))
         assertEquals(3, LoadFun.stage(15 * 60_000L))
-        assertTrue(LoadFun.line(3 * 3_600_000L) != null)   // no crash even after hours (rotation)
+        assertEquals(3, LoadFun.stage(3 * 3_600_000L))
     }
 
     @Test fun parallelXtreamPartIsRetriedAloneOnNetworkErrorOrIncompleteAnswer() {

@@ -141,8 +141,13 @@ internal object RemoteMore {
         CatOrder.init(c)
         val kind = kindOf(area)
         val counts = HashMap<String, Int>()
-        for (i in PlaylistStore.channels) if (i.kind == kind) counts[i.group] = (counts[i.group] ?: 0) + 1
-        val shown = CatOrder.sorted(area, providerNames(area))
+        // T-108 (E20): database mode: every category of the database with its count (as the TV's categories page)
+        val db = if (kind != Kind.LIVE && PlaylistStore.dbKey != null) {
+            runCatching { PlaylistStore.catalog(c)?.let { cat -> DbCats.shown(c, cat, kind) } }.getOrNull()
+        } else null
+        if (db != null) for ((g, n) in db) counts[g.name] = n
+        else for (i in PlaylistStore.channels) if (i.kind == kind) counts[i.group] = (counts[i.group] ?: 0) + 1
+        val shown = CatOrder.sorted(area, db?.map { it.first.name } ?: providerNames(area))
         val rows = ArrayList<String>()
         if (area == CatOrder.LIVE) {
             HiddenCats.init(c); CatFavs.init(c)

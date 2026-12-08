@@ -6,8 +6,8 @@ package com.ipvio.stream
  * Placeholders: {0} any text, {#0} number. A line break is written as \n.
  */
 object I18nCore {
-    val CODES = listOf("de", "en", "tr", "bs", "hr", "sr", "es", "fr", "it", "nl", "ar", "pl", "zh", "pt")
-    val NATIVE = listOf("Deutsch", "English", "Türkçe", "Bosanski", "Hrvatski", "Srpski", "Español", "Français", "Italiano", "Nederlands", "العربية", "Polski", "简体中文", "Português (Brasil)")
+    val CODES = listOf("de", "en", "tr", "bs", "hr", "sr", "es", "fr", "it", "nl", "ar", "pl", "zh", "pt", "he")
+    val NATIVE = listOf("Deutsch", "English", "Türkçe", "Bosanski", "Hrvatski", "Srpski", "Español", "Français", "Italiano", "Nederlands", "العربية", "Polski", "简体中文", "Português (Brasil)", "עברית")
 
     private class Pat(val src: String, val re: Regex, val tr: Array<String?>, val numeric: BooleanArray)
 
@@ -193,7 +193,8 @@ object I18nCore {
 
     /** Language index for a device language code (e.g. "tr"); unknown → English. */
     fun indexForSystem(code: String): Int {
-        val i = CODES.indexOf(code.lowercase())
+        // Older Android reports Hebrew as "iw"
+        val i = CODES.indexOf(if (code.lowercase() == "iw") "he" else code.lowercase())
         return if (i >= 0) i else 1
     }
 }

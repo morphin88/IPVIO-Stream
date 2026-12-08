@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -166,7 +167,7 @@ internal fun HubPageFrame(
 @Composable
 internal fun TeamLogo(url: String?, fallback: String, size: Dp) {
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        if (fallback.isNotBlank()) Text(raw = true, text = fallback.take(3).uppercase(), color = Tok.TextMid, fontSize = spx(13), fontWeight = FontWeight.Bold, maxLines = 1)
+        if (fallback.isNotBlank()) Text(raw = true, text = fallback.take(3).uppercase(), color = Tok.TextMid, fontSize = spx(15), fontWeight = FontWeight.Bold, maxLines = 1)
         if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }
@@ -179,15 +180,15 @@ internal fun MatchStatus(g: SportData.Game, big: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
         when (k) {
             1 -> {
-                Box(Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(PT.Live).padding(horizontal = dpx(8), vertical = dpx(2))) {
-                    Text("LIVE", color = Color.White, fontSize = fs, fontWeight = FontWeight.ExtraBold)
+                Box(Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, DS.LiveRed.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(8), vertical = dpx(2))) {
+                    Text("LIVE", color = DS.LiveRed, fontSize = fs, fontWeight = FontWeight.ExtraBold)
                 }
                 Text(raw = true, text = statusText(g), color = Tok.TextHi, fontSize = fs, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             3, 4 -> Box(
-                Modifier.clip(RoundedCornerShape(DS.RadiusXs)).border(1.dp, if (k == 3) DS.Gold else DS.Danger, RoundedCornerShape(DS.RadiusXs))
+                Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, if (k == 3) DS.Warning else DS.Error, RoundedCornerShape(DS.RadiusBadge))
                     .padding(horizontal = dpx(8), vertical = dpx(2))
-            ) { Text(raw = true, text = statusText(g), color = if (k == 3) DS.Gold else DS.Danger, fontSize = fs, fontWeight = FontWeight.Bold) }
+            ) { Text(raw = true, text = statusText(g), color = if (k == 3) DS.Warning else DS.Error, fontSize = fs, fontWeight = FontWeight.Bold) }
             2 -> Text(raw = true, text = statusText(g), color = Muted, fontSize = fs, fontWeight = FontWeight.Bold, maxLines = 1)
             else -> Text(raw = true, text = statusText(g), color = Accent2, fontSize = fs, fontWeight = FontWeight.Bold, maxLines = 1)
         }
@@ -206,12 +207,15 @@ internal fun HubSectionTitle(text: String, raw: Boolean = false, action: String?
 @Composable
 internal fun HubPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Tok.Card).border(1.dp, Tok.Line, RoundedCornerShape(DS.RadiusM)).padding(dpx(16)),
+        modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(Tok.Card).border(DS.Line, Tok.Line, RoundedCornerShape(DS.RadiusCard)).padding(dpx(16)),
         verticalArrangement = Arrangement.spacedBy(dpx(8)), content = content
     )
 }
 
-/** Focusable list row (row focus of the design system: lighter surface plus frame in the highlight color). */
+/**
+ * Focusable list row. T-116: lighter surface, no accent frame any more (DESIGN.md 3). The white row with dark ink
+ * (DESIGN.md 4.1) needs the colours of every row content (also in SportLeague, SportMatch, SportWatch): later step.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FRow(
@@ -219,11 +223,11 @@ internal fun FRow(
     content: @Composable RowScope.() -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusS)
+    val shape = RoundedCornerShape(DS.RadiusField)
+    val bgC by animateColorAsState(if (f) RowFocus else Color.Transparent, focusTween(), label = "frow")
     Row(
         modifier.fillMaxWidth().clip(shape)
-            .background(if (f) RowFocus else Color.Transparent)
-            .border(DS.Border, if (f) Accent2 else Color.Transparent, shape)
+            .background(bgC)
             .onFocusChanged { f = it.isFocused }
             .then(if (req != null) Modifier.trackFocus(req) else Modifier.trackFocus())
             .combinedClickable(onClick = onClick, onLongClick = onLong)
@@ -232,17 +236,19 @@ internal fun FRow(
     )
 }
 
-/** Focusable card (card focus of the design system: frame in the highlight color, larger, soft shadow). */
+/** Focusable card. T-116 (DESIGN.md 3): white 4 dp frame, no shadow. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HubCardBox(modifier: Modifier = Modifier, onLong: (() -> Unit)? = null, req: FocusRequester? = null, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (f) focusScale(1.05f) else 1f, label = "hubcard")
-    val shape = RoundedCornerShape(DS.RadiusM)
+    val sc by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "hubcard")
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "hubb")
+    val shape = RoundedCornerShape(DS.RadiusCard)
     Column(
         modifier.graphicsLayer { scaleX = sc; scaleY = sc }.focusGlow(f, shape).clip(shape)
-            .background(if (f) Tok.CardFocus else Tok.Card)
-            .border(if (f) DS.FocusBorder else 1.dp, if (f) Accent2 else Tok.Line, shape)
+            .background(Tok.Card)
+            .border(DS.Line, Tok.Line, shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .onFocusChanged { f = it.isFocused }
             .then(if (req != null) Modifier.trackFocus(req) else Modifier.trackFocus())
             .combinedClickable(onClick = onClick, onLongClick = onLong)
@@ -259,7 +265,7 @@ internal fun LogoTile(name: String, logo: String?, fallback: String, modifier: M
             TeamLogo(logo, fallback, dpx(64))
             if (marked) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd), dpx(18))
         }
-        Text(raw = raw, text = name, color = Tok.TextHi, fontSize = spx(14), fontWeight = FontWeight.SemiBold, maxLines = 2,
+        Text(raw = raw, text = name, color = Tok.TextHi, fontSize = spx(15), fontWeight = FontWeight.SemiBold, maxLines = 2,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
@@ -287,18 +293,18 @@ internal fun MatchCard(g: SportData.Game, hasChan: Boolean, modifier: Modifier =
             Box(Modifier.weight(1f)) { MatchStatus(g) }
             if (SportHubFavs.isFavGame(g)) AppIcon(AIcon.Star, DS.Gold, size = dpx(18))
         }
-        Text(raw = true, text = listOf(g.groupName, g.note).filter { it.isNotBlank() }.distinct().joinToString(" · "), color = Muted, fontSize = spx(13), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(raw = true, text = listOf(g.groupName, g.note).filter { it.isNotBlank() }.distinct().joinToString(" · "), color = Muted, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (g.solo) {
             Text(raw = true, text = g.title, color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             g.field.take(3).forEach { e ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
-                    Text(raw = true, text = e.pos, color = Accent2, fontSize = spx(14), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(28)))
+                    Text(raw = true, text = e.pos, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(28)))
                     TeamLogo(e.flag, "", dpx(20))
-                    Text(raw = true, text = e.name, color = Tok.TextHi, fontSize = spx(14), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (e.value.isNotBlank()) Text(raw = true, text = e.value, color = Tok.TextHi, fontSize = spx(14), fontWeight = FontWeight.Bold)
+                    Text(raw = true, text = e.name, color = Tok.TextHi, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (e.value.isNotBlank()) Text(raw = true, text = e.value, color = Tok.TextHi, fontSize = spx(15), fontWeight = FontWeight.Bold)
                 }
             }
-            if (g.field.isEmpty()) Text("Noch keine Ergebnisse", color = Muted, fontSize = spx(13))
+            if (g.field.isEmpty()) Text("Noch keine Ergebnisse", color = Muted, fontSize = spx(15))
         } else listOf(g.home, g.away).forEach { t ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))) {
                 TeamName(t, g.state, Modifier.weight(1f))
@@ -307,7 +313,7 @@ internal fun MatchCard(g: SportData.Game, hasChan: Boolean, modifier: Modifier =
         }
         if (hasChan) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(6))) {
             AppIcon(AIcon.Play, Accent2, size = dpx(14))
-            Text("Auf deinen Sendern", color = Accent2, fontSize = spx(13), maxLines = 1)
+            Text("Auf deinen Sendern", color = Accent2, fontSize = spx(15), maxLines = 1)
         }
     }
 }
@@ -327,7 +333,7 @@ internal fun MatchRow(g: SportData.Game, hasChan: Boolean, timeFirst: Boolean = 
             Column(Modifier.weight(1f)) {
                 Text(raw = true, text = listOf(g.title, g.note).filter { it.isNotBlank() }.joinToString(" · "), color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val lead = g.field.firstOrNull()
-                if (lead != null) Text(raw = true, text = "1. " + lead.name + (if (lead.value.isNotBlank()) "  " + lead.value else ""), color = Muted, fontSize = spx(14), maxLines = 1)
+                if (lead != null) Text(raw = true, text = "1. " + lead.name + (if (lead.value.isNotBlank()) "  " + lead.value else ""), color = Muted, fontSize = spx(15), maxLines = 1)
             }
         } else {
             TeamName(g.home, g.state, Modifier.weight(1f), end = true)
@@ -351,8 +357,8 @@ internal fun CompetitionHeader(name: String, logo: String?, live: Int, total: In
     Row(Modifier.fillMaxWidth().padding(top = dpx(10), start = dpx(12), end = dpx(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))) {
         if (logo != null) TeamLogo(logo, "", dpx(26))
         Text(raw = true, text = name, color = Tok.TextHi, fontSize = spx(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (live > 0) Text("LIVE", color = PT.Live, fontSize = spx(14), fontWeight = FontWeight.ExtraBold)
-        Text(if (total == 1) "1 Spiel" else "$total Spiele", color = Muted, fontSize = spx(14))
+        if (live > 0) Text("LIVE", color = DS.LiveRed, fontSize = spx(15), fontWeight = FontWeight.ExtraBold)
+        Text(if (total == 1) "1 Spiel" else "$total Spiele", color = Muted, fontSize = spx(15))
     }
 }
 
@@ -454,8 +460,12 @@ internal fun HubLoading(text: String = "Lade Daten …") {
 
 /** Empty, no-result or error state of an area (always with a way out if one exists). */
 @Composable
-internal fun HubEmpty(icon: AIcon, title: String, text: String, action: String? = null, actionModifier: Modifier = Modifier, onAction: (() -> Unit)? = null) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+internal fun HubEmpty(icon: AIcon, title: String, text: String, action: String? = null, code: String? = null, actionModifier: Modifier = Modifier, onAction: (() -> Unit)? = null) {
+    // T-125: a failed load (warning icon) is an error state: large text on the left
+    if (icon == AIcon.Warning) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+        ErrorState(title, text, code = code, action = action, actionModifier = actionModifier, onAction = onAction)
+    }
+    else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         EmptyState(icon, title, text, action = action, actionModifier = actionModifier, onAction = onAction)
     }
 }
@@ -488,17 +498,18 @@ internal fun LazyListScope.statisticsItems(stats: List<SportMatch.Stat>) {
     items(stats.size) { i ->
         val s = stats[i]
         FRow {
-            Text(raw = true, text = s.home, color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(110)))
+            // Layout: a long team name is cut with an ellipsis instead of wrapping in the 110 dp column
+            Text(raw = true, text = s.home, color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(dpx(110)))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(raw = true, text = s.label, color = Muted, fontSize = spx(15), textAlign = TextAlign.Center)
                 val a = s.home.removeSuffix("%").toFloatOrNull()
                 val b = s.away.removeSuffix("%").toFloatOrNull()
-                if (a != null && b != null && a + b > 0f) Row(Modifier.fillMaxWidth().padding(top = dpx(4)).height(dpx(6)).clip(RoundedCornerShape(50))) {
+                if (a != null && b != null && a + b > 0f) Row(Modifier.fillMaxWidth().padding(top = dpx(4)).height(dpx(6)).clip(RoundedCornerShape(DS.RadiusPillPercent))) {
                     Box(Modifier.weight(maxOf(a, 0.01f)).fillMaxHeight().background(Accent2))
                     Box(Modifier.weight(maxOf(b, 0.01f)).fillMaxHeight().background(DS.Overlay4))
                 }
             }
-            Text(raw = true, text = s.away, color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(110)))
+            Text(raw = true, text = s.away, color = Tok.TextHi, fontSize = spx(17), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(dpx(110)))
         }
     }
 }
@@ -523,8 +534,8 @@ internal fun EventMark(type: String) {
     val t = type.lowercase()
     Box(Modifier.width(dpx(26)), contentAlignment = Alignment.Center) {
         when {
-            t.contains("yellow") -> Box(Modifier.size(dpx(12), dpx(16)).clip(RoundedCornerShape(2.dp)).background(DS.Gold))
-            t.contains("red card") -> Box(Modifier.size(dpx(12), dpx(16)).clip(RoundedCornerShape(2.dp)).background(DS.Danger))
+            t.contains("yellow") -> Box(Modifier.size(dpx(12), dpx(16)).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Gold))
+            t.contains("red card") -> Box(Modifier.size(dpx(12), dpx(16)).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Error))
             t.contains("goal") || t.contains("touchdown") || t.contains("penalty - scored") -> AppIcon(AIcon.Dot, Accent2, size = dpx(18))
             t.contains("substitution") -> AppIcon(AIcon.Refresh, Muted, size = dpx(16))
             else -> {}
@@ -536,15 +547,16 @@ internal fun EventMark(type: String) {
 internal fun LazyListScope.standingsItems(grp: SportStandings.Group, mark: String?, onTeam: ((SportData.Team) -> Unit)?) {
     item(key = "h" + grp.name + grp.cols.size) {
         Row(Modifier.fillMaxWidth().padding(top = dpx(10), start = dpx(12), end = dpx(12)), verticalAlignment = Alignment.CenterVertically) {
-            Text(raw = true, text = "#", color = Muted, fontSize = spx(14), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(40)))
+            Text(raw = true, text = "#", color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(40)))
             Text(raw = true, text = grp.name.ifBlank { Lang.tr("Team") }, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-            grp.cols.forEach { c -> Text(c, color = Muted, fontSize = spx(14), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(62))) }
+            grp.cols.forEach { c -> Text(c, color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(62))) }
         }
     }
     items(grp.rows.size) { i ->
         val r = grp.rows[i]
         val me = mark != null && mark.isNotBlank() && r.team.id == mark
-        FRow({ onTeam?.invoke(r.team) }) {
+        // T-116 (DESIGN.md 4.6): striped rows
+        FRow({ onTeam?.invoke(r.team) }, modifier = if (i % 2 == 1) Modifier.background(DS.Overlay1) else Modifier) {
             Text(raw = true, text = r.rank, color = if (me) Accent2 else Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(28)))
             TeamName(r.team, 0, Modifier.weight(1f), logoSize = 26)
             if (SportFavs.has(r.team)) AppIcon(AIcon.Star, DS.Gold, size = dpx(16))
@@ -557,7 +569,7 @@ internal fun LazyListScope.standingsItems(grp: SportStandings.Group, mark: Strin
 @Composable
 internal fun ResultRow(date: Long, home: String, homeLogo: String?, away: String, awayLogo: String?, score: String, onClick: () -> Unit = {}) {
     FRow(onClick) {
-        Text(raw = true, text = dayTime(date), color = Muted, fontSize = spx(14), modifier = Modifier.width(dpx(170)), maxLines = 1)
+        Text(raw = true, text = dayTime(date), color = Muted, fontSize = spx(15), modifier = Modifier.width(dpx(170)), maxLines = 1)
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8), Alignment.End)) {
             Text(raw = true, text = home, color = Tok.TextHi, fontSize = spx(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
             TeamLogo(homeLogo, "", dpx(24))
@@ -577,7 +589,8 @@ internal fun MatchHeader(g: SportData.Game, logo: Int = 96) {
     if (g.solo) {
         Column(verticalArrangement = Arrangement.spacedBy(dpx(6))) {
             MatchStatus(g, big = true)
-            Text(raw = true, text = g.title, color = Tok.TextHi, fontSize = spx(34), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Typeset: page title 38 sp (was 34 sp)
+            Text(raw = true, text = g.title, color = Tok.TextHi, fontSize = spx(38), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(raw = true, text = listOf(g.note, g.venue).filter { it.isNotBlank() }.joinToString(" · "), color = Muted, fontSize = spx(16))
         }
         return
@@ -586,7 +599,7 @@ internal fun MatchHeader(g: SportData.Game, logo: Int = 96) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(dpx(8))) {
             TeamLogo(g.home.logo, g.home.abbr, dpx(logo))
             Text(raw = true, text = g.home.name, color = Tok.TextHi, fontSize = spx(20), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            g.home.record?.let { Text(raw = true, text = it, color = Muted, fontSize = spx(14)) }
+            g.home.record?.let { Text(raw = true, text = it, color = Muted, fontSize = spx(15)) }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(dpx(6))) {
             MatchStatus(g, big = true)
@@ -601,7 +614,7 @@ internal fun MatchHeader(g: SportData.Game, logo: Int = 96) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(dpx(8))) {
             TeamLogo(g.away.logo, g.away.abbr, dpx(logo))
             Text(raw = true, text = g.away.name, color = Tok.TextHi, fontSize = spx(20), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            g.away.record?.let { Text(raw = true, text = it, color = Muted, fontSize = spx(14)) }
+            g.away.record?.let { Text(raw = true, text = it, color = Muted, fontSize = spx(15)) }
         }
     }
 }

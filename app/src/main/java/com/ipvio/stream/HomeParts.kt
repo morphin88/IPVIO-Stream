@@ -40,6 +40,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,7 +94,7 @@ import androidx.compose.foundation.layout.requiredWidth
 val RowPadX: Dp get() = dpx(24)
 
 /** Card colors of the design draft. */
-private val CardBg = Color(0xFF141418)
+private val CardBg: Color get() = Tok.Card
 private val CardLine = Tok.Line
 private val SoftInk = Tok.TextLow
 
@@ -136,13 +137,13 @@ fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
         parts.forEachIndexed { i, (p, raw) ->
             if (i > 0) {
-                if (dots) Box(Modifier.size(dpx(4)).clip(CircleShape).background(Color(0x99FFFFFF)))
-                else Box(Modifier.width(1.dp).height(dpx(16)).background(Color(0x66FFFFFF)))
+                if (dots) Box(Modifier.size(dpx(4)).clip(CircleShape).background(Color.White.copy(alpha = 0.6f)))
+                else Box(Modifier.width(1.dp).height(dpx(16)).background(Color.White.copy(alpha = 0.4f)))
             }
-            Text(p, color = Color(0xFFD4D4DA), fontSize = spx(if (dots) 15 else 16), raw = raw, maxLines = 1)
+            Text(p, color = Tok.TextMid, fontSize = spx(if (dots) 15 else 16), raw = raw, maxLines = 1)
         }
         if (!dots && m != null && (m.imdbRating != null || m.rtRating != null || m.rating != null)) {
-            if (parts.isNotEmpty()) Box(Modifier.width(1.dp).height(dpx(16)).background(Color(0x66FFFFFF)))
+            if (parts.isNotEmpty()) Box(Modifier.width(1.dp).height(dpx(16)).background(Color.White.copy(alpha = 0.4f)))
             ScoreRow(m, 17)
         }
     }
@@ -164,11 +165,11 @@ fun ScoreRow(m: Meta, sp: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(sp * 0.6f))) {
         m.imdbRating?.let {
             Text(raw = true, text = "IMDb $it", color = Color.Black, fontSize = spx(sp * 0.9f), fontWeight = FontWeight.ExtraBold, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(dpx(5))).background(Color(0xFFF5C518)).padding(horizontal = dpx(sp * 0.5f), vertical = dpx(sp * 0.12f)))
+                modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.ImdbYellow).padding(horizontal = dpx(sp * 0.5f), vertical = dpx(sp * 0.12f)))
         }
         m.rtRating?.let {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(sp * 0.3f))) {
-                AppIcon(AIcon.Tomato, Color(0xFFFA320A), size = dpx(sp * 1.1f))
+                AppIcon(AIcon.Tomato, DS.TomatoRed, size = dpx(sp * 1.1f))
                 Text(raw = true, text = it, color = Color.White, fontSize = spx(sp), fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
@@ -200,13 +201,16 @@ fun rememberFullMeta(item: Item, base: Meta?, enabled: Boolean = true): Meta? {
 fun HeroButton(text: String, icon: AIcon, primary: Boolean, modifier: Modifier = Modifier, h: Int = 50, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val pulse = rememberPulse()
-    val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, label = "herobtn")
-    val shape = RoundedCornerShape(50)
-    val ink = if (f) DS.FocusInk else Color.White
+    val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "herobtn")
+    // Button hierarchy (B-134): the primary action is a pill in the accent colour; the other actions are square buttons
+    val shape = if (primary) RoundedCornerShape(DS.RadiusPillPercent) else RoundedCornerShape(DS.RadiusField)
+    val ink = if (f) DS.FocusInk else if (primary) OnAccent else Color.White
+    // T-147 step 1: on tablet and phone the button is at least 48 dp high (touch); on TV the focus ring marks it, no minimum
+    val btnH = if (currentSizeClass() == SizeClass.TV) dpx(h) else maxOf(dpx(h), DS.TouchMin)
     Row(
-        modifier.graphicsLayer { val k = s * pulse.scale; scaleX = k; scaleY = k }.height(dpx(h)).clip(shape)
-            .background(if (f) DS.FocusFill else Color(0x33FFFFFF))
-            .border(1.dp, if (f) DS.FocusFill else Color(0x40FFFFFF), shape)
+        modifier.graphicsLayer { val k = s * pulse.scale; scaleX = k; scaleY = k }.height(btnH).clip(shape)
+            .background(if (f) DS.FocusFill else if (primary) Accent1 else DS.Overlay3)
+            .border(DS.Line, if (f) DS.FocusFill else if (primary) Accent1 else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = { pulse.pulse(); onClick() })
@@ -214,7 +218,7 @@ fun HeroButton(text: String, icon: AIcon, primary: Boolean, modifier: Modifier =
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dpx(h * 0.28f))
     ) {
-        AppIcon(icon, if (f) DS.FocusInk else if (primary) Accent1 else Color.White, size = dpx(h * 0.4f))
+        AppIcon(icon, if (f) DS.FocusInk else if (primary) OnAccent else Color.White, size = dpx(h * 0.4f))
         Text(text, color = ink, fontSize = spx(h * 0.34f), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -224,13 +228,14 @@ fun HeroButton(text: String, icon: AIcon, primary: Boolean, modifier: Modifier =
 fun DetailPill(text: String, modifier: Modifier = Modifier, light: Boolean = false, icon: AIcon? = null, trailing: AIcon? = null, h: Int = 44, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val pulse = rememberPulse()
-    val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, label = "detpill")
-    val shape = RoundedCornerShape(50)
+    val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "detpill")
+    // B-134: detail chips (names, jumps) are rectangles; only the light primary action stays a pill
+    val shape = if (light) RoundedCornerShape(DS.RadiusPillPercent) else RoundedCornerShape(DS.RadiusField)
     val ink = if (f) DS.FocusInk else Color.White
     Row(
         modifier.graphicsLayer { val k = s * pulse.scale; scaleX = k; scaleY = k }.height(dpx(h)).clip(shape)
-            .background(if (f) DS.FocusFill else if (light) Color(0x66FFFFFF) else Color(0x33FFFFFF))
-            .border(1.dp, if (f) DS.FocusFill else if (light) Color(0xB3FFFFFF) else Color(0x40FFFFFF), shape)
+            .background(if (f) DS.FocusFill else if (light) Color.White.copy(alpha = 0.4f) else DS.Overlay3)
+            .border(DS.Line, if (f) DS.FocusFill else if (light) Color.White.copy(alpha = 0.7f) else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = { pulse.pulse(); onClick() })
@@ -258,11 +263,12 @@ fun RowTitle(
         Modifier.fillMaxWidth().padding(start = dpx(29), end = dpx(28), top = dpx(28)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = Color.White, fontSize = spx(25), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // Typeset: row heading 26 sp, the same as section headings (was 25 sp)
+        Text(title, color = Color.White, fontSize = spx(26), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f), raw = raw)
         if (onAll != null) {
             var f by remember { mutableStateOf(false) }
-            val shape = RoundedCornerShape(50)
+            val shape = RoundedCornerShape(DS.RadiusPillPercent)
             val scope = rememberCoroutineScope()
             val scrollTop = LocalScrollTop.current
             val bring = remember { BringIntoViewRequester() }
@@ -352,12 +358,14 @@ fun QuickTiles(tiles: List<QuickTile>) {
 @Composable
 private fun QuickTileCard(t: QuickTile, modifier: Modifier) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, label = "qt")
-    val shape = RoundedCornerShape(dpx(12))
+    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "qt")
+    val shape = RoundedCornerShape(DS.RadiusCard)
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "qtb")
     Box(
         modifier.height(dpx(88)).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
             .background(Brush.horizontalGradient(listOf(t.c1, t.c2)))
-            .border(if (f) 2.dp else 1.dp, if (f) Color.White else t.iconColor.copy(alpha = .22f), shape)
+            .border(DS.Line, t.iconColor.copy(alpha = .22f), shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = t.onClick)
@@ -369,14 +377,14 @@ private fun QuickTileCard(t: QuickTile, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
         ) {
             t.logos.take(3).forEach { u ->
-                Box(Modifier.size(dpx(52)).clip(CircleShape).background(Color(0x33FFFFFF)).padding(dpx(8)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(dpx(52)).clip(CircleShape).background(DS.Overlay3).padding(dpx(8)), contentAlignment = Alignment.Center) {
                     AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 }
             }
         }
         else Canvas(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.62f)) { tileArt(t.icon, t.iconColor) }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to t.c1, 0.38f to t.c1.copy(alpha = .85f), 0.7f to t.c1.copy(alpha = .15f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0x55000000))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.33f))))
         Row(
             Modifier.fillMaxSize().padding(start = dpx(22), end = dpx(20)),
             verticalAlignment = Alignment.CenterVertically,
@@ -385,7 +393,7 @@ private fun QuickTileCard(t: QuickTile, modifier: Modifier) {
             MenuIcon(t.icon, t.iconColor, Modifier.size(dpx(34)))
             Column(Modifier.weight(1f)) {
                 Text(t.title, color = Color.White, fontSize = spx(18), fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(t.sub, color = Tok.TextMid, fontSize = spx(14), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.sub, color = Tok.TextMid, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             AppIcon(AIcon.Right, Color.White, size = dpx(18))
         }
@@ -450,18 +458,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.tileArt(id: Int, c:
 
 /** Channel card (design): logo, name, running show, start/end time and progress. */
 @Composable
-fun ChannelNowCard(item: Item, modifier: Modifier, onClick: () -> Unit) {
+fun ChannelNowCard(item: Item, modifier: Modifier, cardHeight: Dp = dpx(110), onClick: () -> Unit) {
     val ctx = LocalContext.current
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, label = "chnow")
-    val border by animateColorAsState(if (f) Color.White else CardLine, label = "chb")
-    val shape = RoundedCornerShape(dpx(10))
+    val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "chnow")
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "chb")
+    val shape = RoundedCornerShape(DS.RadiusCard)
     val epg by produceState(emptyList<EpgEntry>(), item.id) { value = Epg.now(item) }
     val nowE = Epg.current(epg)
     Column(
-        modifier.height(dpx(110)).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
-            .background(if (f) Color(0xFF1E1E24) else CardBg)
-            .border(if (f) 2.dp else 1.dp, border, shape)
+        modifier.height(cardHeight).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
+            .background(CardBg)
+            .border(DS.Line, CardLine, shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             // T-104: marks the big preview like the title cards (channel info and a muted preview)
             .billboardFocus(item) { f = it }
             .trackFocus()
@@ -474,10 +483,11 @@ fun ChannelNowCard(item: Item, modifier: Modifier, onClick: () -> Unit) {
             // T-105: the last picture seen of the channel (16:9, LIVE badge); without one the logo as before
             // T-106: the classic home keeps the logo
             val still = remember(item.id, LiveStills.version, General.homeClassic) { if (General.homeClassic) null else LiveStills.model(ctx, item) }
-            if (still != null) Box(Modifier.width(dpx(104)).height(dpx(58)).clip(RoundedCornerShape(dpx(6))).background(Color.Black)) {
+            if (still != null) Box(Modifier.width(dpx(104)).height(dpx(58)).clip(RoundedCornerShape(DS.RadiusCard)).background(Color.Black)) {
                 AsyncImage(still, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Text(raw = true, text = "LIVE", color = Color.White, fontSize = spx(10), fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(dpx(4)).clip(RoundedCornerShape(dpx(3))).background(Color(0xFFE11D48)).padding(horizontal = dpx(5), vertical = dpx(1)))
+                // Typeset: badge on a picture, 12 sp (was 10 sp). Documented exception to B-108 (badge, not running text)
+                Text(raw = true, text = "LIVE", color = DS.LiveRed, fontSize = spx(12), fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(dpx(4)).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Scrim).border(DS.Line, DS.LiveRed.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(5), vertical = dpx(1)))
                 if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd).padding(dpx(3)), dpx(14))
             } else Box(Modifier.size(dpx(58)), contentAlignment = Alignment.Center) {
                 if (item.logo != null) AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -487,14 +497,19 @@ fun ChannelNowCard(item: Item, modifier: Modifier, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(2))) {
                 Text(raw = true, text = item.title, color = Color.White, fontSize = spx(15), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (nowE != null) {
-                    Text(raw = true, text = nowE.title, color = Color(0xFFD0D0D6), fontSize = spx(13), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end), color = Color(0xFFA0A0A8), fontSize = spx(13), maxLines = 1)
-                } else Text("Live", color = Color(0xFFA0A0A8), fontSize = spx(13), maxLines = 1)
+                    Text(raw = true, text = nowE.title, color = Tok.TextMid, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end), color = Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
+                } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(6))) {
+                    // C17: red dot plus "Live" when no programme title is known (static dot, no redraw per frame)
+                    Box(Modifier.size(dpx(8)).clip(CircleShape).background(DS.LiveRed))
+                    Text("Live", color = Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
+                }
             }
         }
         Spacer(Modifier.height(dpx(8)))
         val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-        Box(Modifier.fillMaxWidth().height(dpx(3)).clip(RoundedCornerShape(50)).background(Color(0x26FFFFFF))) {
+        // T-115 (DESIGN.md 4.2): 3 dp line, no track
+        Box(Modifier.fillMaxWidth().height(DS.ProgressHeight)) {
             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
         }
     }
@@ -506,6 +521,27 @@ fun ChannelNowRow(title: String, list: List<Item>, onOpen: (Item) -> Unit, onAll
     CardRow(title, list, CARD_POSTER, onOpen, onAll, RowStates.get("${NavState.tab}|chnow"))
 }
 
+/**
+ * Row of recently watched live channels on the home screen: the channel card a little larger than in the channel rows,
+ * so the row stands out from the movie and series rows. Shows only live titles; "Show all" opens Live TV.
+ */
+@Composable
+fun LiveRecentRow(title: String, list: List<Item>, onOpen: (Item) -> Unit, onAll: () -> Unit) {
+    val g = LocalCardGrid.current
+    if (list.isEmpty()) return
+    Column {
+        RowTitle(title, null, null, raw = true, onAll = onAll)
+        LazyRow(
+            contentPadding = PaddingValues(start = RowPadX, end = RowPadX, top = dpx(30), bottom = dpx(30)),
+            horizontalArrangement = Arrangement.spacedBy(g.gap)
+        ) {
+            items(list.take(30), key = { it.id }) { ch ->
+                ChannelNowCard(ch, Modifier.width(g.chan * 1.15f), cardHeight = dpx(128)) { onOpen(ch) }
+            }
+        }
+    }
+}
+
 /** Poster without text (design "Top 10 · Trending"). Without an image: title on a colored surface. */
 @Composable
 fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onClick: () -> Unit) {
@@ -515,8 +551,9 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val reorderMod = if (reorder != null) Modifier.followFav(item.id).menuKeys({ favMenu = true }, { favMenu = true }) else Modifier
     val m = st.meta
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.07f) else 1f, label = "ptile")
-    val shape = RoundedCornerShape(dpx(8))
+    val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "ptile")
+    val shape = RoundedCornerShape(DS.RadiusCard)
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "ptb")
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
     val img: String? = when {
@@ -528,7 +565,8 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     Box(
         modifier.then(reorderMod).aspectRatio(2f / 3f).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
             .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
-            .border(1.dp, if (f) Color(0x40FFFFFF) else CardLine, shape)
+            .border(DS.Line, CardLine, shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .billboardFocus(item) { f = it }
             .trackFocus()
             .clickable(onClick = onClick),
@@ -537,7 +575,7 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
         if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
         if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop)
-        if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
+        if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
     }
@@ -552,15 +590,17 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, o
     val reorderMod = if (reorder != null) Modifier.followFav(item.id).menuKeys({ favMenu = true }, { favMenu = true }) else Modifier
     val m = st.meta
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.07f) else 1f, label = "land")
-    val shape = RoundedCornerShape(dpx(8))
+    val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "land")
+    val shape = RoundedCornerShape(DS.RadiusCard)
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "lnb")
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
     val img = m?.backdrop?.let { smallBackdrop(it) } ?: m?.poster?.let { cardPoster(it) } ?: item.logo
     Box(
         modifier.then(reorderMod).aspectRatio(1.3f).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
             .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
-            .border(1.dp, if (f) Color(0x40FFFFFF) else CardLine, shape)
+            .border(DS.Line, CardLine, shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .billboardFocus(item) { f = it }
             .trackFocus()
             .clickable(onClick = onClick)
@@ -568,21 +608,21 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, o
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
         if (img == null) ArtPlaceholder(item, Modifier.fillMaxSize(), showTitle = false)
         else AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xF5070709))))
-        if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.96f))))
+        if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = dpx(12), end = dpx(12), bottom = dpx(10))) {
             Text(raw = true, text = item.title, color = Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            m?.genres?.firstOrNull()?.let { Text(raw = true, text = it, color = SoftInk, fontSize = spx(13), maxLines = 1) }
+            m?.genres?.firstOrNull()?.let { Text(raw = true, text = it, color = SoftInk, fontSize = DS.TextHint, maxLines = 1) }
             Row(Modifier.padding(top = dpx(4)), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (item.kind == Kind.SERIES) seasonsText(item) else (m?.year ?: item.year?.toString() ?: "Film"),
-                    color = SoftInk, fontSize = spx(12), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                    color = SoftInk, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     raw = item.kind != Kind.SERIES
                 )
                 m?.rating?.let {
                     AppIcon(AIcon.Star, Accent1, size = dpx(14))
                     Spacer(Modifier.width(dpx(5)))
-                    Text(raw = true, text = String.format("%.1f", it), color = Color.White, fontSize = spx(13), fontWeight = FontWeight.SemiBold)
+                    Text(raw = true, text = String.format("%.1f", it), color = Color.White, fontSize = DS.TextHint, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -642,6 +682,11 @@ fun CardRow(
             }
         }
         }
+        // C24: arrow at the row edge while more titles follow to the right (replaces the soft fade)
+        if (state.canScrollForward) Box(
+            Modifier.align(Alignment.CenterEnd).padding(end = dpx(8)).size(dpx(44)).clip(CircleShape).background(DS.Scrim),
+            contentAlignment = Alignment.Center
+        ) { AppIcon(AIcon.Right, Color.White, size = dpx(22)) }
         }
     }
 }
@@ -717,11 +762,12 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
         label = "pp"
     )
     val w = if (wide) baseW + (h * (16f / 9f) - baseW) * p else baseW
-    val s by animateFloatAsState(if (fx && (!open || !wide)) focusScale(if (wide) 1.05f else 1.12f) else 1f, label = "ps")
+    val s by animateFloatAsState(if (fx && (!open || !wide)) focusScale(if (wide) 1.05f else 1.12f) else 1f, focusTween(), label = "ps")
     // 17b: in the selected row the other cards step back
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
-    val shape = RoundedCornerShape(dpx(10))
+    val shape = RoundedCornerShape(DS.RadiusCard)
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "psb")
     // The expanded scene image draws its own frame
     // Image only. The focus sits on the poster slot (bottom), not on the wide card: otherwise Right/Left skips
     // the covered neighbor (bug "jumps 2 titles").
@@ -729,7 +775,8 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
     Box(
         mod.graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
             .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
-            .border(1.dp, if (f) Color(0x40FFFFFF) else CardLine, shape)
+            .border(DS.Line, CardLine, shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
     ) {
         // Poster at the bottom, the scene image fades in above it with the progress (no crossfade switch)
         val img: String? = when {
@@ -743,8 +790,8 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
         if (wide && p > 0.01f && m?.backdrop != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
                 AsyncImage(cardBackdrop(m.backdrop), item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.1f to Color.Transparent, 0.75f to Color(0xE6050507), 1f to Color(0xF7050507))))
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB3050507), 0.7f to Color.Transparent)))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.1f to Color.Transparent, 0.75f to Color.Black.copy(alpha = 0.9f), 1f to Color.Black.copy(alpha = 0.97f))))
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.7f to Color.Transparent)))
             }
             // Fade in the text only when the card is almost open
             val ta = ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)
@@ -754,14 +801,14 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
         // of the description (fade-in only, no size change: nothing shifts or covers the neighbors).
         if (!wide && p > 0.01f && m != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }
-                .background(Brush.verticalGradient(0.45f to Color.Transparent, 0.72f to Color(0xB3050507), 1f to Color(0xF2050507))))
+                .background(Brush.verticalGradient(0.45f to Color.Transparent, 0.72f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.95f))))
             val ta = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
             if (ta > 0f) PosterInfo(item, m, open, baseW, Modifier.align(Alignment.BottomStart).padding(dpx(12))
                 .graphicsLayer { alpha = ta; translationY = (1f - ta) * 14.dp.toPx() })
         }
-        if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
+        if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // New episode for a favorite series (disappears as soon as the series is opened)
-        if (item.kind == Kind.SERIES && NewEpisodes.list.any { it.id == item.id }) Box(Modifier.align(Alignment.TopStart).padding(dpx(8))) { Badge("Neue Folge", DS.Scrim, Accent2, AIcon.Sparkle) }
+        if (item.kind == Kind.SERIES && NewEpisodes.list.any { it.id == item.id }) Box(Modifier.align(Alignment.TopStart).padding(dpx(8))) { Badge("Neue Folge", fg = Accent2, icon = AIcon.Sparkle) }
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
     }
@@ -826,7 +873,7 @@ private fun PreviewInfo(item: Item, base: Meta, load: Boolean, modifier: Modifie
 fun PreviewQualityBadge(q: String) {
     val t = q.uppercase().let { if (it.contains("2160") || it.contains("UHD")) "4K" else it }.take(6)
     Text(raw = true, text = t, color = Color.White, fontSize = spx(16), fontWeight = FontWeight.Bold,
-        modifier = Modifier.border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(dpx(4))).padding(horizontal = dpx(6), vertical = dpx(1)))
+        modifier = Modifier.border(DS.Line, Color.White.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(6), vertical = dpx(1)))
 }
 
 /** Cards as a grid (favorites, My list): rows of equally wide cards. */
@@ -895,14 +942,16 @@ fun ChannelDetailCard(item: Item, modifier: Modifier, reorder: List<Item>? = nul
     var f by remember { mutableStateOf(false) }
     // Favorites tab: menu key / long OK opens the move menu instead of toggling the favorite at once
     var favMenu by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, label = "chd")
-    val shape = RoundedCornerShape(dpx(12))
+    val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "chd")
+    val shape = RoundedCornerShape(DS.RadiusCard)
+    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "chdb")
     val epg by produceState<List<EpgEntry>?>(null, item.id) { value = Epg.now(item) }
     val nowE = epg?.let { Epg.current(it) }
     Column(
         modifier.then(if (reorder != null) Modifier.followFav(item.id) else Modifier).height(dpx(172)).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
-            .background(if (f) Tok.CardFocus else CardBg)
-            .border(if (f) 3.dp else 1.dp, if (f) Color.White else CardLine, shape)
+            .background(CardBg)
+            .border(DS.Line, CardLine, shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .then(if (reorder != null) Modifier.menuKeys({ favMenu = true }, { favMenu = true }) else Modifier.favKeys { Library.toggleFav(ctx, item.id) })
@@ -911,26 +960,27 @@ fun ChannelDetailCard(item: Item, modifier: Modifier, reorder: List<Item>? = nul
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
-            Box(Modifier.size(dpx(78)).clip(RoundedCornerShape(dpx(10))).background(Color(0x1FFFFFFF)).padding(dpx(8)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(dpx(78)).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay2).padding(dpx(8)), contentAlignment = Alignment.Center) {
                 if (item.logo != null) AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 else Text(raw = true, text = item.title.take(3).uppercase(), color = Color.White, fontSize = spx(22), fontWeight = FontWeight.ExtraBold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(4))) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                     Text(raw = true, text = item.title, color = Tok.TextLow, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (nowE != null) Text("JETZT", color = OnAccent, fontSize = spx(11), fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.clip(RoundedCornerShape(dpx(4))).background(Accent1).padding(horizontal = dpx(6), vertical = dpx(1)))
+                    // Typeset: status badge 12 sp (was 11 sp); same badge exception as LIVE
+                    if (nowE != null) Text("JETZT", color = Accent1, fontSize = spx(12), fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, Accent1.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(6), vertical = dpx(1)))
                 }
                 Text(
                     raw = true, text = nowE?.title ?: if (epg == null) "" else "Kein Programm verfügbar",
                     color = Color.White, fontSize = spx(21), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                if (nowE != null) Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end) + "  ·  " + ((nowE.end - nowE.start) / 60) + " Min", color = Tok.TextLow, fontSize = spx(14), maxLines = 1)
+                if (nowE != null) Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end) + "  ·  " + ((nowE.end - nowE.start) / 60) + " Min", color = Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
                 if (nowE != null && nowE.desc.isNotBlank()) Text(raw = true, text = nowE.desc, color = Tok.TextMid, fontSize = spx(15), lineHeight = spx(20), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-        Box(Modifier.padding(top = dpx(10)).fillMaxWidth().height(dpx(4)).clip(RoundedCornerShape(50)).background(Color(0x26FFFFFF))) {
+        Box(Modifier.padding(top = dpx(10)).fillMaxWidth().height(DS.ProgressHeight)) {
             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
         }
     }

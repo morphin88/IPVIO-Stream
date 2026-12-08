@@ -190,7 +190,8 @@ fun SportHub(live: List<Item>, onPlay: (Item, List<Item>) -> Unit) {
                 // The chosen tab is where the focus lands when coming from the sidebar (the channel tab has its own target)
                 val base = if (i == tab && tab != 6) Modifier.focusRequester(ContentFocus.req) else Modifier.trackFocus()
                 // Live tab: Down goes to the sport filter first (not to the competition row below it)
-                FilterPill(t, tab == i, if (tab == 1) base.focusProperties { down = sportReq } else base, aicon = HUB_ICONS.getOrNull(i)) {
+                // B-133: the top-level tabs are TopTab (underlined, square); the league and filter chips below stay pills
+                TopTab(t, tab == i, if (tab == 1) base.focusProperties { down = sportReq } else base, aicon = HUB_ICONS.getOrNull(i)) {
                     tab = i; HubMemory.tab = i
                 }
             }
@@ -294,7 +295,7 @@ private fun HubOverview(feed: SportFeed.State, hub: HubCtx, onRetry: () -> Unit)
             top != null -> item(key = "featured") { FeaturedPanel(top, hub) }
             feed.loading -> item(key = "load") { HubLoading("Lade Spiele …") }
             feed.failed -> item(key = "err") {
-                HubEmpty(AIcon.Warning, "Daten konnten nicht geladen werden", "ESPN antwortet gerade nicht. Prüfe die Internetverbindung und versuche es erneut.", "Erneut versuchen") { onRetry() }
+                HubEmpty(AIcon.Warning, "Daten konnten nicht geladen werden", "ESPN antwortet gerade nicht. Prüfe die Internetverbindung und versuche es erneut.", "Erneut versuchen", code = SportData.lastError) { onRetry() }
             }
             else -> item(key = "empty") { HubEmpty(AIcon.Info, "Heute keine Spiele gefunden.", "In deinen Ligen ist heute nichts angesetzt. Im Spielplan siehst du die nächsten Tage.", "Spielplan öffnen") { hub.goTab(2, null) } }
         }
@@ -342,7 +343,7 @@ private fun HubOverview(feed: SportFeed.State, hub: HubCtx, onRetry: () -> Unit)
         }
         if (newsLeagues.isNotEmpty()) item(key = "news") { HubNewsRow(newsLeagues) }
         if (!SportData.lastOk && games.isNotEmpty()) item(key = "stale") {
-            Text("Hinweis: Die letzte Aktualisierung hat nicht geklappt. Angezeigt wird der letzte Stand.", color = Muted, fontSize = spx(14))
+            Text("Hinweis: Die letzte Aktualisierung hat nicht geklappt. Angezeigt wird der letzte Stand.", color = Muted, fontSize = spx(15))
         }
     }
 }
@@ -467,7 +468,7 @@ private fun HubSchedule(hub: HubCtx, sport: String?, onSport: (String?) -> Unit)
             when {
                 games == null -> item(key = "load") { HubLoading("Lade Spiele …") }
                 list.isEmpty() && !SportData.lastOk -> item(key = "err") {
-                    HubEmpty(AIcon.Warning, "Daten konnten nicht geladen werden", "ESPN antwortet gerade nicht. Bitte versuche es erneut.", "Erneut versuchen") { retry++ }
+                    HubEmpty(AIcon.Warning, "Daten konnten nicht geladen werden", "ESPN antwortet gerade nicht. Bitte versuche es erneut.", "Erneut versuchen", code = SportData.lastError) { retry++ }
                 }
                 shown.isEmpty() -> item(key = "empty") {
                     HubEmpty(AIcon.Info, "Keine Spiele für diese Auswahl.", "An diesem Tag ist in deinen Ligen nichts angesetzt. Tennis, Formel 1, UFC, Golf und Cricket zeigt ESPN nur für die laufenden Turniere und Wochenenden.")

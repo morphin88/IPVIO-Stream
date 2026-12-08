@@ -42,7 +42,7 @@ internal fun ViewPage(ctx: Context, live: Boolean = false) {
     }
     // Live panel: only the area that was started; the real app behind shows the matching screen
     if (live) {
-        Text(tabs[tab], color = Accent2, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text(tabs[tab], color = Accent2, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         when (tab) {
             0 -> CardsTab(ctx)
             1 -> SidebarTab(ctx)
@@ -84,7 +84,7 @@ private fun TabLayout(preview: @Composable () -> Unit, controls: @Composable Col
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), content = controls)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             preview()
-            Text("Vorschau", color = Muted, fontSize = 13.sp)
+            Text("Vorschau", color = Muted, fontSize = 15.sp)
         }
     }
 }
@@ -114,8 +114,8 @@ private fun rememberImgs(): List<Pair<Any?, Any?>> = remember(PlaylistStore.chan
 }
 
 @Composable
-private fun Tile(img: Any?, w: Dp, h: Dp, modifier: Modifier = Modifier, radius: Dp = 4.dp) {
-    Box(modifier.width(w).height(h).clip(RoundedCornerShape(radius)).background(Color(0x26FFFFFF))) {
+private fun Tile(img: Any?, w: Dp, h: Dp, modifier: Modifier = Modifier, radius: Dp = DS.RadiusCard) {
+    Box(modifier.width(w).height(h).clip(RoundedCornerShape(radius)).background(DS.Overlay2)) {
         if (img != null) coil.compose.AsyncImage(model = img, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
@@ -126,15 +126,15 @@ private fun Img(img: Any?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Bar(w: Dp, h: Dp = 4.dp, color: Color = Color(0x55FFFFFF)) {
-    Box(Modifier.width(w).height(h).clip(RoundedCornerShape(h / 2)).background(color))
+private fun Bar(w: Dp, h: Dp = 4.dp, color: Color = Color.White.copy(alpha = 0.33f)) {
+    Box(Modifier.width(w).height(h).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(color))
 }
 
 @Composable
 private fun MiniNavItem(sel: Boolean, labels: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (sel) Accent2 else Color(0x66FFFFFF)))
-        if (labels) Bar(if (sel) 24.dp else 18.dp, 3.dp, if (sel) Accent2 else Color(0x44FFFFFF))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (sel) Accent2 else Color.White.copy(alpha = 0.40f)))
+        if (labels) Bar(if (sel) 24.dp else 18.dp, 3.dp, if (sel) Accent2 else Color.White.copy(alpha = 0.27f))
     }
 }
 
@@ -143,21 +143,21 @@ private fun MiniNavItem(sel: Boolean, labels: Boolean) {
 private fun MiniScreen(pos: Int, labels: Boolean, content: @Composable (Dp, Dp) -> Unit) {
     val sbW = if (labels) 58.dp else 22.dp
     val topH = 20.dp
-    val shape = RoundedCornerShape(10.dp)
-    Box(Modifier.width(PREVIEW_W).height(PREVIEW_H).clip(shape).background(Color(0xFF0B0E17)).border(1.dp, Color(0x33FFFFFF), shape)) {
+    val shape = RoundedCornerShape(DS.RadiusCard)
+    Box(Modifier.width(PREVIEW_W).height(PREVIEW_H).clip(shape).background(Surf).border(DS.Line, DS.Hairline, shape)) {
         val ps = if (pos == SidebarPrefs.LEFT) sbW else 0.dp
         val pe = if (pos == SidebarPrefs.RIGHT) sbW else 0.dp
         val pt = if (pos == SidebarPrefs.TOP) topH else 0.dp
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = ps, end = pe, top = pt).padding(8.dp)) { content(maxWidth, maxHeight) }
         if (pos == SidebarPrefs.TOP) {
             Row(
-                Modifier.fillMaxWidth().height(topH).background(Color(0x14FFFFFF)).padding(horizontal = 10.dp),
+                Modifier.fillMaxWidth().height(topH).background(DS.Overlay1).padding(horizontal = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
             ) { repeat(6) { MiniNavItem(it == 1, labels) } }
         } else {
             Column(
                 Modifier.align(if (pos == SidebarPrefs.RIGHT) Alignment.CenterEnd else Alignment.CenterStart)
-                    .width(sbW).fillMaxHeight().background(Color(0x14FFFFFF)).padding(horizontal = 6.dp, vertical = 10.dp),
+                    .width(sbW).fillMaxHeight().background(DS.Overlay1).padding(horizontal = 6.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) { repeat(6) { MiniNavItem(it == 1, labels) } }
         }
@@ -184,24 +184,24 @@ private fun CardsTab(ctx: Context) {
             val w = (maxWidth - gap * (n - 1)) / n
             val h = if (land) w * 9 / 16 else w * 3 / 2
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Bar(54.dp, 5.dp, Color(0x99FFFFFF))
+                Bar(54.dp, 5.dp, Color.White.copy(alpha = 0.60f))
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     for (i in 0 until n) Tile(imgs.getOrNull(i)?.let { if (land) it.second else it.first }, w, h)
                 }
                 // Highlighted card: this is how the preview looks on highlight
                 val ph = maxHeight - h - 28.dp
                 if (ph > 30.dp) {
-                    Row(Modifier.fillMaxWidth().height(ph).clip(RoundedCornerShape(6.dp)).background(Color(0x14FFFFFF)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().height(ph).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (style == 0) {
                             Tile(imgs.getOrNull(1)?.first, ph * 2 / 3 - 4.dp, ph - 12.dp)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Bar(70.dp, 5.dp, Color(0xCCFFFFFF)); Bar(46.dp); Bar(90.dp); Bar(80.dp)
+                                Bar(70.dp, 5.dp, Color.White.copy(alpha = 0.80f)); Bar(46.dp); Bar(90.dp); Bar(80.dp)
                             }
                         } else {
-                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp))) {
+                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(DS.RadiusCard))) {
                                 Img(imgs.getOrNull(1)?.second, Modifier.fillMaxSize())
-                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent))))
-                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Bar(70.dp, 5.dp, Color(0xCCFFFFFF)); Bar(46.dp); Bar(60.dp) }
+                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.80f), Color.Transparent))))
+                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Bar(70.dp, 5.dp, Color.White.copy(alpha = 0.80f)); Bar(46.dp); Bar(60.dp) }
                             }
                         }
                     }
@@ -236,7 +236,7 @@ private fun SidebarTab(ctx: Context) {
             val w = (maxWidth - gap * (cols - 1)) / cols
             val h = minOf(w * 3 / 2, (maxHeight - gap - 14.dp) / 2)
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                Bar(54.dp, 5.dp, Color(0x99FFFFFF))
+                Bar(54.dp, 5.dp, Color.White.copy(alpha = 0.60f))
                 repeat(2) { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                         for (c in 0 until cols) Tile(imgs.getOrNull(r * cols + c)?.first, w, h)
@@ -273,7 +273,7 @@ private fun GridTab(ctx: Context) {
                 val h = minOf(if (land) w * 9 / 16 else w * 3 / 2, (maxHeight - gap * (rows - 1)) / rows)
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     for (r in 0 until rows) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        for (c in 0 until cols) Tile(imgs.getOrNull(r * cols + c)?.let { if (land) it.second else it.first }, w, h, radius = 3.dp)
+                        for (c in 0 until cols) Tile(imgs.getOrNull(r * cols + c)?.let { if (land) it.second else it.first }, w, h, radius = DS.RadiusCard)
                     }
                 }
             } else {
@@ -283,17 +283,18 @@ private fun GridTab(ctx: Context) {
                 val h = if (land) w * 9 / 16 else w * 3 / 2
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth().height(maxHeight - h - 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0x14FFFFFF))) {
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1)) {
                             Img(imgs.getOrNull(1)?.second, Modifier.fillMaxSize())
-                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent))))
+                            // T-117 (DESIGN.md 4.6): fade from the bottom only
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.80f)))))
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Bar(80.dp, 6.dp, Color(0xEEFFFFFF)); Bar(50.dp); Bar(100.dp); Bar(90.dp)
-                                Box(Modifier.padding(top = 4.dp).width(36.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xDDFFFFFF)))
+                                Bar(80.dp, 6.dp, Color.White.copy(alpha = 0.93f)); Bar(50.dp); Bar(100.dp); Bar(90.dp)
+                                Box(Modifier.padding(top = 4.dp).width(36.dp).height(12.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color.White.copy(alpha = 0.87f)))
                             }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        for (i in 0 until n) Tile(imgs.getOrNull(i + 2)?.let { if (land) it.second else it.first }, w, h, radius = 3.dp)
+                        for (i in 0 until n) Tile(imgs.getOrNull(i + 2)?.let { if (land) it.second else it.first }, w, h, radius = DS.RadiusCard)
                     }
                 }
             }
@@ -332,12 +333,12 @@ private fun HomeTab(ctx: Context) {
             val ch = cw * 3 / 2
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // Banner with progress bar: switches at the chosen rate
-                Box(Modifier.fillMaxWidth().height(maxHeight * 0.48f).clip(RoundedCornerShape(6.dp)).background(Color(0x14FFFFFF))) {
+                Box(Modifier.fillMaxWidth().height(maxHeight * 0.48f).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1)) {
                     Img(imgs.getOrNull(0)?.second, Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xDD000000), Color.Transparent))))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.87f)))))   // T-117: fade from the bottom only
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (classic) { Bar(110.dp, 10.dp, Color(0xEEFFFFFF)); Bar(54.dp); Bar(110.dp) }
-                        else { Bar(80.dp, 7.dp, Color(0xEEFFFFFF)); Bar(54.dp); Bar(110.dp); Bar(96.dp) }
+                        if (classic) { Bar(110.dp, 10.dp, Color.White.copy(alpha = 0.93f)); Bar(54.dp); Bar(110.dp) }
+                        else { Bar(80.dp, 7.dp, Color.White.copy(alpha = 0.93f)); Bar(54.dp); Bar(110.dp); Bar(96.dp) }
                     }
                     if (sec > 0) {
                         val t = rememberInfiniteTransition(label = "hero")
@@ -346,12 +347,12 @@ private fun HomeTab(ctx: Context) {
                     }
                 }
                 // Rows with cards in the chosen card size
-                Bar(46.dp, 5.dp, Color(0x99FFFFFF))
+                Bar(46.dp, 5.dp, Color.White.copy(alpha = 0.60f))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     var used = 0.dp
                     var i = 0
                     while (used + cw <= maxWidth && i < 12) {
-                        Tile(imgs.getOrNull(i + 3)?.first, cw, minOf(ch, maxHeight * 0.34f), radius = 3.dp)
+                        Tile(imgs.getOrNull(i + 3)?.first, cw, minOf(ch, maxHeight * 0.34f), radius = DS.RadiusCard)
                         used += cw + 5.dp; i++
                     }
                 }
@@ -384,15 +385,15 @@ private fun CategoriesTab(ctx: Context) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.width(maxWidth * 0.34f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         repeat(8) { i ->
-                            Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(4.dp)).background(if (i == 2) Color(0xDDFFFFFF) else Color(0x1FFFFFFF)), contentAlignment = Alignment.CenterStart) {
-                                Bar(if (i == 2) 50.dp else 40.dp + (i * 5).dp, 3.dp, if (i == 2) Color(0xFF222222) else Color(0x66FFFFFF))
+                            Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(DS.RadiusCard)).background(if (i == 2) DS.FocusFill else DS.Overlay1), contentAlignment = Alignment.CenterStart) {
+                                Bar(if (i == 2) 50.dp else 40.dp + (i * 5).dp, 3.dp, if (i == 2) DS.FocusInk else Color.White.copy(alpha = 0.40f))
                             }
                         }
                     }
                     val gap = 4.dp
                     val w = (maxWidth * 0.66f - 10.dp - gap * 2) / 3
                     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                        repeat(2) { r -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (c in 0 until 3) Tile(imgs.getOrNull(r * 3 + c)?.first, w, minOf(w * 3 / 2, (maxHeight - gap) / 2), radius = 3.dp) } }
+                        repeat(2) { r -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (c in 0 until 3) Tile(imgs.getOrNull(r * 3 + c)?.first, w, minOf(w * 3 / 2, (maxHeight - gap) / 2), radius = DS.RadiusCard) } }
                     }
                 }
             } else {
@@ -404,8 +405,8 @@ private fun CategoriesTab(ctx: Context) {
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                             for (c in 0 until 4) {
                                 val hue = ((r * 4 + c) * 31f) % 360f
-                                Box(Modifier.width(w).height(h).clip(RoundedCornerShape(5.dp)).background(Brush.linearGradient(listOf(Color.hsv(hue, 0.55f, 0.38f), Color.hsv(hue, 0.7f, 0.16f)))), contentAlignment = Alignment.BottomStart) {
-                                    Box(Modifier.padding(5.dp)) { Bar(w / 2, 4.dp, Color(0xBBFFFFFF)) }
+                                Box(Modifier.width(w).height(h).clip(RoundedCornerShape(DS.RadiusCard)).background(Brush.linearGradient(listOf(Color.hsv(hue, 0.55f, 0.38f), Color.hsv(hue, 0.7f, 0.16f)))), contentAlignment = Alignment.BottomStart) {
+                                    Box(Modifier.padding(5.dp)) { Bar(w / 2, 4.dp, Color.White.copy(alpha = 0.73f)) }
                                 }
                             }
                         }

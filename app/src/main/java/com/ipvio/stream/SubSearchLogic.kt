@@ -313,5 +313,14 @@ object SubSearchLogic {
     /** Label in the list: "English · Release name". */
     fun label(h: Hit): String = langName(h.lang) + " · " + h.release.ifBlank { h.provider }
 
+    /** Short download count for the list tag (#223): "950", "1.2k", "34k", "1.5M"; empty when the provider gave none (0). */
+    fun downloadsShort(n: Int): String = when {
+        n <= 0 -> ""
+        n < 1000 -> n.toString()
+        n < 10_000 -> "%d.%dk".format(n / 1000, n % 1000 / 100)
+        n < 1_000_000 -> (n / 1000).toString() + "k"
+        else -> "%d.%dM".format(n / 1_000_000, n % 1_000_000 / 100_000)
+    }
+
     fun langName(code: String): String = java.util.Locale.forLanguageTag(code.take(2)).getDisplayLanguage(java.util.Locale.ENGLISH).ifBlank { code.uppercase() }
 }

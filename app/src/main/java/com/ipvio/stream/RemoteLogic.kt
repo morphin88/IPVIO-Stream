@@ -123,6 +123,16 @@ main{padding:6px 14px}
 .sub button{flex:none;padding:9px 12px;border-radius:12px;border:0;background:#16203a;color:#9fb0d0;font-size:14px;font-weight:600}
 .sub button.on{background:#2ee59d;color:#06121f}
 .fld{width:100%;padding:12px;margin:5px 0;border-radius:12px;border:1px solid #2a3550;background:#16203a;color:#fff;font-size:16px}
+/* C18: follow the phone's system theme; dark stays the default, the accent buttons keep their colours */
+@media (prefers-color-scheme: light){
+body,header{background:#f4f6fb;color:#0b1220}
+#q,.fld,.bar select,#gear,.back,.sub button,#tabs button,.sb,#btns button{background:#e3e8f2;color:#0b1220;border-color:#c5cee0}
+#tabs button.on,.sub button.on,.sb.on,#btns button.go{background:#2ee59d;color:#06121f}
+.row,.card{background:#fff;color:#0b1220}
+.row small,.card small,.msg,.sec{color:#5a6a8a}
+#ctl{background:#fff;border-top-color:#d5dcea}
+#now{color:#3a4a6b}
+}
 </style></head><body>
 <header><div class="top"><input id="q" type="search" placeholder="${h(t("Filme, Serien, Sender suchen …", "Search movies, series, channels …"))}" autocomplete="off" autocapitalize="off" enterkeyhint="search">
 <button id="gear" aria-label="${h(t("Einstellungen", "Settings"))}">&#9881;</button></div>

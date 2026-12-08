@@ -39,7 +39,9 @@ object EpgCacheLogic {
         val progs: Map<String, List<EpgEntry>>,
         val redirect: Map<String, String>,
         val byItem: Map<String, String>,
-        val truncated: Boolean
+        val truncated: Boolean,
+        /** T-132: this read was ended early by its memory check ([read] with [stop]); never written to the file. */
+        val stopped: Boolean = false
     )
 
     /** Key of the guide addresses (order does not matter). */
@@ -103,6 +105,7 @@ object EpgCacheLogic {
             val progs = HashMap<String, List<EpgEntry>>()
             val n = i.readInt()
             var seen = 0
+            var stopped = false
             for (c in 0 until n) {
                 val k = i.readUTF()
                 val m = i.readInt()
@@ -113,11 +116,30 @@ object EpgCacheLogic {
                 }
                 progs[k] = l
                 seen += m
-                if (seen >= 2_000) { seen = 0; if (stop()) { trunc = true; break } }
+                if (seen >= 2_000) { seen = 0; if (stop()) { trunc = true; stopped = true; break } }
             }
-            Data(uk, cs, at, progs, red, bi, trunc)
+            Data(uk, cs, at, progs, red, bi, trunc, stopped)
         }
     } catch (e: Exception) { null }
+
+    /** T-132: how long the stored copy is tried again after a read that stopped for memory (about 15 min in total). */
+    const val RETRY_TOTAL_MS = 15 * 60_000L
+
+    /**
+     * T-132: wait before the next read of the stored copy after a read that stopped for memory ([attempt] counts from 1), or
+     * null when the tries end. 30 s for the first 3 tries (as F42), then 60 s for 3 tries, then 120 s, until [RETRY_TOTAL_MS]
+     * would be passed. Before (F42): 3 tries in 90 s, too short while a database-mode reload fills the memory again.
+     */
+    fun retryDelayMs(attempt: Int): Long? {
+        if (attempt < 1) return null
+        var total = 0L
+        var d = 0L
+        for (a in 1..attempt) {
+            d = when { a <= 3 -> 30_000L; a <= 6 -> 60_000L; else -> 120_000L }
+            total += d
+        }
+        return if (total > RETRY_TOTAL_MS) null else d
+    }
 
     /** writeUTF takes at most 65,535 bytes; titles and descriptions are far shorter ([Xmltv] cuts descriptions at 400). */
     private fun clip(s: String): String = if (s.length <= 8_000) s else s.substring(0, 8_000)

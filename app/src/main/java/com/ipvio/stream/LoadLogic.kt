@@ -30,6 +30,41 @@ object LoadLogic {
     class VodGroups(val movies: Set<String>, val series: Set<String>)
 
     /** Collects the categories of the movie and series addresses of a list (the group-title of the #EXTINF line before each). */
+    /** T-108 (F29): every category of the list (as the live-category check reads them) and the movie and series categories. */
+    class Scanned(val all: Set<String>, val vod: VodGroups)
+
+    /**
+     * T-108 (F29): one read of a downloaded list for both checks before it is parsed: the categories of every `#EXTINF` line
+     * (live-category check, `missesCategories`) and [vodGroups]. Before, the file was read twice (about 35 s for 562 MB on a
+     * weak device). [check] runs every 20,000 lines (cancel).
+     */
+    fun scanGroups(lines: Sequence<String>, check: () -> Unit = {}): Scanned {
+        val all = HashSet<String>()
+        val movies = HashSet<String>()
+        val series = HashSet<String>()
+        var group: String? = null
+        var k = 0
+        // T-135: lines of one category follow each other: its name is made lower case once per run, not once per line
+        var lastRaw: String? = null
+        var lastNorm = ""
+        fun norm(g: String): String = if (g == lastRaw) lastNorm else normGroup(g).also { lastRaw = g; lastNorm = it }
+        for (raw in lines) {
+            // the category of an #EXTINF line is the same before and after trim (only spaces at the ends go): read it once
+            val rawGroup = if (raw.startsWith("#EXTINF")) groupTitle(raw)?.let { norm(it) }?.also { all.add(it) } else null
+            if (++k % 20_000 == 0) check()
+            if (rawGroup != null) { group = rawGroup; continue }
+            val l = raw.trim()
+            if (l.startsWith("#EXTINF")) { group = groupTitle(l)?.let { norm(it) }; continue }
+            if (l.isEmpty() || l.startsWith("#")) continue
+            val g = group
+            if (g != null) {
+                if (l.contains("/movie/")) movies.add(g) else if (l.contains("/series/")) series.add(g)
+            }
+            group = null
+        }
+        return Scanned(all, VodGroups(movies, series))
+    }
+
     fun vodGroups(lines: Sequence<String>): VodGroups {
         val movies = HashSet<String>()
         val series = HashSet<String>()
@@ -46,6 +81,13 @@ object LoadLogic {
         }
         return VodGroups(movies, series)
     }
+
+    /**
+     * T-108: a playlist being added ([save]) whose stored list was already read and is shown ([usedCache], [shown]) stays in
+     * the playlist list when the update afterwards fails (it works, only the update did not); the error is shown as an update
+     * error. Before, the playlist was shown but not saved ("no playlist" after the next start).
+     */
+    fun keepAfterFailedAdd(save: Boolean, usedCache: Boolean, shown: Boolean): Boolean = save && usedCache && shown
 
     /** How many bytes of playlist fit in memory (memory share [SHARE] divided by [FACTOR]). */
     fun budget(maxHeap: Long): Long = (maxHeap * SHARE / FACTOR).toLong()
@@ -263,53 +305,12 @@ object LoadLogic {
 }
 
 /**
- * Entertainment during very long loading (user's wish, deliberately in English):
- * from 5 minutes quotes of famous people about patience, from 10 minutes sarcastic remarks, from 15 minutes the hint about the language selection.
+ * Very long loading: from 15 minutes the hint about the language selection.
+ * The quotes (from 5 min) and sayings (from 10 min) were removed in T-140 (maintainer decision).
  */
 object LoadFun {
-    const val QUOTES_AFTER = 5 * 60_000L
-    const val SARCASM_AFTER = 10 * 60_000L
     const val HINT_AFTER = 15 * 60_000L
-    /** How long a saying stays displayed. */
-    const val ROTATE = 15_000L
 
-    val QUOTES = listOf(
-        "Rome wasn't built in a day." to "Proverb",
-        "Adopt the pace of nature: her secret is patience." to "Ralph Waldo Emerson",
-        "The two most powerful warriors are patience and time." to "Leo Tolstoy",
-        "He that can have patience can have what he will." to "Benjamin Franklin",
-        "It does not matter how slowly you go as long as you do not stop." to "Confucius",
-        "Slow and steady wins the race." to "Aesop",
-        "Patience and fortitude conquer all things." to "Ralph Waldo Emerson",
-        "Have patience. All things are difficult before they become easy." to "Saadi",
-        "All good things come to those who wait." to "Proverb"
-    )
-
-    val SARCASM = listOf(
-        "Seriously, how many titles do they have?",
-        "Still loading. Your provider apparently owns every movie ever made.",
-        "At this point the playlist needs its own zip code.",
-        "Somewhere a server is sweating. Probably yours.",
-        "You could have watched a whole episode by now. Just saying.",
-        "Your provider called. They want to know why you need all of this.",
-        "This isn't a playlist anymore. It's a lifestyle.",
-        "Grab a snack. Actually, grab two.",
-        "Have you tried turning your patience off and on again?",
-        "Counting titles… we ran out of fingers a while ago."
-    )
-
-    /** 0 = nothing, 1 = quotes, 2 = sarcasm, 3 = additionally the hint about the language selection. */
-    fun stage(elapsedMs: Long): Int = when {
-        elapsedMs >= HINT_AFTER -> 3
-        elapsedMs >= SARCASM_AFTER -> 2
-        elapsedMs >= QUOTES_AFTER -> 1
-        else -> 0
-    }
-
-    /** The saying for this moment (text, author or null) – changes every [ROTATE] ms; null before 5 minutes. */
-    fun line(elapsedMs: Long): Pair<String, String?>? = when (stage(elapsedMs)) {
-        0 -> null
-        1 -> QUOTES[(((elapsedMs - QUOTES_AFTER) / ROTATE) % QUOTES.size).toInt()]
-        else -> SARCASM[(((elapsedMs - SARCASM_AFTER) / ROTATE) % SARCASM.size).toInt()] to null
-    }
+    /** 0 = nothing, 3 = the hint about the language selection (the value 3 is kept for the existing caller). */
+    fun stage(elapsedMs: Long): Int = if (elapsedMs >= HINT_AFTER) 3 else 0
 }

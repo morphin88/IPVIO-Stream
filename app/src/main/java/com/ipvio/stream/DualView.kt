@@ -107,8 +107,8 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
         if (p == null || playUrl == null || !openStream(p, playUrl, C.TIME_UNSET)) failed = true
     }
     LaunchedEffect(audioOn) { runCatching { p?.volume = if (audioOn) 1f else 0f } }
-    val shape = RoundedCornerShape(if (split) 0.dp else 10.dp)
-    Box(modifier.clip(shape).background(Color.Black).border(if (split) 0.dp else 2.dp, if (audioOn) Accent2 else Color(0x66FFFFFF), shape)) {
+    val shape = RoundedCornerShape(if (split) 0.dp else DS.RadiusCard)
+    Box(modifier.clip(shape).background(Color.Black).border(if (split) 0.dp else 2.dp, if (audioOn) Accent2 else Color.White.copy(alpha = 0.4f), shape)) {
         AndroidView(
             factory = { c ->
                 PlayerView(c).apply {
@@ -120,15 +120,15 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
             modifier = Modifier.fillMaxSize()
         )
         Row(
-            Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp),
+            Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Tok.GlassStrong).padding(horizontal = 10.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(raw = true, text = (if (audioOn) "♪ " else "") + item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (failed) Box(Modifier.fillMaxSize().background(Color(0xAA000000)), contentAlignment = Alignment.Center) {
+        if (failed) Box(Modifier.fillMaxSize().background(DS.Scrim), contentAlignment = Alignment.Center) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Zusatzbild nicht abspielbar", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                if (tip.isNotEmpty()) Text(tip, color = Color(0xFFD0D0D6), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 4)
+                if (tip.isNotEmpty()) Text(tip, color = Tok.TextMid, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 4)
             }
         }
     }

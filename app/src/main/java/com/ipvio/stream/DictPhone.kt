@@ -4,6 +4,13 @@ package com.ipvio.stream
 // language other than German showed the English text even where a translation exists (German¦English; other
 // languages fall back to English as with DictPm). Polish rows: DictPl9.
 val DictPhone = """
+Einfach¦Simple
+Einträge geladen¦Entries loaded
+Auf diesem Gerät gibt es keine Dateiauswahl. Öffne diese Adresse auf dem Handy und spiele dort die Sicherung ein.¦This device has no file picker. Open this address on your phone and restore the backup there.
+Auf diesem Gerät gibt es keine Dateiauswahl. Öffne diese Adresse auf dem Handy und lade dort die Playlist-Datei hoch.¦This device has no file picker. Open this address on your phone and upload the playlist file there.
+Manuell eingeben¦Enter manually
+Erweitert¦Advanced
+Wartet auf das Handy …¦Waiting for your phone …
 oder Playlist-Datei vom Handy¦or a playlist file from your phone
 TV-Guide-Adresse (EPG, XMLTV)¦TV guide address (EPG, XMLTV)
 Liste hochladen¦Upload list

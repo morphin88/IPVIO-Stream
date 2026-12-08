@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -105,7 +106,8 @@ class Pulse(private val anim: Animatable<Float, androidx.compose.animation.core.
         if (Look.motion == 0) return
         scope.launch {
             anim.snapTo(0.93f)
-            anim.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+            // T-113: back to full size without bouncing (docs/DESIGN.md section 3: no overshoot). Before: damping 0.45
+            anim.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
         }
     }
 }
@@ -119,6 +121,63 @@ fun rememberPulse(): Pulse {
 
 // ---------------------------------------------------------------------------------------------------------- Empty/error state
 
+/**
+ * T-127 (DESIGN.md 4.5): ring that fills with [fraction] (0 to 1), for downloads. Thin track, accent arc from the top.
+ * Draws only; the caller shows the number as text.
+ */
+@Composable
+fun ProgressRing(fraction: Float, modifier: Modifier = Modifier, ringSize: androidx.compose.ui.unit.Dp = dpx(26)) {
+    val f = fraction.coerceIn(0f, 1f)
+    val track = DS.Overlay3
+    val arc = Accent2
+    androidx.compose.foundation.Canvas(modifier.size(ringSize)) {
+        val w = DS.ProgressHeight.toPx()
+        val inset = w / 2
+        val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+        val tl = androidx.compose.ui.geometry.Offset(inset, inset)
+        drawArc(track, 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+        if (f > 0f) drawArc(arc, -90f, 360f * f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    }
+}
+
+/** T-124: dashed outline of a poster (empty states). */
+private fun Modifier.ghostOutline(): Modifier = this.drawBehind {
+    val sw = DS.Line.toPx()
+    val r = DS.RadiusCard.toPx()
+    drawRoundRect(
+        Color.White.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
+        size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(sw * 2, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(sw * 8, sw * 6)))
+    )
+}
+
+/**
+ * T-125 (DESIGN.md 4.5): error state, large text on the left. Same content as [EmptyState] (icon, title, text, action),
+ * no ghost posters. [code] is a short technical reason in grey (optional).
+ */
+@Composable
+fun ErrorState(
+    title: String, text: String, modifier: Modifier = Modifier, code: String? = null,
+    action: String? = null, actionModifier: Modifier = Modifier, onAction: (() -> Unit)? = null
+) {
+    Column(
+        modifier.widthIn(max = dpx(900)).padding(dpx(24)),
+        horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(dpx(14))
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
+            AppIcon(AIcon.Warning, DS.Warning, size = dpx(40))
+            Text(title, color = Tok.TextHi, fontSize = spx(38), fontWeight = FontWeight.Bold)
+        }
+        Text(text, color = Tok.TextLow, fontSize = spx(19), lineHeight = spx(27))
+        // T-131 (DESIGN.md 4.5): error code in grey
+        if (!code.isNullOrBlank()) Text(raw = true, text = code, color = Tok.TextLow.copy(alpha = 0.7f), fontSize = spx(15))
+        if (action != null && onAction != null) Row(Modifier.padding(top = dpx(8))) {
+            HeroButton(action, AIcon.Right, true, actionModifier, 48) { onAction() }
+        }
+    }
+}
+
 /** Empty or faulty area: icon, title, explanation and (optionally) an action that helps further. */
 @Composable
 fun EmptyState(
@@ -129,11 +188,15 @@ fun EmptyState(
         modifier.widthIn(max = dpx(760)).padding(dpx(24)),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(dpx(14))
     ) {
-        Box(
-            Modifier.size(dpx(84)).clip(RoundedCornerShape(50))
-                .background(Brush.radialGradient(listOf(Accent1.copy(alpha = 0.28f), Color.Transparent))),
-            contentAlignment = Alignment.Center
-        ) { AppIcon(icon, Accent2, size = dpx(40)) }
+        // T-124 (DESIGN.md 4.5): ghost posters (dashed outlines) with the icon in the middle one, no glow
+        Row(horizontalArrangement = Arrangement.spacedBy(dpx(14)), verticalAlignment = Alignment.CenterVertically) {
+            repeat(3) { i ->
+                Box(
+                    Modifier.size(dpx(70), dpx(105)).ghostOutline(),
+                    contentAlignment = Alignment.Center
+                ) { if (i == 1) AppIcon(icon, Accent2, size = dpx(36)) }
+            }
+        }
         Text(title, color = Tok.TextHi, fontSize = spx(30), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(text, color = Tok.TextLow, fontSize = spx(19), lineHeight = spx(27), textAlign = TextAlign.Center)
         if (action != null && onAction != null) Row(Modifier.padding(top = dpx(8))) {

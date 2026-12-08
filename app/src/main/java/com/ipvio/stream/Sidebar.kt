@@ -148,7 +148,7 @@ fun MenuIcon(id: Int, color: Color, modifier: Modifier = Modifier) {
 
 // Sidebar (round 14): collapsed only icons (always visible), with focus it expands over the content and shows the texts
 private val SidebarBg: Color get() = lerp(Look.bg, Color.Black, 0.25f)
-private val SidebarInk = Color(0xFFCFCFD6)
+private val SidebarInk = Tok.TextMid
 
 /** Position and style of the sidebar (round 20): left, right or top; icons only or always with text. */
 object SidebarPrefs {
@@ -242,7 +242,7 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
         // Bar at the top: icons with text side by side
         Row(
             modifier.fillMaxWidth().height(TopBarH).background(SidebarBg)
-                .drawBehind { drawLine(Color(0x1AFFFFFF), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1f) }
+                .drawBehind { drawLine(DS.Hairline, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1f) }
                 .then(group)
                 // Many menu entries: the bar can be shifted sideways (the selected entry moves into view)
                 .horizontalScroll(androidx.compose.foundation.rememberScrollState())
@@ -267,8 +267,8 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
         if (focusIn && !SidebarPrefs.labels) Box(
             Modifier.width(w + dpx(260)).fillMaxHeight().align(if (right) Alignment.CenterEnd else Alignment.CenterStart)
                 .background(
-                    if (right) Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color(0xB3000000), 1f to Color(0xF2000000))
-                    else Brush.horizontalGradient(0f to Color(0xF2000000), 0.55f to Color(0xB3000000), 1f to Color.Transparent)
+                    if (right) Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.95f))
+                    else Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.95f), 0.55f to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent)
                 )
         )
         Column(
@@ -276,7 +276,7 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
                 .background(SidebarBg)
                 .drawBehind {
                     val x = if (right) 0f else size.width - 1f
-                    drawLine(Color(0x1AFFFFFF), Offset(x, 0f), Offset(x, size.height), 1f)
+                    drawLine(DS.Hairline, Offset(x, 0f), Offset(x, size.height), 1f)
                 }
                 .then(group)
                 .padding(start = dpx(16), end = dpx(16), top = dpx(22))
@@ -299,7 +299,7 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
 @Composable
 private fun PhoneSearchItem(expanded: Boolean, modifier: Modifier, horizontal: Boolean = false) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(dpx(12))
+    val shape = RoundedCornerShape(DS.RadiusField)
     val ink = if (f) DS.FocusInk else if (RemoteHub.active) Accent1 else SidebarInk
     Row(
         (if (horizontal) modifier.height(dpx(48)) else modifier.fillMaxWidth().height(dpx(56))).clip(shape)
@@ -322,7 +322,7 @@ private fun PhoneSearchItem(expanded: Boolean, modifier: Modifier, horizontal: B
 private fun SideItem(id: Int, label: String, active: Boolean, expanded: Boolean, modifier: Modifier, horizontal: Boolean = false, onClick: () -> Unit) {
     var fRaw by remember { mutableStateOf(false) }
     val f = fRaw && !ViewLive.active
-    val shape = RoundedCornerShape(dpx(12))
+    val shape = RoundedCornerShape(DS.RadiusField)
     // Active: icon in the design color on a tinted surface. Focus: white surface, dark text (clearly "selected").
     val ink = if (f) DS.FocusInk else if (active) Accent1 else SidebarInk
     Row(

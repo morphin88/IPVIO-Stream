@@ -71,9 +71,9 @@ fun MultiViewScreen(live: List<Item>, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Mehrfachansicht", color = Color.White, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                SmallPill(MultiViewLogic.LAYOUT_NAMES[layout], icon = AIcon.Grid) { layout = (layout + 1) % MultiViewLogic.LAYOUT_NAMES.size }
-                SmallPill("Schließen", icon = AIcon.Close) { onClose() }
-                Text("OK = Ton hierher, OK lange = Sender wechseln", color = Color(0xFFA0A6B8), fontSize = 14.sp)
+                SmallPill(MultiViewLogic.LAYOUT_NAMES[layout], icon = AIcon.Grid, compact = true) { layout = (layout + 1) % MultiViewLogic.LAYOUT_NAMES.size }
+                SmallPill("Schließen", icon = AIcon.Close, compact = true) { onClose() }
+                Text("OK = Ton hierher, OK lange = Sender wechseln", color = Muted, fontSize = 14.sp)
             }
             @Composable
             fun tile(i: Int, m: Modifier) {
@@ -81,7 +81,7 @@ fun MultiViewScreen(live: List<Item>, onClose: () -> Unit) {
                 var f by remember { mutableStateOf(false) }
                 Box(
                     m.onFocusChanged { f = it.isFocused }
-                        .border(if (f) 4.dp else 0.dp, if (f) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
+                        .border(if (f) 4.dp else 0.dp, if (f) Color.White else Color.Transparent, RoundedCornerShape(DS.RadiusCard))
                         .combinedClickable(onClick = { audio = i }, onLongClick = { picking = i })
                 ) {
                     // Tile i starts i * START_STEP_MS later; the grid uses the lighter settings for all tiles without sound

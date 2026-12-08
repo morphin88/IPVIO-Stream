@@ -117,8 +117,17 @@ http://h/x
 
     @Test fun animation_stufen() {
         assertEquals(1f, ThemeMath.focusScale(1.08f, 0), 0f)
-        assertEquals(1.032f, ThemeMath.focusScale(1.08f, 1), 0.0001f)
-        assertEquals(1.08f, ThemeMath.focusScale(1.08f, 2), 0f)
+        assertEquals(1.016f, ThemeMath.focusScale(1.08f, 1), 0.0001f)
+        assertEquals(1.04f, ThemeMath.focusScale(1.08f, 2), 0f)
+    }
+
+    @Test fun focusScaleIsCappedAtTheDesignValue() {
+        assertEquals(1.04f, ThemeMath.focusScale(1.18f, 2), 0f)
+        assertEquals(1.04f, ThemeMath.focusScale(1.04f, 2), 0f)
+        assertEquals(1.02f, ThemeMath.focusScale(1.02f, 2), 0f)
+        assertEquals(1.008f, ThemeMath.focusScale(1.02f, 1), 0.0001f)
+        assertEquals(1f, ThemeMath.focusScale(1.18f, 0), 0f)
+        assertEquals(160, ThemeMath.FOCUS_MS)
     }
 
     @Test fun groesse_autoSkaliertBreiteGeraeteAufEntwurfsbreite() {

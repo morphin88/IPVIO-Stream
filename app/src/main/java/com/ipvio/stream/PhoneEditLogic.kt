@@ -76,7 +76,9 @@ h1{font-size:22px}h2{font-size:17px;color:#9aa;margin:0 0 6px}
 form{border:1px solid #2a2f40;border-radius:12px;padding:14px;margin:14px 0;background:#121624}
 input,select{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #333;background:#171a26;color:#fff;font-size:16px}
 button{padding:12px 18px;border-radius:999px;border:0;background:#86EFAC;color:#0B0F19;font-size:16px;font-weight:600;margin-top:6px}
-p{color:#c8ccd8}"""
+p{color:#c8ccd8}
+/* C18: follow the phone's system theme (dark stays the default) */
+@media (prefers-color-scheme: light){body{background:#f4f6fb;color:#0b1220}h2{color:#5a6a8a}p{color:#3a4a6b}form{background:#fff;border-color:#c5cee0}input,select{background:#fff;color:#0b1220;border-color:#c5cee0}}"""
 
     private fun page(title: String, body: String): String =
         """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>$STYLE</style></head>

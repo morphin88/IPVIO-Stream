@@ -138,11 +138,23 @@ object ThemeMath {
     /** T-069d: scrolling that keeps the focused row at its height, in ms ("Off": at once). Before: 380 ms. */
     fun pivotScrollMs(motion: Int): Int = if (motion == 0) 1 else 260
 
-    /** Scaling on focusing depending on the animation level (0 = off, 1 = subtle, 2 = normal). */
-    fun focusScale(target: Float, motion: Int): Float = when (motion) {
-        0 -> 1f
-        1 -> 1f + (target - 1f) * 0.4f
-        else -> target
+    /** T-113 (docs/DESIGN.md section 3): the largest focus scale anywhere in the app. Before: up to 1.18 per element. */
+    const val FOCUS_SCALE_MAX = 1.04f
+
+    /** T-113: duration of the focus scale and focus colour change in ms (ease out, no overshoot). */
+    const val FOCUS_MS = 160
+
+    /**
+     * Scaling on focusing depending on the animation level (0 = off, 1 = subtle, 2 = normal).
+     * T-113: the target of every element is capped at [FOCUS_SCALE_MAX], so the whole app grows by the same small step.
+     */
+    fun focusScale(target: Float, motion: Int): Float {
+        val t = target.coerceAtMost(FOCUS_SCALE_MAX)
+        return when (motion) {
+            0 -> 1f
+            1 -> 1f + (t - 1f) * 0.4f
+            else -> t
+        }
     }
 
     /**

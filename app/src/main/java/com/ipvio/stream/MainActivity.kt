@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
         ScreenAwake.attach(this)
         intent?.getStringExtra(Reminders.EXTRA_CH)?.let { AppNav.openChannel = it }
         setContent { App(pick) }
+        AutoTest.maybeStart(this, intent)   // T-110: test build only, started by the PC script (tools/device-test)
     }
 
     /** T-049a: OK on a sports alert (goal, kick-off) jumps to a channel that shows the game; every other key as usual. */
@@ -176,7 +177,7 @@ fun App(pick: Boolean = false) {
         LocalOverscrollFactory provides null,
         // T-029: Arabic is laid out right to left (the other languages stay left to right)
         androidx.compose.ui.platform.LocalLayoutDirection provides
-            (if (Lang.code() == "ar") androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
+            (if (Lang.code() == "ar" || Lang.code() == "he") androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
     ) {
         val c = LocalContext.current
         var picked by remember { mutableStateOf(!pick) }
@@ -184,7 +185,11 @@ fun App(pick: Boolean = false) {
         else {
             // after the start: the playlist and the home screen come first (T-096: and a moment without keys)
             LaunchedEffect(Unit) { delay(StartupLogic.SPORT_ALERTS_DELAY_MS); Calm.await(); runCatching { SportAlerts.run(c.applicationContext) } }
-            Box(Modifier.fillMaxSize()) { AppContent(); SportAlertHost() }
+            Box(Modifier.fillMaxSize()) {
+                AppContent(); SportAlertHost(); AppToastHost()
+                // T-109c: "Choose content" of a playlist that is already loaded (above every screen)
+                PlaylistStore.rechooseAsk?.let { ContentPicker(it) }
+            }
         }
         // New version available: dialog with one button (above every screen)
         UpdatePromptHost()
@@ -192,8 +197,8 @@ fun App(pick: Boolean = false) {
         TlsConsentDialog()
         // #95: keep the screen awake while the app is open, if the user switched it on (default off)
         KeepScreenOn("browse", General.keepAwakeBrowse)
-        // First start without a playlist: one non-blocking card that checks for updates (T-014)
-        if (picked) UpdateCardHost()
+        // T-140: the first-start update card (T-014) is no longer shown: it covered the phone code on the Add playlist screen.
+        // The update check itself (automatic check, update dialog, Settings) is unchanged.
     }
 }
 
@@ -257,7 +262,7 @@ private fun AppContent() {
     val trail = remember { mutableStateListOf<Any>() }
     val detail = top as? Item
     val personTop = top as? PersonRef
-    fun pushTop(x: Any) { top?.let { trail.add(it) }; top = x }
+    fun pushTop(x: Any) { top?.let { trail.add(it) }; top = x; (x as? Item)?.let { PlaylistStore.noteOpened(it) } }   // T-108f (F4)
     fun popTop() { top = trail.removeLastOrNull() }
     var browse by remember { mutableStateOf<BrowseState?>(null) }
     // Stalker portal: load the opened category on demand, stop when leaving
@@ -626,7 +631,9 @@ private fun AppContent() {
                 onPick = { name, list, sort, genre ->
                     // #27: a provider category keeps the categories of its page, so the Category pill can switch between them
                     val sibs = BrowseSiblings.entries.takeIf { genre == null && it.any { e -> e.first == name } }
-                    browse = BrowseState(BrowseReq(name, list, sort, genre, category = if (genre == null) name else null, siblings = sibs))
+                    // T-108e: a provider category can page from the database in the test build (list = exactly that category)
+                    val dbReq = list.firstOrNull()?.kind?.takeIf { genre == null && it != Kind.LIVE && !isTopEntry(name) }?.let { BrowseDbReq(it, name) }
+                    browse = BrowseState(BrowseReq(name, list, sort, genre, category = if (genre == null) name else null, siblings = sibs, db = dbReq))
                 },
                 onOpen = open,
                 onBack = { cats = null },

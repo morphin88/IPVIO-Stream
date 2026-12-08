@@ -2,6 +2,7 @@ package com.ipvio.stream
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -300,7 +301,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     fun newList(first: String?) {
         val id = ChannelLists.create(ctx, Lang.tr("Senderliste " + (myLists.size + 1)), first)
         sel = ChannelListLogic.PREFIX + id
-        if (first == null) Toast.makeText(ctx, Lang.tr("Liste angelegt. Mit „Sender hinzufügen“ füllen."), Toast.LENGTH_SHORT).show()
+        if (first == null) AppToast.show(ctx, Lang.tr("Liste angelegt. Mit „Sender hinzufügen“ füllen."))
     }
 
     // Round 17b: the selected channel determines the background and the big display on the right ("What is on now")
@@ -592,7 +593,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                             if (addList != null) {
                                 val has = ch.id in addList.ids
                                 if (has) ChannelLists.remove(ctx, addList.id, ch.id) else ChannelLists.add(ctx, addList.id, ch.id)
-                                Toast.makeText(ctx, (if (has) Lang.tr("Entfernt: ") else Lang.tr("Hinzugefügt: ")) + ch.title, Toast.LENGTH_SHORT).show()
+                                AppToast.show(ctx, (if (has) Lang.tr("Entfernt: ") else Lang.tr("Hinzugefügt: ")) + ch.title)
                             } else if (sel == "REC") onPlayNow(ch)   // Recording: play like a movie (seekable)
                             else { ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(ch) }
                         }
@@ -640,9 +641,9 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
     androidx.activity.compose.BackHandler { onDismiss() }
     // Focus on "Save", not in the text field: otherwise the on-screen keyboard opens immediately and "Back" first closes it, only then the window
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(100); runCatching { fr.requestFocus() } }
-    Box(Modifier.fillMaxSize().background(Color(0xB3000000)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(DS.Scrim), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.width(520.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Surf).border(1.dp, DS.Overlay3, RoundedCornerShape(DS.RadiusL)).padding(24.dp),
+            Modifier.width(520.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Surf).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -661,11 +662,16 @@ private fun CatRow(
     onFocus: () -> Unit, onRight: () -> Unit, onFav: () -> Unit, icon: AIcon? = null, raw: Boolean = false, floating: Boolean = false, onClick: () -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusS)
+    val shape = RoundedCornerShape(DS.RadiusField)
+    // T-114 (DESIGN.md 3): focus = white fill with dark ink, colours follow with the shared focus timing
+    val bgC by animateColorAsState(
+        if (floating) Accent2.copy(alpha = 0.30f) else if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = 0.16f) else Color.Transparent, focusTween(), label = "catBg")
+    val ink by animateColorAsState(if (f && !floating) DS.FocusInk else Color.White, focusTween(), label = "catInk")
+    val inkMuted by animateColorAsState(if (f && !floating) DS.FocusInk.copy(alpha = 0.7f) else Muted, focusTween(), label = "catMuted")
     Row(
         modifier.fillMaxWidth().clip(shape)
-            .graphicsLayer { if (floating) { scaleX = 1.04f; scaleY = 1.04f } }
-            .background(if (floating) Accent2.copy(alpha = 0.30f) else if (f) Color(0x33FFFFFF) else if (selected) Accent1.copy(alpha = 0.16f) else Color.Transparent)
+            .graphicsLayer { if (floating) { scaleX = ThemeMath.FOCUS_SCALE_MAX; scaleY = ThemeMath.FOCUS_SCALE_MAX } }
+            .background(bgC)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight && e.nativeKeyEvent.repeatCount == 0) { onRight(); true } else false
@@ -676,12 +682,12 @@ private fun CatRow(
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
     ) {
         Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) AppIcon(icon, if (icon == AIcon.Star) DS.Gold else Color.White, size = 17.dp)
-            Text(label, color = Color.White, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            if (icon != null) AppIcon(icon, if (icon == AIcon.Star && !f) DS.Gold else ink, size = 17.dp)
+            Text(label, color = ink, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, raw = raw)
         }
         if (floating) AppIcon(AIcon.Sliders, Accent2, size = 16.dp)
-        else if (count >= 0) Text("$count", color = Muted, fontSize = 13.sp)
+        else if (count >= 0) Text("$count", color = inkMuted, fontSize = 15.sp)
     }
 }
 
@@ -700,7 +706,7 @@ private fun ChannelLine(item: Item, modifier: Modifier, inList: ChList?, onNewLi
     var menu by remember { mutableStateOf(false) }
     Box {
     if (menu) ChannelMenu(item, inList, onNewList, variants, onVariant, favShown) { menu = false }
-    val shape = RoundedCornerShape(DS.RadiusM)
+    val shape = RoundedCornerShape(DS.RadiusPanel)
     // Wait briefly before loading the guide data: rows that only fly past while scrolling are cancelled and cost nothing
     // While Up/Down is held no guide data is loaded: the row would grow by two lines and the list would re-measure while it scrolls
     // Start with the cached guide data: a row that comes into view is composed once with its program, not first empty
@@ -713,15 +719,21 @@ private fun ChannelLine(item: Item, modifier: Modifier, inList: ChList?, onNewLi
         while (LiveHold.active()) kotlinx.coroutines.delay(120)
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Epg.now(item) }   // off the main thread: the guide lookup must not block scrolling
     }
-    // Round 17b: the selected channel floats forward as light glass with a shadow (instead of a frame)
-    val sc by androidx.compose.animation.core.animateFloatAsState(if (f) focusScale(1.03f) else 1f, label = "chl")
+    // T-114 (DESIGN.md 3): the focused channel row is white with dark ink, no shadow; the colours follow with the shared focus timing
+    val sc by androidx.compose.animation.core.animateFloatAsState(if (f) focusScale(1.03f) else 1f, focusTween(), label = "chl")
+    val bgC by animateColorAsState(if (f) DS.FocusFill else DS.Overlay1, focusTween(), label = "chlBg")
+    val ink = RowInk(
+        hi = animateColorAsState(if (f) DS.FocusInk else Tok.TextHi, focusTween(), label = "chlHi").value,
+        mid = animateColorAsState(if (f) DS.FocusInk.copy(alpha = 0.7f) else Muted, focusTween(), label = "chlMid").value,
+        acc = animateColorAsState(if (f) DS.FocusInk else Accent2, focusTween(), label = "chlAcc").value,
+        gold = animateColorAsState(if (f) DS.FocusInk else DS.Gold, focusTween(), label = "chlGold").value
+    )
     val dims = ROW_DIMS[General.channelRowSize.coerceIn(0, 2)]
     Row(
         modifier.fillMaxWidth().height(dims.height)   // fixed height: rows no longer grow when guide data arrives, so the list never re-measures while scrolling
             .graphicsLayer { scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
             .clip(shape)
-            .background(if (f) Color(0x29FFFFFF) else Color(0x0AFFFFFF))
-            .border(1.dp, if (f) Color(0x40FFFFFF) else Color.Transparent, shape)
+            .background(bgC)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .menuKeys(onMenu = { menu = true }, onLong = { menu = true })
             .clickable(onClick = onClick)
@@ -729,52 +741,56 @@ private fun ChannelLine(item: Item, modifier: Modifier, inList: ChList?, onNewLi
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        ChannelLineContent(item, epg, variants.size, dims)
+        ChannelLineContent(item, epg, variants.size, dims, ink)
     }
     }
 }
 
+/** T-114: text and icon colours of a channel row; they change with the focus (white row, dark ink). */
+private class RowInk(val hi: Color, val mid: Color, val acc: Color, val gold: Color)
+
 /**
  * Content of a channel row (logo, title, badges, guide lines, status icons). Own composable that does not read the
- * focus state: a focus change recomposes only the row frame in [ChannelLine] and skips this part, so the time
- * formatting and the favorite, catch-up and dead-link checks do not run again on every focus move.
+ * focus state itself. T-114: the focus colours arrive as [ink], so only the row that gains or loses the focus
+ * recomposes this part (for the length of the colour animation); every other row still skips it.
  */
 @Composable
-private fun RowScope.ChannelLineContent(item: Item, epg: List<EpgEntry>, variantCount: Int, dims: RowDims) {
+private fun RowScope.ChannelLineContent(item: Item, epg: List<EpgEntry>, variantCount: Int, dims: RowDims, ink: RowInk) {
     val nowE = Epg.current(epg)
     val nextE = epg.firstOrNull { nowE != null && it.start >= nowE.end }
     ChannelLogo(item.logo, item.title, dims.logo)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dims.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(raw = true, text = item.title, color = Tok.TextHi, fontSize = dims.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(raw = true, text = item.title, color = ink.hi, fontSize = dims.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             val lq = remember(item.id) { LiveQuality.get(item.id) ?: item.quality }
-            if (lq != null) Box(Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(Color(0x26FFFFFF)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                Text(raw = true, text = lq, color = Accent2, fontSize = dims.badge, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (lq != null) Box(Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, ink.acc.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                Text(raw = true, text = lq, color = ink.acc, fontSize = dims.badge, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             // Bundled channel: show how many quality variants are behind this row
-            if (variantCount > 1) Box(Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(Color(0x26FFFFFF)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                Text(raw = true, text = "+" + (variantCount - 1), color = Muted, fontSize = dims.badge, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (variantCount > 1) Box(Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, ink.mid.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                Text(raw = true, text = "+" + (variantCount - 1), color = ink.mid, fontSize = dims.badge, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         if (nowE != null) {
             val frac = ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start)).coerceIn(0f, 1f)
-            Text(raw = true, text = "${hhmm(nowE.start)}–${hhmm(nowE.end)}  ${nowE.title}", color = Accent2, fontSize = dims.epg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Box(Modifier.fillMaxWidth().height(dims.bar).clip(RoundedCornerShape(50)).background(DS.Overlay3)) {
-                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent2))
+            Text(raw = true, text = "${hhmm(nowE.start)}–${hhmm(nowE.end)}  ${nowE.title}", color = ink.acc, fontSize = dims.epg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // T-114 (DESIGN.md 4.2): 3 dp line without a track
+            Box(Modifier.fillMaxWidth().height(DS.ProgressHeight)) {
+                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(ink.acc))
             }
-            if (nextE != null) Text(raw = true, text = "${hhmm(nextE.start)}  ${nextE.title}", color = Muted, fontSize = dims.epg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else Text(raw = true, text = item.group, color = Muted, fontSize = dims.epg, maxLines = 1)
+            if (nextE != null) Text(raw = true, text = "${hhmm(nextE.start)}  ${nextE.title}", color = ink.mid, fontSize = dims.epg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else Text(raw = true, text = item.group, color = ink.mid, fontSize = dims.epg, maxLines = 1)
     }
-    if (Catchup.version >= 0 && Catchup.has(item)) AppIcon(AIcon.Catchup, Accent2, size = dims.icon)
+    if (Catchup.version >= 0 && Catchup.has(item)) AppIcon(AIcon.Catchup, ink.acc, size = dims.icon)
     // DeadLinks.count is read as a change signal (same pattern as Catchup.version): isDead itself is a plain map lookup
-    if (DeadLinks.count >= 0 && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, size = dims.icon)
-    if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, size = dims.icon)
+    if (DeadLinks.count >= 0 && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, ink.gold, size = dims.icon)
+    if (Library.isFav(item.id)) AppIcon(AIcon.Star, ink.gold, size = dims.icon)
 }
 
 /** Logo of a channel row. Own composable with plain String parameters, so a focus change of the row skips it (no new image request). */
 @Composable
 private fun ChannelLogo(logo: String?, title: String, size: Dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(DS.RadiusS)).background(DS.Overlay2), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay2), contentAlignment = Alignment.Center) {
         if (logo != null) AsyncImage(logo, null, Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit)
         else Text(raw = true, text = title.take(2).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
     }
@@ -822,17 +838,18 @@ fun ReminderCard(r: Reminder, modifier: Modifier, onClose: () -> Unit, onSwitch:
         repeat(4) { kotlinx.coroutines.delay(15_000); nowSec = System.currentTimeMillis() / 1000 }
         onClose()
     }
-    val shape = RoundedCornerShape(DS.RadiusL)
+    // T-114 (DESIGN.md 4.4): glass panel with a hairline instead of an accent frame
+    val shape = RoundedCornerShape(DS.RadiusPanel)
     Row(
-        modifier.widthIn(max = 760.dp).clip(shape).background(Tok.GlassStrong).border(1.dp, Accent2, shape).padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier.widthIn(max = 760.dp).clip(shape).background(Tok.GlassStrong).border(DS.Line, DS.GlassLine, shape).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         AppIcon(AIcon.Bell, Accent2, size = 30.dp)
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(raw = true, text = Reminders.whenText(r, nowSec), color = Accent2, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(raw = true, text = Reminders.whenText(r, nowSec), color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(raw = true, text = r.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(raw = true, text = r.chTitle, color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(raw = true, text = r.chTitle, color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         PillButton("Umschalten", Modifier.focusRequester(fr), light = true) { onSwitch() }
         PillButton("Schließen") { onClose() }
@@ -873,5 +890,5 @@ private fun LiveHome(live: List<Item>, genres: Map<String, List<Item>>, favs: Li
 /** W-009: removes a channel from "Recently watched" (long OK on the card). Playing it again adds it back. */
 internal fun removeRecent(ctx: android.content.Context, item: Item) {
     History.remove(ctx, item.id)
-    android.widget.Toast.makeText(ctx, Lang.tr("Aus „Zuletzt gesehen“ entfernt"), android.widget.Toast.LENGTH_SHORT).show()
+    AppToast.show(ctx, Lang.tr("Aus „Zuletzt gesehen“ entfernt"))
 }

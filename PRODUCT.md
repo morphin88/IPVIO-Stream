@@ -1,0 +1,62 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+android
+
+## Users
+
+Primary: people with their own IPTV playlist (Xtream Codes login, M3U address or file, Stalker portal) who watch on Android TV, Google TV or Fire TV with the TV remote, from the sofa at about 3 m. The job: find a channel, movie or series quickly and watch it, with the remote only.
+
+Secondary: tablet and phone as second devices (touch, phone as remote and as input for adding playlists). A family member with limited tech skills uses the Simple mode (big channel numbers and names); one person usually sets the app up for the others.
+
+## Product Purpose
+
+IPVIO Stream is a free, open-source (GPL-3.0) IPTV player. It plays playlists the user adds. It provides no content of its own. Success is a person who adds a playlist once and then watches daily with the remote, without help.
+
+## Positioning
+
+Three things together, in this order of weight:
+1. Free and open, and it stays free: no ads, no subscription, no paid unlock, no service that would cost running money.
+2. Built for the TV remote: focus, 3 m reading distance and remote-only use come first; the phone helps with typing and control.
+3. The user's own data: favourites and history sync through the user's own Google Drive, with no account or server of ours.
+
+## Operating Context
+
+Living room, TV at about 3 m, remote with D-pad and OK. Often a weak device (Fire TV stick). Playlists can be very large (a 562 MB list exists). Setup is slow with a remote, so adding a playlist offers the phone first (QR code, local network). The app is in active use; existing users must keep their settings and data.
+
+## Capabilities and Constraints
+
+- Live TV with TV guide, catch-up, rewind, recording; movies and series; sports hub; profiles with parental PIN; backup and transfer; Google Drive sync; phone as remote. See `docs/FEATURES.md`.
+- Android 7.0 (API 24) or newer. Stack: Kotlin, Jetpack Compose without material3, Media3/ExoPlayer. Material 3 components are not used; `docs/DESIGN.md` is the visual authority. Platform rules that still apply: 48 dp touch targets, sp units, system Back always works.
+- The app never ships channels, playlists, films or series.
+- Protected areas (player, IPTV core, stored names and keys, UI string keys) change only with an approved plan (CLAUDE.md section 5).
+- Size classes TV, tablet, phone exist since T-140; the tablet and phone layouts of most screens are still open.
+- The UI text key is German, the English column is the visible English text (dictionaries); repository text is English.
+
+## Brand Commitments
+
+Name "IPVIO Stream". Calm cinema remote look as written in `docs/DESIGN.md`: content first, dark and quiet, white focus. IPVIO green on navy is the starting point; users can choose other colour themes. The logo is handled in its own task and is not part of this record.
+
+## Evidence on Hand
+
+- `docs/screenshots/` (home screen screenshot), `docs/FEATURES.md`, `docs/BEHAVIOUR-REGISTER.md`, `docs/DESIGN.md`, `docs/DESIGN-CRITIQUE-2026-12-07.md` and `docs/DESIGN-PROPOSAL-2026-12-07.md`.
+- No user research, no usage analytics. Device tests are done by the maintainer on a Fire TV, a tablet and a phone; most recent changes are not yet device tested.
+
+## Product Principles
+
+1. Remote first: every function works with D-pad and OK alone; touch adds, never replaces.
+2. Readable from 3 m: text at least 15 sp, enough contrast on every accent colour, text size stays adjustable.
+3. User data is never lost by a design or code change.
+4. Free means free: nothing that needs a paid service, an ad or an account of ours.
+5. Show the player, not content: the app never presents itself as a source of channels or films.
+
+## Accessibility & Inclusion
+
+- Readable from 3 m (minimum 15 sp for small text, adjustable text and display size, contrast also on dark accent colours).
+- Fully usable with the remote only.
+- Simple mode for people with limited tech skills.
+- Touch targets of at least 48 dp on tablet and phone.
+- Not yet checked: screen reader support (TalkBack) on TV. Marked unknown.

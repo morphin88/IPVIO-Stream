@@ -1,0 +1,621 @@
+# Translation queue (pre-release check, 8 Dec 2026)
+
+Texts flagged by `.claude/scripts/pre-release-check.py` section 2. Each needs real translations in the flagged languages.
+Method: add rows in the Dict*.kt file that holds the German key (or a new block registered in Lang.kt), check with the script, repeat until section 2 is clean.
+
+Count: 614 unique texts (455 short labels, 159 long descriptions)
+
+- 1. Auf dem alten Gerät die Sicherung herunterladen. 2. Auf dem neuen Gerät diese Seite öffnen und die Datei einspielen.
+- 1× (Normal)
+- 24/7- und Adult-Kanäle erscheinen wieder, wenn der Filter aus ist
+- 26 weitere Wettbewerbe: englische Ligen und Pokale, Schottland, Niederlande, EM, WM und mehr (zunächst aus)
+- 4 Ziffern. Ein Profil mit PIN öffnest du nur mit dieser PIN.
+- 4 Ziffern. Mit Zurück bleibt das Profil ohne PIN.
+- 4K
+- = {#0} s springen
+- API-Schlüssel bequem am Handy eingeben (QR-Code oben auf der Seite)
+- API-Schlüssel eingeben (TMDB, OMDb, Untertitel)
+- Action
+- Aktualisierung fehlgeschlagen: {0}
+- Aktuelle PIN für „{0}“
+- Alle 12 Stunden
+- Alle 6 Stunden
+- Alle Inhalte zeigen
+- Alle Treffer zeigen
+- Alle {#0}
+- Alle {0}
+- Alles
+- Alles laden
+- Alles, was der Jugendschutz erkennt, wird wie eine private Kategorie behandelt.
+- Alles, was du zuletzt gestartet hast
+- Als gesehen markieren
+- Als ungesehen markieren
+- Am Handy beenden
+- Am Handy öffnen
+- Am Handy „Liste importieren“ wählen, den Code eingeben und die Exportdatei hochladen.
+- Am Handy „WireGuard-Konfiguration (VPN)“ wählen, den Code eingeben und die .conf-Datei hochladen.
+- Andere Datei auswählen
+- Animation
+- Anime
+- Anzeigen (PIN nötig)
+- App-Version {0}
+- Arabisch
+- Audio
+- Auf Standard zurücksetzen
+- Auf allen Geräten das gleiche Passwort verwenden. Auf dem Fire TV kannst du auch mit der Fire-TV-App am Handy tippen. Vergisst du es, lassen sich die Playlists aus Drive nicht mehr lesen.
+- Auf dem Handy: „Letzten Absturzbericht anzeigen“ öffnen. Dort steht der ganze Bericht als Text und lässt sich markieren und kopieren.
+- Auf der Detailseite startet der Trailer nach 2 Sekunden hinter dem Titel, solange die Knöpfe oben ausgewählt sind. Braucht einen TMDB-Schlüssel.
+- Auf der Merkliste
+- Auf der Startseite startet der Trailer des ausgewählten Titels nach 2 Sekunden hinter dem großen Bild. Braucht einen TMDB-Schlüssel.
+- Auf der echten Startseite ansehen
+- Auf diesem Gerät gibt es keine Dateiauswahl. Nutze den Import im WLAN.
+- Auf diesem Gerät gibt es keine Dateiauswahl. Öffne diese Adresse auf dem Handy und lade dort die Playlist-Datei hoch.
+- Auf diesem Gerät gibt es keine Dateiauswahl. Öffne diese Adresse auf dem Handy und spiele dort die Sicherung ein.
+- Aus = nur der Name in großer Schrift.
+- Aus Favoriten übernehmen
+- Aus Senderliste …
+- Aus „Zuletzt geschaut“ entfernen
+- Aus „Zuletzt gesehen“ entfernt
+- Aus: Titel mit Erwachsenen-Kennzeichen werden nicht geladen.
+- Aus: die eingebaute Tastatur der App. An: die Tastatur deines Geräts (z. B. Gboard) mit allen Sprachen, Sprachfunktion und Einfügen. Mit OK auf das Suchfeld wird sie geöffnet.
+- Auto (5)
+- Automatisch
+- Automatisch (beste)
+- Automatischer Start nach dem Einschalten: bereit
+- Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt
+- Bank
+- Baue dir deine Startseite: Schalte Reihen und Widgets ein oder aus und schiebe sie mit „Hoch“ und „Runter“ an die Stelle, die du möchtest. Die Änderung gilt sofort, schau danach auf der Startseite nach.
+- Bearbeiten: Über jeder Reihe kannst du sie verschieben oder ausblenden.
+- Beim Markieren einer Auswahl zeigt die Vorschau sofort die Wirkung, OK übernimmt sie.
+- Belgrad
+- Bereiche des Sports Hub
+- Bestätige erst den Hinweis bei einem Film.
+- Bilder: {#0} gezeigt · {#1} verworfen
+- Bildformat: Hinweis, wenn das Bild schon das Format des Fernsehers hat
+- Bildformate heißen so, wie sie wirken („Zuschneiden“)
+- Bitte mindestens einen Bereich wählen.
+- Blende Bereiche aus, die du nicht brauchst. Mindestens ein Bereich bleibt immer.
+- Blende einzelne Kategorien aus oder schalte alle aus und nur die gewünschten wieder ein. Ausgeblendete Kategorien verschwinden sofort überall, ohne die Playlist neu zu laden.
+- Boomer Mode
+- Boomer Mode beenden
+- Boomer Mode jetzt starten
+- Bosnisch
+- Code
+- Code: {#0}
+- Cover
+- Cyan
+- Dansk
+- Darts & Snooker
+- Das Sync-Passwort braucht mindestens 8 Zeichen.
+- Das VPN und die neuen Sport-Wettbewerbe sind noch nicht auf allen Geräten getestet
+- Das Zertifikat des Anbieters passt nicht zur Server-Adresse. Beim Anbieter nach einer aktuellen Adresse fragen.
+- Das ist keine WireGuard-Konfiguration: Abschnitt [Interface] fehlt.
+- Das ist keine WireGuard-Konfiguration: Abschnitt [Peer] fehlt.
+- Datei konnte nicht umbenannt werden
+- Datei vom Gerät wählen
+- Deine Live-Favoriten als Reihe
+- Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. „Bericht kopieren“ legt ihn nur in die Zwischenablage des Fernsehers. Zum Schicken am Handy nutze „Am Handy öffnen“.
+- Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.
+- Der Code ist abgelaufen. Bitte neu verbinden.
+- Der DNS-Server löst die Adressen der Anbieter und Dienste auf, mit denen die App spricht. Hilft, wenn ein Anbieter beim Provider gesperrt ist, und für mehr Privatsphäre. Antwortet der Server nicht, nutzt die App den DNS des Geräts. Gilt nicht für den Videostream selbst und nicht für ein VPN.
+- Der Endpoint (Server) fehlt in der Konfiguration.
+- Der PrivateKey fehlt in der Konfiguration.
+- Der Server des Anbieters lehnt die Verbindung ab (512). Meist ist die Server-Adresse nicht mehr aktuell oder gesperrt.
+- Der Server des Anbieters lehnt die Verbindung ab (512). Meist ist die Server-Adresse nicht mehr aktuell oder gesperrt. Beim Anbieter nach der aktuellen Adresse fragen.
+- Design
+- Details
+- Diagnose
+- Dialoge hervorheben
+- Die Anmeldung bei Google ist fehlgeschlagen.
+- Die Anmeldung bei Google ist fehlgeschlagen: {0}
+- Die Anmeldung wurde am Handy abgelehnt.
+- Die App liest deine Trakt-Daten beim Start, sobald die gewählte Zeit abgelaufen ist. Wenn die App nicht geöffnet wird, gibt es keine Abfrage.
+- Die App liest nur von Trakt und ändert nichts an deinem Trakt-Konto
+- Die App startet schneller und ist kleiner
+- Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.
+- Die Datei ist leer.
+- Die Datei ist zu groß für eine WireGuard-Konfiguration.
+- Die Datei konnte nicht verwendet werden.
+- Die Datei mit Playlists enthält deine Zugangsdaten. Gib sie nicht weiter.
+- Die Dateien liegen auf diesem Gerät. Löschen gibt den Speicher frei.
+- Die Filme und Serien, die du ausgewählt hast
+- Die Inhalte werden geladen …
+- Die Pfeile verschieben eine Kategorie, „Ausblenden“ blendet sie aus, der Stern macht sie zum Favoriten (nur Live TV). Gilt sofort am Fernseher.
+- Die Playlist kam nur unvollständig an. Bitte später erneut versuchen.
+- Die Playlist konnte nicht geladen werden.
+- Die Schlüssel gehören nur dir. Gib sie nicht weiter.
+- Die Sender, die du ausgewählt hast (sonst die Live-Favoriten)
+- Die Sicherheitskopie ließ sich nicht anlegen. Es wurde nichts geändert.
+- Die VPN-Berechtigung wurde nicht erteilt.
+- Die WireGuard-Konfiguration ist ungültig.
+- Die am besten bewerteten Filme
+- Die am besten bewerteten Serien
+- Die beliebtesten Titel des Tages
+- Die gespeicherten Zugangsdaten konnten nicht gelesen werden. Bitte füge die Playlist erneut hinzu.
+- Die gewählten Bereiche werden auf diesem Gerät ersetzt. Vorher legt die App automatisch eine Sicherung an, die du mit „Letzte Wiederherstellung rückgängig“ zurückholen kannst. Die Jugendschutz-PIN bleibt auf diesem Gerät. Danach startet die App neu.
+- Die markierte Kachel wird leicht größer. Ausschalten = alles bleibt ruhig.
+- Diese Playlist folgt der allgemeinen Einstellung unter „Automatisch aktualisieren“. Eine Playlist, die nicht die Hauptliste ist, wird dann nicht automatisch aktualisiert.
+- Diese Playlist wirklich löschen?
+- Diese Sicherung gibt es in Google Drive nicht mehr.
+- Diese Sicherung ist ungültig.
+- Diese Sicherung ist zu groß.
+- Dieser Sender ist gerade nicht verfügbar
+- Dieser Stream lässt sich nicht herunterladen.
+- Dieses Gerät hat keinen sicheren Schlüsselspeicher. Die Konfiguration wird nicht gespeichert.
+- Dieses Gerät hat keinen sicheren Schlüsselspeicher: Playlist-Adressen mit Zugangsdaten werden unverschlüsselt gespeichert.
+- Director
+- Direkt auf der Startseite bearbeiten
+- Dort weitermachen, wo du aufgehört hast
+- Download gestartet: {0}
+- Downloads
+- Downloads sind nur für Inhalte gedacht, die du rechtmäßig nutzen darfst. Die Bedingungen deines Anbieters gelten. Die Dateien bleiben auf diesem Gerät.
+- Downloads warten, wenn kein ungemessenes Netz (WLAN oder Ethernet) da ist.
+- Drama
+- Du hast die Sender selbst zusammengestellt. OK auf einer Kachel: nach links oder rechts schieben, oder entfernen.
+- Du kommst gleich wieder zur Auswahl.
+- Du schaust nur Fußball? Schalte die anderen Sportarten aus.
+- Dynamik angleichen
+- EPG
+- Eigene Einstellung
+- Ein Profil mit PIN lässt sich nur mit dieser PIN öffnen. Die PIN setzt du bei dem Profil mit „PIN hinzufügen“. Das Schloss zeigt, welche Profile eine PIN haben.
+- Eine Auswahl wirkt sofort, ohne OK.
+- Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.
+- Einer groß, drei klein
+- Eingespielt. Die App startet auf dem Fernseher neu.
+- Einstellungen auf ein anderes Gerät übertragen
+- Einstellungen dieser Playlist
+- Einstellungen, Profile und Ausblendungen
+- Einstellungen: Meldungen unter den Knöpfen sind sofort zu sehen
+- English
+- Enthält Playlists und API-Schlüssel (verschlüsselt).
+- Ergebnisse, Tabellen und Spielpläne von ESPN
+- Erst eine Playlist laden, dann synchronisieren.
+- Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.
+- Erwachsenen-Inhalte einschließen
+- Erwachsenen-Inhalte nie auf den Startseiten
+- Es gibt keine {0}. Falls es welche geben sollte, prüfe Einstellungen > Playlists: Der Inhaltsmodus dieser Playlist steht vielleicht auf „{1}“.
+- Español
+- Ex-YU / Balkan
+- Exportdatei wählen: Letterboxd ZIP oder CSV, MyAnimeList XML. Titel, die in deiner Playlist vorkommen, kommen in Merkliste bzw. Verlauf.
+- Extern
+- FHD
+- FILM
+- Falsches Sync-Passwort. Es wurde nichts geändert.
+- Familie
+- Fantasy
+- Favorit
+- Favoriten und Listen
+- Fehlende Serien: gleichnamige Serien bei Xtream und Stalker erscheinen jetzt alle, jede in ihrer Kategorie
+- Fernbedienung: P+ und P- schalten im Player den Sender um
+- Filipino
+- Film
+- Filme nach Genre
+- Filme oder Serien
+- Filme und Serien auswählen
+- Filme und Serien auswählen …
+- Filme und Serien direkt zu den Kategorien
+- Filme und Serien dort fortsetzen, wo es aufgehört hat
+- Filme und Serien: Kategorien mit Hoch/Runter verschieben, das Menü bleibt offen, neu „Ans Ende verschieben“
+- Filme und Serien: auf Wunsch direkt zu den Kategorien (Einstellungen > Allgemein)
+- Filter
+- Filter: Kategorien suchen, Änderungen mit „Übernehmen“ auf einmal speichern
+- Form
+- Fortsetzen #{0}: Eintrag {1} (nächste) bei {#2}s → Folge nicht gefunden, gespeicherte Adresse
+- Fortsetzen #{0}: Eintrag {1} (nächste) bei {#2}s → spielt {3}
+- Fortsetzen #{0}: Eintrag {1} bei {#2}s → Folge nicht gefunden, gespeicherte Adresse
+- Fortsetzen #{0}: Eintrag {1} bei {#2}s → spielt {3}
+- Français
+- Füge die Schlüssel hier ein, z. B. aus der Zwischenablage. Leere Felder lassen den gespeicherten Schlüssel unverändert.
+- Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.
+- Für die Playlists bitte oben das Sync-Passwort eingeben.
+- Ganz einfach: große Kacheln zum Auswählen
+- Geboren
+- Genre
+- Genre-Kategorien in Live TV
+- Genres
+- Gerade automatisch: deine Live-Favoriten. Sobald du eine Kachel unten mit OK wählst oder Sender auswählst, stellst du die Reihe selbst zusammen.
+- Gesehene Titel bekommen ihr Häkchen, Verlauf und Merkliste erscheinen als Kategorien „Trakt“ bei Filme und Serien. Die App ändert nichts in deinem Trakt-Konto.
+- Gesendet. Der Fernseher lädt die Playlist.
+- Gespeicherte Playlists verschwinden auf manchen Boxen nach einem Neustart nicht mehr
+- Getrennt. Die Sicherungen in Google Drive bleiben erhalten.
+- Gewicht
+- Gib die PIN ein.
+- Gilt für alle Listen (Filme, Serien, Kategorien, Suche). „Jahr: neueste zuerst“ zeigt neue Titel oben; Titel ohne Jahr stehen am Ende. „Wie bisher“ lässt jede Liste ihre eigene Sortierung behalten.
+- Gilt für alle Playlists ohne eigenen Plan. Einen eigenen Plan stellst du bei „Bearbeiten“ einer Playlist ein.
+- Gilt nur für diesen Titel. Später = der Text erscheint später.
+- Gleicht Favoriten, Verlauf und Einstellungen zwischen deinen Geräten ab. Die App legt in deinem Google Drive den Ordner „IPVIO Stream Sync“ an und sieht nur diesen Ordner, sonst nichts.
+- Golf
+- Google Drive
+- Google Drive meldet einen Fehler ({#0}).
+- Google Drive meldet einen Fehler ({#0}): {1}
+- Google Drive meldet einen Fehler.
+- Google Drive meldet einen Fehler: {0}
+- Google Drive: Favoriten, Verlauf, Einstellungen und Playlists zwischen Geräten sichern und wiederherstellen (Einstellungen > Speicher)
+- Große Uhr mit dem heutigen Datum
+- Großes Bild oben mit aktuellen Filmen und Serien
+- HD
+- Hallo, {0}
+- Handy: neue Einstellungen über das Zahnrad oben – Playlists, Kategorien sortieren und ausblenden, Jugendschutz, Sprache
+- Handy: neuer Reiter „Sport“ mit den Spielen von heute, deinen Lieblingsteams und „Meine Liste“; Spiele direkt am Fernseher starten
+- Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.
+- Hier gibt es nichts.
+- Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.
+- Hinweise bei Anstoß und Toren
+- Hinweise bei Spielen deiner Teams
+- Hochladen über die Handy-Seite funktioniert wieder
+- Hole deine Listen von Letterboxd, MyAnimeList in die App. Die Titel werden mit deiner Playlist abgeglichen: Merkliste und Gesehen werden übernommen.
+- Home
+- Horror
+- IP-Adresse oder https://…/dns-query (bis zu 3, mit Leerzeichen getrennt)
+- IPVIO Navy
+- IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.
+- IPVIO Stream · Version
+- Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.
+- Im YouTube öffnen
+- Immer oben
+- Import & Trakt
+- Import & Trakt (Letterboxd, MyAnimeList, Trakt)
+- Import im WLAN starten
+- In Google Drive gesichert.
+- In Google Drive gibt es noch keine Sicherung.
+- In deiner Playlist: {0} von {1}
+- In der App abspielen
+- Inhalte für Erwachsene sind ausgeblendet.
+- Inhalte für Erwachsene werden angezeigt.
+- Inhaltsmodus „Live TV + Filme & Serien“ wirkt sofort, auch während die Playlist lädt
+- Inter
+- Intro
+- Intro und nächste Folge
+- Italiano
+- Jetzt in Drive sichern
+- Jugendschutz-Kategorien immer privat
+- Jugendschutz: Inhalte für Erwachsene auf Wunsch nie auf den Startseiten
+- Jugendschutz: die PIN lässt sich nur noch mit der PIN entfernen
+- Kalender
+- Karten: So sehen einzelne Filme und Serien in den Listen aus (Poster oder breites Bild, Größe, Infos).
+- Kategorie ist nicht mehr privat.
+- Kategorie ist privat: kein Verlauf, nur in dieser Kategorie sichtbar.
+- Kategorien abhaken ruckelt nicht mehr und bringt die App nicht mehr zum Absturz
+- Kategorien ein- und ausblenden
+- Kategorien ein-/ausblenden
+- Kategorien: Die Ordner deines Anbieters oder automatische Genres und ihre Darstellung.
+- Kein Absturz gespeichert.
+- Kein Sender gefunden. Lange drücken zum Korrigieren.
+- Kein passender Sender gefunden.
+- Keine Antwort von {0}
+- Keine Konfiguration gespeichert.
+- Keine Spiele gefunden.
+- Keine Teilliste (vollständige Playlist)
+- Keine Titel für diesen Filter.
+- Keine Verbindung zu Google ({0}). Bitte Internet prüfen.
+- Keine Verbindung zu Google. Bitte Internet prüfen.
+- Keine privaten Kategorien.
+- Keine {0} zu „{1}“
+- Kino
+- Klare Sprache
+- Klassement
+- Klein
+- Kleinere Zeilen zeigen mehr Sender auf einmal, das hilft auf großen Fernsehern. Größere Zeilen lassen sich aus der Ferne leichter lesen.
+- Kompakt
+- Kontur
+- Kroatisch
+- Kurdî
+- LIVE
+- Laden
+- Laden · {0}
+- Laden …
+- Land
+- Letterboxd · Gesehen
+- Letterboxd · Merkliste
+- Letterboxd, MyAnimeList, Trakt
+- Letterboxd: ZIP oder CSV · MyAnimeList: XML
+- Letzte Sicherung von diesem Gerät: {0}
+- Letzte Wiederherstellung rückgängig
+- Letzten Absturzbericht anzeigen
+- Links
+- Links: Senderliste  ·  Rechts: TV-Guide  ·  Hoch und Runter wechseln den Sender
+- Lissabon
+- Liste
+- Liste importieren (Letterboxd, MyAnimeList, Trakt)
+- Liste wurde an den Fernseher gesendet
+- Live
+- Live TV
+- Live TV + Filme & Serien
+- Live TV gerade
+- Live TV, Filme, Serien, Favoriten und Meine Liste
+- Live TV: Genre-Kategorien lassen sich wieder per OK gedrückt halten ausblenden
+- Live TV: Größe der Senderzeilen wählbar (Klein, Normal, Groß)
+- Live TV: Links springt zur gewählten Kategorie, Rechts öffnet die Senderliste
+- Live TV: OK gedrückt halten entfernt einen Sender aus „Zuletzt gesehen“
+- Live-Ergebnisse sind am Fernseher ausgeschaltet (Sports Hub).
+- Live-TV-Kategorien
+- Live-TV-Player: weniger Knöpfe, Zurückspulen bei Sendern mit Archiv und eine eigene Knopf-Auswahl
+- Live-Vorschau starten
+- Logo
+- Logos und Bilder zeigen
+- Lädt {0} %
+- Lässt Bild und Ton über einen gemeinsamen Hardware-Pfad des Geräts laufen. Kann bei Sendern helfen, bei denen das Bild ruckelt, während der Ton normal läuft. Wirkt nur, wenn das Gerät es für den Sender kann. Bleibt das Bild schwarz oder läuft der Ton versetzt, schalte es aus. Die Ton-Verzögerung kann dabei wirkungslos sein, und mit einem Zusatzbild ist es aus.
+- MKV-Filme ohne Index lassen sich wieder spulen und fortsetzen
+- Macht die Markierung noch deutlicher, auch bei Farbschwäche.
+- Magyar
+- Manche Anbieter führen jede Staffel als eigene Serie („Show S01“, „Show S02“). Ein: diese Staffeln erscheinen als eine Serie. Gilt für Xtream-Playlists. Verlauf und „Meine Liste“ dieser Serien beginnen neu; die alten Einträge bleiben erhalten, wenn du es wieder ausschaltest.
+- Markierung: Dicke des Rahmens
+- Markierung: Farbe des Rahmens
+- Match Center
+- Maximale Anhebung
+- Meine Filme und Serien
+- Meine Senderlisten
+- Menü
+- Menütaste = herunterladen
+- Minute
+- Mit Google verbunden.
+- Mit Trakt verbunden
+- Mit YouTube öffnen
+- Mono
+- Monospace
+- Morgen
+- Motorsport
+- MyAnimeList · Gesehen
+- MyAnimeList · Merkliste
+- Nach jedem Update: dieses Fenster mit allen Neuigkeiten
+- Nachtmodus
+- Name (z. B. „UK-Sender“)
+- Name der Teilliste (z. B. „UK Sender“ oder „4K-Filme“)
+- Nederlands
+- Netzwerk und Bildrate
+- Neu: Einstellungen > Sports Hub – wähle deine Sportarten und Wettbewerbe, die Hinweise und die Bereiche des Sports Hub
+- Neu: Trakt verbinden. Einstellungen > Import & Trakt > „Mit Trakt verbinden“, die Anmeldung läuft bequem über das Handy
+- Neu: VPN mit WireGuard (Einstellungen > Allgemein). Datei deines VPN-Anbieters auswählen, verbinden, fertig – auch der Videostream läuft durch das VPN
+- Neu: eigener DNS-Server (Einstellungen > Allgemein): Cloudflare, Google, Quad9 oder eine eigene Adresse
+- Neue PIN für „{0}“
+- Neue Teillisten legst du an, indem du bei „Playlist hinzufügen“ die Teilliste einschaltest, Felder ausfüllst und „Hinzufügen“ drückst. Sie werden dann hier aufgelistet und können aktiviert oder gelöscht werden.
+- Nicht genug freier Speicher für einen Download.
+- Nicht genutzte Downloads werden nach der gewählten Zeit gelöscht. Als genutzt gilt der Tag, an dem du den Download zuletzt abgespielt hast.
+- Nicht in der Playlist
+- Nicht mehr privat
+- Nicht mit Google verbunden. Bitte neu verbinden.
+- Nicht mit Trakt verbunden.
+- Noch keine Lieblingsteams. Wähle sie unter „Lieblingsteams“.
+- Noch keine Sender. Wähle oben Sender aus oder markiere sie in Live TV mit dem Stern.
+- Noch keine Spiele gemerkt. Tippe bei einem Spiel auf „Merken“; es erscheint dann auch am Fernseher im Mini-Ergebnis.
+- Noch nichts ausgewählt.
+- Normal
+- Norsk
+- Nummer
+- Nur Einträge laden, die zum Filter passen. Spart Speicher und lädt große Playlists schneller.
+- Nur Filme & Serien
+- Nur Live TV
+- Nur bestimmte Sender dieser Playlist auf den Fernseher laden.
+- Nur bestimmte Sender pro Playlist laden
+- Nur eine Seite zurücksetzen? Jede Einstellungsseite hat unten ihren eigenen Zurücksetzen-Knopf.
+- Nur im WLAN laden
+- OK = Ton hierher, OK lange = Sender wechseln
+- OK auf dem Hinweis bei Anstoß oder Tor öffnet einen Sender, der das Spiel zeigt
+- OK lange drücken = als gesehen markieren
+- OK lange drücken = als ungesehen markieren
+- OK springt zum Spiel
+- OK wählt aus oder nimmt wieder heraus
+- OK: Zum Spiel
+- OK: example.com → {0}
+- Oder die Datei vom Handy über das WLAN senden.
+- Oder hier in der Liste: Schalte Reihen und Widgets ein oder aus und schiebe sie mit „Hoch“ und „Runter“ an die Stelle, die du möchtest. Die Änderung gilt sofort.
+- OpenSubtitles: Fehler {0}
+- Orange
+- Outfit
+- PIN
+- PIN für das neue Profil
+- PIN vom Fernseher:
+- PIN wiederholen
+- Pause
+- Personen-Suche braucht einen TMDB-Schlüssel.
+- Pkt
+- Player
+- Player-Tasten (Live TV)
+- Player: Untertitel- und Ton-Verzögerung im Menü einstellbar
+- Player: das Menü schließt sich nur noch mit Zurück
+- Player: „Zuschneiden“ und „Strecken“ wirken wieder
+- Playlist
+- Playlist komplett neu laden
+- Playlist wechseln geht schneller: die gespeicherte Liste wird gelesen statt neu heruntergeladen
+- Playlist wechseln ohne Ladebildschirm, große Playlists werden schneller gelesen
+- Playlist wechseln zeigt nicht mehr „Noch keine Sender“
+- Playlists
+- Playlists mit Zugangsdaten mitnehmen
+- Playlists und API-Schlüssel mitsichern
+- Playlists: pro Playlist ein Fenster „Bearbeiten“ mit „Übernehmen“, und ein eigener Aktualisierungsplan für jede Playlist
+- Playlists: „Neu laden“ bei einer Nebenliste lädt im Hintergrund und macht sie nicht mehr zur Hauptliste
+- Polski
+- Português
+- Position
+- Profil {#0}
+- Profile
+- Profile: {#0}
+- Qualitäten werden geladen …
+- Rallye
+- Rand
+- Raster
+- Raster & Ansicht: Wie viele Titel nebeneinander erscheinen und ob Details zum markierten Titel gezeigt werden.
+- Raster: Wie viele Spalten und Zeilen die Rasteransicht (zum Beispiel „Alle Filme“) zeigt.
+- Reality
+- Rechts
+- Regie
+- Reihen für die häufigsten Film-Genres
+- Reihen für die häufigsten Serien-Genres
+- Reihen und Widgets wählen und ordnen
+- Reihenfolge der Tasten
+- Romantik
+- Română
+- Rosé
+- Rugby & Cricket
+- Russisch
+- SERIE
+- Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.
+- Schnellerer Start der App
+- Seitenleiste: Das Menü am Rand mit Startseite, Filme, Serien und Live TV. Du kannst sie links, rechts oder oben anzeigen.
+- Sender auswählen …
+- Seoul
+- Serie
+- Serien nach Genre
+- Serien · {0}
+- Serif
+- Setzt Ansicht, Menü, Player, Ton und Start auf die Standardwerte. Playlists, Favoriten und Verlauf bleiben erhalten. Das Design hat einen eigenen Knopf.
+- Setzt alle Einstellungen auf die Standardwerte zurück: Ansicht, Design, Menü, Player, Ton, Genres, Live TV und mehr. Playlists, Favoriten, Verlauf, Fortsetzen-Positionen und die PIN der Kindersicherung bleiben erhalten. Den Cache leerst du unter Speicher.
+- Setzt nur die Einstellungen dieser Seite auf die Standardwerte zurück. Alle anderen Seiten bleiben unverändert. Um alles auf einmal zurückzusetzen, nutze Einstellungen > Alles zurücksetzen.
+- Shqip
+- Sicherung zum Wiederherstellen wählen:
+- Sicherungen in Drive anzeigen
+- Smaragd
+- So kommst du wieder heraus
+- So sieht die Reihenfolge aus
+- So sieht es aus
+- Soap
+- Source
+- Sport
+- Sport, Filme, Dokumentationen, Kinder, Nachrichten und Musik stehen vor den Kategorien deines Anbieters. Aus = nur die Kategorien deines Anbieters, in seiner Reihenfolge, direkt nach „Alle Sender“.
+- Sport: bei einem Tor- oder Anstoß-Hinweis springt OK direkt zu einem Sender mit dem Spiel
+- Sportarten, Wettbewerbe, Hinweise, Bereiche
+- Sports Hub
+- SportsHub
+- Springen
+- Sprint
+- Später = der Ton kommt später als das Bild. Gilt für alle Titel auf diesem Gerät.
+- Später hinzugefügte Wettbewerbe (britische Ligen und Pokale, weitere europäische und Weltwettbewerbe, WNBA, College Basketball, LPGA, DP World Tour) sind zunächst aus. Manche zeigen vielleicht keine Spiele: ihre ESPN-Adressen sind nicht geprüft.
+- Staffeln zusammenfassen: Serien, die dein Anbieter Staffel für Staffel führt, werden eine Serie (Einstellungen > Playlists)
+- Stark
+- Start
+- Startseite: Aussehen der ersten Seite nach dem Start. Welche Reihen erscheinen, stellst du über „Startseite anpassen“ ein.
+- Startseite: Reihenfolge und ausgeblendete Kategorien gelten auch für die Reihen
+- Startseite: der Playlist-Knopf zeigt „Playlist“ statt eines Download-Symbols, „Zusätzlich anzeigen“ entfernt
+- Stereo
+- Stoppen
+- Sublist / Teilliste (optional)
+- Suche am Handy: nur noch „Schließen“, Zurück schließt mit einem Druck
+- Suche nach einem Titel: hier erscheinen Beschreibung, Bewertung und Format des markierten Treffers.
+- Suomi
+- Svenska
+- Sync-Passwort (mindestens 8 Zeichen)
+- TV-Guide-Adresse (EPG, XMLTV)
+- TV-Guide: mehr Sender bekommen ihr Programm, auch ohne passende Sender-ID
+- Tastatur des Geräts in der Suche
+- Team
+- Teams
+- Teilliste (nur bestimmte Sender laden)
+- Tennis
+- Text markieren und kopieren, z. B. für einen Fehlerbericht auf GitHub.
+- There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only.
+- Thriller
+- Tippe rechts mit der Tastatur. Gesucht wird im Sendernamen und in der Kategorie.
+- Tippen blendet eine Kategorie am Fernseher ein oder aus.
+- Titel aus der Merkliste
+- Titel, die du dir gemerkt hast
+- Tiếng Việt
+- Tokio
+- Ton angleichen
+- Ton angleichen: leise Live-Sender klingen so laut wie Streaming-Apps (Einstellungen > Ton & Untertitel)
+- Top 10
+- Top 10 · Im Trend
+- Trailer
+- Trailer auf der Startseite
+- Trailer automatisch abspielen
+- Trailer stoppen
+- Trainer
+- Trakt hat die Anmeldung abgelehnt. Bitte neu verbinden.
+- Trakt ist gerade nicht erreichbar. Später erneut versuchen.
+- Trakt · Gesehen
+- Trakt · Merkliste
+- Trakt-Abgleich: gesehene Filme und Folgen bekommen ihr Häkchen, Verlauf und Merkliste erscheinen als Kategorien bei Filme und Serien
+- Treffer gibt es in {0}.
+- Tunneling-Wiedergabe (Live TV)
+- Typ
+- Türkçe
+- Uhr im Bild
+- Uhr und Datum
+- Uhrzeit und Datum, gut lesbar
+- Unbekannter Fehler: {0}
+- Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.
+- Untertitel-Suche (SubDL) findet bei Serien wieder Treffer
+- Update in der App: „Die Signatur konnte nicht geprüft werden“ stoppt das Update nicht mehr
+- VPN
+- VPN-Konfiguration löschen
+- Vampir
+- Vancouver
+- Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.
+- Verlauf und Weiterschauen
+- Verschlüsselt mit deinem Sync-Passwort. Ohne das Passwort kann niemand sie lesen, auch Google nicht.
+- Version
+- Video
+- Video-Rate (laut Datei)
+- Viele Sender sind leiser gemischt als YouTube oder Netflix (Fernsehnorm −23 LUFS statt etwa −16). „Standard“ hebt leise Sender automatisch an, gleicht laute und leise Stellen an und macht Dialoge etwas deutlicher – ohne Übersteuern.
+- Viele fehlende Übersetzungen ergänzt
+- Vier gleich groß
+- Vier im Raster
+- Von Google trennen
+- Vor der letzten Wiederherstellung ({0}) hat die App automatisch eine Sicherung angelegt.
+- Vorhandene Playlists bleiben. Fehlende API-Schlüssel werden eingetragen.
+- WLAN-Übertragung: der Fokus bleibt nach Start und Stopp auf dem Knopf
+- Warte auf die Bestätigung am Handy …
+- Wartet auf das Handy …
+- Was der Bildschirm zeigt
+- Was jetzt auf deinen Sendern läuft
+- Was möchtest du sehen?
+- Was zuletzt gestartet wurde
+- Weil du etwas geschaut hast
+- Western
+- Wintersport
+- WireGuard-Datei auswählen
+- WireGuard-Konfiguration (VPN)
+- Wähle Filme und Serien aus, die in der Reihe „Meine Filme und Serien“ erscheinen. Ein Film startet sofort, bei einer Serie öffnet sich die Folgenliste.
+- Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.
+- Wähle, was der Sports Hub zeigt. Ausgeschaltete Sportarten und Wettbewerbe erscheinen nicht und werden nicht abgefragt. Die Ergebnisse kommen von ESPN (inoffizielle Quelle).
+- Wähle, welche Tasten der Live-TV-Player zeigt und in welcher Reihenfolge. Die Spultasten (bei Sendern mit Archiv oder Zeitversatz) und „Einstellungen“ sind immer da. Bildformat, Zusatzbild und Extern öffnen findest du auch im Player-Menü „Einstellungen“.
+- XMLTV: {0}
+- Xtream: Filme und Serien werden vollständig geladen, auch wenn der M3U-Link nur einen Teil liefert. Einmal „Neu laden“ drücken
+- Zeigt Titel und Sender für Erwachsene nie in den Reihen der Startseiten (Start, Filme, Serien), auch nicht unter „Zuletzt geschaut“ oder „Weiter schauen“. In Live TV, in den Kategorien und in der Suche bleiben sie erreichbar.
+- Zeigt die echte App mit deinen Titeln; unten erscheinen die Einstellungen. Jede Auswahl wirkt sofort, ohne OK.
+- Zoom
+- Zoom 115 %
+- Zoom 133 %
+- Zugangsdaten werden nur auf diesem Gerät gespeichert und hier nicht angezeigt. Es ist immer eine Playlist aktiv. Mit „Zur Hauptliste machen“ wechselst du die Liste.
+- Zuletzt gesehene dazu
+- Zuletzt hinzugefügte Filme
+- Zuletzt hinzugefügte Serien
+- Zuletzt synchronisiert: {0}
+- Zum Beenden weiter halten …
+- Zurück schließt das Menü
+- Zurück-Taste 10 Sekunden gedrückt halten, dann die PIN eingeben. Am Handy: die Überschrift „Was möchtest du sehen?“ lange berühren.
+- Zusätzliche helle Innenlinie
+- Zürich
+- fertig: {0}  → als Nächstes {1}
+- geboren {0}
+- in deiner Playlist gefunden
+- ja
+- oder Playlist-Datei vom Handy
+- tvg-id
+- z. B. CNN, 4K, Bundesliga
+- z. B. UK, Sport, News
+- z. B. de, en, tr
+- {#0} gesehen · {#1} auf der Merkliste
+- {#0} min
+- {0} (evtl. nicht abspielbar)
+- {0} Folgen in der Warteschlange
+- {0} Treffer in {1} Kategorien
+- {0} laden … {#1}/{#2}
+- Ähnliche Titel zu deinem letzten Film oder deiner letzten Serie
+- Änderungen gelten erst, wenn du „Übernehmen“ wählst.
+- Öffnet die echte Startseite mit deinen Titeln. Über jeder Reihe erscheint eine Leiste zum Verschieben und Ein- oder Ausblenden.
+- Čeština
+- Ελληνικά
+- Български
+- Русский
+- Українська
+- עברית
+- اردو
+- العربية
+- فارسی
+- हिन्दी
+- ไทย
+- „Filme“ und „Serien“ im Menü öffnen sofort die Kategorien statt der Startseite des Bereichs. Zurück führt zur Startseite des Bereichs.
+- „Klare Sprache“ hebt Stimmen stärker hervor. „Nachtmodus“ dämpft laute Stellen stark – gut zum leisen Hören. Wird der Ton unverändert an einen Receiver durchgeleitet (Dolby, DTS), bleibt er unbearbeitet.
+- „Was ist neu“ erscheint auch nach einer Test-Version
+- 日本語
+- 한국어

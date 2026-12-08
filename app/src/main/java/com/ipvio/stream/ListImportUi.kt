@@ -43,7 +43,7 @@ internal fun ListImportPage(ctx: Context) {
     PillButton("Datei vom Gerät wählen", light = true, icon = AIcon.Download) {
         try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { noPicker = true }
     }
-    if (noPicker) Text("Auf diesem Gerät gibt es keine Dateiauswahl. Nutze den Import im WLAN.", color = Color(0xFFFFB86B), fontSize = 15.sp)
+    if (noPicker) Text("Auf diesem Gerät gibt es keine Dateiauswahl. Nutze den Import im WLAN.", color = DS.Warning, fontSize = 15.sp)
 
     var serving by remember { mutableStateOf(false) }
     // Which panel the running server shows: the list upload or the Trakt sign-in (own button)
@@ -68,10 +68,10 @@ internal fun ListImportPage(ctx: Context) {
         else TraktSyncPanel(ctx) { traktVer++ }
     } else {
         Column(
-            Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+            Modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = Color(0xFFFFB86B), fontSize = 16.sp)
+            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = DS.Warning, fontSize = 16.sp)
             else {
                 Text("Am Handy (im selben WLAN) öffnen:", color = Muted, fontSize = 15.sp)
                 if (!traktMode) {
@@ -79,7 +79,7 @@ internal fun ListImportPage(ctx: Context) {
                     Text(addr, color = Accent2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, raw = true)
                     QrWithLabel(addr)
                 } else {
-                    Text("Sign in to your Trakt account on the phone, with the same code:", color = Muted, fontSize = 15.sp)
+                    Text("Melde dich mit demselben Code auf dem Handy bei deinem Trakt-Konto an:", color = Muted, fontSize = 15.sp)
                     val traktAddr = "http://$ip:${server.port}/trakt"
                     Text(traktAddr, color = Accent2, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, raw = true)
                     QrWithLabel(traktAddr)
@@ -88,8 +88,8 @@ internal fun ListImportPage(ctx: Context) {
                     Text("Code", color = Muted, fontSize = 16.sp)
                     Text(server.code, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, raw = true)
                 }
-                if (!traktMode) Text("Am Handy „Liste importieren“ wählen, den Code eingeben und die Exportdatei hochladen.", color = Muted, fontSize = 14.sp)
-                else Text(if (traktConnected) "Connected to Trakt." else "Not connected to Trakt.", color = Muted, fontSize = 14.sp)
+                if (!traktMode) Text("Am Handy „Liste importieren“ wählen, den Code eingeben und die Exportdatei hochladen.", color = Muted, fontSize = 15.sp)
+                else Text(if (traktConnected) "Connected to Trakt." else "Not connected to Trakt.", color = Muted, fontSize = 15.sp)
             }
             PillButton("Import beenden") { server.stop(); serving = false }
         }
@@ -109,21 +109,21 @@ private fun TraktSyncPanel(ctx: android.content.Context, onDisconnected: () -> U
     val last = remember(running) { TraktSync.lastSyncMs(ctx) }
     val summary = remember(running) { TraktSync.lastSummary(ctx) }
     Column(
-        Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+        Modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Mit Trakt verbunden", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Gesehene Titel bekommen ihr Häkchen, Verlauf und Merkliste erscheinen als Kategorien „Trakt“ bei Filme und Serien. Die App ändert nichts in deinem Trakt-Konto.", color = Muted, fontSize = 14.sp)
+        Text("Gesehene Titel bekommen ihr Häkchen, Verlauf und Merkliste erscheinen als Kategorien „Trakt“ bei Filme und Serien. Die App ändert nichts in deinem Trakt-Konto.", color = Muted, fontSize = 15.sp)
         when {
             running -> Text("Wird synchronisiert …", color = Accent2, fontSize = 15.sp)
             TraktSync.status.isNotEmpty() -> Text(TraktSync.status, color = Muted, fontSize = 15.sp)
             last > 0 -> Text(summary, color = Muted, fontSize = 15.sp)
         }
-        if (last > 0 && !running) Text("Zuletzt synchronisiert: {0}".replace("{0}", dayLabel(last / 1000) + " " + hhmm(last / 1000)), color = Muted, fontSize = 14.sp)
+        if (last > 0 && !running) Text("Zuletzt synchronisiert: {0}".replace("{0}", dayLabel(last / 1000) + " " + hhmm(last / 1000)), color = Muted, fontSize = 15.sp)
         // T-075: how often the app reads Trakt on its own (checked at app start)
         var interval by remember { mutableStateOf(TraktSync.autoInterval(ctx)) }
         Text("Automatisch synchronisieren", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text("Die App liest deine Trakt-Daten beim Start, sobald die gewählte Zeit abgelaufen ist. Wenn die App nicht geöffnet wird, gibt es keine Abfrage.", color = Muted, fontSize = 14.sp)
+        Text("Die App liest deine Trakt-Daten beim Start, sobald die gewählte Zeit abgelaufen ist. Wenn die App nicht geöffnet wird, gibt es keine Abfrage.", color = Muted, fontSize = 15.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TRAKT_INTERVAL_LABELS.forEachIndexed { i, label ->
                 val ms = TraktSyncLogic.INTERVAL_CHOICES[i]

@@ -16,7 +16,13 @@ object LazySeries {
     private val done = ConcurrentHashMap<String, Hit>()
     private const val MAX_AGE = 30 * 60_000L
 
-    fun isStub(i: Item): Boolean = XtreamLogic.isLazy(i) || StalkerLogic.isLazy(i)
+    fun isStub(i: Item): Boolean = XtreamLogic.isLazy(i) || StalkerLogic.isLazy(i) || fromDb(i)
+
+    /**
+     * T-108 (R2): a series read from the playlist database for a list (search, Top lists, person pages …) comes without its
+     * episodes; they are read from the database when it is opened or played, like a placeholder's from the provider.
+     */
+    private fun fromDb(i: Item): Boolean = i.kind == Kind.SERIES && i.episodes.isEmpty() && PlaylistStore.dbKey != null
 
     /** The series with its real episodes if already loaded; otherwise the series itself. */
     fun full(i: Item): Item {
@@ -34,6 +40,14 @@ object LazySeries {
     suspend fun load(ctx: Context, i: Item): Item? {
         val have = full(i)
         if (have !== i) return have
+        if (fromDb(i)) {
+            // R2: the episodes from the database; a provider placeholder among them is then loaded as before
+            val r = withContext(Dispatchers.IO) { DbMatch.byId(i.id) } ?: return null
+            if (r.episodes.isEmpty()) return null
+            if (XtreamLogic.isLazy(r) || StalkerLogic.isLazy(r)) return load(ctx, r)?.also { done[i.id] = Hit(it, System.currentTimeMillis()) }
+            done[i.id] = Hit(r, System.currentTimeMillis())
+            return r
+        }
         // Stalker portal: seasons and episodes via the portal's API
         val sUrls = StalkerLogic.lazyUrls(i)
         if (sUrls.isNotEmpty()) return withContext(Dispatchers.IO) {

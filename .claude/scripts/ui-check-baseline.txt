@@ -1,0 +1,14 @@
+# ui-check baseline: metric file count. Lower only (see ui-check.sh).
+color app/src/main/java/com/ipvio/stream/AppIcons.kt 1
+color app/src/main/java/com/ipvio/stream/Boomer.kt 6
+color app/src/main/java/com/ipvio/stream/HomeScreen.kt 15
+color app/src/main/java/com/ipvio/stream/PlayerArchive.kt 1
+color app/src/main/java/com/ipvio/stream/PlayerControls.kt 8
+radius app/src/main/java/com/ipvio/stream/PlayerControls.kt 2
+color app/src/main/java/com/ipvio/stream/PlayerGuide.kt 16
+color app/src/main/java/com/ipvio/stream/PlayerLive.kt 8
+color app/src/main/java/com/ipvio/stream/PlayerScreen.kt 15
+color app/src/main/java/com/ipvio/stream/PlayerTech.kt 1
+radius app/src/main/java/com/ipvio/stream/PlayerTech.kt 1
+color app/src/main/java/com/ipvio/stream/PlayerTheme.kt 7
+color app/src/main/java/com/ipvio/stream/SettingsHub.kt 6

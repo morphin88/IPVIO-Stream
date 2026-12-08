@@ -2,6 +2,11 @@ package com.ipvio.stream
 
 import android.content.Context
 import android.widget.Toast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Imported lists, kept as their own collections per service (Letterboxd, Trakt, MyAnimeList) and status (watched / watchlist).
@@ -18,6 +23,13 @@ object ImportedLists {
 
     private fun ids(c: Context, source: String, status: ListImportLogic.Status): List<String> =
         (prefs(c).getString("$source|${status.name}", "") ?: "").split(SEP).filter { it.isNotEmpty() }
+
+    /** T-108f: every title id of all imported lists (kept in memory in the database mode, see [CatalogModeLogic.Window]). */
+    fun allIds(c: Context): Set<String> {
+        val out = HashSet<String>()
+        for (src in SOURCES) for (st in ListImportLogic.Status.values()) out.addAll(ids(c, src, st))
+        return out
+    }
 
     /** Category name shown in the lists, e.g. "Letterboxd · Gesehen". */
     fun title(source: String, status: ListImportLogic.Status) =
@@ -49,17 +61,34 @@ object ImportedLists {
 object ListImportApply {
     fun run(ctx: Context, name: String, bytes: ByteArray) {
         val rows = runCatching { ListImportLogic.parse(name, bytes) }.getOrDefault(emptyList())
-        val hits = ListImportLogic.match(rows, PlaylistStore.channels)
+        // T-108e (E20): database mode: matched against every title of the database in the background (memory holds the window)
+        if (PlaylistStore.dbKey != null) {
+            val app = ctx.applicationContext
+            dbScope.launch {
+                // Same titles as the in-memory list: shown languages, parental control, broken titles, ignored categories
+                val hits = runCatching { DbMatch.hits(app)?.let { ListImportLogic.pairs(rows, it(rows)) } }.getOrNull()
+                    ?: ListImportLogic.match(rows, PlaylistStore.channels)
+                withContext(Dispatchers.Main) { apply(app, rows, hits, bytes) }
+            }
+            return
+        }
+        apply(ctx, rows, ListImportLogic.match(rows, PlaylistStore.channels), bytes)
+    }
+
+    private val dbScope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
+
+    private fun apply(ctx: Context, rows: List<ListImportLogic.Row>, hits: List<Pair<Item, ListImportLogic.Status>>, bytes: ByteArray) {
         val source = ImportedLists.sourceOf(bytes)
         // Own collections only: history and "My list" stay untouched
         for (st in ListImportLogic.Status.values()) {
             ImportedLists.set(ctx, source, st, hits.filter { it.second == st }.map { it.first.id }.distinct())
         }
-        Toast.makeText(
+        AppToast.show(
             ctx,
             Lang.tr("Liste importiert") + ": " + rows.size + " " + Lang.tr("Titel gelesen") + ", " + hits.size + " " + Lang.tr("in deiner Playlist gefunden") +
                 " · " + Lang.tr("Kategorien") + " > " + source,
-            Toast.LENGTH_LONG
-        ).show()
+            true
+        )
+        PlaylistStore.syncRefs(ctx)   // T-108 (R3): database mode: the found titles join the in-memory window
     }
 }

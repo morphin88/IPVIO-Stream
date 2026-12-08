@@ -72,10 +72,10 @@ internal fun TransferSection(ctx: Context) {
     if (!serving) PillButton("Übertragung im WLAN starten", Modifier.focusRequester(startReq), icon = AIcon.Phone) { serving = server.start() }
     else {
         Column(
-            Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+            Modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = Color(0xFFFFB86B), fontSize = 16.sp)
+            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = DS.Warning, fontSize = 16.sp)
             else {
                 Text("Am Handy (im selben WLAN) öffnen:", color = Muted, fontSize = 15.sp)
                 val addr = "http://$ip:${server.port}/transfer"
@@ -85,7 +85,7 @@ internal fun TransferSection(ctx: Context) {
                     Text("Code", color = Muted, fontSize = 16.sp)
                     Text(server.code, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, raw = true)
                 }
-                Text("Altes Gerät: Sicherung herunterladen. Neues Gerät: hier ebenfalls starten und die Datei einspielen. Danach startet die App neu.", color = Muted, fontSize = 14.sp)
+                Text("Altes Gerät: Sicherung herunterladen. Neues Gerät: hier ebenfalls starten und die Datei einspielen. Danach startet die App neu.", color = Muted, fontSize = 15.sp)
             }
             PillButton("Übertragung beenden", Modifier.focusRequester(stopReq)) { server.stop(); serving = false }
         }
@@ -98,7 +98,7 @@ internal fun TransferSection(ctx: Context) {
 @Composable
 internal fun QrImage(text: String, size: Dp = 160.dp) {
     val m = remember(text) { QrCode.encode(text) } ?: return
-    Canvas(Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
+    Canvas(Modifier.size(size).clip(RoundedCornerShape(DS.RadiusCard)).background(Color.White)) {
         val quiet = 2
         val cell = this.size.minDimension / (m.size + quiet * 2)
         for (y in m.indices) for (x in m[y].indices) if (m[y][x])

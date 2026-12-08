@@ -105,8 +105,8 @@ object PrivateCats {
 internal fun privateToggle(c: Context, kind: Kind, group: String) {
     val on = !PrivateCats.isPrivate(kind, group)
     PrivateCats.set(c, kind, group, on)
-    android.widget.Toast.makeText(
+    AppToast.show(
         c, Lang.tr(if (on) "Kategorie ist privat: kein Verlauf, nur in dieser Kategorie sichtbar." else "Kategorie ist nicht mehr privat."),
-        android.widget.Toast.LENGTH_LONG
-    ).show()
+        true
+    )
 }

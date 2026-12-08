@@ -149,22 +149,39 @@ object TraktSyncLogic {
         existing: (String) -> Set<Long>?,
         stored: Int,
         capacity: Int,
+    ): Plan = plan(movies, shows, watchlist, { rows -> ListImportLogic.hitsChunks(rows, sequenceOf(items)) }, existing, stored, capacity)
+
+    /**
+     * T-108 (E20): [plan] with the playlist given as a matcher: [hits] returns the title each row finds (as
+     * [ListImportLogic.hitsChunks]); called once for all rows, so the database mode reads the playlist once. Same result as
+     * [plan] on the whole list (test).
+     */
+    fun plan(
+        movies: List<WatchedMovie>,
+        shows: List<WatchedShow>,
+        watchlist: List<ListImportLogic.Row>,
+        hits: (List<ListImportLogic.Row>) -> Array<Item?>,
+        existing: (String) -> Set<Long>?,
+        stored: Int,
+        capacity: Int,
     ): Plan {
         val rowsWatched = movies.map { ListImportLogic.Row(it.title, it.year, ListImportLogic.Status.WATCHED, false) } +
             shows.map { ListImportLogic.Row(it.title, it.year, ListImportLogic.Status.WATCHED, true) }
-        val watchedHits = ListImportLogic.match(rowsWatched, items)
-        val watchlistHits = ListImportLogic.match(watchlist, items)
+        val all = hits(rowsWatched + watchlist)
+        val hw = all.copyOfRange(0, rowsWatched.size)
+        val watchedHits = ListImportLogic.pairs(rowsWatched, hw)
+        val watchlistHits = ListImportLogic.pairs(watchlist, all.copyOfRange(rowsWatched.size, all.size))
 
-        // Which Trakt entry each hit came from, to know its episodes and its time
+        // Which Trakt entry each hit came from, to know its episodes and its time (row n of rowsWatched = movie n, then shows)
         val byItem = HashMap<String, Pair<Set<Long>, String>>()
-        for (m in movies) {
-            val hit = ListImportLogic.match(listOf(ListImportLogic.Row(m.title, m.year, ListImportLogic.Status.WATCHED, false)), items).firstOrNull() ?: continue
-            byItem.putIfAbsent(hit.first.id, setOf(ResumeLogic.key(0, 0)) to m.lastWatched)
+        for ((n, m) in movies.withIndex()) {
+            val hit = hw[n] ?: continue
+            byItem.putIfAbsent(hit.id, setOf(ResumeLogic.key(0, 0)) to m.lastWatched)
         }
-        for (s in shows) {
+        for ((n, s) in shows.withIndex()) {
             if (s.episodes.isEmpty()) continue
-            val hit = ListImportLogic.match(listOf(ListImportLogic.Row(s.title, s.year, ListImportLogic.Status.WATCHED, true)), items).firstOrNull() ?: continue
-            byItem.putIfAbsent(hit.first.id, s.episodes to s.lastWatched)
+            val hit = hw[movies.size + n] ?: continue
+            byItem.putIfAbsent(hit.id, s.episodes to s.lastWatched)
         }
 
         var free = (capacity - stored).coerceAtLeast(0)

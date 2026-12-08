@@ -30,17 +30,41 @@ object LibMatch {
 
         private fun key(tv: Boolean, n: String) = (if (tv) "s|" else "m|") + n
 
-        fun find(r: Ref): Item? {
-            for (t in listOfNotNull(r.title, r.alt)) {
-                val n = norm(t)
-                if (n.isEmpty()) continue
-                val c = map[key(r.isTv, n)] ?: continue
-                val y = r.year?.toIntOrNull()
-                val hit = if (y == null) c.first() else c.firstOrNull { it.year == null || Math.abs(it.year - y) <= 1 }
-                if (hit != null) return hit
-            }
-            return null
+        fun find(r: Ref): Item? = findWith(r) { tv, n -> map[key(tv, n)].orEmpty() }
+    }
+
+    /** The title of [r] among [c] (the candidates of one title key in playlist order): year ±1 when [r] has a year. */
+    fun pick(c: List<Item>, r: Ref): Item? {
+        if (c.isEmpty()) return null
+        val y = r.year?.toIntOrNull()
+        return if (y == null) c.first() else c.firstOrNull { it.year == null || Math.abs(it.year - y) <= 1 }
+    }
+
+    /**
+     * [Index.find] with the candidates from [lookup] (series or not, normalised title → titles of that key in playlist order).
+     * T-108 (E20): the database mode looks the key up in the playlist database ([CatalogLogic.libHash]), so the person pages,
+     * "Because you watched" and the similar titles see every title, not only the window.
+     */
+    fun findWith(r: Ref, lookup: (Boolean, String) -> List<Item>): Item? {
+        for (t in listOfNotNull(r.title, r.alt)) {
+            val n = norm(t)
+            if (n.isEmpty()) continue
+            val hit = pick(lookup(r.isTv, n), r)
+            if (hit != null) return hit
         }
+        return null
+    }
+
+    /** [matches] with the candidates from [lookup] (see [findWith]). */
+    fun matchesWith(refs: List<Ref>, limit: Int, lookup: (Boolean, String) -> List<Item>): List<Item> {
+        val seen = HashSet<String>()
+        val out = ArrayList<Item>()
+        for (r in refs) {
+            val h = findWith(r, lookup) ?: continue
+            if (seen.add(h.id)) out.add(h)
+            if (out.size >= limit) break
+        }
+        return out
     }
 
     private var lastList: List<Item>? = null

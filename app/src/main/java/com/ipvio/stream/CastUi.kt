@@ -45,15 +45,15 @@ fun PersonCard(p: Person, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Box(
             Modifier.size(104.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Surf2, Surf)))
-                .border(3.dp, if (f) Accent2 else Color.Transparent, CircleShape),
+                .border(3.dp, if (f) DS.FocusFill else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (p.photo != null) AsyncImage(p.photo, p.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Text(raw = true, text = p.name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("").uppercase(), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
-        Text(raw = true, text = p.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        Text(raw = true, text = p.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        p.role?.let { Text(raw = true, text = it, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+        p.role?.let { Text(raw = true, text = it, color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
     }
 }
 
@@ -122,10 +122,11 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
     val entries by produceState(emptyList<FilmoEntry>(), info, all) {
         val i = info ?: return@produceState
         value = withContext(Dispatchers.Default) {
-            val idx = LibMatch.indexFor(all)
-            val list = i.titles.map { r -> FilmoEntry(r.title, r.year?.toIntOrNull(), r.isTv, r.poster, idx.find(r)) }
+            // T-108 (E20): database mode: every title of the person is looked up in the whole database
+            val find: (Ref) -> Item? = DbMatch.finder() ?: LibMatch.indexFor(all).let { idx -> { r: Ref -> idx.find(r) } }
+            val list = i.titles.map { r -> FilmoEntry(r.title, r.year?.toIntOrNull(), r.isTv, r.poster, find(r)) }
             // The title they came from is always included (TMDB does not know every work for some people)
-            val origin = ref.from?.let { id -> all.firstOrNull { it.id == id } }
+            val origin = ref.from?.let { id -> all.firstOrNull { it.id == id } ?: DbMatch.byId(id) }
             if (origin != null && list.none { it.item?.id == origin.id })
                 listOf(FilmoEntry(origin.title, origin.year, origin.kind == Kind.SERIES, origin.logo, origin)) + list
             else list
@@ -158,7 +159,7 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
                 if (dept != null) Text(dept, color = Muted, fontSize = 15.sp)
                 // Facts card
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusM)).background(Surf).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusCard)).background(Surf).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     i?.born?.let { FactRow("Geboren", it) }
@@ -168,7 +169,7 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
                 // Biography card
                 val bio = i?.bio
                 if (bio != null) Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusM)).background(Surf).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusCard)).background(Surf).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("Biografie", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -182,7 +183,8 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tabNames.forEachIndexed { n, name ->
-                        PillButton(name, light = tab == n, raw = false) { tab = n }
+                        // B-134: the cast tabs are top-level tabs (TopTab), not action pills
+                        TopTab(name, tab == n) { tab = n }
                     }
                 }
                 when (tab) {
@@ -197,7 +199,7 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
 @Composable
 private fun FactRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, color = Muted, fontSize = 14.sp, modifier = Modifier.width(110.dp))
+        Text(label, color = Muted, fontSize = 15.sp, modifier = Modifier.width(110.dp))
         Text(raw = true, text = value, color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
@@ -231,7 +233,8 @@ private fun FilmographyTab(
             color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, raw = true, modifier = Modifier.weight(1f)
         )
         listOf("Alle", "Filme", "Serien").forEachIndexed { n, name ->
-            PillButton(name, light = kindFilter == n) { onFilter(n) }
+            // B-134: the film/series filter is a chip (FilterPill), not an action pill
+            FilterPill(name, kindFilter == n) { onFilter(n) }
         }
     }
     when {
@@ -260,15 +263,15 @@ private fun FilmographyTab(
 private fun MissingCard(e: FilmoEntry, modifier: Modifier) {
     Column(modifier.graphicsLayer { alpha = 0.5f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(DS.RadiusM)).background(Surf),
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(DS.RadiusCard)).background(Surf),
             contentAlignment = Alignment.Center
         ) {
             if (e.poster != null) AsyncImage(e.poster, e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
-                Text("Nicht in der Playlist", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                Text("Nicht in der Playlist", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             }
         }
-        Text(raw = true, text = e.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        e.year?.let { Text(raw = true, text = it.toString(), color = Muted, fontSize = 13.sp) }
+        Text(raw = true, text = e.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        e.year?.let { Text(raw = true, text = it.toString(), color = Muted, fontSize = 15.sp) }
     }
 }

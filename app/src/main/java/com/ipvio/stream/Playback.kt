@@ -249,7 +249,10 @@ object Sources {
     fun buildIndex(all: List<Item>): MovieSourceIndex = index?.takeIf { it.all === all } ?: MovieSourceIndex.build(all)
 
     /** Makes [idx] the index used by [alternatives] (replaces the previous list's index). */
-    fun use(idx: MovieSourceIndex) { index = idx }
+    fun use(idx: MovieSourceIndex) { index = idx; dbAlts.clear() }
+
+    /** T-108e (E17): sources of titles read from the database in the database mode (detail page), for Play. */
+    private val dbAlts = java.util.concurrent.ConcurrentHashMap<String, List<Item>>()
 
     /** Frees the index (new playlist, low memory); [alternatives] then scans until [prepare] runs again. */
     fun clearIndex() { index = null }
@@ -260,6 +263,23 @@ object Sources {
      * language changes: playback never switches the language by itself (see MainActivity.start).
      */
     fun withLanguages(item: Item, all: List<Item>): List<Item> {
+        // T-108e (E17): database mode: every entry of the title is in the database (memory holds the window). Read on the
+        // detail page (background) and kept for Play, which runs on the main thread and must not read the database.
+        if (PlaylistStore.dbKey != null && item.kind == Kind.MOVIE) {
+            dbAlts[item.id]?.let { return it }
+            if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                PlaylistStore.catalogNow()?.let { cat ->
+                    val rows = runCatching { cat.sameTitle(item.mk) }.getOrNull()
+                    if (rows != null) {
+                        val filter = PlaylistStore.shownFilter()
+                        val r = MovieSourcesLogic.fromRows(item, rows.filter(filter))
+                        if (dbAlts.size > 100) dbAlts.clear()
+                        dbAlts[item.id] = r
+                        return r
+                    }
+                }
+            }
+        }
         val own = alternatives(item, all)
         val others = LangVersions.others(item)
         if (item.kind != Kind.MOVIE || others.isEmpty()) return own

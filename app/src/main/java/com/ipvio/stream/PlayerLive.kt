@@ -75,7 +75,7 @@ fun LiveInfoBlock(item: Item?, title: String, number: Int, epg: List<EpgEntry>, 
                     Text("${hhmm(nowE.start)}–${hhmm(nowE.end)}", color = Accent2, fontSize = 18.sp, fontWeight = FontWeight.Bold, style = TNUM, maxLines = 1)
                     Text(raw = true, text = nowE.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(DS.Overlay3)) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.Overlay3)) {
                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                 }
                 if (nextE != null) {
@@ -107,7 +107,7 @@ fun LiveBanner(item: Item?, title: String, number: Int, epg: List<EpgEntry>, mod
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             Box(
-                Modifier.size(84.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x33FFFFFF)),
+                Modifier.size(84.dp).clip(RoundedCornerShape(DS.RadiusM)).background(DS.Overlay3),
                 contentAlignment = Alignment.Center
             ) {
                 if (logo != null) AsyncImage(logo, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
@@ -116,12 +116,12 @@ fun LiveBanner(item: Item?, title: String, number: Int, epg: List<EpgEntry>, mod
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("LIVE", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE5484D)).padding(horizontal = 12.dp, vertical = 3.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color(0xFFE5484D)).padding(horizontal = 12.dp, vertical = 3.dp))
                     if (number > 0) Text("$number", color = Accent2, fontSize = 22.sp, fontWeight = FontWeight.Bold, style = TNUM)
                     Text(raw = true, text = title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     item?.quality?.takeIf { it.isNotBlank() }?.let {
                         Text(raw = true, text = it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp))
+                            modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.GlassLine).padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                 }
                 if (nowE != null) {
@@ -130,7 +130,7 @@ fun LiveBanner(item: Item?, title: String, number: Int, epg: List<EpgEntry>, mod
                         Text(raw = true, text = nowE.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text("${hhmm(nowE.start)}–${hhmm(nowE.end)}", color = PT.T2, fontSize = 17.sp, style = TNUM, maxLines = 1)
                     }
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color(0x40FFFFFF))) {
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.GlassLine)) {
                         Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                     }
                 } else {
@@ -313,7 +313,7 @@ fun ChannelOverlay(
                                 Text("${hhmm(nowE.start)}–${hhmm(nowE.end)}", color = Accent2, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = TNUM)
                             }
                             Text(raw = true, text = nowE.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Box(Modifier.padding(top = 3.dp, bottom = 3.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(DS.Overlay3)) {
+                            Box(Modifier.padding(top = 3.dp, bottom = 3.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(DS.Overlay3)) {
                                 Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                             }
                             if (nowE.desc.isNotBlank()) {
@@ -407,7 +407,7 @@ private fun ChannelRow(item: Item, current: Boolean, modifier: Modifier, onFocus
                     "${hhmm(nowE.start)}  ${nowE.title}", color = if (f) PT.InkSoft else Accent2, fontSize = 13.sp,
                     style = TNUM, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(if (f) Color(0x26000000) else DS.Overlay3)) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(if (f) Color(0x26000000) else DS.Overlay3)) {
                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
                 }
             } else Text(raw = true, text = item.group, color = if (f) PT.InkSoft else Muted, fontSize = 13.sp, maxLines = 1)

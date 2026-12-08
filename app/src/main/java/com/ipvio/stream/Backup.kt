@@ -36,6 +36,8 @@ object Backup {
         "ipvio_catorder",
         // T-028: private categories
         "ipvio_privatecats",
+        // T-139: favorite categories of Movies and Series
+        "ipvio_vodcatfavs",
         // T-049d: Sports Hub settings
         "ipvio_sportset",
         // T-062: buttons of the Live TV player

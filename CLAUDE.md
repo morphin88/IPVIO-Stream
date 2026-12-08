@@ -123,6 +123,7 @@ Maintained in `docs/` (English), kept in line with the code:
 - `DIAGRAMS.md` – C4 level 1 and 2 in Mermaid
 - `adr/NNNN-title.md` – one decision record per architectural decision (not for every small change)
 - `FEATURES.md`, `IPTV.md`, `PLAYER.md`, `SECURITY.md`, `TESTING.md`, `TECH-DEBT.md`, `REFACTORING-PROGRESS.md`
+- `DESIGN.md` – the UI design rules (tokens, focus, motion, components, logo). Apply them with the skill `/ui-system`; `.claude/scripts/ui-check.sh` blocks new hard-coded colours and radii
 - `RELEASE.md` (exists); `CHANGELOG.md` at repo root, updated for every task
 - `release-notes/vX.Y.md` – user-facing notes for every GitHub release (section 18)
 

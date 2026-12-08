@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.border
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -81,18 +82,18 @@ fun PhoneEditDialog(onClose: () -> Unit) {
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(640.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Tok.GlassStrong).padding(24.dp),
+            Modifier.width(640.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Mit Handy bearbeiten", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             if (serving && ip != null) {
                 Text("Handy mit demselben WLAN verbinden wie dieses Gerät. Im Browser des Handys diese Adresse öffnen:", color = Muted, fontSize = 16.sp)
-                Text("http://$ip:${receiver.port}/edit", color = Color(0xFFFFE066), fontSize = 22.sp, fontWeight = FontWeight.Bold, raw = true)
+                Text("http://$ip:${receiver.port}/edit", color = Accent2, fontSize = 22.sp, fontWeight = FontWeight.Bold, raw = true)
                 Text("Code", color = Muted, fontSize = 16.sp)
                 Text(receiver.code, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, raw = true)
                 Text("Dann die Playlists auf dem Handy ändern und „Save“ wählen. Die Änderung wird auf dem Fernseher übernommen.", color = Muted, fontSize = 16.sp)
             } else {
-                Text("Die Bearbeitung über das Handy ist gerade nicht verfügbar. Prüfe das WLAN.", color = Color(0xFFFF8A80), fontSize = 16.sp)
+                Text("Die Bearbeitung über das Handy ist gerade nicht verfügbar. Prüfe das WLAN.", color = DS.Error, fontSize = 16.sp)
             }
             PillButton("Schließen") { onClose() }
         }

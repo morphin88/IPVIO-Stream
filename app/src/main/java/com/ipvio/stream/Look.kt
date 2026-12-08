@@ -25,7 +25,13 @@ object Look {
     const val BRAND_NAVY = 0x0B0F19
     /** Default: IPVIO green on navy (round 13e: the design colors were removed again). */
     const val DEFAULT_ACCENT = 0
-    const val DEFAULT_BG = 0
+    /**
+     * T-126 (DESIGN.md 2.1): default background of a NEW install is "Tiefblau" (#070B14), index 4 in [BGS].
+     * Whoever already has a stored choice keeps it; see [LookDefaultsLogic].
+     */
+    const val DEFAULT_BG = LookDefaultsLogic.NEW_DEFAULT_BG
+    /** Background index before T-126 ("IPVIO Navy"): used when an old install has no stored value. */
+    const val LEGACY_BG = LookDefaultsLogic.LEGACY_BG
 
     val ACCENTS = listOf(
         AccentPreset("IPVIO", BRAND_GREEN, BRAND_GREEN_HI),

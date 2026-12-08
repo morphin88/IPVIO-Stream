@@ -9,9 +9,29 @@ object LangVersions {
     @Volatile private var index: Map<String, List<Item>> = emptyMap()
     @Volatile private var builtFor: List<Item>? = null
 
+    /**
+     * T-108e (E17): database mode: the versions of titles opened on a detail page, read from the database ([loadDb]); the
+     * in-memory [index] only knows the window. Small (one entry per opened title), cleared with every new list.
+     */
+    private val dbIndex = java.util.concurrent.ConcurrentHashMap<String, List<Item>>()
+
+    /** T-108e (E17): reads the versions of [i] from the database in the database mode (background thread); no-op otherwise. */
+    fun loadDb(c: android.content.Context, i: Item) {
+        if (PlaylistStore.dbKey == null || i.kind == Kind.LIVE || dbIndex.containsKey(i.mk)) return
+        val cat = PlaylistStore.catalog(c) ?: return
+        // T-108 (F10): a database with every language also holds the hidden ones: they are not offered
+        val langs = PlaylistStore.hiddenLangs()
+        val v = runCatching { cat.versions(i.mk) }.getOrNull()?.filter { it.lang !in langs } ?: return
+        if (dbIndex.size > 300) dbIndex.clear()
+        dbIndex[i.mk] = if (v.map { it.lang }.distinct().size > 1) v else emptyList()
+    }
+
+    private fun versionsOf(mk: String): List<Item>? = dbIndex[mk]?.takeIf { it.isNotEmpty() } ?: index[mk]
+
     /** Call off the main thread. Does nothing when the index was already built for this list object. */
     fun build(all: List<Item>) {
         if (builtFor === all) return
+        dbIndex.clear()
         val vod = all.filter { it.kind != Kind.LIVE }
         index = LangMergeLogic.versions(vod, { it.mk }, { it.lang })
         builtFor = all
@@ -24,11 +44,11 @@ object LangVersions {
     fun merge(list: List<Item>): List<Item> = LangMergeLogic.merge(list, { it.mk }, { it.lang }, pref())
 
     /** The same title in the other languages (not [i]'s language), one entry per language. */
-    fun others(i: Item): List<Item> = index[i.mk]?.filter { it.lang != i.lang } ?: emptyList()
+    fun others(i: Item): List<Item> = versionsOf(i.mk)?.filter { it.lang != i.lang } ?: emptyList()
 
     /** The version of [i] in [lang], or null when there is none. */
-    fun inLang(i: Item, lang: String): Item? = if (i.lang == lang) i else index[i.mk]?.firstOrNull { it.lang == lang }
+    fun inLang(i: Item, lang: String): Item? = if (i.lang == lang) i else versionsOf(i.mk)?.firstOrNull { it.lang == lang }
 
     /** Every language [i] exists in (its own when it has no other version). */
-    fun langsOf(i: Item): List<String> = index[i.mk]?.map { it.lang } ?: listOf(i.lang)
+    fun langsOf(i: Item): List<String> = versionsOf(i.mk)?.map { it.lang } ?: listOf(i.lang)
 }

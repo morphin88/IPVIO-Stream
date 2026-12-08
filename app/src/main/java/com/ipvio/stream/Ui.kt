@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -41,7 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -75,7 +76,7 @@ val Muted = Color(0xFFA0A6B8)
 /**
  * Color tokens (round 17). Neutral text levels apply in every design; surfaces derive from the chosen design (Look).
  * Contrast on IPVIO Navy #0B0F19 (WCAG): TextHi 17:1, TextMid 12:1, TextLow/Muted 7.9:1; on the lightest surface always ≥ 5.9:1.
- * Focus: buttons white with dark text, cards white frame with shadow.
+ * Focus: buttons white with dark text, cards white frame (T-113: no shadow).
  */
 object Tok {
     val TextHi = Color(0xFFF4F6FB)
@@ -93,12 +94,14 @@ object Tok {
 }
 
 /**
- * Design system: central measures and colors. New UIs use only these values.
+ * Design system: central measures and colors. New UIs use only these values. The rules are in docs/DESIGN.md.
  *
- * Focus (remote control), the same everywhere:
- *  - Buttons and pills: white surface, dark text, slightly larger ([ButtonColors]).
- *  - Cards and posters: frame in the highlight color, larger, soft glow ([focusGlow]).
- *  - List and settings rows: lighter surface plus frame in the highlight color ([RowFocus]).
+ * Focus (remote control), the same everywhere (T-113):
+ *  - Buttons, pills, tabs, popup rows: white surface, dark text ([ButtonColors]).
+ *  - Cards and posters: white frame [PictureFocusBorder], no shadow ([focusGlow] draws nothing any more).
+ *  - Input fields: white ring with a small gap around the field.
+ *  - Scale at most [ThemeMath.FOCUS_SCALE_MAX], [ThemeMath.FOCUS_MS] ms, no overshoot.
+ *  - List and settings rows: still a lighter surface ([RowFocus]); moved to white in a later step.
  */
 object DS {
     // Spacing (dp)
@@ -121,16 +124,56 @@ object DS {
     val RadiusM = 16.dp
     val RadiusL = 20.dp
     val RadiusXl = 24.dp
+    /** T-113 radius scale (docs/DESIGN.md 2.3): posters, live tiles, popups, notices. */
+    val RadiusCard = 6.dp
+    /** T-113: input fields, sidebar items. */
+    val RadiusField = 12.dp
+    /** T-113: dialogs, toggle and select rows. */
+    val RadiusPanel = 22.dp
+    /** T-113: badges (LIVE, 4K, rating, list). */
+    val RadiusBadge = 6.dp
+    /** T-140: height of a list button. */
+    val ButtonHeight = 52.dp
+    /** T-113: buttons, tabs, filter pills (percent of the height, i.e. fully round ends). */
+    const val RadiusPillPercent = 50
 
     // Border
     val Border = 2.dp
     val FocusBorder = 3.dp
+    /** T-113: white frame of a focused picture (poster, live tile). */
+    val PictureFocusBorder = 4.dp
+    /** T-113: hairline around glass buttons and badges at rest. */
+    val Line = 1.dp
+    /** T-113: white ring of a focused input field and the gap between field and ring. */
+    val FieldRing = 2.dp
+    val FieldRingGap = 3.dp
+    /** T-113: progress hairline at the bottom edge of a picture (no track). */
+    val ProgressHeight = 3.dp
 
     // Font sizes
     val TextCaption = 12.sp
     val TextSmall = 14.sp
     val TextBody = 16.sp
     val TextLead = 18.sp
+    /** T-140: small text (meta, hints) at the DESIGN.md size 15 sp, and the section heading size 26 sp. */
+    val TextHint = 15.sp
+    val TextSection = 26.sp
+
+    /** T-147 step 1: colours of one Home quick tile (gradient top and bottom, icon). Values as before. */
+    class TileTone(val top: Color, val bottom: Color, val icon: Color)
+    /** Home quick tile "Live TV". */
+    val TileLive = TileTone(Color(0xFF6B3A0E), Color(0xFF2B1708), Color(0xFFF59E0B))
+    /** Home quick tile "Filme". */
+    val TileMovies = TileTone(Color(0xFF1E3A8A), Color(0xFF0F1B45), Color(0xFF60A5FA))
+    /** Home quick tile "Serien". */
+    val TileSeries = TileTone(Color(0xFF4C1D95), Color(0xFF22104A), Color(0xFFC084FC))
+    /** Home quick tile "Favoriten". */
+    val TileFavorites = TileTone(Color(0xFF7F1D1D), Color(0xFF3A0B0B), Color(0xFFFB7185))
+    /** Home quick tile "Meine Liste" (English label in the UI: My list). */
+    val TileMyList = TileTone(Color(0xFF134E4A), Color(0xFF082725), Color(0xFF2DD4BF))
+
+    /** T-140: smallest touch target on tablet and phone (48 dp). Not applied on TV, the focus ring marks the target there. */
+    val TouchMin = SizeClassLogic.TOUCH_MIN_DP.dp
 
     // Layers above the background (white with opacity)
     val Overlay1 = Color(0x14FFFFFF)
@@ -144,6 +187,24 @@ object DS {
     val TextSoft = Color(0xFFD7DAE5)
     val Danger = Color(0xFFFF6B6B)
     val Gold = Color(0xFFFFD166)
+    /** T-125 (DESIGN.md 2.1): status colour error. Text, icons and outlines that report a failure. */
+    val Error = Color(0xFFFF4D4F)
+    /** T-125 (DESIGN.md 2.1): status colour warning. Warnings and hints; stars, 4K and ratings stay [Gold]. */
+    val Warning = Color(0xFFFFB020)
+    /** T-118: success colour (DESIGN.md 2.1), e.g. a chosen episode. */
+    val Success = Color(0xFF22C55E)
+    /** T-118: faint success surface (chosen row). */
+    val SuccessSoft = Color(0x1F22C55E)
+    /** Signal colour of the LIVE badge. */
+    val LiveRed = Color(0xFFFF3B5C)
+    /** Line around glass buttons at rest (white 25 %). */
+    val GlassLine = Color(0x40FFFFFF)
+    /** T-115: brand colour of the IMDb score mark (third party, same in every theme). */
+    val ImdbYellow = Color(0xFFF5C518)
+    /** T-115: brand colour of the Rotten Tomatoes score icon. */
+    val TomatoRed = Color(0xFFFA320A)
+    /** T-115: faint warning surface (hidden block in the home edit mode). */
+    val GoldSoft = Color(0x22FFD166)
 
     // Focus for buttons
     val FocusFill = Color.White
@@ -153,37 +214,89 @@ object DS {
 /** Surface of a row with focus (derived from the theme, fits every background). */
 val RowFocus: Color get() = lerp(Look.surf, Color.White, 0.08f)
 
-/** Colors of a button: focused white, otherwise accent (primary) or semi-transparent (secondary). */
-class ButtonColors(val bg: Color, val text: Color)
+/** Colors of a button: focused white with dark ink, otherwise glass with a hairline ([line]). */
+class ButtonColors(val bg: Color, val text: Color, val line: Color = Color.Transparent)
 
-fun buttonColors(focused: Boolean, primary: Boolean): ButtonColors = when {
-    focused -> ButtonColors(DS.FocusFill, DS.FocusInk)
-    // Round 14: main button no longer fully colored (looked selected) – only slightly tinted; only the white surface marks selection
-    primary -> ButtonColors(lerp(DS.Overlay3, Look.accent1, 0.32f), Color.White)
-    else -> ButtonColors(DS.Overlay3, Color.White)
+/**
+ * T-113 (docs/DESIGN.md 4.1): primary and secondary buttons look the same at rest (glass plus a 1 dp line); only the
+ * white focus marks the selection. Before: the primary button was tinted with the accent. [primary] stays for callers.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun buttonColors(focused: Boolean, primary: Boolean): ButtonColors =
+    if (focused) ButtonColors(DS.FocusFill, DS.FocusInk, DS.FocusFill) else ButtonColors(DS.Overlay3, Color.White, DS.GlassLine)
+
+/**
+ * T-140: the device class this screen is drawn for (TV, tablet, phone), see [SizeClassLogic]. Read from the device and the
+ * smallest screen width, which does not change when the device is rotated. Nothing uses it yet; screens adopt it one by one.
+ */
+@Composable
+fun currentSizeClass(): SizeClass {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sw = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
+    return remember(sw) { SizeClassLogic.of(MobilePrefs.isMobile(ctx), sw) }
 }
 
-/** Soft glow in the highlight color around focused cards (colored on Android 9+, neutral below). */
-fun Modifier.focusGlow(focused: Boolean, shape: androidx.compose.ui.graphics.Shape): Modifier =
-    // Round 14 (user's wish): no colored glow around selected fields any more, only a subtle dark shadow
-    // T-070: no shadow with "Weak device" (a shadow is drawn on every frame of the focus animation)
-    if (!focused || DevicePerf.reduceVisuals) this else this.shadow(10.dp, shape, clip = false, ambientColor = Tok.Lift, spotColor = Tok.Lift)
+/** T-113: the animation of every focus change (scale, colour): [ThemeMath.FOCUS_MS] ms, ease out, no overshoot. */
+fun <T> focusTween(): androidx.compose.animation.core.TweenSpec<T> =
+    tween(ThemeMath.FOCUS_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+
+/**
+ * Former shadow around focused cards. T-113 (docs/DESIGN.md section 3): no shadow and no glow on focus any more, the
+ * white frame alone marks the card. Kept as a no-op so the callers stay unchanged.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.focusGlow(focused: Boolean, shape: androidx.compose.ui.graphics.Shape): Modifier = this
 
 @Composable
 fun FocusButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, compact: Boolean = false, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.07f) else 1f, label = "btn")
-    val shape = RoundedCornerShape(50)
+    val s by animateFloatAsState(if (f) focusScale(1.07f) else 1f, focusTween(), label = "btn")
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
+    val c = buttonColors(f, primary)
     Box(
         modifier
             .graphicsLayer { scaleX = s; scaleY = s }
             .clip(shape)
-            .background(if (f) SolidColor(DS.FocusFill) else if (primary) SolidColor(lerp(DS.Overlay3, Look.accent1, 0.32f)) else SolidColor(DS.Overlay3))
+            .background(c.bg)
+            .border(DS.Line, c.line, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = if (compact) 20.dp else 28.dp, vertical = if (compact) 9.dp else 14.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (f) DS.FocusInk else Color.White, fontSize = if (compact) 16.sp else DS.TextLead, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, color = c.text, fontSize = if (compact) 16.sp else DS.TextLead, fontWeight = FontWeight.SemiBold) }
+}
+
+/**
+ * T-140: list button, the maintainer's pick "D" from the button drafts: a dark row (the same white overlay as a field), the
+ * label on the left, a chevron on the right, the same height everywhere. [primary] marks the main action of a screen with the
+ * accent colour at rest (text in [OnAccent]). Focus is white with dark ink for every button, primary or not, so there is one
+ * focus language (critique F1, F2). Buttons are pills (maintainer decision, 7 Dec 2026). [chevron] = false puts the label on
+ * the left without an arrow (for switches and small actions); [center] centres the label (buttons that stand side by side).
+ */
+@Composable
+fun ListButton(
+    text: String, modifier: Modifier = Modifier, primary: Boolean = false, chevron: Boolean = true,
+    center: Boolean = false, onClick: () -> Unit
+) {
+    var f by remember { mutableStateOf(false) }
+    val sc by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "listBtn")
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
+    val fill = if (f) DS.FocusFill else if (primary) Accent1 else DS.Overlay1
+    val ink = if (f) DS.FocusInk else if (primary) OnAccent else Color.White
+    androidx.compose.foundation.layout.Row(
+        modifier.graphicsLayer { scaleX = sc; scaleY = sc }
+            .clip(shape).background(fill)
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick)
+            .heightIn(min = DS.ButtonHeight)
+            .padding(horizontal = if (center) 12.dp else 22.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (center) androidx.compose.foundation.layout.Arrangement.Center else androidx.compose.foundation.layout.Arrangement.SpaceBetween
+    ) {
+        Text(text, color = ink, fontSize = DS.TextLead, fontWeight = FontWeight.SemiBold,
+            modifier = if (center) Modifier else Modifier.weight(1f))
+        if (chevron && !center) AppIcon(AIcon.Right, ink, size = 18.dp)
+    }
 }
 
 /**
@@ -202,7 +315,9 @@ fun Field(
     /** Start in edit mode right away (keyboard opens without pressing OK first). */
     autoOpen: Boolean = false,
     /** Height of the field (default 62 dp; the search screen uses a smaller one, #101). */
-    height: Dp = 62.dp
+    height: Dp = 62.dp,
+    /** T-140: small control at the right end inside the field (e.g. the eye of a password); it has its own focus. */
+    trailing: (@Composable () -> Unit)? = null
 ) {
     var f by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(autoOpen) }
@@ -221,12 +336,15 @@ fun Field(
             runCatching { boxReq.requestFocus() }
         }
     }
-    val shape = RoundedCornerShape(16.dp)
+    // T-113 (docs/DESIGN.md 4.1): line only at rest; on focus a white ring with a small gap, drawn outside the field so
+    // the layout does not move. Before: surface, 16 dp, frame in the highlight colour.
+    val shape = RoundedCornerShape(DS.RadiusField)
     Box(
         modifier
             .fillMaxWidth().height(height)
-            .clip(shape).background(Surf)
-            .border(DS.Border, if (f) Accent2 else Surf2, shape)
+            .fieldRing(f)
+            .clip(shape).background(DS.Overlay1)
+            .border(DS.Line, if (f) Color.White else DS.GlassLine, shape)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -250,7 +368,7 @@ fun Field(
                 returnToBox = true
                 editing = false
             }),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(end = if (trailing != null) 48.dp else 0.dp)
                 .focusRequester(textReq)
                 .onFocusChanged {
                     if (it.isFocused) { hadFocus = true; f = true }
@@ -266,7 +384,25 @@ fun Field(
                 }
         )
         if (value.isEmpty()) Text(hint, color = Muted, fontSize = 20.sp)
+        if (trailing != null) Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
+}
+
+/** T-113: white ring with a gap around a focused input field, drawn outside the bounds (no layout change). */
+private fun Modifier.fieldRing(focused: Boolean): Modifier = focusRing(focused, DS.RadiusField)
+
+/** White ring with a small gap, drawn outside the element so the layout does not move (DESIGN.md 3). */
+internal fun Modifier.focusRing(focused: Boolean, radius: Dp): Modifier = drawWithContent {
+    drawContent()
+    if (!focused) return@drawWithContent
+    val w = DS.FieldRing.toPx()
+    val out = DS.FieldRingGap.toPx() + w / 2f
+    drawRoundRect(
+        Color.White, topLeft = androidx.compose.ui.geometry.Offset(-out, -out),
+        size = androidx.compose.ui.geometry.Size(size.width + 2 * out, size.height + 2 * out),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx() + out),
+        style = Stroke(w)
+    )
 }
 
 /** Plain loading circle (replaces the one from material3). */

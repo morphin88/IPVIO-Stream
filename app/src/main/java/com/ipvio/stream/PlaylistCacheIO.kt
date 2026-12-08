@@ -98,8 +98,9 @@ object PlaylistCacheIO {
         val pool = StringPool()
         val counts = HashMap<String, Int>()
         val items = ArrayList<Item>(if (hidden.isEmpty()) n else minOf(n, 4096))
+        val cut = CategoryCut.of(hidden)   // T-109c
         for (k in 0 until n) {
-            i.readItem(h.version, pool, hidden, counts)?.let { items.add(it) }
+            i.readItem(h.version, pool, hidden, counts, cut)?.let { items.add(it) }
             if (check != null && k % 2000 == 1999) check()
         }
         items.trimToSize()
@@ -151,7 +152,7 @@ object PlaylistCacheIO {
     }
 
     /** Reads an entry; hidden languages return null (they are counted anyway). */
-    private fun DataInputStream.readItem(version: Int, pool: StringPool, hidden: Set<String>, counts: HashMap<String, Int>): Item? {
+    private fun DataInputStream.readItem(version: Int, pool: StringPool, hidden: Set<String>, counts: HashMap<String, Int>, cut: CutSet? = null): Item? {
         val id = str() ?: ""
         val kind = Kind.entries.getOrNull(readInt()) ?: throw IOException("Zwischenspeicher beschädigt")
         var lang: String? = if (version >= 4) pool.of(str() ?: LangTagLogic.UNKNOWN) else null
@@ -185,6 +186,7 @@ object PlaylistCacheIO {
         }
         val added = if (version >= 6) readLong() else 0L
         val tmdb = if (version >= 7) readInt() else 0
+        if (cut != null && group in cut) return null   // T-109c: the whole entry is read above, so the stream stays in step
         if (lang == null) {
             lang = pool.of(LangTagLogic.of(group, rawTitle, kind == Kind.LIVE))
             counts[lang] = (counts[lang] ?: 0) + 1

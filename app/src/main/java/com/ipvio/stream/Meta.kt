@@ -250,6 +250,17 @@ object MetaRepo {
     }
     fun missed(i: Item): Boolean = key(i) in misses
 
+    /**
+     * T-108 (E19): every title key ([Item.mk]) [cached] can give metadata for (working memory, the slim index, provider info).
+     * The database mode reads only these titles for the Top lists: a title without metadata is never in them.
+     */
+    fun knownKeys(): Set<String> {
+        val s = HashSet<String>(slim.keys)
+        synchronized(mem) { s.addAll(mem.keys) }
+        for (k in provMem.keys) if (k.startsWith("P|")) s.add(k.substring(2))
+        return s
+    }
+
     private fun httpGet(url: String): String? = try {
         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (r.isSuccessful) r.body?.string() else null

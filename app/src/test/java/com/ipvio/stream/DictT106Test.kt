@@ -22,6 +22,7 @@ class DictT106Test {
         I18nCore.load(DictT106)
         for ((code, col) in listOf("nl" to DictT106Nl, "ar" to DictT106Ar, "pl" to DictT106Pl, "zh" to DictT106Zh, "pt" to DictT106Pt))
             I18nCore.loadColumn(I18nCore.CODES.indexOf(code), col)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("he"), DictHe1, DictHe2, DictHe3, DictHe4, DictHe5, DictHe6, DictHe7, DictHe8)
         assertEquals("Big preview", I18nCore.translate("Große Vorschau", 1))
         assertEquals("Classic", I18nCore.translate("Klassisch", 1))
         for (li in 1 until I18nCore.CODES.size) for (k in keys(DictT106)) {

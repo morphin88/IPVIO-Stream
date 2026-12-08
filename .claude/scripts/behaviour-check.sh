@@ -18,20 +18,27 @@ fi
 
 total=0
 missing=0
+# Marker lines are selected with grep and split with sed. A bash regex on the lines read from the file
+# matched only a few of them in the Git Bash used on Windows (checked 8 Dec 2026), so the regex is not used here.
 while IFS= read -r line; do
-  if [[ "$line" =~ ^-\ Marker:\ \`(.+)\`\ in\ \`(.+)\`$ ]]; then
-    text="${BASH_REMATCH[1]}"
-    file="${BASH_REMATCH[2]}"
+  # A note in brackets or words may follow the path; it is ignored.
+  text=$(printf '%s' "$line" | sed -E 's/^- Marker: `(.*)` in `[^`]*`.*$/\1/')
+  file=$(printf '%s' "$line" | sed -E 's/^- Marker: `(.*)` in `([^`]*)`.*$/\2/')
+  if [ -z "$file" ] || [ -z "$text" ]; then
+    echo "MALFORMED MARKER LINE  $line"
     total=$((total + 1))
-    if [ ! -f "$file" ]; then
-      echo "MISSING FILE  $file  (marker: $text)"
-      missing=$((missing + 1))
-    elif ! grep -qF -- "$text" "$file"; then
-      echo "MISSING MARKER  $text  in $file"
-      missing=$((missing + 1))
-    fi
+    missing=$((missing + 1))
+    continue
   fi
-done < "$REG"
+  total=$((total + 1))
+  if [ ! -f "$file" ]; then
+    echo "MISSING FILE  $file  (marker: $text)"
+    missing=$((missing + 1))
+  elif ! grep -qF -- "$text" "$file"; then
+    echo "MISSING MARKER  $text  in $file"
+    missing=$((missing + 1))
+  fi
+done < <(grep '^- Marker: ' "$REG")
 
 if [ "$total" -eq 0 ]; then
   echo "behaviour-check: no markers found in $REG" >&2

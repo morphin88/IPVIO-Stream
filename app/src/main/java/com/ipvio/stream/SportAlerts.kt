@@ -184,17 +184,19 @@ object SportAlerts {
 @Composable
 fun SportAlertHost() {
     val a = SportAlerts.current
-    if (a != null) Box(Modifier.fillMaxSize().padding(top = 28.dp, end = 36.dp), contentAlignment = Alignment.TopEnd) {
+    // T-116 (DESIGN.md 4.4): glass pill at the bottom, centred, like a toast (before: box at the top right with an accent frame)
+    if (a != null) Box(Modifier.fillMaxSize().padding(bottom = 48.dp), contentAlignment = Alignment.BottomCenter) {
         Column(
-            Modifier.widthIn(max = 460.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0xF2141418))
-                .border(2.dp, Accent1, RoundedCornerShape(DS.RadiusM)).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusField)).background(Tok.GlassStrong)
+                .border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusField)).padding(horizontal = 32.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(a.title, color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             Text(raw = true, text = a.text, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // T-049a: OK jumps to the game when a channel for it is known
             if (androidx.compose.runtime.remember(a, SportWatch.version) { SportAlerts.jumpTarget(a) } != null) {
-                Text("OK: Zum Spiel", color = Accent2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("OK: Zum Spiel", color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -205,8 +207,8 @@ fun SportAlertHost() {
         val shown = games.take(SportAlerts.MAX_GAMES)
         @Composable
         fun card(content: @Composable () -> Unit) = Box(
-            Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0xE6141418)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(DS.RadiusM))
-                .padding(horizontal = (14 * k).dp, vertical = (10 * k).dp)
+            Modifier.clip(RoundedCornerShape(DS.RadiusField)).background(Tok.GlassStrong).border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusField))
+                .padding(horizontal = (22 * k).dp, vertical = (10 * k).dp)
         ) { content() }
         if (SportAlerts.miniLayout == 2 && shown.size > 1) {
             // Spread over the screen: each game in its own corner (the picture edge in the middle stays free)
@@ -241,13 +243,13 @@ fun ScoreOverlayDialog(onClose: () -> Unit) {
         androidx.compose.runtime.LaunchedEffect(Unit) { delay(120); runCatching { first.requestFocus() } }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(DS.RadiusL)).background(Color(0xF2141418)).padding(22.dp),
+                Modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Score-Overlay", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 @Composable
                 fun row(label: String, content: @Composable () -> Unit) = androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(label, color = Color(0xFFA0A6B8), fontSize = 15.sp, modifier = Modifier.widthIn(min = 100.dp))
+                    Text(label, color = Muted, fontSize = 15.sp, modifier = Modifier.widthIn(min = 100.dp))
                     content()
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

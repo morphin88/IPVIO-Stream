@@ -100,7 +100,12 @@ object RemoteHub {
         return when (name) {
             "search" -> {
                 if (all.isEmpty()) return "{\"loading\":true}"
-                val (m, s, l) = SearchCache.build(PrivateCats.visible(all)).find(q["q"].orEmpty().take(80))
+                val text = q["q"].orEmpty().take(80)
+                val (m0, s0, l) = SearchCache.build(PrivateCats.visible(all)).find(text)
+                // T-108 (E20): database mode: movies and series from the whole database, as the TV search (live channels in memory)
+                val db = appCtx?.let { runCatching { SearchDb.find(it, text) }.getOrNull() }
+                val m = db?.first ?: m0
+                val s = db?.second ?: s0
                 "{\"nm\":${m.size},\"ns\":${s.size},\"nl\":${l.size}," +
                     "\"m\":" + RemoteLogic.arr(m.take(LIMIT).map(::itemJson)) +
                     ",\"s\":" + RemoteLogic.arr(s.take(LIMIT).map(::itemJson)) +
@@ -182,7 +187,9 @@ object RemoteHub {
                 RemoteLogic.arr(l.ids.mapNotNull { byId[it] }.filter { it.kind == Kind.LIVE }.take(CHANNEL_LIMIT).map(::liveJson))
             }
             "eps" -> {
-                val i = all.firstOrNull { it.id == q["id"] && it.kind == Kind.SERIES } ?: return null
+                // T-108 (E20): database mode: a series found in the database but not in memory
+                val i = all.firstOrNull { it.id == q["id"] && it.kind == Kind.SERIES }
+                    ?: q["id"]?.let { DbMatch.byId(it, withEpisodes = true) }?.takeIf { it.kind == Kind.SERIES } ?: return null
                 var full = LazySeries.full(i)
                 // Series with a placeholder: fetch episodes now (this call does not run on the main thread)
                 if (LazySeries.isStub(full)) {
@@ -193,7 +200,13 @@ object RemoteHub {
             }
             "play" -> {
                 val id = q["id"] ?: return null
-                if (all.none { it.id == id }) return null
+                if (all.none { it.id == id }) {
+                    // T-108 (E20): database mode: a title found on the phone that is not in memory joins the window first;
+                    // the TV starts it as soon as it is there (MainActivity waits for it in the list)
+                    val c = appCtx ?: return null
+                    val item = DbMatch.byId(id, withEpisodes = true) ?: return null
+                    main.post { PlaylistStore.noteOpened(item); PlaylistStore.adopt(c, id) }
+                }
                 playReq = Play(id, q["s"]?.toIntOrNull() ?: 0, q["e"]?.toIntOrNull() ?: 0)
                 "{\"ok\":true}"
             }

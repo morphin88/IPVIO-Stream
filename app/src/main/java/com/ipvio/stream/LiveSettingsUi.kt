@@ -67,15 +67,15 @@ private fun RecordingsList(ctx: Context) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (f in list.take(40)) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x12FFFFFF)).padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text((if (f.running) "● " else "") + f.title, color = if (f.running) Color(0xFFFF6B6B) else Color.White, fontSize = 17.sp,
+                    Text((if (f.running) "● " else "") + f.title, color = if (f.running) DS.Error else Color.White, fontSize = 17.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, raw = true)
                     Text(
                         listOf(f.channel, dayLabel(f.startMs / 1000) + " " + hhmm(f.startMs / 1000), (f.bytes / (1024 * 1024)).toString() + " MB").filter { it.isNotBlank() }.joinToString("  ·  "),
-                        color = Muted, fontSize = 13.sp, maxLines = 1, raw = true
+                        color = Muted, fontSize = 15.sp, maxLines = 1, raw = true
                     )
                 }
                 if (f.running) SmallPill("Stoppen") { Recorder.active.firstOrNull { it.file == f.file }?.let { Recorder.stop(ctx, it) }; tick++ }

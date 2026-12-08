@@ -74,7 +74,7 @@ fun SourceSettingsSection(ctx: Context) {
     ) { PlaybackPrefs.setTunneling(ctx, it) }
     Text("Dieses Gerät: " + DeviceCaps.summary(), color = Muted, fontSize = 15.sp)
     if (PlaybackPrefs.learnedCap in 1..3) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Gelernt: 4K ruckelte hier mehrmals – Automatik nimmt höchstens Full HD.", color = DS.Gold, fontSize = 15.sp)
+        Text("Gelernt: 4K ruckelte hier mehrmals – Automatik nimmt höchstens Full HD.", color = DS.Warning, fontSize = 15.sp)
         SmallPill("Zurücksetzen") { PlaybackPrefs.resetLearned(ctx) }
     }
     Hint(

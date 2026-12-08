@@ -61,6 +61,14 @@ class EpisodeTable private constructor(
 ) : AbstractList<Episode>(), RandomAccess {
     override val size: Int get() = se.size
 
+    // T-108 (F30): the parts of an episode without building it (the database writer encodes millions of episodes)
+    fun seasonAt(index: Int): Int = se[index] ushr 16
+    fun numAt(index: Int): Int = se[index] and 0xFFFF
+    fun prefixAt(index: Int): String = pre[preIdx?.get(index)?.toInt() ?: 0]
+    fun suffixAt(index: Int): String = suf.substring(if (index == 0) 0 else sufEnd[index - 1], sufEnd[index])
+    fun qualityAt(index: Int): String? = Q[q[index].toInt()]
+    fun variantsAt(index: Int): List<Variant> = vars?.get(index) ?: emptyList()
+
     override fun get(index: Int): Episode {
         val k = se[index]
         val n = k and 0xFFFF
@@ -158,7 +166,12 @@ class ParsedPlaylist(
     /** Channels with archive (catchup) according to the playlist: channel ID → details. */
     val catchup: Map<String, CatchupInfo> = emptyMap(),
     /** T-067: what parsing left out and why (for the load report on the Diagnostics page). */
-    val report: ParseReport = ParseReport()
+    val report: ParseReport = ParseReport(),
+    /**
+     * T-108 (F10): only for a parse with `allLangs`: the language sets of every series name found in more than one language
+     * (distinct sets, see [CatalogModeLogic.servesChoice]); null = not collected or too many to keep.
+     */
+    val cross: List<Set<String>>? = null
 )
 
 /**
@@ -200,8 +213,62 @@ object M3uParser {
         fun vod(group: String): Boolean = vodByGroup.getOrPut(group) { VOD_GROUP.containsMatchIn(group) }
     }
 
-    // Episode up to 4 digits: anime like One Piece have over 1,000 episodes ("S01 E1050" used to become episode 105)
-    private val SE = Regex("""^(.*?)[\s._-]*[Ss](\d{1,2})[\s._-]*[Ee](\d{1,4})""")
+    // Episode up to 4 digits: anime like One Piece have over 1,000 episodes ("S01 E1050" used to become episode 105).
+    // T-108 (F58): the pattern was `^(.*?)[\s._-]*[Ss](\d{1,2})[\s._-]*[Ee](\d{1,4})`; its lazy start tried every place of the
+    // name one by one (40 % of the parse time of a list that is mostly episode lines). [seMatch] searches the same rest from
+    // the first place a match can start and gives the same groups.
+    private val SE_REST = Regex("""[\s._-]*[Ss](\d{1,2})[\s._-]*[Ee](\d{1,4})""")
+
+    /** Season and episode of a name, groups as the old pattern: 0 = up to the episode number, 1 = the name before, 2, 3. */
+    internal class Se(val groupValues: List<String>)
+
+    /**
+     * T-108 (F58): the match of `^(.*?)[\s._-]*[Ss](\d{1,2})[\s._-]*[Ee](\d{1,4})` on [name]. No match can start before the
+     * separators in front of the first "S" or "s" that is followed by a digit, so the rest of the pattern is searched from
+     * there; the regular expression engine still decides everything else (also on Android, whose `\s` and `\d` may take more
+     * characters: the jump counts any digit and any kind of space, so it never skips a place the engine would match).
+     */
+    internal fun seMatch(name: String): Se? {
+        var k = -1
+        for (i in 0 until name.length - 1) {
+            val c = name[i]
+            if ((c == 'S' || c == 's') && Character.isDigit(name.codePointAt(i + 1))) { k = i; break }
+        }
+        if (k < 0) return null
+        var from = k
+        while (from > 0 && sepLike(name[from - 1])) from--
+        // T-135: plain ASCII from there on is matched without the regular expression (same groups, ParseFastLogicTest)
+        val o = IntArray(6)
+        val fast = ParseFastLogic.seasonEpisode(name, from, o)
+        if (fast == ParseFastLogic.NO) return null
+        if (fast == ParseFastLogic.YES) {
+            for (j in 0 until o[0]) if (lineBreak(name[j])) return null
+            return Se(listOf(name.substring(0, o[1]), name.substring(0, o[0]), name.substring(o[2], o[3]), name.substring(o[4], o[5])))
+        }
+        val r = SE_REST.find(name, from) ?: return null
+        // the old `(.*?)` could not pass a line break character: no match when one stands before (every later one has it too)
+        for (j in 0 until r.range.first) if (lineBreak(name[j])) return null
+        return Se(listOf(name.substring(0, r.range.last + 1), name.substring(0, r.range.first), r.groupValues[1], r.groupValues[2]))
+    }
+
+    /**
+     * T-135: the language code at the start of a name (`LANG`, "DE: …", "EN | …"), upper case, or null. Runs for every
+     * episode line; plain ASCII is matched without the regular expression.
+     */
+    internal fun langPrefix(name: String): String? {
+        val o = IntArray(2)
+        return when (ParseFastLogic.langPrefix(name, o)) {
+            ParseFastLogic.YES -> name.substring(o[0], o[1]).uppercase()
+            ParseFastLogic.NO -> null
+            else -> LANG.find(name)?.groupValues?.get(1)?.uppercase()
+        }
+    }
+
+    private fun sepLike(c: Char): Boolean = c == '.' || c == '_' || c == '-' || c.isWhitespace() || c == '\u0085'
+
+    /** Characters `.` does not match on Android (ICU line terminators; Java leaves out \u000B and \u000C). */
+    private fun lineBreak(c: Char): Boolean =
+        c == '\n' || c == '\r' || c == '\u000B' || c == '\u000C' || c == '\u0085' || c == '\u2028' || c == '\u2029'
     private val YEAR = Regex("""[\(\[]((?:19|20)\d{2})[\)\]]""")
     private val PREFIX = Regex("""^\s*[A-Za-z]{2,3}\s*[|:]\s*""")
     private val LANG = Regex("""^\s*([A-Za-z]{2,3})\s*[|:]""")
@@ -212,18 +279,26 @@ object M3uParser {
     /**
      * Address ends in .mp4, .mkv or .avi (case does not matter), optionally followed by a query ("?…").
      * Same result as the regular expression `\.(mp4|mkv|avi)(\?.*)?$`, without scanning the whole address with it.
+     * T-108 (F58): the extension can only end at the end of the address or at a "?", so only those places are checked
+     * (before: every "." of the address, the host name's included, with three comparisons each).
      */
     internal fun isVideoFile(url: String): Boolean {
-        var i = url.indexOf('.')
-        while (i >= 0) {
-            val end = i + 4
-            if (end <= url.length && (end == url.length || url[end] == '?') &&
-                (url.regionMatches(i + 1, "mp4", 0, 3, ignoreCase = true) ||
-                 url.regionMatches(i + 1, "mkv", 0, 3, ignoreCase = true) ||
-                 url.regionMatches(i + 1, "avi", 0, 3, ignoreCase = true))) return true
-            i = url.indexOf('.', i + 1)
+        if (videoExtBefore(url, url.length)) return true
+        var q = url.indexOf('?')
+        while (q >= 0) {
+            if (videoExtBefore(url, q)) return true
+            q = url.indexOf('?', q + 1)
         }
         return false
+    }
+
+    /** ".mp4", ".mkv" or ".avi" (any case) ends at [end] of [url]. */
+    private fun videoExtBefore(url: String, end: Int): Boolean {
+        val i = end - 4
+        return i >= 0 && url[i] == '.' &&
+            (url.regionMatches(i + 1, "mp4", 0, 3, ignoreCase = true) ||
+             url.regionMatches(i + 1, "mkv", 0, 3, ignoreCase = true) ||
+             url.regionMatches(i + 1, "avi", 0, 3, ignoreCase = true))
     }
     private val Q4K = Regex("""\b(4K|UHD|2160p?)\b""", RegexOption.IGNORE_CASE)
     private val QFHD = Regex("""\b(FHD|1080[pi]?)\b""", RegexOption.IGNORE_CASE)
@@ -250,14 +325,28 @@ object M3uParser {
         return false
     }
 
-    private fun quality(name: String, group: String): String? {
-        if (!mayHaveQuality(name) && !mayHaveQuality(group)) return null
-        val s = "$name $group"
+    /**
+     * [groupMay] = [mayHaveQuality] of [group] (T-108 (F58): the parser keeps it per category instead of per line).
+     * T-135: [groupLevel] = [levelOf] of [group], kept per category too (negative: not known yet). The three patterns used
+     * to run on "$name $group"; none of them can match across the space, so a pattern matches that text exactly when it
+     * matches the name or the category, and the result is the higher of the two levels (ParseFastLogicTest).
+     */
+    internal fun quality(name: String, group: String, groupMay: Boolean = mayHaveQuality(group), groupLevel: Int = -1): String? {
+        if (!groupMay && !mayHaveQuality(name)) return null
+        val g = if (groupLevel >= 0) groupLevel else levelOf(group)
+        val level = if (g == 3) 3 else maxOf(g, levelOf(name))
+        return when (level) { 3 -> "4K"; 2 -> "FHD"; 1 -> "HD"; else -> null }
+    }
+
+    /** T-135: 3 = a 4K word, 2 = a full HD word, 1 = an HD word, 0 = none (plain ASCII without the regular expressions). */
+    internal fun levelOf(s: String): Int {
+        val fast = ParseFastLogic.qualityLevel(s)
+        if (fast >= 0) return fast
         return when {
-            Q4K.containsMatchIn(s) -> "4K"
-            QFHD.containsMatchIn(s) -> "FHD"
-            QHD.containsMatchIn(s) -> "HD"
-            else -> null
+            Q4K.containsMatchIn(s) -> 3
+            QFHD.containsMatchIn(s) -> 2
+            QHD.containsMatchIn(s) -> 1
+            else -> 0
         }
     }
 
@@ -323,9 +412,15 @@ object M3uParser {
 
     fun parse(text: String): List<Item> = parseLines(text.lineSequence()).items
 
-    /** Reads line by line from a Reader. This way the whole list never has to sit in memory as a single String. */
-    fun parseStream(reader: java.io.Reader, hidden: Set<String> = emptySet(), check: (() -> Unit)? = null): ParsedPlaylist =
-        LinePump(reader).use { parseLines(it.lines(), hidden, check) }
+    /**
+     * Reads line by line from a Reader. This way the whole list never has to sit in memory as a single String.
+     * [sink] (T-108b): also receives every title as it is created (the playlist database writer); null = not used.
+     */
+    fun parseStream(
+        reader: java.io.Reader, hidden: Set<String> = emptySet(), check: (() -> Unit)? = null,
+        keep: ((Item) -> Boolean)? = null, allLangs: Boolean = false, spill: SpillCtl? = null, sink: ((Item) -> Unit)? = null
+    ): ParsedPlaylist =
+        LinePump(reader).use { parseLines(it.lines(), hidden, check, keep, allLangs, spill, sink) }
 
     /** Quick pass without creating titles: how many titles and how much data per language (for the language selection). */
     fun scanStream(reader: java.io.Reader, check: (() -> Unit)? = null): PlaylistScan =
@@ -336,6 +431,31 @@ object M3uParser {
             var n = 0
             entries(lines, check) { e -> n++; classify(e, st, langOf) }
             PlaylistScan(st.counts(), st.bytes, n)
+        }
+
+    /**
+     * T-109c: one quick pass for the content choice: every category exactly as the parser names it ([Entry.group]), with
+     * its number of entries per kind and its language (from the category name, for live channels also from the first
+     * channel name). Nothing is collected per entry. Series count their episodes.
+     */
+    fun scanCategories(reader: java.io.Reader, check: (() -> Unit)? = null): List<ContentChoiceLogic.Category> =
+        LinePump(reader).use { pump ->
+            val counts = LinkedHashMap<String, IntArray>()   // live, movies, series
+            val sample = HashMap<String, String>()
+            var lastGroup: String? = null
+            var last: IntArray? = null
+            entries(pump.lines(), check) { e ->
+                if (isSeparator(e.name)) return@entries
+                val a = if (e.group == lastGroup) last!! else counts.getOrPut(e.group) { IntArray(3) }.also {
+                    lastGroup = e.group; last = it
+                    if (!sample.containsKey(e.group)) sample[e.group] = e.name
+                }
+                if (isLiveUrl(e.url)) a[0]++ else if (e.url.contains("/series/") || (mayBeEpisode(e.name) && seMatch(e.name) != null)) a[2]++ else a[1]++
+            }
+            counts.map { (g, a) ->
+                val kind = if (a[0] >= a[1] && a[0] >= a[2]) Kind.LIVE else if (a[2] > a[1]) Kind.SERIES else Kind.MOVIE
+                ContentChoiceLogic.Category(g, kind, a[0] + a[1] + a[2], LangTagLogic.of(g, sample[g] ?: "", kind == Kind.LIVE))
+            }
         }
 
     /** An entry of the list: the #EXTINF line is only split further on demand (logo, tvg-id). */
@@ -350,11 +470,22 @@ object M3uParser {
             bytes[lang] = (bytes[lang] ?: 0L) + size
             if (seriesKey == null || series.add(lang + "\u0001" + seriesKey)) titles[lang] = (titles[lang] ?: 0) + 1
         }
+
+        // T-108 (F28): episode lines of one series follow each other; the same name and language again counts nothing new
+        private var lastRaw: String? = null
+        private var lastLang: String? = null
+
+        /** [add] for a series line whose name (before trim and lower case) is [raw]: the key is built only for a new name. */
+        fun addSeries(lang: String, size: Int, raw: String) {
+            if (raw == lastRaw && lang == lastLang) { bytes[lang] = (bytes[lang] ?: 0L) + size; return }
+            lastRaw = raw; lastLang = lang
+            add(lang, size, raw.trim().lowercase())
+        }
         fun counts(): Map<String, Int> = titles
     }
 
     /** What is determined when parsing an entry: kind, language, season/episode. */
-    private class Kinded(val kind: Kind, val lang: String, val se: MatchResult?)
+    private class Kinded(val kind: Kind, val lang: String, val se: Se?)
 
     /** Goes through the lines and reports each entry individually – nothing is collected. */
     private inline fun entries(lines: Sequence<String>, noinline check: (() -> Unit)?, onHeader: (String) -> Unit = {}, onEntry: (Entry) -> Unit) {
@@ -411,7 +542,7 @@ object M3uParser {
     /** Kind and language of an entry; counts it in [st]. null = separator, skipped. */
     private fun classify(e: Entry, st: Stats, langOf: LangOf): Kinded? {
         if (isSeparator(e.name)) return null
-        val m = if (mayBeEpisode(e.name)) SE.find(e.name) else null
+        val m = if (mayBeEpisode(e.name)) seMatch(e.name) else null
         val isSeriesUrl = e.url.contains("/series/")
         val isMovie = e.url.contains("/movie/") || isVideoFile(e.url) || langOf.vod(e.group)
         // Channels with a live address are always live, even in groups like "ENGLISH | PREMIUM MOVIES" or
@@ -420,8 +551,8 @@ object M3uParser {
         val liveUrl = isLiveUrl(e.url)
         val kind = if (liveUrl) Kind.LIVE else if (m != null || isSeriesUrl) Kind.SERIES else if (isMovie) Kind.MOVIE else Kind.LIVE
         val lang = langOf.of(e.group, e.name, kind == Kind.LIVE)
-        val countKey = if (kind == Kind.SERIES) (m?.groupValues?.get(1) ?: e.name).trim().lowercase() else null
-        st.add(lang, e.info.length + e.url.length + 2, countKey)
+        if (kind == Kind.SERIES) st.addSeries(lang, e.info.length + e.url.length + 2, m?.groupValues?.get(1) ?: e.name)
+        else st.add(lang, e.info.length + e.url.length + 2, null)
         return Kinded(kind, lang, m)
     }
 
@@ -435,7 +566,9 @@ object M3uParser {
      */
     private class SeriesAcc(
         val title: String, val logo: String?, val group: String, val q: String?, val lang: String,
-        val dist: String? = null, val placeholder: Boolean = false
+        val dist: String? = null, val placeholder: Boolean = false,
+        /** T-108 (F22): number of this series in the order first seen (key of its episodes in an [EpisodeSpill]). */
+        val id: Int = 0
     ) {
         /** T-067: split off from the first series of the same name (then its year or country tells them apart). */
         var split = false
@@ -477,6 +610,21 @@ object M3uParser {
             return out
         }
 
+        /** T-108 (F22): episodes already written to an [EpisodeSpill]; [total] counts all (the episode number default uses it). */
+        var moved = 0
+        val total: Int get() = moved + n
+
+        /** T-108 (F22): the episodes collected since the last time handed to [s] as blocks, then the arrays emptied. */
+        fun moveTo(s: EpisodeSpill): Int {
+            if (n == 0) return 0
+            val l = raw()
+            s.put(id, l.map { EpisodeSpill.Ep(it.season, it.num, it.url, it.label, it.q, it.lang) })
+            moved += n
+            n = 0
+            ss = IntArray(4); nn = IntArray(4); pre = arrayOfNulls(4); lab = arrayOfNulls(4); qq = arrayOfNulls(4); vl = arrayOfNulls(4); sufEnd = IntArray(4); suf = ByteArray(32); sufLen = 0
+            return l.size
+        }
+
         fun free() { done = true; n = 0; ss = IntArray(0); nn = IntArray(0); pre = arrayOfNulls(0); lab = arrayOfNulls(0); qq = arrayOfNulls(0); vl = arrayOfNulls(0); sufEnd = IntArray(0); suf = ByteArray(0) }
     }
 
@@ -486,70 +634,120 @@ object M3uParser {
      * Reads the list in one pass. Hidden languages ([hidden]) are only counted but not created –
      * so a list with 800,000 entries needs only as much memory as the chosen languages.
      * [check] is called every 2,000 entries (progress, abort, memory guard).
+     * [sink] (T-108b) gets every title that goes into the result, in the same order (series at the end).
      */
-    fun parseLines(lines: Sequence<String>, hidden: Set<String> = emptySet(), check: (() -> Unit)? = null): ParsedPlaylist {
+    fun parseLines(
+        lines: Sequence<String>, hidden: Set<String> = emptySet(), check: (() -> Unit)? = null,
+        // T-108 (F10): [allLangs] stays before [sink], so a trailing lambda of existing callers still means [sink]
+        keep: ((Item) -> Boolean)? = null, allLangs: Boolean = false, spill: SpillCtl? = null, sink: ((Item) -> Unit)? = null
+    ): ParsedPlaylist {
+        // T-108 (F10): [allLangs] (database mode): entries of hidden languages are not left out but handed on as well (the
+        // database keeps every language, the caller's window drops them). Their series are grouped per language ("partition"),
+        // so the series of the shown languages are exactly those of a parse without [allLangs]; series names found in more
+        // than one language are recorded ([ParsedPlaylist.cross]) so a later language change knows when the stored grouping
+        // is still exact. Without [allLangs] nothing changes.
         val pool = StringPool()
         val langOf = LangOf(pool)
         val st = Stats()
         val out = ArrayList<Item>()
+        // T-108f: [keep] = false leaves a title out of the result (database mode: the sink keeps it); null = keep all
+        fun emit(i: Item) { if (keep == null || keep(i)) out.add(i); sink?.invoke(i) }
         val series = LinkedHashMap<String, SeriesAcc>()
         var header: String? = null
         var headCu: CatchupInfo? = null
         val catchup = HashMap<String, CatchupInfo>()
         val mergeSeasons = LangTagLogic.MERGE_SEASONS in hidden   // #151
+        val cut = CategoryCut.of(hidden)   // T-109c: categories the user left out (null = none)
+        val cross = if (allLangs) CatalogModeLogic.Cross() else null
 
         var nEntries = 0; var nSep = 0; var nLang = 0; var nMode = 0; var nEp = 0
-        entries(lines, check, onHeader = { header = it; headCu = CatchupLogic.fromInfo(it, "") }) { e ->
+        // T-108 (F22): [spill] (database mode only): once its memory guard asks for it, the collected episodes go to device
+        // storage and every later one too; the series are built from it at the end in the same order. Null: as before.
+        var spilled: EpisodeSpill? = null
+        // T-108 (F28): the last series name and label (episode lines of one series follow each other)
+        var memoRaw: String? = null; var memoClean = ""; var memoDist: String? = null
+        var memoBaseOf: String? = null; var memoBase = ""
+        var memoVl: String? = null; var memoQ: String? = null; var memoGroup: String? = null; var memoLabel = ""
+        var qGroupOf: String? = null; var qGroupMay = false   // T-108 (F58): quality word check of the last category
+        var qGroupLevel = -1   // T-135: quality level of the last category (-1: not known yet)
+        val chk: (() -> Unit)? = if (spill == null) check else ({
+            check?.invoke()
+            if (spill.want) {
+                val s = spilled ?: spill.open().also { spilled = it }
+                var moved = 0L
+                for (a in series.values) if (!a.done) moved += a.moveTo(s)
+                spill.moved += moved
+                spill.flushes++
+                spill.want = false
+            }
+        })
+        try {
+        entries(lines, chk, onHeader = { header = it; headCu = CatchupLogic.fromInfo(it, "") }) { e ->
             nEntries++
             val kd = classify(e, st, langOf) ?: run { nSep++; return@entries }
-            if (LangTagLogic.hides(hidden, kd.lang, kd.kind)) { if (kd.lang in hidden) nLang++ else nMode++; return@entries }
-            if (kd.kind == Kind.SERIES) nEp++
+            // T-109c: a category the user left out is not read further (it stays counted in the language numbers above)
+            if (cut != null && e.group in cut) { nMode++; return@entries }
+            var part = ""
+            if (LangTagLogic.hides(hidden, kd.lang, kd.kind)) {
+                if (kd.lang in hidden) nLang++ else nMode++
+                if (!allLangs || !CatalogModeLogic.onlyLangHidden(hidden, kd.lang, kd.kind)) return@entries
+                part = CatalogModeLogic.partOf(kd.lang)
+            }
+            if (kd.kind == Kind.SERIES && part.isEmpty()) nEp++
             val group = pool.of(e.group)
-            val q = quality(e.name, e.group)
+            if (group !== qGroupOf) { qGroupOf = group; qGroupMay = mayHaveQuality(group); qGroupLevel = -1 }
+            val q = if (!qGroupMay && !mayHaveQuality(e.name)) null else {
+                if (qGroupLevel < 0) qGroupLevel = levelOf(group)
+                quality(e.name, e.group, true, qGroupLevel)
+            }
             when (kd.kind) {
                 Kind.SERIES -> {
                     val m = kd.se
                     // Key (= series ID) as before from the cleaned name, so Resume/My list are preserved
                     val rawName = m?.groupValues?.get(1) ?: e.name
-                    var cleaned = clean(rawName)
+                    // T-108 (F28): the episode lines of one series repeat its name: clean it (and find its year or country) once
+                    if (rawName != memoRaw) { memoRaw = rawName; memoClean = clean(rawName); memoDist = SeriesKeyLogic.distinguisher(rawName) }
+                    var cleaned = memoClean
                     var season = m?.groupValues?.get(2)?.toIntOrNull() ?: 1
                     // #151: a provider series that is one season of a show ("Show S02") joins the other seasons of that show
                     var seasonOf = false
                     if (mergeSeasons && e.url.endsWith("." + XtreamLogic.LAZY_EXT)) {
                         SeasonMergeLogic.split(cleaned)?.let { (b, s) -> cleaned = b; season = s; seasonOf = true }
                     }
-                    val base = cleaned.lowercase()
+                    val base = if (cleaned === memoBaseOf) memoBase else cleaned.lowercase().also { memoBaseOf = cleaned; memoBase = it }
+                    if (allLangs) cross?.add(base, kd.lang)
                     // T-067: same name, but another provider series (placeholder in another category, or other year or
                     // country): own key. The first one keeps its key, title and year, so its ID and data stay the same.
                     // A season joined by #151 is never split off again.
-                    val dist = SeriesKeyLogic.distinguisher(rawName)
+                    val dist = memoDist
                     val ph = SeriesKeyLogic.isPlaceholder(e.url)
                     var key = base
-                    val first = series[base]
+                    val first = series[part + base]
                     if (!seasonOf && first != null && SeriesKeyLogic.differs(first.group, first.dist, first.placeholder, group, dist, ph)) {
                         key = SeriesKeyLogic.altKey(base, group, dist, first.group != group)
                     }
-                    val title = TitleText.title(cleaned)
-                    val acc = series.getOrPut(key) {
-                        SeriesAcc(title, attr(e.info, "tvg-logo")?.ifBlank { null }, group, q, kd.lang, dist, ph)
+                    // T-108 (F28): the title is made only for a new series
+                    val acc = series.getOrPut(part + key) {
+                        SeriesAcc(TitleText.title(cleaned), attr(e.info, "tvg-logo")?.ifBlank { null }, group, q, kd.lang, dist, ph, series.size)
                             .also { if (key != base) it.split = true }
                     }
                     if (acc.done) return@entries
-                    val num = m?.groupValues?.get(3)?.toIntOrNull() ?: (acc.n + 1)
-                    val vl = pool.ofOrNull(LANG.find(e.name)?.groupValues?.get(1)?.uppercase())
-                    val label = pool.of(listOfNotNull(vl, q, group.take(18)).joinToString(" · "))
+                    val num = m?.groupValues?.get(3)?.toIntOrNull() ?: (acc.total + 1)
+                    val vl = pool.ofOrNull(langPrefix(e.name))
+                    val label = if (vl === memoVl && q === memoQ && group === memoGroup) memoLabel
+                    else pool.of(listOfNotNull(vl, q, group.take(18)).joinToString(" · ")).also { memoVl = vl; memoQ = q; memoGroup = group; memoLabel = it }
                     acc.add(season, num, pool.of(EpisodeTable.prefixOf(e.url)), e.url, label, q, vl)
                 }
                 Kind.MOVIE -> {
                     val year = YEAR.find(e.name)?.groupValues?.get(1)?.toIntOrNull()
-                    out.add(Item(e.url.hashCode().toString(), Kind.MOVIE, TitleText.title(clean(e.name)), year, e.url,
+                    emit(Item(e.url.hashCode().toString(), Kind.MOVIE, TitleText.title(clean(e.name)), year, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q, lang = kd.lang,
                         added = attr(e.info, "added")?.toLongOrNull() ?: 0L,
                         tmdb = attr(e.info, "tmdb")?.toIntOrNull()?.takeIf { it > 0 } ?: 0))
                 }
                 Kind.LIVE -> {
                     val id = e.url.hashCode().toString()
-                    out.add(Item(id, Kind.LIVE, TitleText.decode(e.name), null, e.url,
+                    emit(Item(id, Kind.LIVE, TitleText.decode(e.name), null, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q,
                         tvgId = attr(e.info, "tvg-id")?.ifBlank { null }, lang = kd.lang))
                     CatchupLogic.fromInfo(e.info, e.url, headCu)?.let { catchup[id] = it }
@@ -557,9 +755,17 @@ object M3uParser {
             }
         }
 
-        for ((key, acc) in series) {
+        var built = 0
+        for ((pkey, acc) in series) {
             if (acc.done) continue
-            val raw = acc.raw()
+            // T-108 (F23): database mode: the memory guard also runs while the series are built (it can move the episodes of
+            // the series not built yet, or make the window smaller)
+            if (spill != null && ++built % 200 == 0) chk?.invoke()
+            val key = CatalogModeLogic.keyOf(pkey)   // T-108 (F10): without the language partition
+            val sp = spilled
+            // T-108 (F22): the blocks written to the spill first (collected earlier), then what is still in memory
+            val raw = if (sp == null || acc.moved == 0) acc.raw()
+            else sp.episodes(acc.id).mapTo(ArrayList()) { EpRaw(it.season, it.num, it.url, it.label, it.q, it.lang) }.also { it.addAll(acc.raw()) }
             acc.free()   // release immediately: episodes are rebuilt series by series
             raw.sortWith(compareBy({ it.season }, { it.num }))
             val eps = ArrayList<Episode>()
@@ -581,9 +787,12 @@ object M3uParser {
             // title ("The Office (UK)"). The first series stays exactly as before.
             val year = if (acc.split) SeriesKeyLogic.yearOf(acc.dist) else null
             val title = if (acc.split && acc.dist != null && year == null) "${acc.title} (${acc.dist})" else acc.title
-            out.add(Item("s_$key", Kind.SERIES, title, year, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang))
+            emit(Item("s_$key", Kind.SERIES, title, year, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang))
         }
         out.trimToSize()
-        return ParsedPlaylist(out, epgFromHeader(header), st.counts(), st.bytes, catchup, ParseReport(nEntries, nSep, nLang, nMode, nEp))
+        return ParsedPlaylist(out, epgFromHeader(header), st.counts(), st.bytes, catchup, ParseReport(nEntries, nSep, nLang, nMode, nEp), cross?.sets())
+        } finally {
+            spilled?.close()   // T-108 (F22): the temporary episode storage is removed in every case
+        }
     }
 }

@@ -58,6 +58,7 @@ object EpgMatchLogic {
             "de" -> country in setOf("at", "ch")
             "pt" -> country == "br"
             "es" -> country == "mx"
+            "he" -> country == "il"
             else -> false
         }
     }

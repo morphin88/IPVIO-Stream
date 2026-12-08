@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,7 +60,9 @@ import androidx.compose.ui.window.PopupProperties
 /** [category]: set when the view was opened from a category tile (#27): the Genre pill shows it; the list already is that category. */
 data class BrowseReq(val title: String, val items: List<Item>, val sort: Int = 0, val genre: String? = null, val category: String? = null,
     /** #27: the categories of the page the view was opened from; the "Category" pill switches between them (replaces the list). */
-    val siblings: List<Pair<String, List<Item>>>? = null)
+    val siblings: List<Pair<String, List<Item>>>? = null,
+    /** T-108e: set when [items] is exactly a provider category or a whole kind; the test build then pages from the database. */
+    val db: BrowseDbReq? = null)
 
 /** #27: the categories currently shown on the Categories page; read when a category is picked (set while that page is composed). */
 object BrowseSiblings {
@@ -89,6 +92,8 @@ class BrowseState(req0: BrowseReq) {
     // Last computed result: returning from the detail page shows the same list again immediately
     internal var lastKey: BrowseKey? = null
     internal var lastList: List<Item>? = null
+    /** T-108: the request [lastList] was built for (the Category pill changes the request but not the key). */
+    internal var lastReq: BrowseReq? = null
     internal var lastFacets: Pair<Int, Facets>? = null
     /** T-069: language choices of [req]'s titles (counted in the background, kept for the return from the detail page) */
     internal var lastLangs: Pair<List<Item>, List<String>>? = null
@@ -215,7 +220,7 @@ private fun YearNumPad(title: String, onSubmit: (Int) -> Unit, onCancel: () -> U
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(Lang.tr(title), color = Muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(Lang.tr(title), color = Muted, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             repeat(4) { i ->
@@ -224,7 +229,8 @@ private fun YearNumPad(title: String, onSubmit: (Int) -> Unit, onCancel: () -> U
             }
             Spacer(Modifier.weight(1f))
         }
-        err?.let { Text(it, color = DS.Danger, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+        // Typeset: error text 15 sp (B-108 minimum outside the player), was 11 sp
+        err?.let { Text(it, color = DS.Error, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "ESC").chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
@@ -248,15 +254,16 @@ private fun YearNumPad(title: String, onSubmit: (Int) -> Unit, onCancel: () -> U
 @Composable
 private fun YearChip(text: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
     Box(
-        modifier.height(30.dp).clip(shape)
+        // Polish: 48 dp touch height (Android minimum), was 30 dp
+        modifier.height(48.dp).clip(shape)
             .background(if (f) SolidColor(DS.FocusFill) else if (primary) SolidColor(lerp(DS.Overlay3, Look.accent1, 0.32f)) else SolidColor(DS.Overlay3))
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (f) DS.FocusInk else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = if (f) DS.FocusInk else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 /**
@@ -287,11 +294,11 @@ private fun YearPopup(years: List<String>, fromV: Int, toV: Int, onApply: (Int, 
     }
     val newest = yrs.take(8)
     val rest = yrs.drop(8)
-    val shape = RoundedCornerShape(DS.RadiusM)
+    val shape = RoundedCornerShape(DS.RadiusCard)
     val full = Modifier.fillMaxWidth()
     Popup(alignment = Alignment.Center, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.width(300.dp).clip(shape).background(Surf).border(1.dp, DS.Overlay3, shape).padding(8.dp),
+            Modifier.width(300.dp).clip(shape).background(Surf).border(DS.Line, DS.Hairline, shape).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val p = pick
@@ -350,10 +357,24 @@ private fun inLanguage(items: List<Item>, lang: String?): List<Item> {
     return items.mapNotNull { i -> (LangVersions.inLang(i, lang) ?: i).takeIf { seen.add(it.id) } }
 }
 
-private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
+/** T-108e: what the view filters, for [BrowseDb] (the database serves only lists the old path gives the same way). */
+private fun browseWant(c: Context, req: BrowseReq, k: BrowseKey): BrowseDbLogic.Want {
+    val db = req.db
+    val stalker = StalkerMore.added.isNotEmpty() ||
+        (db?.category != null && StalkerMore.total(c, db.category, setOf(db.kind)) != null)
+    return BrowseDbLogic.Want(
+        sort = k.sort, ratingFilter = k.minRi != 0, yearFilter = k.year != yearKey(0, 0), genre = k.genre != null,
+        country = k.country != null, lang = k.lang != null, source = k.source >= 0,
+        severalPlaylists = PlaylistStore.sourceNames.size > 1, sublist = PlaylistStore.sublistOn, stalker = stalker,
+        hideAdult = Parental.hideAdult, hideBroken = DeadLinks.hide, ignored = !IgnoredGroups.isEmpty,
+        privateWhole = PrivateCats.active && db?.category == null
+    )
+}
+
+/** The filter of a view (rating, year, genre, country, language); shared by the old path and the database mode (T-108e). */
+private fun keepOf(k: BrowseKey): (Item) -> Boolean {
     val minR = RATING_VALUES[k.minRi]
-    // T-099: lists show one language version per title; a language filter takes the version in that language
-    val f = inLanguage(ofSource(items, k.source), k.lang).filter { i ->
+    return { i ->
         val m = MetaRepo.cached(i)
         val r = m?.score() ?: 0.0
         r >= minR &&
@@ -362,6 +383,13 @@ private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
             (k.country == null || (m != null && m.countries.contains(k.country))) &&
             (k.lang == null || i.lang == k.lang)
     }
+}
+
+private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
+    // T-099: lists show one language version per title; a language filter takes the version in that language
+    val keep = keepOf(k)
+    // T-108e (E16): a category placeholder of the database mode is never a card
+    val f = inLanguage(ofSource(items, k.source), k.lang).filter { !CatPlaceholder.isPlaceholder(it) && keep(it) }
     return when (k.sort) {
         0 -> RecentSortLogic.newestFirst(f) { it.added }   // #22: provider's added date, playlist order without dates
         1 -> f.sortedByCached(true) { MetaRepo.cached(it)?.votes ?: -1 }
@@ -372,6 +400,26 @@ private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
         6 -> f.sortedByCached(false) { it.title.lowercase() }
         7 -> f.sortedByCached(true) { it.title.lowercase() }
         else -> f
+    }
+}
+
+/**
+ * T-108e (E14): the database-mode pass of a view: the same filter as [filterAndSort] plus the filters the in-memory list has
+ * already applied ([PlaylistStore.channels]: parental control, broken titles, ignored categories; private categories for a
+ * whole kind), and the TMDB sort keys of [filterAndSort] (sorts 1–5; the others come from the index).
+ */
+private fun passOf(k: BrowseKey, whole: Boolean): BrowseDb.Pass {
+    val keep = keepOf(k)
+    val shown = PlaylistStore.shownFilter()
+    val priv = whole && PrivateCats.active
+    val all: (Item) -> Boolean = { i -> keep(i) && shown(i) && !(priv && PrivateCats.filter(listOf(i)).isEmpty()) }
+    return when (k.sort) {
+        1 -> BrowseDb.Pass(all, { (MetaRepo.cached(it)?.votes ?: -1).toDouble() }, true)
+        2 -> BrowseDb.Pass(all, { MetaRepo.cached(it)?.score() ?: -1.0 }, true)
+        3 -> BrowseDb.Pass(all, { MetaRepo.cached(it)?.score() ?: 99.0 }, false)
+        4 -> BrowseDb.Pass(all, { yearOf(it).toDouble() }, true)
+        5 -> BrowseDb.Pass(all, { (if (yearOf(it) == 0) 9999 else yearOf(it)).toDouble() }, false)
+        else -> BrowseDb.Pass(all, null, false)
     }
 }
 
@@ -406,7 +454,12 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
 
     // Filter choices and result list are computed in the background ("All movies" can have 60,000 titles)
     val facets by produceState(state.lastFacets?.takeIf { it.first == ver }?.second, req, ver) {
-        value = withContext(Dispatchers.Default) { facetsOf(req.items) }.also { state.lastFacets = ver to it }
+        value = withContext(Dispatchers.Default) {
+            // T-108 (R6): database mode: the choices of the whole list, not only of the titles in memory
+            val db = req.db?.let { d -> runCatching { BrowseFacetsDb.read(ctx, d) }.getOrNull() }
+            if (db != null) facetsOf(db.items).let { f -> Facets(f.genres, f.countries, (f.years.mapNotNull { it.toIntOrNull() } + db.years).distinct().sortedDescending().map { it.toString() }) }
+            else facetsOf(req.items)
+        }.also { state.lastFacets = ver to it }
     }
     val genres = facets?.genres.orEmpty()
     // #27: opened from an IPVIO genre category: show it in the Genre pill. The list already is that genre, so it does not change.
@@ -428,14 +481,35 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
         val items = req.items
         state.lastLangs?.takeIf { it.first === items }?.let { value = it.second; return@produceState }
         // T-099: also the languages of the versions the list does not show
-        value = withContext(Dispatchers.Default) { BrowseLangPrefs.availableOf(items.flatMap { LangVersions.langsOf(it) }) }.also { state.lastLangs = items to it }
+        value = withContext(Dispatchers.Default) {
+            // T-108 (R6): database mode: every language of the whole list
+            req.db?.let { d -> runCatching { BrowseFacetsDb.read(ctx, d) }.getOrNull()?.langs?.takeIf { it.isNotEmpty() } }
+                ?: BrowseLangPrefs.availableOf(items.flatMap { LangVersions.langsOf(it) })
+        }.also { state.lastLangs = items to it }
     }
     val key = BrowseKey(state.sort, state.minRi, yearKey(state.yearFrom, state.yearTo), state.genre, state.country, ver, state.source, state.lang)
-    val listOrNull by produceState(state.lastList?.takeIf { state.lastKey == key }, req, key) {
-        value = withContext(Dispatchers.Default) { filterAndSort(req.items, key) }.also { state.lastKey = key; state.lastList = it }
+    // T-108e: a database page could not be read (playlist reloaded meanwhile): compute the list on the old path again
+    var dbRetry by remember { mutableIntStateOf(0) }
+    val listOrNull by produceState(state.lastList?.takeIf { state.lastKey == key && state.lastReq === req }, req, key, dbRetry) {
+        // T-108e: the paged list of the return from the detail page is kept with its page cache (S6); only for the same request
+        if (dbRetry == 0 && state.lastKey == key && state.lastReq === req && (state.lastList as? BrowsePaged)?.broken == false) return@produceState
+        value = withContext(Dispatchers.Default) {
+            // T-108 (F46): the database mode opens the list from the (new) database again after a page failed
+            val paged = if (BrowseDbLogic.openFromDb(dbRetry, PlaylistStore.dbKey != null)) BrowseDb.open(ctx, req.db, key.sort, browseWant(ctx, req, key), state.focused, {
+                filterAndSort(req.items, key).map { it.id }
+            }, pass = { passOf(key, req.db?.category == null) }, lang = key.lang) else null
+            paged ?: run {
+                val t0 = SpeedLog.now()
+                filterAndSort(req.items, key).also { SpeedLog.since("S2", "category list filtered and sorted", t0, it.size) }   // T-108b
+            }
+        }.also { state.lastKey = key; state.lastList = it; state.lastReq = req }
     }
     val list = listOrNull.orEmpty()
     val ready = listOrNull != null
+    val paged = list as? BrowsePaged
+    // T-108e: read ahead around the focus (pages of the database list); back to the old path when a page fails
+    LaunchedEffect(paged, state.focused) { paged?.want(state.focused) }
+    LaunchedEffect(paged?.broken) { if (paged?.broken == true) { state.lastKey = null; state.lastList = null; dbRetry++ } }
 
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
@@ -504,11 +578,15 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
             val chipReq = remember { mutableMapOf<String, FocusRequester>() }
             // T-071: title, counter and filters in one card (title next to the filters, no extra title line above)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusM)).background(Surf2.copy(alpha = 0.55f))
-                    .border(1.dp, Tok.Line, RoundedCornerShape(DS.RadiusM)).padding(start = 18.dp, end = 18.dp, top = 10.dp)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusCard)).background(Surf2.copy(alpha = 0.55f))
+                    .border(DS.Line, Tok.Line, RoundedCornerShape(DS.RadiusCard)).padding(start = 18.dp, end = 18.dp, top = 10.dp)
             ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(req.title, color = Color.White, fontSize = spx(26), fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                // Typeset: page title 38 sp, as on the categories screen and in Settings (was 26 sp)
+                // Harden: a long category name is cut with an ellipsis instead of being clipped
+                // Layout: the title takes the space it needs and is cut when the counter, hint and pills need the room
+                Text(req.title, color = Color.White, fontSize = spx(38), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
                 Text(if (ready) "${list.size} Titel" else "Lade …", color = Muted, fontSize = 16.sp)
                 // New info from the genre detection: re-sort only on request so nothing shifts under the cursor
                 if (newer && ready) SmallPill("Neue Infos · aktualisieren") {
@@ -517,7 +595,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                 Spacer(Modifier.weight(1f))
                 // Position and hint now sit discreetly in the header instead of above the titles
                 if (list.isNotEmpty()) {
-                    Text("Zurück = Filter", color = Muted, fontSize = 13.sp)
+                    Text("Zurück = Filter", color = Muted, fontSize = 15.sp)
                     FocusCounter(state, list.size)
                 }
                 // Space for the genre display at the top right so it covers nothing
@@ -547,7 +625,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     req.siblings?.let { sibs -> item {
                         val names = sibs.map { it.first }
                         DropdownPill("Kategorie", req.category ?: "", names, names.indexOf(req.category).coerceAtLeast(0), active = true, icon = FIcon.Genre) { i ->
-                            state.req = req.copy(title = names[i], items = sibs[i].second, category = names[i], siblings = sibs)
+                            state.req = req.copy(title = names[i], items = sibs[i].second, category = names[i], siblings = sibs, db = req.db?.copy(category = names[i]))
                             state.genre = null
                         }
                     } }
@@ -644,7 +722,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     Column(verticalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.padding(vertical = 6.dp)) {
                         repeat(rows) {
                             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                                repeat(cols) { SkeletonBox(Modifier.width(w).height(h), sk, RoundedCornerShape(DS.RadiusM)) }
+                                repeat(cols) { SkeletonBox(Modifier.width(w).height(h), sk, RoundedCornerShape(DS.RadiusCard)) }
                             }
                         }
                     }
@@ -673,6 +751,11 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                             val mod = Modifier
                                 .onFocusChanged { st -> if (st.hasFocus) state.focused = idx }
                                 .then(if (idx == restoreIdx) Modifier.focusRequester(restoreFocus) else Modifier)
+                            // T-108e: card of a database page not read yet: a focusable skeleton of the same size (keys keep moving)
+                            if (paged != null && paged.at(idx) == null) {
+                                SkeletonBox(mod.width(cardW).height(if (land) cardW * 0.5625f else cardW * 1.5f).focusable(), shimmerColor(), RoundedCornerShape(DS.RadiusM))
+                                return@itemsIndexed
+                            }
                             when {
                                 item.kind == Kind.LIVE -> PosterCard(item, { onOpen(item) }, Modifier.width(cardW).then(mod), fixedPosterHeight = cardW * 1.5f - 42.dp)
                                 land -> LandscapeCard(item, Modifier.width(cardW).then(mod)) { onOpen(item) }
@@ -695,7 +778,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
 @Composable
 private fun FocusCounter(state: BrowseState, size: Int) {
     Text("${minOf(state.focused + 1, size)} / $size", color = Color.White, fontSize = 15.sp,
-        fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(Surf2).padding(horizontal = 14.dp, vertical = 5.dp))
+        fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(DS.RadiusField)).background(Surf2).padding(horizontal = 14.dp, vertical = 5.dp))
 }
 
 /**
@@ -732,7 +815,7 @@ private fun CinemaView(
         // Load the detail only after a short dwell (nothing is loaded while paging quickly)
         var shown by remember { mutableStateOf<Item?>(null) }
         LaunchedEffect(cur, list) {
-            if (!open) { delay(380); shown = list.getOrNull(cur) }
+            if (!open) { delay(380); (if (list is BrowsePaged) list.at(cur) else list.getOrNull(cur))?.let { shown = it } }
         }
         val posterReq = restoreFocus
         BackHandler(enabled = open) { open = false; scope.launch { delay(60); runCatching { posterReq.requestFocus() } } }
@@ -752,10 +835,11 @@ private fun CinemaView(
         // Hint: Down continues here
         if (t < 0.99f) Row(
             Modifier.align(Alignment.BottomEnd).padding(end = dpx(28), bottom = dpx(18)).graphicsLayer { alpha = 1f - t }
-                .clip(RoundedCornerShape(dpx(20))).background(Tok.Glass).padding(horizontal = dpx(16), vertical = dpx(6)),
+                .clip(RoundedCornerShape(DS.RadiusField)).background(Tok.Glass).padding(horizontal = dpx(16), vertical = dpx(6)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
         ) {
-            IconLabel(AIcon.Down, "Runter für Details und Abspielen", Muted, 14.sp, iconSize = 16.dp, maxLines = 1)
+            // polish P4: readable hint (was muted 14 sp on a glass pill)
+            IconLabel(AIcon.Down, "Runter für Details und Abspielen", Tok.TextMid, 15.sp, iconSize = 16.dp, maxLines = 1)
         }
         // Title row (lies above the detail header), pushes itself up out of the picture when opened
         Box(Modifier.fillMaxWidth().height(rowH).offset { androidx.compose.ui.unit.IntOffset(0, -(rowH.toPx() * t).toInt()) }.background(Bg)) {
@@ -771,6 +855,13 @@ private fun CinemaView(
                 itemsIndexed(list, contentType = { _, _ -> "poster" }) { idx, item ->
                     // Only the card that gains or loses "current" recomposes (before every visible card did on every step)
                     val isCur by remember(idx) { androidx.compose.runtime.derivedStateOf { idx == cur } }
+                    // T-108e: card of a database page not read yet (see the grid)
+                    if (list is BrowsePaged && list.at(idx) == null) {
+                        SkeletonBox(Modifier.onFocusChanged { st -> if (st.hasFocus) { cur = idx; state.focused = idx } }
+                            .then(if (isCur) Modifier.focusRequester(posterReq) else Modifier)
+                            .width(baseW).height(baseW * aspect).focusable(), shimmerColor(), RoundedCornerShape(DS.RadiusM))
+                        return@itemsIndexed
+                    }
                     val mod = Modifier
                         .onPreviewKeyEvent { ev ->
                             if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && ev.key == androidx.compose.ui.input.key.Key.DirectionDown) {

@@ -39,7 +39,10 @@ object PlaylistMode {
             VOD_ONLY -> hidden + LangTagLogic.NO_LIVE
             else -> hidden
         }
-        return if (AppSettings.mergeSeasons) h + LangTagLogic.MERGE_SEASONS else h   // #151
+        val m = if (AppSettings.mergeSeasons) h + LangTagLogic.MERGE_SEASONS else h   // #151
+        // T-109c: the categories this playlist's content choice leaves out (a stored choice applies even with the switch off)
+        val cut = ContentChoiceStore.get(c, url)?.let { CategoryCut.register(it) }
+        return if (cut != null) m + cut else m
     }
 
     /** The items of one playlist as its mode allows (same list object when nothing is removed). */

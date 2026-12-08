@@ -119,13 +119,14 @@ fun PLiveChip(modifier: Modifier = Modifier, behindSec: Long = 0L) {
 fun PSkipPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val sc by animateFloatAsState(if (f) focusScale(1.05f) else 1f, animationSpec = tween(120), label = "skip")
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
     Row(
         modifier
             .graphicsLayer { scaleX = sc; scaleY = sc }
             .height(38.dp).clip(shape)
-            .background(if (f) DS.FocusFill else Color(0x8C000000))
-            .border(if (f) 3.dp else 1.dp, if (f) Accent1 else Color(0x59FFFFFF), shape)
+            // C15: glass token of the theme (was a fixed black); used by the skip and next-episode pills
+            .background(if (f) DS.FocusFill else Tok.Glass)
+            .border(if (f) 3.dp else 1.dp, if (f) DS.FocusFill else Color(0x59FFFFFF), shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -152,7 +153,8 @@ fun PSeekTrack(
         val d = dur().coerceAtLeast(1L).toFloat()
         val w = size.width
         val cy = size.height / 2f
-        val th = (6f + 4f * fp).dp.toPx()
+        // A7: the track is 6 dp at rest and on focus (it used to grow to 10 dp); the handle still grows
+        val th = 6f.dp.toPx()
         val top = cy - th / 2f
         val rad = CornerRadius(th / 2f)
         drawRoundRect(PT.Track, Offset(0f, top), Size(w, th), rad)
@@ -286,7 +288,7 @@ fun ClockSample(modifier: Modifier = Modifier) {
     Box(
         modifier.width(220.dp).height(84.dp).clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3A5A8C), Color(0xFFB07A3C), Color(0xFF1E3A2F))))
-            .border(1.dp, Color(0x33FFFFFF), shape),
+            .border(1.dp, DS.Overlay3, shape),
         contentAlignment = Alignment.Center
     ) { ClockText() }
 }

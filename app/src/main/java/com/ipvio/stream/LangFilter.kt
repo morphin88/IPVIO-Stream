@@ -37,6 +37,15 @@ object LangFilter {
         val p = Profiles.sp(c, PREFS)
         hidden = LangTagLogic.decode(p.getString("hidden", ""))
         allChosen = p.getBoolean("all", false)
+        // T-109a (decision 4): categories written in Arabic, Cyrillic, Greek … letters used to be "?"; they now show under their
+        // script language. Whoever hid "?" would see them again, so the script languages are hidden once as well.
+        if (!p.getBoolean("script_migrated", false)) {
+            if (LangTagLogic.UNKNOWN in hidden) {
+                hidden = hidden + LangTagLogic.scriptLanguages()
+                p.edit().putString("hidden", LangTagLogic.encode(hidden)).apply()
+            }
+            p.edit().putBoolean("script_migrated", true).apply()
+        }
         version++
     }
 

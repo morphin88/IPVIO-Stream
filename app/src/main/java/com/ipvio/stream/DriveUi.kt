@@ -69,7 +69,7 @@ internal fun DriveSection(ctx: Context) {
                 else "Not synced yet.",
                 color = Muted, fontSize = 15.sp
             )
-            if (LiveSync.lastError.isNotEmpty()) Text("Live sync error: " + LiveSync.lastError, color = Muted, fontSize = 14.sp)
+            if (LiveSync.lastError.isNotEmpty()) Text("Live sync error: " + LiveSync.lastError, color = Muted, fontSize = 15.sp)
         }
 
         var pass by remember { mutableStateOf(DriveSync.passphrase(ctx).orEmpty()) }
@@ -167,14 +167,14 @@ private fun DriveConnect(ctx: Context, onStatus: (String) -> Unit) {
             runCatching { req.bringIntoView() }
         }
         Column(
-            Modifier.bringIntoViewRequester(req).clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+            Modifier.bringIntoViewRequester(req).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Am Handy öffnen und den Code eingeben:", color = Muted, fontSize = 15.sp)
             Text(c.url.removePrefix("https://"), color = Accent2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, raw = true)
             QrWithLabel(c.url)
             Text(c.user, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, raw = true)
-            Text("Warte auf die Bestätigung am Handy …", color = Muted, fontSize = 14.sp)
+            Text("Warte auf die Bestätigung am Handy …", color = Muted, fontSize = 15.sp)
             PillButton("Abbrechen", Modifier.focusRequester(cancelFocus)) { job?.cancel(); code = null; onStatus("") }
         }
     }
@@ -225,19 +225,19 @@ private fun DriveRestore(ctx: Context, list: List<DriveSync.Remote>, pass: Strin
     val su = sum ?: return
     val t = text ?: return
     Column(
-        Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
+        Modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Inhalt der Sicherung", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        if (su.appVersion != null) Text("App-Version " + su.appVersion, color = Muted, fontSize = 14.sp)
-        Text("Profile: " + su.profiles, color = Muted, fontSize = 14.sp)
-        Text("Favoriten: " + su.favorites, color = Muted, fontSize = 14.sp)
+        if (su.appVersion != null) Text("App-Version " + su.appVersion, color = Muted, fontSize = 15.sp)
+        Text("Profile: " + su.profiles, color = Muted, fontSize = 15.sp)
+        Text("Favoriten: " + su.favorites, color = Muted, fontSize = 15.sp)
         Text(
             when {
                 su.hasSecure -> "Enthält Playlists und API-Schlüssel (verschlüsselt)."
                 su.hasPlainPlaylists -> "Enthält Playlists."
                 else -> "Ohne Playlists."
-            }, color = Muted, fontSize = 14.sp
+            }, color = Muted, fontSize = 15.sp
         )
         if (SyncLogic.Category.FAVORITES in su.categories)
             ToggleRow("Favoriten und Listen", null, fav) { fav = it }
