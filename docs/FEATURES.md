@@ -1,6 +1,6 @@
 # Features
 
-Feature register for version 1.5.6 (`versionName` in `app/build.gradle.kts`). Version and task references were updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
+Feature register for version 1.5.7 (`versionName` in `app/build.gradle.kts`). Version and task references were updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
 
 This file is the contract for what the app must keep doing. A feature is removed or hidden only after a decision by the maintainer, and the pull request must say so (see CLAUDE.md, section 6).
 
@@ -25,6 +25,7 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Change the main server of a playlist; edit all playlists on the phone | `PlaylistStore.kt` (`replaceAddress`), `PlaylistEditDialog.kt`, `PhoneEdit.kt`, `PhoneImport.kt` | yes | no | T-082. The new address is checked before the old one is replaced; settings move with it. Phone page is English only |
 | Sublist filter | `SublistStore.kt`, `SublistLogic.kt` | yes | unknown | Settings page "Sublists" removed in T-035. Saved filters stay on the device |
 | Live TV and TV guide (XMLTV) | `Epg.kt`, `EpgFull.kt` | yes | unknown | |
+| Own TV guide: fallback, guide logos, manual channel choice (T-153) | `EpgOverrideLogic.kt`, `EpgPicker.kt`, `Epg.kt` | yes | unknown | |
 | Catch-up | `Catchup.kt`, `CatchupLogic.kt` | yes | unknown | Works only if the provider supplies it |
 | Live rewind with buffer | `LiveTimeshift.kt` | yes | unknown | |
 | Recording | `Recorder.kt` | yes | unknown | |
@@ -51,6 +52,7 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Profiles (max. 5) | `Profiles.kt` | yes | unknown | |
 | Parental control | `Parental.kt`, `ParentalLogic.kt` | yes | unknown | 4-digit PIN, SHA-256 with salt, lock after 5 failed attempts for 60 s |
 | Boomer mode (simplified interface) | `Boomer.kt` | yes | unknown | |
+| Styles: IPVIO, Minimal, Modern dark (background, menu, start page and cards in one step; colour theme stays) | `StyleLogic.kt`, `SettingsHub.kt` (`DesignPage`), `Store.kt` (`AppSettings.applyStyle`) | yes | no | T-212, issue #300; `docs/DESIGN.md` 2.6 |
 | Demo mode ("Continue without playlist") | `DemoMode.kt` | yes | no | Memory only, nothing saved |
 | Live quality bundles, reminders, screen-edge calibration | `Live.kt`, `FitCalibration.kt` | yes | unknown | |
 
@@ -70,10 +72,13 @@ This file is the contract for what the app must keep doing. A feature is removed
 | VPN with WireGuard (import a `.conf`, encrypted storage) | `AppVpn.kt`, `VpnLogic.kt`, `VpnSettings.kt` | yes | no | T-049e. No kill switch |
 | Certificate consent for plain HTTP (TLS fallback) | `TlsFallback.kt`, `TlsFallbackLogic.kt` | yes | no | Open security item: silent HTTPS-to-HTTP downgrade, see `docs/SECURITY.md` |
 | Phone import, transfer, crash report | `PhoneImport.kt` | yes | unknown | Ports 8765-8775. Plain HTTP on the local network |
-| Phone remote and phone search | `RemoteHub.kt`, `RemoteLogic.kt`, `RemoteUi.kt`, `RemoteMore.kt` | yes | unknown | Routes `/r` and `/b/CODE` are protected (CLAUDE.md, section 5) |
+| Phone remote and phone search | `RemoteHub.kt`, `RemoteLogic.kt`, `RemoteUi.kt`, `RemoteMore.kt`, `RemoteNav.kt`, `RemoteBrowse.kt`, `RemoteKeyLogic.kt` | yes | unknown | Routes `/r` and `/b/CODE` are protected (CLAUDE.md, section 5). T-160: tabs Remote, Search, Setup; D-pad and keys (`key`); browsing with posters (`browse`, `info`); colour key labels (`ckeys`). `/b/CODE` is not in the code (T-037, T-160) |
+| Color keys (press and hold) | `ColourKeyLogic.kt`, `RemoteNav.kt`, `MainActivity.kt` (`dispatchKeyEvent`), `SettingsHub.kt` (`ColourKeysSection`), `General.kt` (`colour_keys`) | yes (`ColourKeyLogicTest`) | unknown | T-160c, B-153 |
 | List import (Letterboxd, MAL, Trakt) | `ListImport.kt`, `ListImportUi.kt`, `ListImportApply.kt` | yes | unknown | |
 | Trakt sync | `ListImportApply.kt`, `HomeScreen.kt`, `SettingsHub.kt` | yes | no | T-030 and T-031. **Unverified** how far the sync goes |
 | TMDB / OMDb metadata | `Meta.kt`, `Config.kt` | yes | unknown | Only with the user's own keys. IMDb values come through OMDb |
+| MDBList ratings on the detail screen | `MdbListApi.kt`, `MdbListLogic.kt`, `DetailScreen.kt`, `SettingsHub.kt` | yes | no | T-211 phase A (B-206, B-207). Only with the user's own MDBList key (Settings > API keys), stored encrypted in its own file, not in backups or the phone page. Shows Metacritic, Letterboxd, Trakt (and Roger Ebert, MyAnimeList when returned); never IMDb or Rotten Tomatoes, which come from OMDb. Cached per title for 7 days, failures for 1 hour. Rating field names of the API **unverified** |
+| MDBList lists as categories in Movies and Series | `MdbListLists.kt`, `MdbListListsLogic.kt`, `ListImportApply.kt` (`ImportedLists`), `SettingsHub.kt` | yes | no | T-211 phase B (B-208). Up to 10 public lists by address or ID, only with the MDBList key; titles matched by title and year like the list import; refreshed once a day. List addresses device-wide and not backed up; matched title IDs in `ipvio_importedlists` (backed up) |
 
 ## Backup, sync and updates
 

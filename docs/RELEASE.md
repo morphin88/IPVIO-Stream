@@ -61,6 +61,15 @@ A new version only installs over the old one when both APKs have the **same sign
 
 **Maintainer release key digest (SHA-256 of the project key, public fingerprint, not the key):** `e447a64b67fa17ad8caf0372e93e8b52fc9809b9e4c17c75e8477538ebe8b560`. This is the Android debug certificate that signs every published release from 1.0 to 1.5.3 (checked in the release job log of 1.5.3, run 46472455459, "V2 Signer: certificate CN=Android Debug"). The maintainer decided on 1 Dec 2026 to keep this key as the project key, so installed apps keep updating. Changing it would break updates for all users.
 
+### Build provenance (issue #68)
+
+After the step "Create IPVIO-Stream.apk and update.json", `release.yml` runs `actions/attest-build-provenance` (pinned to a commit SHA, tag v4.2.2) on `IPVIO-Stream.apk`. The release job has the permissions `id-token: write` and `attestations: write` for this; the top-level permissions stay `contents: read`. The attestation is stored by GitHub, not as a release asset. The README section "Verify the APK" shows the certificate digest above and the two commands for users:
+
+- `apksigner verify --print-certs IPVIO-Stream.apk` (the digest must equal the one above)
+- `gh attestation verify IPVIO-Stream.apk --repo Emrodev/IPVIO-Stream`
+
+After every release, run both on the downloaded APK. The manual fallback (steps below) produces no attestation. Releases before the first run of this step have none.
+
 1. In `app/build.gradle.kts` raise `versionCode` (by 1) and `versionName` (e.g. `"1.2"`).
 2. Build the signed APK: `gradlew assembleRelease` (or Build > Generate Signed App Bundle / APK).
    The file is `app/build/outputs/apk/release/app-release.apk`.

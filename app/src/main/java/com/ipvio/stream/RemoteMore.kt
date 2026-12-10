@@ -24,7 +24,10 @@ internal object RemoteMore {
         "pls" -> {
             val act = PlaylistStore.active
             RemoteLogic.arr(PlaylistStore.lists.toList().mapIndexed { i, pl ->
-                "{\"i\":$i,\"n\":" + RemoteLogic.q(pl.name) + ",\"h\":" + RemoteLogic.q(PlaylistStore.hostOf(pl.url)) + ",\"a\":" + (i == act) + "}"
+                // x = Xtream playlist: server and user name go to the phone for the "Change login" form, never the password
+                val xa = XtreamLogic.fromUrl(pl.url)
+                "{\"i\":$i,\"n\":" + RemoteLogic.q(pl.name) + ",\"h\":" + RemoteLogic.q(PlaylistStore.hostOf(pl.url)) + ",\"a\":" + (i == act) +
+                    (if (xa != null) ",\"x\":true,\"s\":" + RemoteLogic.q(xa.base) + ",\"u\":" + RemoteLogic.q(xa.user) else "") + "}"
             })
         }
         "plmain" -> {
@@ -36,6 +39,18 @@ internal object RemoteMore {
             val i = q["i"]?.toIntOrNull() ?: -1
             val n = q["n"].orEmpty().trim().take(60)
             if (i !in PlaylistStore.lists.indices || n.isEmpty()) null else { post { PlaylistStore.rename(c, i, n) }; OK }
+        }
+        // T-170 (#227): new server, user name and/or password of an Xtream playlist; empty = keep. Same path as the TV edit dialog.
+        "plcred" -> {
+            val i = q["i"]?.toIntOrNull() ?: -1
+            if (i !in PlaylistStore.lists.indices) null
+            else {
+                val old = PlaylistStore.lists[i].url
+                val n = PhoneLoginLogic.newAddress(old, q["s"].orEmpty().take(300), q["u"].orEmpty().take(120), q["p"].orEmpty().take(120))
+                val nu = n?.let { PlaylistLogic.normalizeUrl(it) }
+                if (nu == null) null
+                else { if (PhoneLoginLogic.isChange(old, nu)) post { PlaylistStore.replaceAddressAsync(c, i, nu) }; OK }
+            }
         }
         "pldel" -> {
             val i = q["i"]?.toIntOrNull() ?: -1

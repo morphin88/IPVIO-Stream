@@ -846,6 +846,13 @@ private val KB_SYMBOLS = listOf("-/:;()&@\"", ".,?!'+=_%", "#*<>[]{}~")
 // Special letters for other languages (German, French, Spanish, Turkish, Nordic, Slavic ...)
 private val KB_SPECIAL = listOf("äöüßéèêàâç", "ñışğčćšžđå", "øæœíóúáãõ")
 
+/** T-176 (#243): letter rows of a layer (see [KeyboardLayersLogic]). */
+private fun kbRows(layer: String): List<String> = when (layer) {
+    KeyboardLayersLogic.ARABIC -> KeyboardLayersLogic.ARABIC_ROWS
+    KeyboardLayersLogic.SPECIAL -> KB_SPECIAL
+    else -> KB_LETTERS
+}
+
 /**
  * QWERTY on-screen keyboard: a number row on top (no extra layer needed), three key rows, then layer switch (symbols / special letters),
  * backspace, wide space bar and clear.
@@ -857,8 +864,9 @@ internal fun SearchKeyboard(
     firstKey: FocusRequester, onFocusChange: (Boolean) -> Unit, onRight: () -> Boolean
 ) {
     var symbols by remember { mutableStateOf(false) }
-    var special by remember { mutableStateOf(false) }
-    val rows = if (symbols) KB_SYMBOLS else if (special) KB_SPECIAL else KB_LETTERS
+    // T-176 (#243): letter layer; Arabic first when the app language is Arabic, otherwise as before (letters, special letters)
+    var layer by remember { mutableStateOf(KeyboardLayersLogic.initial(Lang.code())) }
+    val rows = if (symbols) KB_SYMBOLS else kbRows(layer)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Number row (always visible)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -870,7 +878,7 @@ internal fun SearchKeyboard(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 // Row 2 is indented half a key like on a real keyboard
                 if (r == 1 && !symbols) Spacer(Modifier.weight(0.5f))
-                if (r == 2) KbKey(if (symbols) "ABC" else "#+=", Modifier.weight(1.5f), onFocusChange, null) { symbols = !symbols; special = false }
+                if (r == 2) KbKey(if (symbols) "ABC" else "#+=", Modifier.weight(1.5f), onFocusChange, null) { symbols = !symbols }
                 row.forEachIndexed { c, k ->
                     KbKey(k.toString(), Modifier.weight(1f), onFocusChange, if (r < 2 && c == row.lastIndex) onRight else null) { onKey(k.toString()) }
                 }
@@ -882,7 +890,7 @@ internal fun SearchKeyboard(
             KbKey("Leer", Modifier.weight(if (onPhone == null) (if (onVoice != null) 3.9f else 4.5f) else if (onVoice != null) 2f else 2.6f), onFocusChange, null) { onSpace() }
             if (onPhone != null) KbKey("Handy", Modifier.weight(1.9f), onFocusChange, null, icon = AIcon.Phone) { onPhone() }
             if (onVoice != null) KbKey("", Modifier.weight(0.9f), onFocusChange, null, icon = AIcon.Mic) { onVoice() }
-            KbKey(if (special) "abc" else "äöü", Modifier.weight(1.5f), onFocusChange, null) { special = !special; symbols = false }
+            KbKey(KeyboardLayersLogic.keyLabel(KeyboardLayersLogic.next(Lang.code(), layer)), Modifier.weight(1.5f), onFocusChange, null) { layer = KeyboardLayersLogic.next(Lang.code(), layer); symbols = false }
             KbKey("Alles", Modifier.weight(1.8f), onFocusChange, onRight) { onClear() }
         }
     }
@@ -925,9 +933,9 @@ private fun SketchKeyboard(
     onUp: () -> Boolean = { false }
 ) {
     var symbols by remember { mutableStateOf(false) }
-    var special by remember { mutableStateOf(false) }
-    // QWERTY in every language (maintainer, 23 Nov 2026), not the German QWERTZ of the sketch
-    val rows = if (symbols) KB_SYMBOLS else if (special) KB_SPECIAL else KB_LETTERS
+    var layer by remember { mutableStateOf(KeyboardLayersLogic.initial(Lang.code())) }   // T-176 (#243)
+    // QWERTY in every language except an Arabic app language (maintainer, 23 Nov 2026), not the German QWERTZ of the sketch
+    val rows = if (symbols) KB_SYMBOLS else kbRows(layer)
     val gap = sk(9)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(sk(10))) {
         // Number row (always visible)
@@ -941,7 +949,7 @@ private fun SketchKeyboard(
         }
         rows.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.fillMaxWidth()) {
-                if (r == 2) SketchKey(if (symbols) "ABC" else "#+=", Modifier.weight(1.5f), onFocusChange, null) { symbols = !symbols; special = false }
+                if (r == 2) SketchKey(if (symbols) "ABC" else "#+=", Modifier.weight(1.5f), onFocusChange, null) { symbols = !symbols }
                 row.forEachIndexed { c, k ->
                     val last = c == row.lastIndex && r == 0
                     SketchKey(k.toString(), Modifier.weight(1f), onFocusChange, if (last) onRight else null) { onKey(k.toString()) }
@@ -951,7 +959,7 @@ private fun SketchKeyboard(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.fillMaxWidth()) {
-            SketchKey(if (special) "abc" else "äöü", Modifier.weight(103f), onFocusChange, null) { special = !special; symbols = false }
+            SketchKey(KeyboardLayersLogic.keyLabel(KeyboardLayersLogic.next(Lang.code(), layer)), Modifier.weight(103f), onFocusChange, null) { layer = KeyboardLayersLogic.next(Lang.code(), layer); symbols = false }
             SketchKey("Leer", Modifier.weight(147f), onFocusChange, null, big = true) { onSpace() }
             if (onPhone != null) SketchKey("Handy", Modifier.weight(102f), onFocusChange, null) { onPhone() }
             if (onVoice != null) SketchKey("", Modifier.weight(55f), onFocusChange, null, icon = AIcon.Mic) { onVoice() }

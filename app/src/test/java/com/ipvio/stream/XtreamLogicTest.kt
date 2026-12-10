@@ -82,4 +82,17 @@ class XtreamLogicTest {
         assertTrue(XtreamLogic.looksLikeM3u("﻿#EXTM3U x"))
         assertFalse(XtreamLogic.looksLikeM3u("<html>884</html>"))
     }
+
+    @Test
+    fun episodeNote_countsEpisodesSeasonsAndFileTypes_withoutAddresses() {
+        val urls = listOf("http://srv.tld:8080/series/u/p/1.mkv", "http://srv.tld:8080/series/u/p/2.MKV", "http://srv.tld:8080/series/u/p/3.mp4")
+        assertEquals("Series episodes: 3 in 2 season(s), file type mkv, mp4", XtreamLogic.episodeNote(urls, 2))
+        assertEquals("Series episodes: 0 in 0 season(s)", XtreamLogic.episodeNote(emptyList(), 0))
+        assertEquals(false, XtreamLogic.episodeNote(urls, 2).contains("srv.tld"))
+    }
+
+    @Test
+    fun episodeFailNote_carriesOnlyTheReason() {
+        assertEquals("Series episodes failed (HTTP 405)", XtreamLogic.episodeFailNote("HTTP 405"))
+    }
 }

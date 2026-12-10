@@ -22,10 +22,27 @@ object MatchLogic {
         return s.replace(NON_ALNUM, " ").trim()
     }
 
-    /** Same title (name or original name)? */
+    /** Same title (name or original name)? A year at the end of the playlist title is ignored as a second try (#218). */
     fun sameTitle(title: String, name: String?, original: String? = null): Boolean {
-        val n = norm(searchTitle(title))
-        return n.isNotEmpty() && (n == norm(name) || n == norm(original))
+        val st = searchTitle(title)
+        val n = norm(st)
+        if (n.isNotEmpty() && (n == norm(name) || n == norm(original))) return true
+        val nb = trailingYear(st)?.first?.let { norm(it) } ?: return false
+        return nb.isNotEmpty() && (nb == norm(name) || nb == norm(original))
+    }
+
+    private val YEAR_END = Regex("""^(.*\S)\s+[\(\[]?\s*((?:19|20)\d{2})\s*[\)\]]?$""")
+
+    /**
+     * "Tulsa King 2022" gives ("Tulsa King", 2022): a year (1900 to 2029) at the end of a title that has more in front of it (#218).
+     * Only for a second try: a title can really end in a number ("Wonder Woman 1984"), so the full title is searched first.
+     */
+    fun trailingYear(title: String): Pair<String, Int>? {
+        val m = YEAR_END.matchEntire(title.trim()) ?: return null
+        val y = m.groupValues[2].toInt()
+        if (y > 2029) return null
+        val base = m.groupValues[1].trim().trim('-', '|', ':', ' ')
+        return if (base.isBlank()) null else base to y
     }
 
     // Language/country tag at the start: "DE - ", "DE: ", "|DE| ", "[DE] ", "(GER) ", "DE | "

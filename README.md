@@ -2,7 +2,7 @@
 
 **A free, open-source IPTV player for Android TV, Google TV and Amazon Fire TV.** Built for the TV remote: live TV with TV guide and rewind, movies, series, sports and favourites, from your own playlists.
 
-![IPVIO Stream home screen](docs/screenshots/homescreen.jpg)
+![IPVIO Stream home screen](docs/screenshots/home-hero.jpg)
 
 > **IPVIO Stream is free and open source, and it stays free.** No ads, no subscription, no paid unlock. Donations are voluntary (see [Support the project](#support-the-project)).
 
@@ -151,12 +151,18 @@ On the first start you can continue without a playlist. The app opens a demo mod
 
 | | |
 |---|---|
-| ![Home screen](docs/screenshots/homescreen.jpg)<br>**Home**: rotating header, quick tiles, live TV now | ![Series details](docs/screenshots/details_series.jpg)<br>**Series details**: seasons, episodes with ratings, director |
-| ![Categories](docs/screenshots/categories_list.jpg)<br>**Automatic genres**: detected in the background | ![Director page](docs/screenshots/producer.jpg)<br>**Cast and crew pages**: with the titles from your playlist |
-| ![Player](docs/screenshots/player.jpg)<br>**Player**: skip intro, audio and subtitles, quality | ![TV guide](docs/screenshots/tvguide.jpg)<br>**TV guide**: timeline with preview |
-| ![Live TV](docs/screenshots/channel_list.jpg)<br>**Live TV**: now and next at a glance | ![Settings](docs/screenshots/settings.jpg)<br>**Settings**: grouped, remote-friendly |
+| ![Home screen](docs/screenshots/home-hero.jpg)<br>**Home**: rotating header, quick tiles, live TV now | ![TV guide](docs/screenshots/tv-guide-epg.jpg)<br>**TV guide**: timeline with now and next programmes |
+| ![Movies](docs/screenshots/movies-screen.jpg)<br>**Movies**: hero banner and popular rows from your playlist | ![Series](docs/screenshots/series-screen.jpg)<br>**Series**: hero banner and popular series rows |
+| ![Sports hub](docs/screenshots/sports-hub.jpg)<br>**Sports hub**: live matches, schedule and leagues | ![Search](docs/screenshots/search-screen.jpg)<br>**Search**: titles, channels and people |
+| ![Settings](docs/screenshots/settings-overview.jpg)<br>**Settings**: grouped, remote-friendly | ![Design](docs/screenshots/design-and-color-standard.jpg)<br>**Design and colour**: built-in styles and colour themes |
 
-<sub>Screenshots taken on a TV. Film artwork, channel logos and programme data belong to their respective owners; provider categories are blurred.</sub>
+**Phone remote**: the same app is controlled from a phone browser on your Wi-Fi.
+
+| | |
+|---|---|
+| ![Phone remote](docs/screenshots/phone-remote-control.jpg)<br>**Remote**: D-pad, volume, channel and playback keys | ![Phone setup](docs/screenshots/phone-remote-setup.jpg)<br>**Setup**: playlists, categories, language and API keys |
+
+<sub>Screenshots taken on an Android TV emulator and a phone browser. Film artwork, channel logos and programme data belong to their respective owners.</sub>
 
 ---
 
@@ -206,6 +212,32 @@ The app ships **without any API keys**. You can add your own free keys under **S
 - **Trakt** (optional): the app only reads your watch history and watchlist and never changes your Trakt account. IPVIO Stream uses Trakt but is not endorsed or certified by Trakt. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 The full list of known items is in [docs/SECURITY.md](docs/SECURITY.md).
+
+---
+
+## Verify the APK
+
+Every release APK is signed with the project certificate. The SHA-256 digest of that certificate is:
+
+```
+e447a64b67fa17ad8caf0372e93e8b52fc9809b9e4c17c75e8477538ebe8b560
+```
+
+To check a downloaded `IPVIO-Stream.apk`:
+
+```
+apksigner verify --print-certs IPVIO-Stream.apk
+```
+
+The line `certificate SHA-256 digest` must show the digest above. `apksigner` is part of the Android SDK build-tools.
+
+Releases built by GitHub Actions also carry a build provenance attestation, which shows that the file was built from this repository by its release workflow. Check it with the [GitHub CLI](https://cli.github.com/):
+
+```
+gh attestation verify IPVIO-Stream.apk --repo Emrodev/IPVIO-Stream
+```
+
+Releases published before the attestation step was added have no attestation.
 
 ---
 

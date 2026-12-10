@@ -100,9 +100,9 @@ document.getElementById('$statusId').textContent='…';fetch('$path?code='+encod
 <title>IPVIO Stream</title><style>
 body{font-family:system-ui,sans-serif;background:#0B0F19;color:#fff;margin:0;padding:20px;max-width:560px}
 h1{font-size:22px}h2{font-size:16px;color:#9aa;margin-top:28px}
-input,textarea{width:100%;box-sizing:border-box;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #333;background:#171a26;color:#fff;font-size:16px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #333;background:#171a26;color:#fff;font-size:16px}
 button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;background:#4ADE80;color:#0B0F19;font-size:17px;font-weight:700}
-@media (prefers-color-scheme: light){body{background:#f4f6fb;color:#0b1220}h2{color:#5a6a8a}input,textarea{background:#fff;color:#0b1220;border-color:#c5cee0}}
+@media (prefers-color-scheme: light){body{background:#f4f6fb;color:#0b1220}h2{color:#5a6a8a}input,textarea,select{background:#fff;color:#0b1220;border-color:#c5cee0}}
 </style></head><body><h1>IPVIO Stream</h1>
 <p>${t("Sende deine Playlist an den Fernseher. Den Code siehst du auf dem Bildschirm.", "Send your playlist to the TV. You can see the code on the screen.")}</p>
 <form method="post" action="/send"><h2>${t("M3U-Link", "M3U link")}</h2>
@@ -122,6 +122,7 @@ button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;backg
 <input name="sn" placeholder="${t("Seriennummer (optional)", "Serial number (optional)")}" autocapitalize="off">
 <input name="id1" placeholder="${t("Device ID (optional)", "Device ID (optional)")}" autocapitalize="off">
 <input name="id2" placeholder="${t("Device ID 2 (optional)", "Device ID 2 (optional)")}" autocapitalize="off">
+<select name="model" aria-label="${t("Box-Modell (optional)", "STB model (optional)")}">${PhoneEditLogic.modelOptions(StalkerModelLogic.DEFAULT)}</select>
 <button type="submit">${t("An den Fernseher senden", "Send to TV")}</button></form>""" +
             (if (feats.upload) """<h2>${t("oder Playlist-Datei vom Handy", "or a playlist file from your phone")}</h2>
 <input id="uc" inputmode="numeric" maxlength="4" placeholder="${t("Code vom Fernseher", "Code from the TV")}">
@@ -152,6 +153,10 @@ button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;backg
     fun toKeys(f: Map<String, String>): Map<String, String> =
         listOf("tmdb", "omdb", "os", "sd").associateWith { SubSearchLogic.cleanKey(f[it].orEmpty()) }.filterValues { it.isNotEmpty() }
 
+    /** T-219: the stored keys with the ones the phone sent on top; a key the phone did not send keeps its stored value. */
+    fun mergeKeys(stored: Map<String, String>, got: Map<String, String>): Map<String, String> =
+        stored + got.filterKeys { it in setOf("tmdb", "omdb", "os", "sd") }.filterValues { it.isNotEmpty() }
+
     /** API keys: one form with the four keys, protected by the code like every other page. */
     fun keysPage(li: Int): String {
         fun t(a: String, b: String) = tr(li, a, b)
@@ -165,7 +170,8 @@ button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;backg
 <h2>OpenSubtitles</h2><input name="os" placeholder="${t("OpenSubtitles API-Schlüssel", "OpenSubtitles API key")}" autocapitalize="off" autocomplete="off" spellcheck="false">
 <h2>SubDL</h2><input name="sd" placeholder="${t("SubDL API-Schlüssel", "SubDL API key")}" autocapitalize="off" autocomplete="off" spellcheck="false">
 <button type="submit">${t("An den Fernseher senden", "Send to TV")}</button></form>
-<p>${t("Die Schlüssel gehören nur dir. Gib sie nicht weiter.", "The keys are yours alone. Do not share them.")}</p></body></html>"""
+<p>${t("Die Schlüssel gehören nur dir. Gib sie nicht weiter.", "The keys are yours alone. Do not share them.")}</p>
+<script>try{var c=sessionStorage.getItem('ipvio_code');if(c)document.querySelector('input[name=code]').value=c}catch(e){}</script></body></html>"""
     }
 
     /** Transfer: download a backup (optionally with playlists) or restore a backup. */
@@ -425,7 +431,7 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         }
     }
 
-    private class Reply(val status: Int, val body: ByteArray, val type: String = "text/html; charset=utf-8", val extra: String = "")
+    private class Reply(val status: Int, val body: ByteArray, val type: String = "text/html; charset=utf-8", val extra: String = "", val img: String = IMG_DEFAULT)
 
     private fun html(status: Int, s: String) = Reply(status, s.toByteArray(Charsets.UTF_8))
 
@@ -437,7 +443,7 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         val li = PhoneImportLogic.langIndex(h.lang)
         val feats = PhoneImportLogic.Features(saveUpload != null, backup != null, crash != null, onEpg != null, onList != null, onKeys != null, onVpn != null, restore != null)
         val r: Reply = when (h.method + " " + h.path) {
-            "GET /" -> html(200, PhoneImportLogic.page(li, feats))
+            "GET /" -> html(200, PhoneImportLogic.page(li, feats).let { if (api != null) RemoteLogic.withNav(li, it) else it })
             "POST /send" -> {
                 val f = PhoneImportLogic.parseForm(readSmall(ins, h.len) ?: "")
                 when (val c = codeOk(f["code"])) {
@@ -623,7 +629,8 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
                     else -> html(c, PhoneImportLogic.message(li, "lock"))
                 }
             }
-            "GET /r" -> if (api != null) html(200, RemoteLogic.page(li)) else html(404, PhoneImportLogic.message(li, "bad"))
+            // T-160d: the remote page shows posters, which the phone loads straight from TMDB or the provider
+            "GET /r" -> if (api != null) Reply(200, RemoteLogic.page(li).toByteArray(Charsets.UTF_8), img = IMG_REMOTE) else html(404, PhoneImportLogic.message(li, "bad"))
             else -> {
                 val a = api
                 if (h.method == "GET" && a != null && h.path.startsWith("/api/")) {
@@ -643,13 +650,18 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         val out = s.getOutputStream()
         val reason = when (r.status) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"; 413 -> "Payload Too Large"; 429 -> "Too Many Requests"; else -> "Error" }
         out.write(("HTTP/1.1 ${r.status} $reason\r\nContent-Type: ${r.type}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n" +
-            "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; img-src data:; frame-ancestors 'none'\r\n" +
+            "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; img-src ${r.img}; frame-ancestors 'none'\r\n" +
             r.extra + "Content-Length: ${r.body.size}\r\nConnection: close\r\n\r\n").toByteArray())
         out.write(r.body)
         out.flush()
     }
 
     companion object {
+        /** Image sources of the pages (CSP img-src): embedded images only. */
+        private const val IMG_DEFAULT = "data:"
+        /** T-160d: the remote page also loads posters over the network (images only; scripts stay inline-only). */
+        private const val IMG_REMOTE = "data: http: https:"
+
         /** Largest uploadable playlist file. */
         const val MAX_UPLOAD = 400L * 1024 * 1024
 

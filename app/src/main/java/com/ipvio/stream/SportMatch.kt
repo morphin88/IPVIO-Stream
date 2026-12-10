@@ -293,6 +293,23 @@ internal fun MatchCenterPage(g0: SportData.Game, hub: HubCtx) {
                     val on = SportAlerts.isPinned(g)
                     FilterPill(if (on) "Score-Overlay: An" else "Score-Overlay: Aus", on, Modifier.trackFocus(), aicon = AIcon.Live) { SportAlerts.togglePin(pinCtx, g) }
                 }
+                // Alerts on/off for this game and for each favourite team in it (T-151, issue #130)
+                if (!g.solo) {
+                    val muteCtx = androidx.compose.ui.platform.LocalContext.current
+                    SportAlerts.init(muteCtx)
+                    val gMuted = SportAlerts.isGameMuted(g.key)
+                    FilterPill(if (gMuted) "Hinweise zu diesem Spiel: Aus" else "Hinweise zu diesem Spiel: An", !gMuted, Modifier.trackFocus(), aicon = AIcon.Lists) {
+                        SportAlerts.setGameMute(muteCtx, g.key, g.home.short + " – " + g.away.short, !gMuted)
+                    }
+                    for (t in listOf(g.home, g.away)) {
+                        val key = SportFavs.key(t)
+                        if (!SportFavs.has(t)) continue
+                        val tMuted = SportAlerts.isTeamMuted(key)
+                        FilterPill(t.short + ": " + Lang.tr(if (tMuted) "Hinweise: Aus" else "Hinweise: An"), !tMuted, Modifier.trackFocus(), raw = true) {
+                            SportAlerts.setTeamMute(muteCtx, key, t.name, !tMuted)
+                        }
+                    }
+                }
             }
         }
         HubTabs(tabs, cur, first) { tab = it }

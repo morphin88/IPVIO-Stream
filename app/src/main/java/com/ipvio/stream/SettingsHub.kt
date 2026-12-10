@@ -168,8 +168,10 @@ internal object SettingsGroups {
         "Konto" to listOf(10, 11, 12),                  // Profile, API-Schlüssel, Jugendschutz
         "System" to listOf(0, 1, 13, 14)                // Allgemein, Sprache & Region, Speicher, Diagnose
     )
-    /** Set apart below the groups, without a heading: About, Reset all and Donate. */
-    val FOOTER: List<Int> = listOf(19, 20, 21)
+    /** Set apart below the groups, without a heading: About and Reset all (bottom left). */
+    val FOOTER: List<Int> = listOf(19, 20)
+    /** Donate: apart from every other tile, bottom right of the overview, always visible (T-161). */
+    const val DONATE = 21
     /** "Reset all": the only tile with the danger outline at rest. */
     const val RESET = 20
     /** The tile that gets the focus when the overview opens (top left). */
@@ -182,7 +184,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
     val ctx = LocalContext.current
     var page by remember { mutableIntStateOf(-1) }
     var last by remember { mutableIntStateOf(0) }
-    // Search in the overview (polish of the hub critique, F1): filters the tiles by title and subtitle
+    // Search in the overview: filters the tiles by title and subtitle and finds single settings (B-140)
     var query by remember { mutableStateOf("") }
     LaunchedEffect(SettingsNav.openPage) {
         val p = SettingsNav.openPage
@@ -209,16 +211,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                 Text("Einstellungen", color = Color.White, fontSize = spx(38), fontWeight = FontWeight.ExtraBold)
                 Text("Alles rund um Aussehen, Wiedergabe und Konto", color = Tok.TextLow, fontSize = spx(16))
             }
-            // B-125: settings in five groups, each with a heading; 4 tiles per row (T-050b), then the footer with Reset all and Donate
-            @Composable
-            fun tileRows(indices: List<Int>) = indices.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
-                    row.forEach { idx ->
-                        SettingsCard(CATS[idx], idx, Modifier.weight(1f).focusRequester(cardFocus[idx]), danger = idx == SettingsGroups.RESET) { last = idx; page = idx }
-                    }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+            // Search for settings (B-140). The header search pill is hidden on this tab (T-163), so there is one search here.
             Field(query, { query = it }, "Suche", Modifier.fillMaxWidth())
             val q = query.trim()
             if (q.isNotEmpty()) {
@@ -231,14 +224,35 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                     ListButton(Lang.tr(h.label) + "  ·  " + Lang.tr(CATS[h.page].title), Modifier.fillMaxWidth().widthIn(max = 760.dp)) { last = h.page; page = h.page }
                 }
                 if (hits.isEmpty() && itemHits.isEmpty()) Text("Keine Treffer", color = Muted, fontSize = DS.TextHint)
-                tileRows(hits)
-            } else {
-                SettingsGroups.GROUPS.forEach { (heading, indices) ->
-                    SectionTitle(heading)
-                    tileRows(indices)
+                hits.chunked(5).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
+                        row.forEach { idx ->
+                            SettingsCard(CATS[idx], idx, Modifier.weight(1f).focusRequester(cardFocus[idx]), danger = idx == SettingsGroups.RESET, compact = true) { last = idx; page = idx }
+                        }
+                        repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
-                Spacer(Modifier.height(dpx(10)))
-                tileRows(SettingsGroups.FOOTER)
+            } else {
+                // T-161: one screen, no scrolling. One column per group (heading on top, up to 4 tiles below), then the footer row.
+                // Left/Right moves between groups, Up/Down inside a group (focus search by position).
+                Row(horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
+                    SettingsGroups.GROUPS.forEach { (heading, indices) ->
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(12))) {
+                            SectionTitle(heading)
+                            indices.forEach { idx ->
+                                SettingsCard(CATS[idx], idx, Modifier.fillMaxWidth().focusRequester(cardFocus[idx]), compact = true) { last = idx; page = idx }
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
+                    SettingsGroups.FOOTER.forEach { idx ->
+                        SettingsCard(CATS[idx], idx, Modifier.weight(1f).focusRequester(cardFocus[idx]), danger = idx == SettingsGroups.RESET, compact = true) { last = idx; page = idx }
+                    }
+                    // empty columns in between, so Donate stands alone at the right edge, under "System"
+                    repeat(SettingsGroups.GROUPS.size - SettingsGroups.FOOTER.size - 1) { Spacer(Modifier.weight(1f)) }
+                    SettingsCard(CATS[SettingsGroups.DONATE], SettingsGroups.DONATE, Modifier.weight(1f).focusRequester(cardFocus[SettingsGroups.DONATE]), compact = true) { last = SettingsGroups.DONATE; page = SettingsGroups.DONATE }
+                }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(18))) {
@@ -308,7 +322,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
  * Focus is the white tile with dark ink, as on all other tiles (DESIGN.md 3).
  */
 @Composable
-private fun SettingsCard(cat: Cat, idx: Int, modifier: Modifier, danger: Boolean = false, onClick: () -> Unit) {
+private fun SettingsCard(cat: Cat, idx: Int, modifier: Modifier, danger: Boolean = false, compact: Boolean = false, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "sc")
     val shape = RoundedCornerShape(DS.RadiusCard)
@@ -321,18 +335,18 @@ private fun SettingsCard(cat: Cat, idx: Int, modifier: Modifier, danger: Boolean
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .clickable(onClick = onClick)
-            .padding(horizontal = dpx(20)),
+            .padding(horizontal = dpx(if (compact) 14 else 20)),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(dpx(16))
+        horizontalArrangement = Arrangement.spacedBy(dpx(if (compact) 12 else 16))
     ) {
-        Box(Modifier.size(dpx(48)).clip(CircleShape).background(if (f) DS.FocusInk.copy(alpha = .10f) else DS.Overlay2), contentAlignment = Alignment.Center) {
-            AppIcon(cat.icon, if (f) DS.FocusInk else if (danger) DS.Error else Accent1, size = dpx(28))
+        Box(Modifier.size(dpx(if (compact) 42 else 48)).clip(CircleShape).background(if (f) DS.FocusInk.copy(alpha = .10f) else DS.Overlay2), contentAlignment = Alignment.Center) {
+            AppIcon(cat.icon, if (f) DS.FocusInk else if (danger) DS.Error else AccentMark, size = dpx(if (compact) 24 else 28))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(3))) {
-            Text(cat.title, color = ink, fontSize = spx(20), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(cat.title, color = ink, fontSize = spx(if (compact) 18 else 20), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(cat.sub, color = if (f) DS.FocusInk.copy(alpha = 0.7f) else Tok.TextMid, fontSize = spx(15), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        AppIcon(AIcon.Right, ink, size = dpx(18))
+        if (!compact) AppIcon(AIcon.Right, ink, size = dpx(18))   // the grid is narrow: the tile itself shows it opens
     }
 }
 
@@ -650,6 +664,14 @@ private fun GeneralPage(ctx: Context) {
     SelectRow("Startseite", tabs[shown], tabs, shown) { General.setStartTab(ctx, it) }
     Hint("Diese Seite öffnet sich beim Start der App. Versteckte Menüpunkte sind nicht wählbar.")
     ToggleRow("Letzten Sender beim Start abspielen", "Wenn du zuletzt Live TV gesehen hast, läuft dieser Sender direkt nach dem Start.", General.resumeLive) { General.setResumeLive(ctx, it) }
+    // #210: a fixed start channel instead of the last one
+    run {
+        val chosen = remember(General.startChannel) { PlaylistStore.channels.firstOrNull { it.id == General.startChannel } }
+        if (chosen != null) {
+            Hint(Lang.tr("Startsender: {0}").replace("{0}", chosen.title) + ". " + Lang.tr("Er läuft beim Start immer, auch wenn du zuletzt etwas anderes gesehen hast."))
+            PillButton("Startsender entfernen") { General.setStartChannel(ctx, "") }
+        } else Hint("Einen festen Startsender wählst du mit der Menütaste (oder OK halten) auf einem Sender: „Als Startsender festlegen“.")
+    }
     ToggleRow("Letzten Film / letzte Serie beim Start fortsetzen", "Wenn du zuletzt einen Film oder eine Serie gesehen hast, läuft sie nach dem Start an der gemerkten Stelle weiter (bei einer fertigen Folge mit der nächsten).", General.resumeVod) { General.setResumeVod(ctx, it) }
     ToggleRow("Filme und Serien direkt zu den Kategorien", "„Filme“ und „Serien“ im Menü öffnen sofort die Kategorien statt der Startseite des Bereichs. Zurück führt zur Startseite des Bereichs.", General.vodCats) { General.setVodCats(ctx, it) }
 
@@ -669,6 +691,7 @@ private fun GeneralPage(ctx: Context) {
     Hint("Schwaches Gerät: keine Animationen, kein Hintergrundbild, keine Vorschau, kleinere Bilder und weniger Arbeit im Hintergrund – für Sticks und Boxen, die ruckeln. Starkes Gerät: alles an, auch bei wenig Arbeitsspeicher. Automatisch: spart bei wenig Arbeitsspeicher nur, was man nicht sieht.")
     ToggleRow("Trailer automatisch abspielen", "Auf der Detailseite startet der Trailer nach 2 Sekunden hinter dem Titel, solange die Knöpfe oben ausgewählt sind. Braucht einen TMDB-Schlüssel.", General.trailerPreview) { General.setTrailerPreview(ctx, it) }
     ToggleRow("Trailer auf der Startseite", "Auf der Startseite startet der Trailer des ausgewählten Titels nach 2 Sekunden hinter dem großen Bild. Braucht einen TMDB-Schlüssel.", General.trailerHome) { General.setTrailerHome(ctx, it) }
+    ColourKeysSection(ctx)
     // Phone/tablet: landscape (the UI is built for the TV)
     if (MobilePrefs.isMobile(ctx)) {
         val act = generateSequence<Context>(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
@@ -678,6 +701,37 @@ private fun GeneralPage(ctx: Context) {
     }
     DnsSection(ctx)
     VpnSection(ctx)
+}
+
+/** T-160c: binding of each colour key on press and on hold (TV remotes with colour keys and the phone remote). */
+@Composable
+private fun ColourKeysSection(ctx: Context) {
+    SectionTitle("Farbtasten")
+    Hint("Rot, Grün, Gelb und Blau auf der Fernbedienung und auf der Handy-Fernbedienung. Ab Werk haben sie keine Funktion. Halten heißt: länger als eine halbe Sekunde drücken. Einen Sender oder eine Kategorie weist du am Handy zu (Handy-Fernbedienung > Einrichtung > Farbtasten). Viele Fire-TV-Fernbedienungen haben keine Farbtasten; dann gehen sie nur über das Handy.")
+    val simple = ColourKeyLogic.SIMPLE
+    val labels = listOf(
+        "Rote Taste drücken", "Rote Taste halten", "Grüne Taste drücken", "Grüne Taste halten",
+        "Gelbe Taste drücken", "Gelbe Taste halten", "Blaue Taste drücken", "Blaue Taste halten"
+    )
+    val binds = General.colourKeys
+    for (slot in 0 until ColourKeyLogic.SLOTS) {
+        val b = binds[slot]
+        // A channel or a category (set on the phone) stays the first choice, so picking it again keeps it
+        val keep = b.action.needsArg
+        val names = (if (keep) listOf(colourLabel(b)) else emptyList()) + simple.map { it.de }
+        val sel = if (keep) 0 else simple.indexOf(b.action).coerceAtLeast(0)
+        SelectRow(labels[slot], names[sel], names, sel) { i ->
+            if (!(keep && i == 0)) General.setColourKey(ctx, slot, ColourKeyLogic.Binding(simple[if (keep) i - 1 else i]))
+        }
+    }
+}
+
+/** Text of a colour key binding in Settings: the channel's title or the category name for those, else the action. */
+private fun colourLabel(b: ColourKeyLogic.Binding): String = when (b.action) {
+    ColourKeyLogic.Action.CHANNEL -> PlaylistStore.channels.firstOrNull { it.id == b.arg }?.title ?: b.action.de
+    ColourKeyLogic.Action.CATEGORIES -> if (b.arg == "s") "Serien-Kategorien" else "Film-Kategorien"
+    ColourKeyLogic.Action.CATEGORY -> ColourKeyLogic.category(b)?.second ?: b.action.de
+    else -> b.action.de
 }
 
 internal fun canStartFromBoot(ctx: Context): Boolean =
@@ -812,22 +866,7 @@ private fun StoragePage(ctx: Context) {
 }
 
 @Composable
-private fun MenuPage(ctx: Context) {
-    Hint("Verschiebe Einträge mit den Pfeil-Knöpfen oder blende sie aus. Start und Einstellungen bleiben immer sichtbar.")
-    AppSettings.menuOrder.forEach { id ->
-        // key(id): the row (and the focus on its arrow) moves together with the entry, so the cursor follows it
-        androidx.compose.runtime.key(id) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(MENU_LABELS[id], color = if (id in AppSettings.menuHidden) Muted else Color.White,
-                    fontSize = 18.sp, modifier = Modifier.width(190.dp))
-                SmallPill("", icon = AIcon.Up) { AppSettings.moveMenu(ctx, id, -1) }
-                SmallPill("", icon = AIcon.Down) { AppSettings.moveMenu(ctx, id, 1) }
-                if (id != 0 && id != 5) { val hidden = id in AppSettings.menuHidden; SmallPill(if (hidden) "versteckt" else "sichtbar", icon = if (hidden) AIcon.EyeOff else AIcon.Eye) { AppSettings.toggleMenu(ctx, id) } }
-            }
-        }
-    }
-    PillButton("Standard-Reihenfolge wiederherstellen") { AppSettings.setMenuDefault(ctx) }
-}
+private fun MenuPage(ctx: Context) = MenuEditorPage(ctx)
 
 @Composable
 private fun PlayerPage(ctx: Context) {
@@ -893,6 +932,32 @@ private fun PlayerPage(ctx: Context) {
         }
         Hint("Die Uhr folgt der Zeitzone und dem 12/24-Stunden-Format aus den Einstellungen. Im Player geht es auch über Einstellungen > Uhrzeit.")
     }
+    ToggleRow("Endzeit im Bild", "Zeigt, um wie viel Uhr der Film endet, beim Abspielen in einer Ecke (nicht, solange die Steuerleiste offen ist). Eigene Einstellungen, unabhängig von der Uhr.", AppSettings.endOverlayOn) {
+        AppSettings.setEndOverlay(ctx, it, AppSettings.endOverlayPos, AppSettings.endOverlayOpacity, AppSettings.endOverlaySize)
+    }
+    if (AppSettings.endOverlayOn) {
+        val poss = listOf("Oben rechts", "Oben links", "Unten rechts", "Unten links")
+        SelectRow("Endzeit: Ort", poss[AppSettings.endOverlayPos], poss, AppSettings.endOverlayPos) {
+            AppSettings.setEndOverlay(ctx, true, it, AppSettings.endOverlayOpacity, AppSettings.endOverlaySize)
+        }
+        val ops = listOf(20, 30, 40, 50, 60, 70, 80, 90, 100)
+        SelectRow("Endzeit: Schrift-Deckkraft", "${AppSettings.endOverlayOpacity} %", ops.map { "$it %" }, ops.indexOf(AppSettings.endOverlayOpacity).let { if (it < 0) 5 else it }) {
+            AppSettings.setEndOverlay(ctx, true, AppSettings.endOverlayPos, ops[it], AppSettings.endOverlaySize)
+        }
+        val sizes = listOf("Klein", "Mittel", "Groß")
+        SelectRow("Endzeit: Größe", sizes[AppSettings.endOverlaySize], sizes, AppSettings.endOverlaySize) {
+            AppSettings.setEndOverlay(ctx, true, AppSettings.endOverlayPos, AppSettings.endOverlayOpacity, it)
+        }
+        ToggleRow("Endzeit: Hintergrund", "Dunkler Kasten hinter der Endzeit. Aus = nur die Zahlen.", AppSettings.endOverlayBg) {
+            AppSettings.setEndOverlayBg(ctx, it, AppSettings.endOverlayBgOpacity)
+        }
+        if (AppSettings.endOverlayBg) {
+            val bops = listOf(10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+            SelectRow("Endzeit: Hintergrund-Deckkraft", "${AppSettings.endOverlayBgOpacity} %", bops.map { "$it %" }, bops.indexOf(AppSettings.endOverlayBgOpacity).let { if (it < 0) 3 else it }) {
+                AppSettings.setEndOverlayBg(ctx, true, bops[it])
+            }
+        }
+    }
     }
     if (tab == 3) {
     val bufNames = listOf("Automatisch", "Normal", "Groß", "Sehr groß")
@@ -935,34 +1000,64 @@ private fun DesignPage(ctx: Context) {
 
     // Space stays on the right for the preview
     Column(Modifier.padding(end = DesignPreview.WIDTH + 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    SettingsTabs(listOf("Farbthema", "Hintergrund", "Animationen", "Anzeigegröße", "Bildschirm anpassen", "Schriftart"), "design") { tab ->
+    SettingsTabs(listOf("Stil", "Farbthema", "Hintergrund", "Animationen", "Anzeigegröße", "Bildschirm anpassen", "Schriftart"), "design") { tab ->
     if (tab == 0) {
+    // T-212b (issue #300, docs/design/issue-300-themes-plan.md): a style sets background, menu, home screen and cards
+    // through the existing settings; the colour theme stays. Highlighting previews it and lists what changes, OK applies it.
+    val current = AppSettings.styleValues()
+    var marked by remember { mutableStateOf<Int?>(null) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StyleLogic.STYLES.forEach { s ->
+            val name = STYLE_NAMES[s.id]
+            ThemeCard(name, col(Look.BGS[s.values.bg.coerceIn(0, Look.BGS.lastIndex)].bg), Accent1, Accent2, Look.styleIdx == s.id, Modifier.weight(1f),
+                onFocus = { on ->
+                    if (on) marked = s.id else if (marked == s.id) marked = null
+                    hover(on, Lang.tr(name)) { DesignPreview.bg = s.values.bg; DesignPreview.menuPos = s.values.menuPos }
+                }) {
+                AppSettings.applyStyle(ctx, s.id)
+                AppToast.show(ctx, Lang.tr("Stil „{0}“ übernommen").replace("{0}", Lang.tr(name)))
+            }
+        }
+    }
+    val shown = marked ?: Look.styleIdx
+    Text(STYLE_DESCRIPTIONS[StyleLogic.sanitize(shown)], color = Tok.TextMid, fontSize = DS.TextBody)
+    val changes = StyleLogic.changes(current, shown)
+    Text(raw = true,
+        text = if (changes.isEmpty()) Lang.tr("Dieser Stil ist eingestellt.")
+            else Lang.tr("Ändert: {0}").replace("{0}", changes.joinToString(" · ") { Lang.tr(styleSettingLabel(it)) }),
+        color = Muted, fontSize = DS.TextHint, lineHeight = 22.sp, modifier = Modifier.widthIn(max = 680.dp))
+    if (Profiles.list.size > 1 && changes.any { it.deviceWide }) Hint("Die Einstellungen der Startseite gelten für alle Profile.")
+    Hint("Ein Stil stellt Anordnung, Menü, Startseite und Hintergrund ein. Dein Farbthema bleibt. Danach kannst du alles einzeln ändern.")
+    }
+    if (tab == 1) {
     Look.DESIGNS.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { d ->
                 val a = Look.ACCENTS[d.accent.coerceIn(0, Look.ACCENTS.lastIndex)]
                 val on = Look.accentIdx == d.accent && Look.bgIdx == d.bg
-                ChoiceChip(d.name, on, listOf(col(a.fill), col(a.highlight)),
+                ThemeCard(d.name, col(Look.BGS[d.bg.coerceIn(0, Look.BGS.lastIndex)].bg), col(a.fill), col(a.highlight), on, Modifier.weight(1f),
                     onFocus = { hover(it, Lang.tr(d.name)) { DesignPreview.accent = d.accent; DesignPreview.bg = d.bg } }) { save(accent = d.accent, bg = d.bg) }
             }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
     Hint("Ein Klick stellt Farbe und Hintergrund passend ein. Darunter kannst du alles weiter von Hand ändern.")
     SectionTitle("Farbthema")
     val ids = Look.ACCENTS.indices.toList() + Look.CUSTOM
-    ids.chunked(2).forEach { row ->
+    ids.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { i ->
                 if (i == Look.CUSTOM) {
                     val c2 = if (Look.custom2 >= 0) Look.custom2 else Look.autoHighRgb()
-                    ChoiceChip("Eigene Farben", Look.accentIdx == i, listOf(col(Look.custom), col(c2)),
+                    ThemeCard("Eigene Farben", col(Look.BGS[Look.bgIdx.coerceIn(0, Look.BGS.lastIndex)].bg), col(Look.custom), col(c2), Look.accentIdx == i, Modifier.weight(1f),
                         onFocus = { hover(it, Lang.tr("Eigene Farben")) { DesignPreview.accent = i } }) { save(accent = i) }
                 } else {
                     val p = Look.ACCENTS[i]
-                    ChoiceChip(p.name, Look.accentIdx == i, listOf(col(p.fill), col(p.highlight)),
+                    ThemeCard(p.name, col(Look.BGS[Look.bgIdx.coerceIn(0, Look.BGS.lastIndex)].bg), col(p.fill), col(p.highlight), Look.accentIdx == i, Modifier.weight(1f),
                         onFocus = { hover(it, Lang.tr(p.name)) { DesignPreview.accent = i } }) { save(accent = i) }
                 }
             }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 
@@ -1000,19 +1095,21 @@ private fun DesignPage(ctx: Context) {
     }
 
     }
-    if (tab == 1) {
-    Look.BGS.indices.chunked(2).forEach { row ->
+    if (tab == 2) {
+    Look.BGS.indices.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { i ->
                 val b = Look.BGS[i]
-                ChoiceChip(b.name, Look.bgIdx == i, listOf(Color(0xFF000000.toInt() or b.surf2)),
+                val a = Look.ACCENTS[Look.accentIdx.coerceIn(0, Look.ACCENTS.lastIndex)]
+                ThemeCard(b.name, Color(0xFF000000.toInt() or b.bg), col(a.fill), col(a.highlight), Look.bgIdx == i, Modifier.weight(1f),
                     onFocus = { hover(it, Lang.tr(b.name)) { DesignPreview.bg = i } }) { save(bg = i) }
             }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 
     }
-    if (tab == 2) {
+    if (tab == 3) {
     // Round 14: choice as fields (like the colors) – highlighting shows the effect in the preview, OK adopts it
     SectionTitle("Animationen")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1023,7 +1120,7 @@ private fun DesignPage(ctx: Context) {
     // T-070: the choice is kept, but "Weak device" switches the animations off
     if (DevicePerf.reduceVisuals) Hint("Aus, solange bei „Geräteleistung“ „Schwaches Gerät“ gewählt ist (Einstellungen > Allgemein).")
     }
-    if (tab == 3) {
+    if (tab == 4) {
     Look.SCALES.indices.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { i ->
@@ -1039,14 +1136,14 @@ private fun DesignPage(ctx: Context) {
     Hint("Animationen „Aus“ schaltet die Vergrößerung beim Fokus ab, „Dezent“ macht sie schwächer. Das schont schwache Geräte.")
 
     }
-    if (tab == 4) {
+    if (tab == 5) {
     var calibrate by remember { mutableStateOf(false) }
     PillButton("Bildschirmrand einstellen", light = true, icon = AIcon.Sliders) { calibrate = true }
     Hint("Zeigt einen Rahmen mit vier Ecken am Fernseher: Stelle den Rand ein, bis alle vier Ecken sichtbar sind. Hilft, wenn dein Fernseher Menü oder Texte am Rand abschneidet.")
     if (calibrate) FitCalibration { calibrate = false }
     ToggleRow("Uhr anzeigen", null, General.showClock) { General.setShowClock(ctx, it) }
     }
-    if (tab == 5) {
+    if (tab == 6) {
     General.FONTS.indices.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { i ->
@@ -1103,6 +1200,26 @@ internal fun diagReportLines(ctx: Context): List<Pair<String, String>> {
     )
 }
 
+/** T-212b: German keys of the style names and descriptions, by style id (see [StyleLogic.STYLES]). */
+private val STYLE_NAMES = listOf("IPVIO", "Minimal", "Modern dunkel")
+private val STYLE_DESCRIPTIONS = listOf(
+    "Der Standard: große Vorschau, Menü links, Tiefblau.",
+    "Ruhig: klassische Startseite, stehendes Banner, ohne Trailer, Graphit.",
+    "Menü oben, Szenenbilder, breite Vorschau, OLED-Schwarz."
+)
+
+/** T-212b: German key of the label for one setting in the change list of a style. */
+private fun styleSettingLabel(s: StyleLogic.Setting): String = when (s) {
+    StyleLogic.Setting.BACKGROUND -> "Hintergrund"
+    StyleLogic.Setting.MENU_POSITION -> "Menü"
+    StyleLogic.Setting.MENU_LABELS -> "Immer mit Text"
+    StyleLogic.Setting.HOME -> "Startseite"
+    StyleLogic.Setting.BANNER -> "Banner wechselt"
+    StyleLogic.Setting.TRAILER -> "Trailer auf der Startseite"
+    StyleLogic.Setting.CARD_PICTURE -> "Kartenbild"
+    StyleLogic.Setting.PREVIEW -> "Beim Markieren"
+}
+
 @Composable
 private fun DiagPage(ctx: Context) {
     val lines = diagReportLines(ctx)
@@ -1128,7 +1245,7 @@ private fun DiagPage(ctx: Context) {
     if (serving) {
         // C16: info notice = accent stripe on the left, no surface
         Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(dpx(4)).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusBadge)).background(Accent1))
+            Box(Modifier.width(dpx(4)).fillMaxHeight().clip(RoundedCornerShape(DS.RadiusBadge)).background(AccentMark))
             Column(
                 Modifier.padding(start = dpx(18)),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1512,6 +1629,7 @@ private fun LanguageFilterSection(ctx: Context) {
 @Composable
 private fun LivePage(ctx: Context) {
     var url by remember { mutableStateOf(Xmltv.customUrl(ctx)) }
+    remember { Xmltv.loadSettings(ctx) }   // T-153
     val all = PlaylistStore.channels
     val chCount = Xmltv.channelCount
     val counts by produceState(0 to 0, all, chCount) {
@@ -1522,6 +1640,8 @@ private fun LivePage(ctx: Context) {
     SectionTitle("TV-Programm (EPG)")
     Text("Programm bei $xtream von ${counts.first} Sendern möglich", color = Muted, fontSize = 15.sp)
     Text("XMLTV: ${Xmltv.status}", color = Accent2, fontSize = 15.sp)
+    ToggleRow("Vorschau im TV-Guide", "OK auf einem Sender im TV-Guide zeigt ihn erst in einem kleinen Fenster ohne Ton, der Guide bleibt offen. Ein zweites OK öffnet den Sender im Vollbild. Braucht eine zweite Verbindung deines Anbieters und ist auf schwachen Geräten aus. Standard: aus.", LiveSettings.guidePreview) { LiveSettings.setGuidePreview(ctx, it) }
+    if (DevicePerf.reduceVisuals) Hint("Aus, solange bei „Geräteleistung“ „Schwaches Gerät“ gewählt ist (Einstellungen > Allgemein).")
     ToggleRow("Genre-Kategorien in Live TV", "Sport, Filme, Dokumentationen, Kinder, Nachrichten und Musik stehen vor den Kategorien deines Anbieters. Aus = nur die Kategorien deines Anbieters, in seiner Reihenfolge, direkt nach „Alle Sender“.", LiveSettings.genres) { LiveSettings.setGenres(ctx, it) }
     ToggleRow("Sender-Qualitäten bündeln", "Derselbe Sender in 8K, 4K, FHD, HD und SD erscheint als eine Zeile. OK startet die beste Qualität, die anderen wählst du im Menü des Senders (OK gedrückt halten).", General.bundleLive) { General.setBundleLive(ctx, it) }
     val rowSizes = listOf("Klein", "Normal", "Groß")
@@ -1537,6 +1657,14 @@ private fun LivePage(ctx: Context) {
         // T-093: a reload by hand always downloads the guide again (the stored copy is skipped)
         PillButton("Neu laden") { Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels, force = true) }
     }
+    // T-153: own guide as fallback or first, guide logos, own choice per channel
+    Hint("Mehrere eigene XMLTV-Adressen: mit Leerzeichen trennen.")
+    ToggleRow("Eigenen TV-Guide zuerst verwenden", "Aus: das Programm des Anbieters zuerst, dein TV-Guide füllt nur die Lücken. An: dein TV-Guide zuerst.", Xmltv.ownFirst) {
+        Xmltv.setOwnFirst(ctx, it)
+        Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels, force = true)
+    }
+    ToggleRow("Logos aus dem TV-Guide bevorzugen", "Aus: Logos aus dem TV-Guide nur für Sender ohne eigenes Logo. An: immer das Logo aus dem TV-Guide, wenn es eines gibt.", Xmltv.preferGuideLogos) { Xmltv.setPreferGuideLogos(ctx, it) }
+    Hint("Falsches oder fehlendes Programm? Auf dem Sender OK gedrückt halten > „TV-Guide wählen …“ und den passenden Sender aus dem TV-Guide auswählen, auch wenn der Name anders ist.")
     Spacer(Modifier.height(4.dp))
     Text("Favoriten: ${Library.favs.size} Sender · ${CatFavs.list.size} Kategorien", color = Color.White, fontSize = 17.sp)
     Hint("Sender als Favorit: auf dem Sender OK gedrückt halten > „Zu Favoriten“. Kategorie als Favorit: auf der Kategorie OK gedrückt halten.")
@@ -1569,6 +1697,23 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
                 val plMode = PlaylistMode.version.let { PlaylistMode.get(ctx, pl.url) }   // version: redraw after a change
                 Text(PlaylistStore.hostOf(pl.url) + "  ·  " + srcType + (if (plMode != PlaylistMode.ALL) "  ·  " + Lang.tr(PlaylistMode.labels[plMode]) else ""),
                     color = if (plMode != PlaylistMode.ALL) Accent2 else Muted, fontSize = 15.sp, maxLines = 1, raw = true)
+                // #286: subscription end of an Xtream login (one small request when the page opens, kept for 10 minutes)
+                XtreamLogic.fromUrl(pl.url)?.let { acct ->
+                    val ex by produceState<XtreamExpiryLogic.Expiry?>(XtreamExpiryLogic.Cache.get(pl.url), pl.url) {
+                        if (value == null) value = withContext(Dispatchers.IO) { PlaylistStore.xtreamApi(ctx).expiry(acct) }?.also { XtreamExpiryLogic.Cache.put(pl.url, it) }
+                    }
+                    ex?.let { e ->
+                        val now = System.currentTimeMillis()
+                        val until = e.untilSec?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it * 1000)) }
+                        val line = when (XtreamExpiryLogic.state(e, now)) {
+                            XtreamExpiryLogic.State.ACTIVE -> Lang.tr("Abo bis {0} (noch {1} Tage)").replace("{0}", until.orEmpty()).replace("{1}", XtreamExpiryLogic.daysLeft(e.untilSec ?: 0L, now).toString())
+                            XtreamExpiryLogic.State.EXPIRED -> Lang.tr("Abo abgelaufen") + if (until != null) " ($until)" else ""
+                            XtreamExpiryLogic.State.UNLIMITED -> Lang.tr("Abo ohne Ablaufdatum")
+                            XtreamExpiryLogic.State.UNKNOWN -> null
+                        }
+                        if (line != null) Text(line, color = if (XtreamExpiryLogic.state(e, now) == XtreamExpiryLogic.State.EXPIRED) DS.Error else Muted, fontSize = 15.sp, maxLines = 1, raw = true)
+                    }
+                }
                 // #111: channels, movies and series of this playlist as last loaded (nothing until it is loaded once)
                 PlaylistStore.typeCounts(ctx, pl.url)?.let { t ->
                     Text(PlaylistCountLogic.summary(t, Lang.tr("Live TV"), Lang.tr("Filme"), Lang.tr("Serien")), color = Muted, fontSize = 15.sp, maxLines = 1)
@@ -1693,6 +1838,9 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
     var pinStep by remember { mutableIntStateOf(1) }
     var firstPin by remember { mutableStateOf<String?>(null) }
     var pinMsg by remember { mutableStateOf<String?>(null) }
+    // "Switch" to a profile with a PIN asks for that PIN first
+    var enterFor by remember { mutableIntStateOf(-1) }
+    var enterMsg by remember { mutableStateOf<String?>(null) }
     Profiles.list.toList().forEach { p ->
         val isActive = p.id == Profiles.active
         // Layout: the name on its own line, the actions underneath (scrolls sideways when they do not fit, e.g. on a phone)
@@ -1710,7 +1858,7 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
                 if (Parental.hasPinFor(ctx, p.id)) AppIcon(AIcon.Lock, Accent2, size = 22.dp)
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!isActive) SmallPill("Wechseln") { Profiles.switchTo(ctx, p.id) }
+                if (!isActive) SmallPill("Wechseln") { if (Parental.hasPinFor(ctx, p.id)) { enterFor = p.id; enterMsg = null } else Profiles.switchTo(ctx, p.id) }
                 SmallPill("Umbenennen") { editing = p.id; name = p.name }
                 SmallPill(if (Parental.hasPinFor(ctx, p.id)) "PIN ändern" else "PIN hinzufügen") {
                     pinFor = p.id; pinStep = if (Parental.hasPinFor(ctx, p.id)) 0 else 1; firstPin = null; pinMsg = null
@@ -1748,6 +1896,19 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
             { pinFor = -1; pinMsg = null }
         )
     }
+    // PIN of the profile to switch to (a locked active profile was already unlocked when this page opened)
+    if (enterFor >= 0) {
+        val enterName = Profiles.list.firstOrNull { it.id == enterFor }?.let { Profiles.displayName(it) } ?: ""
+        androidx.compose.runtime.key(enterFor) {
+            PinPad(Lang.tr("Aktuelle PIN für „{0}“").replace("{0}", enterName), Lang.tr("4 Ziffern. Ein Profil mit PIN öffnest du nur mit dieser PIN."), enterMsg,
+                { p ->
+                    if (Parental.verifyFor(ctx, enterFor, p)) { val id = enterFor; enterFor = -1; enterMsg = null; Profiles.switchTo(ctx, id) }
+                    else enterMsg = Parental.pinError()
+                },
+                { enterFor = -1; enterMsg = null }
+            )
+        }
+    }
     ToggleRow("Beim Start fragen: Wer schaut?", "Zeigt beim Öffnen der App die Profilauswahl, sobald es mehr als ein Profil gibt.", Profiles.askAtStart) { Profiles.setAsk(ctx, it) }
     Hint("Beim Wechseln startet die App kurz neu.")
 }
@@ -1768,6 +1929,11 @@ private fun ApiKeysPage(ctx: Context) {
     var osStatus by remember { mutableStateOf("") }
     var sdStatus by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // T-211: MDBList key, own file and own buttons (never part of "ipvio_keys", the phone page or the backup)
+    MdbListApi.init(ctx)
+    var mdbKey by remember { mutableStateOf("") }
+    var mdbStatus by remember { mutableStateOf("") }
+    var mdbBusy by remember { mutableStateOf(false) }
     // Phone entry first: the button must be visible without scrolling (its QR block appears right below it)
     ApiKeysPhoneEntry(ctx) { got ->
         // Keep the keys the phone did not send, store the rest; "Speichern und prüfen" then checks them as usual
@@ -1800,6 +1966,28 @@ private fun ApiKeysPage(ctx: Context) {
     Hint("Kostenlos unter subdl.com > Konto > API. Im Player unter „Audio & Untertitel“ > „Untertitel online suchen“ werden beide Dienste gefragt.")
     if (sdStatus.isNotBlank()) Text(sdStatus, color = if (sdStatus == "Schlüssel gültig") Accent2 else DS.Warning, fontSize = 16.sp)
 
+    // T-211 (B-206): MDBList key; saving or removing it does not change the TMDB or OMDb keys
+    SectionTitle("MDBList (weitere Wertungen)")
+    Field(mdbKey, { mdbKey = it; mdbStatus = "" }, "MDBList API-Schlüssel", password = true)
+    Hint("Kostenlos unter mdblist.com: anmelden, dann unter Einstellungen > API einen Schlüssel erzeugen. Die Detailseite zeigt damit zusätzlich Wertungen von Metacritic, Letterboxd und Trakt. Der Schlüssel wird verschlüsselt nur auf diesem Gerät gespeichert und nicht gesichert.")
+    if (MdbListApi.hasKey && mdbStatus.isBlank()) Text("Ein MDBList-Schlüssel ist gespeichert.", color = Accent2, fontSize = 16.sp)
+    if (mdbStatus.isNotBlank()) Text(mdbStatus, color = if (mdbStatus == "Schlüssel gültig") Accent2 else DS.Warning, fontSize = 16.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Always shown (a button that disappears loses the TV focus); an empty field saves nothing
+        PillButton(if (mdbBusy) "Bitte warten …" else "MDBList-Schlüssel speichern", icon = AIcon.Check) {
+            val typed = MdbListLogic.cleanKey(mdbKey)
+            if (mdbBusy || typed.isEmpty()) return@PillButton
+            if (!MdbListApi.saveKey(ctx, typed)) { mdbStatus = "Dieses Gerät kann den Schlüssel nicht sicher speichern. Er wurde nicht gespeichert."; return@PillButton }
+            // The field is emptied after saving, so the key is not shown as plain text
+            mdbKey = ""
+            mdbBusy = true
+            scope.launch { mdbStatus = MdbListApi.check(typed) ?: "Schlüssel gültig"; mdbBusy = false }
+        }
+        if (MdbListApi.hasKey) ConfirmPill("MDBList-Schlüssel entfernen") { MdbListApi.clearKey(ctx); mdbKey = ""; mdbStatus = "" }
+    }
+    // T-211 (B-208): MDBList lists as categories in Movies and Series (only with a key)
+    if (MdbListApi.hasKey) MdbListListsSection(ctx)
+
     Hint("Die Schlüssel bleiben nur auf diesem Gerät. Nach dem Eintragen die App einmal neu starten, damit alle Bereiche die Infos laden. Intro- und Abspann-Zeiten kommen von TheIntroDB und brauchen keinen Schlüssel.")
     // Buttons last: text below the last focusable element was cut off at the bottom of the page
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1817,9 +2005,52 @@ private fun ApiKeysPage(ctx: Context) {
                 busy = false
             }
         }
-        if (tmdb.isNotEmpty() || omdb.isNotEmpty() || osKey.isNotEmpty() || sdKey.isNotEmpty()) ConfirmPill("Schlüssel entfernen") {
+        if (tmdb.isNotEmpty() || omdb.isNotEmpty() || osKey.isNotEmpty() || sdKey.isNotEmpty() || MdbListApi.hasKey) ConfirmPill("Schlüssel entfernen") {
             tmdb = ""; omdb = ""; tmdbStatus = ""; omdbStatus = ""; Config.save(ctx, "", "")
             osKey = ""; sdKey = ""; osStatus = ""; sdStatus = ""; Config.saveSubs(ctx, "", "")
+            // T-211: "remove keys" also removes the MDBList key
+            mdbKey = ""; mdbStatus = ""; MdbListApi.clearKey(ctx)
+        }
+    }
+}
+
+/**
+ * T-211 (B-208): MDBList lists on the API keys page. Each list becomes a category "MDBList · <name>" in Movies and Series.
+ * The list references are device-wide and not backed up ([MdbListLists]).
+ */
+@Composable
+private fun MdbListListsSection(ctx: Context) {
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
+    val refs = remember(MdbListLists.version) { MdbListLists.refs(ctx) }
+    SectionTitle("MDBList-Listen")
+    Field(input, { input = it; msg = "" }, "Listenadresse oder Listen-ID")
+    Hint("Adresse einer öffentlichen Liste von mdblist.com (z. B. mdblist.com/lists/name/liste) oder ihre Nummer. Jede Liste erscheint unter Filme und Serien als Kategorie „MDBList · Name“ mit den Titeln, die in deiner Playlist sind. Bis zu 10 Listen, Aktualisierung einmal am Tag.")
+    // One state per list (key), so a removal does not hand the "confirm" state to the next row
+    for (r in refs) androidx.compose.runtime.key(r.key) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(raw = true, text = MdbListListsLogic.categoryTitle(r), color = Tok.TextHi, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false))
+            ConfirmPill("Liste entfernen") { MdbListLists.remove(ctx, r); msg = "" }
+        }
+    }
+    val shown = msg.ifBlank { MdbListLists.status }
+    if (shown.isNotBlank()) Text(shown, color = if (shown == "Liste hinzugefügt" || shown == "Listen aktualisiert") Accent2 else DS.Warning, fontSize = 16.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Always shown (a button that disappears loses the TV focus); an empty field does nothing
+        PillButton(if (adding) "Bitte warten …" else "Liste hinzufügen", icon = AIcon.Plus) {
+            if (adding || input.isBlank()) return@PillButton
+            adding = true
+            scope.launch {
+                msg = MdbListLists.add(ctx, input)
+                if (msg == "Liste hinzugefügt") input = ""
+                adding = false
+            }
+        }
+        if (refs.isNotEmpty()) PillButton(if (MdbListLists.running) "Bitte warten …" else "Listen jetzt aktualisieren", icon = AIcon.Refresh) {
+            if (!MdbListLists.running) { msg = ""; MdbListLists.refreshAsync(ctx) }
         }
     }
 }

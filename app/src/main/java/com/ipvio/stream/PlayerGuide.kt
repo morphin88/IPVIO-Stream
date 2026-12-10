@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -132,14 +133,22 @@ fun Guide(
     var viewMin by remember { mutableIntStateOf(150) }
     var winStart by remember { mutableLongStateOf(base) }
     var infoE by remember { mutableStateOf<EpgEntry?>(null) }
-    var infoItem by remember { mutableStateOf<Item?>(null) }
+    // T-168 (#221): channel shown in the preview window (setting "Vorschau im TV-Guide"; never on a weak device)
+    LiveSettings.init(ctx)
+    val previewOn = LiveSettings.guidePreview && !DevicePerf.reduceVisuals
+    var previewItem by remember { mutableStateOf<Item?>(null) }
+    // Starts on the playing channel, so the panel shows it at once instead of the help text
+    var infoItem by remember { mutableStateOf(list.firstOrNull { it.id == curId }) }
     var inBlock by remember { mutableStateOf(false) }
     var inCats by remember { mutableStateOf(false) }
     var rowReq by remember { mutableStateOf<FocusRequester?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     // Categories on the left (as in the design): current list, all channels, favorites, own lists, provider groups
-    val cats = remember(list, all, Library.favs.size, ChannelLists.lists.size) { guideCategories(list, all) }
+    // #216 / T-165: provider groups in the category order of Live TV (CatOrder.version: recompute after a change there)
+    val cats = remember(list, all, Library.favs.size, ChannelLists.lists.size, CatOrder.version) {
+        guideCategories(list, all) { CatOrder.sorted(CatOrder.LIVE, it) }
+    }
     var catIdx by remember { mutableIntStateOf(0) }
     val shown = cats.getOrNull(catIdx)?.items ?: list
     val catReq = remember { FocusRequester() }
@@ -161,8 +170,7 @@ fun Guide(
     }
 
     fun shiftFor(e: EpgEntry) {
-        val center = e.start + minOf(e.end - e.start, viewMin * 60L) / 2
-        winStart = (center - viewMin * 30L).coerceIn(minStart, base + maxSpan - viewMin * 60L)
+        winStart = GuideWindowLogic.startForShow(e.start, e.end, nowSec, viewMin, minStart, base + maxSpan - viewMin * 60L)
     }
 
     fun jumpNow() {
@@ -174,14 +182,31 @@ fun Guide(
     // recomposes every visible row; while Down is held this happened on every step. Written only, read in the flow below.
     val rowFocus = remember { mutableStateOf<Pair<EpgEntry?, Item>?>(null) }
     val jumpScope = rememberCoroutineScope()
-    val shiftLatest by androidx.compose.runtime.rememberUpdatedState<(EpgEntry) -> Unit> { e -> shiftFor(e) }
+    // T-168 (#221): "Jetzt" = now in the time, and back to the channel that plays: closes a preview, shows the category with
+    // that channel, scrolls to it and puts the focus on its row (the row is composed only after the scroll, so retry briefly)
+    fun backToNow() {
+        jumpNow()
+        if (previewItem != null) { LivePreviewHub.stopNow(); previewItem = null }
+        val target = GuideNowLogic.categoryFor(cats.map { c -> c.items.map { it.id } }, catIdx, curId)
+        jumpScope.launch {
+            if (target != catIdx) { catIdx = target; delay(60) }
+            val row = (cats.getOrNull(target)?.items ?: list).indexOfFirst { it.id == curId }.coerceAtLeast(0)
+            runCatching { ls.scrollToItem(maxOf(row - 1, 0)) }
+            repeat(20) {
+                if (runCatching { focus.requestFocus() }.isSuccess) return@launch
+                delay(30)
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         androidx.compose.runtime.snapshotFlow { rowFocus.value }.collectLatest { p ->
             if (p == null) return@collectLatest
             delay(120)
             while (LiveHold.active()) delay(80)
             infoE = p.first; infoItem = p.second
-            p.first?.let { shiftLatest(it) }
+            // Up/Down through the channels: keep the window at "now" instead of centring each channel's show
+            // (different show times made the grid and the now line jump with every step)
+            winStart = GuideWindowLogic.nowAnchor(nowSec, minStart, base + maxSpan - viewMin * 60L)
         }
     }
 
@@ -209,6 +234,14 @@ fun Guide(
         onPick = { ch -> showSearch = false; val p = onPickIn; if (p != null) p(ch, all) else onPick(ch) },
         onClose = { showSearch = false; GuideBack.mutedUntil = System.currentTimeMillis() + 400 }
     )
+    // T-168 (#221): the preview sits behind the dark layer below, in its hole (where the running picture is), muted, no sound track
+    previewItem?.takeIf { previewOn }?.let { pv ->
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 24.dp).size(width = 400.dp, height = 225.dp).clip(RoundedCornerShape(DS.RadiusM)).background(Color.Black)) {
+                LivePreview(pv, active = true, modifier = Modifier.fillMaxSize(), startDelayMs = 0L)
+            }
+        }
+    }
     // Top: header + selected show on the left, the running picture on the right (PlayerScreen shrinks it to 400 × 225 dp, top right).
     // Below: categories and program grid across the full width – so several hours are visible at once.
     Column(
@@ -244,7 +277,7 @@ fun Guide(
                         Text(raw = true, text = hhmm(nowSec), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = TNUM)
                     }
                     SmallPill("Suche", icon = AIcon.Edit, compact = true) { showSearch = true }
-                    SmallPill("Jetzt", icon = AIcon.Dot, compact = true) { jumpNow() }
+                    SmallPill("Jetzt", icon = AIcon.Dot, compact = true) { backToNow() }
                     Box {
                         SmallPill("", icon = AIcon.Gear, compact = true) { showSettings = true }
                         if (showSettings) {
@@ -271,6 +304,16 @@ fun Guide(
                                         Text("Vergangene Sendungen", color = Color.White, fontSize = 15.sp)
                                         SmallPill(if (GuidePrefs.hidePast) "Ausblenden" else "Abdunkeln", compact = true) { GuidePrefs.hidePast = !GuidePrefs.hidePast; GuidePrefs.save(ctx) }
                                     }
+                                    // T-168 (#221): the same switch as Settings > Live TV; turning it off closes a running preview
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Vorschau im TV-Guide", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                        SmallPill(if (LiveSettings.guidePreview) "An" else "Aus", compact = true) {
+                                            val on = !LiveSettings.guidePreview
+                                            LiveSettings.setGuidePreview(ctx, on)
+                                            if (!on) { LivePreviewHub.stopNow(); previewItem = null }
+                                        }
+                                    }
+                                    if (DevicePerf.reduceVisuals) Text("Aus, solange bei „Geräteleistung“ „Schwaches Gerät“ gewählt ist (Einstellungen > Allgemein).", color = Muted, fontSize = 13.sp)
                                     Text("Zurück: Sendung, Sender, Kategorie, dann schließen", color = Muted, fontSize = 13.sp)
                                     Text("Jetzt ${hhmm(nowSec)} · Zeitzone ${epgZone().id} (änderbar unter Einstellungen > Sprache & Region)", color = Muted, fontSize = 13.sp)
                                 }
@@ -371,7 +414,13 @@ fun Guide(
                                 // Left from the channel column: to the categories (before: close)
                                 onClose = { if (!runCatching { catReq.requestFocus() }.isSuccess) onClose() },
                                 onArchive = { e -> onArchive(ch, e) },
-                                onPick = { val p = onPickIn; if (p != null) p(ch, shown) else onPick(ch) }
+                                onPick = {
+                                    if (GuidePreviewLogic.onOk(previewOn, previewItem?.id, ch.id, curId) == GuidePreviewLogic.Action.PREVIEW) previewItem = ch
+                                    else {
+                                        LivePreviewHub.stopNow(); previewItem = null   // one connection at a time before the full player opens its own
+                                        val p = onPickIn; if (p != null) p(ch, shown) else onPick(ch)
+                                    }
+                                }
                             )
                         }
                     }
@@ -400,7 +449,7 @@ private val BlockLine = Color(0xFF2A2F3B)
 class GuideCat(val name: String, val items: List<Item>, val icon: AIcon?)
 
 /** Categories for the TV guide: current list (if different from all), all channels, favorites, own lists, groups. */
-fun guideCategories(list: List<Item>, all: List<Item>): List<GuideCat> {
+fun guideCategories(list: List<Item>, all: List<Item>, order: (List<String>) -> List<String> = { it }): List<GuideCat> {
     val out = ArrayList<GuideCat>()
     val allIds = all.size
     if (list.size != allIds && list.isNotEmpty()) out.add(GuideCat("Aktuelle Liste", list, AIcon.Play))
@@ -412,9 +461,7 @@ fun guideCategories(list: List<Item>, all: List<Item>): List<GuideCat> {
         val items = l.ids.mapNotNull { byId[it] }
         if (items.isNotEmpty()) out.add(GuideCat(l.name, items, AIcon.Lists))
     }
-    val groups = LinkedHashMap<String, ArrayList<Item>>()
-    for (it in all) groups.getOrPut(it.group) { ArrayList() }.add(it)
-    if (groups.size > 1) for ((g, l) in groups) out.add(GuideCat(g, l, null))
+    for ((g, l) in GuideGroupLogic.groups(all, order)) out.add(GuideCat(g, l, null))
     return out
 }
 
@@ -460,13 +507,27 @@ private fun GuideHint(key: String?, text: String, vararg keys: AIcon) {
  * what OK does (watch / from the archive / remind) and the next shows of the channel.
  */
 @Composable
-private fun GuideDetailPanel(e: EpgEntry?, ch: Item?, nowSec: Long, modifier: Modifier) {
+private fun GuideDetailPanel(sel: EpgEntry?, ch: Item?, nowSec: Long, modifier: Modifier) {
     val shape = RoundedCornerShape(DS.RadiusL)
+    // Channel focused but no show picked (its program was not loaded yet at focus time): show what runs now,
+    // or the channel name with "no guide data" instead of the general help text
+    val loaded by produceState(if (sel == null && ch != null) EpgFull.peek(ch) else null, ch, sel == null) {
+        // Reset for the new channel first: the state keeps the previous channel's list when the keys change
+        value = if (sel == null && ch != null) EpgFull.peek(ch) else null
+        if (sel == null && ch != null && value == null) value = EpgFull.get(ch)
+    }
+    val e: EpgEntry? = sel ?: loaded?.let { Epg.current(it) }
     Row(
         modifier.clip(shape).background(Color(0x0FFFFFFF)).border(1.dp, DS.Overlay1, shape).padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (ch != null && e == null) {
+                Text(raw = true, text = ch.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (loaded == null) "lädt …" else "Kein Programm verfügbar", color = PT.T2, fontSize = 14.sp)
+                Text("Zurück: zum Sender, dann zur Kategorie, dann schließen.", color = Muted, fontSize = 13.sp)
+                return@Column
+            }
             if (e == null || ch == null) {
                 Text("TV-Guide", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Wähle eine Sendung mit den Pfeiltasten, OK schaltet auf den Sender.", color = PT.T2, fontSize = 14.sp)
@@ -573,14 +634,22 @@ private fun GuideRow(
                     }
                 }
                 .onPreviewKeyEvent { ev ->
-                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft) { onClose(); true } else false
+                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft) { onClose(); true }
+                    // Right: to the running show (or the next one). The search by position skipped a show that began
+                    // before the window, because its block starts under the channel column.
+                    else if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionRight) {
+                        val target = Epg.current(entries) ?: entries.firstOrNull { it.end > nowSec }
+                        val r = target?.let { blockReqs[it.start] }
+                        r != null && runCatching { r.requestFocus() }.isSuccess
+                    } else false
                 }
                 .clickable(onClick = onPick)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(DS.RadiusXs)).background(DS.Overlay2), contentAlignment = Alignment.Center) {
-                if (ch.logo != null) AsyncImage(ch.logo, null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
+                val glogo = Xmltv.logoFor(ch)   // T-153: guide logo as fallback
+                if (glogo != null) AsyncImage(glogo, null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
             }
             Text(
                 ch.title, color = Color.White, fontSize = 14.sp,
@@ -608,7 +677,8 @@ private fun GuideRow(
                     val req = blockReqs.getOrPut(e.start) { FocusRequester() }
                     val blockShape = RoundedCornerShape(DS.RadiusS)
                     Box(
-                        Modifier.offset(x = x.dp).zIndex(if (bf) 2f else 0f).width(dw.dp).fillMaxHeight().clip(blockShape)
+                        // Unbounded: a long show keeps its real width (before, it was cut to the width of the grid area)
+                        Modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset(x = x.dp).zIndex(if (bf) 2f else 0f).width(dw.dp).fillMaxHeight().clip(blockShape)
                             .then(
                                 // All fields opaque (round 14): the selected show becomes wider and lies over its neighbors –
                                 // semi-transparent, the texts of short shows would overlap
@@ -636,7 +706,9 @@ private fun GuideRow(
                                 if (ev.type == KeyEventType.KeyDown && (ev.key == Key.DirectionRight || ev.key == Key.DirectionLeft)) {
                                     val i = entries.indexOfFirst { it.start == e.start }
                                     val ni = i + (if (ev.key == Key.DirectionRight) 1 else -1)
-                                    if (ni < 0) { runCatching { cellReq.requestFocus() } }
+                                    if (ni < 0 || (ev.key == Key.DirectionLeft && GuideWindowLogic.leftGoesToChannel(e.start, winStart()))) {
+                                        runCatching { cellReq.requestFocus() }
+                                    }
                                     else if (ni <= entries.lastIndex) {
                                         val target = entries[ni]
                                         onShift(target)
@@ -672,7 +744,8 @@ private fun GuideRow(
                         if (reminded) AppIcon(AIcon.Bell, if (bf) Color.White else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
                         if (inArchive && dw >= 30f) AppIcon(AIcon.Catchup, if (bf) Color.White else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
                         // Design: title on top, time below
-                        if (dw >= 44f) Column {
+                        // Show that started before the window: title and time move along to the visible start (placement only)
+                        if (dw >= 44f) Column(Modifier.offset { IntOffset((GuideWindowLogic.labelShiftMin(winStart(), e.start, e.end) * dpm).dp.roundToPx(), 0) }) {
                             if (dw >= 72f) Text(
                                 e.title, color = if (past && !inArchive && !bf) Color(0xFF9AA0B2) else Color.White,
                                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, raw = true

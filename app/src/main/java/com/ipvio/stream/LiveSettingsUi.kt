@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,16 @@ internal fun LiveBufferSection(ctx: Context) {
         LiveSettings.setRecPad(ctx, pads[it])
     }
     Hint("Aufnehmen: im Player bei einem Sender auf den roten Knopf. Die laufende Sendung wird bis zu ihrem Ende laut TV-Guide aufgenommen, beginnt sie schon im Puffer, auch von ihrem Anfang an. Schaust du währenddessen einen anderen Sender, braucht das eine zweite Verbindung zu deinem Anbieter. Aufnahmen liegen im App-Ordner und werden beim Deinstallieren der App gelöscht.")
+    // #280: copies of the finished recordings in Google Drive (only when Drive is connected)
+    if (DriveSync.available() && DriveSync.connected) {
+        var recAuto by remember { mutableStateOf(DriveSync.autoRecordings(ctx)) }
+        ToggleRow(
+            "Aufnahmen in Google Drive kopieren",
+            "Jede fertige Aufnahme wird zusätzlich in deinen Google-Drive-Ordner „IPVIO Stream Sync“ hochgeladen, nur im WLAN oder LAN. Die Aufnahme bleibt auf dem Gerät; sie wird nie automatisch gelöscht. Aufnahmen sind groß und brauchen Platz in deinem Drive.",
+            recAuto
+        ) { recAuto = it; DriveSync.setAutoRecordings(ctx, it) }
+        if (DriveRecUpload.lastError.isNotEmpty()) Text("Last recording upload failed: " + DriveRecUpload.lastError, color = Muted, fontSize = 15.sp)
+    }
     RecordingsList(ctx)
 }
 
@@ -78,6 +89,11 @@ private fun RecordingsList(ctx: Context) {
                         color = Muted, fontSize = 15.sp, maxLines = 1, raw = true
                     )
                 }
+                // #280: state of the copy in Google Drive
+                val pct = DriveRecUpload.progress[f.file.path]
+                if (pct != null) Text("$pct %", color = Accent2, fontSize = 15.sp)
+                else if (f.uploaded) Text("In Drive", color = Accent2, fontSize = 15.sp)
+                else if (!f.running && DriveSync.available() && DriveSync.connected) SmallPill("In Drive kopieren") { DriveRecUpload.enqueue(ctx, f.file); tick++ }
                 if (f.running) SmallPill("Stoppen") { Recorder.active.firstOrNull { it.file == f.file }?.let { Recorder.stop(ctx, it) }; tick++ }
                 SmallPill("Löschen") { Recorder.delete(ctx, f); tick++ }
             }

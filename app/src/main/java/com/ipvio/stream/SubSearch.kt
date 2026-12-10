@@ -53,7 +53,13 @@ object SubSearch {
         coroutineScope {
             val os = async {
                 if (Config.OS_KEY.isEmpty()) null else runCatching {
-                    val (code, body) = get(osReq(SubSearchLogic.osSearchUrl(q)).build())
+                    var (code, body) = get(osReq(SubSearchLogic.osSearchUrl(q)).build())
+                    // #208: the regional Portuguese codes are not confirmed: if they fail or find nothing, ask again with the plain codes
+                    val plainUrl = SubSearchLogic.osSearchUrl(q, regional = false)
+                    if (plainUrl != SubSearchLogic.osSearchUrl(q) && (code != 200 || SubSearchLogic.osHits(body).isEmpty())) {
+                        val (c2, b2) = get(osReq(plainUrl).build())
+                        if (c2 == 200) { code = c2; body = b2 }
+                    }
                     if (code == 200) SubSearchLogic.osHits(body) to null else emptyList<SubSearchLogic.Hit>() to "$code"
                 }.getOrElse { emptyList<SubSearchLogic.Hit>() to errName(it) }
             }

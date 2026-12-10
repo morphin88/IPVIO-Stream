@@ -52,6 +52,17 @@ internal fun SportSettingsPage(ctx: Context) {
             while (SportAlerts.delaySec != delays[it]) SportAlerts.cycleDelay(ctx)
         }
         PillButton("Score-Overlay", light = true) { overlay = true }
+        // Muted teams and games (T-151, issue #130): a switch that is on again turns the alerts back on
+        if (SportAlerts.mutedTeams.isNotEmpty() || SportAlerts.mutedGames.isNotEmpty()) {
+            SectionTitle("Stummgeschaltet")
+            Hint("Für diese Teams und Spiele kommen keine Hinweise. Schalte einen Eintrag ein, um die Hinweise wieder zu bekommen.")
+            SportAlerts.mutedTeams.entries.toList().forEach { e ->
+                ToggleRow(Lang.tr("Team") + ": " + e.value, null, false) { on -> if (on) SportAlerts.setTeamMute(ctx, e.key, e.value, false) }
+            }
+            SportAlerts.mutedGames.entries.toList().forEach { e ->
+                ToggleRow(Lang.tr("Spiel") + ": " + e.value, null, false) { on -> if (on) SportAlerts.setGameMute(ctx, e.key, e.value, false) }
+            }
+        }
 
             }
             else -> {

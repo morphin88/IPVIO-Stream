@@ -260,25 +260,60 @@ fun PTimeRow(pos: () -> Long, dur: () -> Long) {
     }
 }
 
+/** Text on the picture in the chosen style (size, opacity and background box of its own settings group). */
+@Composable
+private fun OverlayText(text: String, size: Int, opacity: Int, bg: Boolean, bgOpacity: Int, modifier: Modifier = Modifier) {
+    val sp = when (size) { 0 -> 16f; 2 -> 30f; else -> 22f }
+    Text(
+        text, color = Color.White.copy(alpha = opacity / 100f), fontSize = sp.sp, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1,
+        modifier = modifier
+            .then(if (bg) Modifier.background(Color.Black.copy(alpha = bgOpacity / 100f), RoundedCornerShape(10.dp)) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    )
+}
+
 /** The clock itself (size and opacity from the settings). */
 @Composable
 private fun ClockText(modifier: Modifier = Modifier) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(10_000) } }
-    val sp = when (AppSettings.clockSize) { 0 -> 16f; 2 -> 30f; else -> 22f }
-    Text(
-        hhmm(now / 1000), color = Color.White.copy(alpha = AppSettings.clockOpacity / 100f), fontSize = sp.sp, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1,
-        modifier = modifier
-            .then(if (AppSettings.clockBg) Modifier.background(Color.Black.copy(alpha = AppSettings.clockBgOpacity / 100f), RoundedCornerShape(10.dp)) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+    OverlayText(
+        hhmm(now / 1000), AppSettings.clockSize, AppSettings.clockOpacity, AppSettings.clockBg, AppSettings.clockBgOpacity, modifier
     )
 }
 
-/** Clock on screen: fully in the chosen corner (narrow margin). */
+/** Corner of the picture as an alignment: 0 top right, 1 top left, 2 bottom right, 3 bottom left. */
+private fun cornerAlign(corner: Int): Alignment = when (corner) { 0 -> Alignment.TopEnd; 1 -> Alignment.TopStart; 2 -> Alignment.BottomEnd; else -> Alignment.BottomStart }
+
+/** Clock and end time on the picture (T-208). Each shows only when its own switch is on; the controls must be hidden. */
 @Composable
-fun BoxScope.PClock() {
-    val al = when (AppSettings.clockPos) { 0 -> Alignment.TopEnd; 1 -> Alignment.TopStart; 2 -> Alignment.BottomEnd; else -> Alignment.BottomStart }
-    ClockText(Modifier.align(al).padding(12.dp))
+fun BoxScope.POverlays(pos: () -> Long, dur: () -> Long, speed: () -> Float) {
+    val clockOn = AppSettings.clockOn
+    val endOn = AppSettings.endOverlayOn
+    if (ClockLayoutLogic.stacked(clockOn, AppSettings.clockPos, endOn, AppSettings.endOverlayPos)) {
+        // Same corner: one column, clock first
+        Column(
+            Modifier.align(cornerAlign(AppSettings.clockPos)).padding(12.dp),
+            horizontalAlignment = if (ClockLayoutLogic.rightSide(AppSettings.clockPos)) Alignment.End else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ClockText()
+            EndTimeText(pos, dur, speed)
+        }
+        return
+    }
+    if (clockOn) ClockText(Modifier.align(cornerAlign(AppSettings.clockPos)).padding(12.dp))
+    if (endOn) EndTimeText(pos, dur, speed, Modifier.align(cornerAlign(AppSettings.endOverlayPos)).padding(12.dp))
+}
+
+/** End time on the picture: "Endet um hh:mm" with the end-time settings. */
+@Composable
+private fun EndTimeText(pos: () -> Long, dur: () -> Long, speed: () -> Float, modifier: Modifier = Modifier) {
+    val remain = (dur() - pos()).coerceAtLeast(0L)
+    OverlayText(
+        "Endet um " + hhmm(endClockSec(System.currentTimeMillis(), remain, speed())),
+        AppSettings.endOverlaySize, AppSettings.endOverlayOpacity, AppSettings.endOverlayBg, AppSettings.endOverlayBgOpacity, modifier
+    )
 }
 
 /** Preview of the clock in the settings: only the clock in real size and opacity in front of a picture background (without corner pattern). */

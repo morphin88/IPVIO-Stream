@@ -1,4 +1,181 @@
+## UPDATE 2026-12-10 - T-218 to T-220 (settings tabs, phone API keys, banner shade)
+
+- Done: T-218 settings tab row scrolls at once (B-217); T-219 API keys on the phone remote under Setup (B-218, SECURITY item 18); T-220 reading shade behind the banner text (B-219, DESIGN.md 4.6). Branch `claude/laughing-cori-nz4cc2` from `dev` after PR #303.
+- Checks: `RemoteLogicTest` 20/20, `BillboardLogicTest` 21/21 (kotlinc 2.0.21); `PhoneImportTest` cases run in CI only. Not run: Gradle, device.
+- Open question from the maintainer: is the separate "Save MDBList key" button needed next to "Save and check" on Settings > API keys? (answered in chat, no change yet).
+- Next free: T-221, B-220, TESTING T49.
+
+## HANDOFF 2026-12-10 - issue #300 styles and all follow-up tasks done, PR #303
+
+**Branch:** `claude/laughing-cori-nz4cc2`, PR #303 into `dev` (https://github.com/Emrodev/IPVIO-Stream/pull/303), `dev` merged in.
+**Done:** T-212 a to d (styles: model, style tab, neutral quick tiles, DESIGN.md 2.6), T-213 (kicker without bar), T-214 (IMDb as text), T-215 (`AccentMark`), T-216 (series options row only with a choice; F10 closed), T-217 (header keeps room for the genre card). Register B-209 to B-215, TESTING T42 to T46.
+**Checks:** JVM tests run here with kotlinc 2.0.21: style, reset, defaults, `DictT212`, `AccentMark`, `DetailOptionsLogic`, `HeaderRoomLogic` (40/40). CI on the PR builds and runs the unit tests (CI passed for T-212a, T-212b, T-212c and T-212d; later commits pending at handoff). Not run: device tests.
+**Also done:** "Slate" preset #7C8BA1 / #B8C2D0 (T-215 optional part, register B-216).
+**Open:** device tests B-209 to B-216 (maintainer); native review of `DictT212.kt`.
+**Next free:** T-218, B-217, TESTING T47.
+
+## UPDATE 2026-12-10 - T-215 accent marks readable in every colour theme, PR #303
+
+- Done: `ThemeMath.markRgb`, `Look.accentMark`, `AccentMark`; marks in 18 screen files moved to it (player and guide files untouched); `AccentMarkTest`, preset loop in `CoreLogicTest`; DESIGN.md 2.1 and 8, register B-213, TESTING T44, CHANGELOG, task file, plan F5 resolved.
+- Checks: `AccentMarkTest` 6/6 (kotlinc 2.0.21); ui-check 0 over baseline; behaviour-check unchanged. Not run: Gradle (CoreLogicTest), device (B-213).
+- Next free: T-218, B-214, TESTING T45. Open: T-216, T-217 decisions; "Slate" preset values (optional).
+
+## UPDATE 2026-12-10 - T-214 IMDb rating as text, PR #303
+
+- Done: `ScoreRow` (`HomeParts.kt`) and episode rows (`DetailScreen.kt`) show "IMDb x.x" as text; `DS.ImdbYellow` removed; DESIGN.md 4.2 and 8, register B-212, CHANGELOG, task file, plan F4 resolved.
+- Checks: ui-check 0 over baseline, behaviour-check unchanged, style JVM tests 28/28. Not run: Gradle, device (B-212).
+- Next free: T-218, B-213, TESTING T44. Open: T-215 to T-217 decisions.
+
+## UPDATE 2026-12-10 - T-213 kicker without accent bar, PR #303
+
+- Done: `Kicker` text only, keeps the bar's height (`Billboard.kt`); `kickerBar` removed from `StyleLogic`; DESIGN.md 4.3, 2.6, 8; register B-210 (tiles only) and B-211; CHANGELOG; task file.
+- Checks: JVM tests 28/28 (kotlinc 2.0.21), ui-check 0 over baseline, behaviour-check unchanged. Not run: Gradle, device (B-211).
+- Next free: T-218, B-212, TESTING T44. Open: T-214 to T-217 decisions.
+
+## UPDATE 2026-12-10 - T-212d styles docs (issue #300), PR #303
+
+- Done: `docs/DESIGN.md` 2.6 "Styles" and section 8 status, `docs/FEATURES.md` row, CHANGELOG, task file (T-212 a to d done). Next free: T-218, B-211, TESTING T44.
+- Open: device test of B-209 and B-210 (maintainer); decisions on T-213 to T-217; native review of `DictT212.kt`.
+
+## UPDATE 2026-12-10 - T-212c style treatments (issue #300), PR #303
+
+- Renumbered: `dev` took T-211, B-208 and TESTING T41 for MDBList, so the styles task is now T-212 (B-209 style tab, B-210 treatments, TESTING T42/T43, `DictT212`), the follow-up tasks are T-213 to T-217. Next free: **T-218, B-211, TESTING T44**.
+- Done: `DS.TileNeutral` and `DS.tileTone` (`Ui.kt`), quick tiles through it (`HomeScreen.kt`), `Kicker` bar only when the style keeps it (`Billboard.kt`); register B-210, CHANGELOG, task file.
+- Checks: JVM tests 28/28 (kotlinc 2.0.21); ui-check 0 over baseline. Not run: Gradle, device (B-209, B-210 steps).
+- Next: T-212d (DESIGN.md section on styles and section 8 status); decisions on T-213 to T-217.
+
+## UPDATE 2026-12-10 - T-212b style tab (issue #300), PR #303
+
+- Done: first tab "Style" on Settings > Design and color (`SettingsHub.kt`), `AppSettings.styleValues/applyStyle` (`Store.kt`), menu position in the design preview (`DesignPreview.kt`), `DictT212.kt` (12 texts, 16 languages, native review open) registered in `Lang.kt`, `DictT212Test`, register B-209, SETTINGS.md, TESTING.md T43, TRANSLATION-QUEUE, CHANGELOG. German keys chosen by the assistant (see task file).
+- Checks: JVM tests 28/28 with kotlinc 2.0.21. Not run: Gradle, device (B-209 steps).
+- Next: T-212c treatments (neutral quick tiles, kicker bar; see T-213 first, which may drop the kicker part), register B-210.
+
+## UPDATE 2026-12-10 - T-212a style model and storage (issue #300)
+
+- Maintainer: plan approved as recommended, pull requests into `dev`. Decisions recorded in `docs/design/issue-300-themes-plan.md` section 7.
+- Done: `StyleLogic.kt` (pure), `Look.kt` (`styleIdx`, `style`), `Store.kt` (`look_style` read in `init`, `setStyle`), `SettingsResetLogic.kt` (key in the Design reset), `StyleLogicTest.kt`, TESTING.md T42, CHANGELOG. Nothing on screen changes yet; no register entry.
+- Checks: JVM tests 21/21 passed with kotlinc 2.0.21 (`StyleLogicTest`, `SettingsResetLogicTest`, `LookDefaultsLogicTest`). Not run: Gradle, device.
+- Next: T-212b style tab (needs the German keys for "Style" and the style names, D7), register B-209.
+
+## UPDATE 2026-12-10 - T-212 issue #300 UI styles: plan, awaiting approval
+
+- Done: plan and design proposal `docs/design/issue-300-themes-plan.md` (impeccable critique, 4 styles, 3 options, recommendation), sketch `docs/design/issue-300-styles-sketch.jpg`, task file `docs/tasks/T-212-issue-300-ui-styles-plan.md`, CHANGELOG line. No app code changed. Branch `claude/laughing-cori-nz4cc2` (from `dev`), no PR.
+- Recommendation: styles as presets over existing settings, one new key `look_style` (missing = today's look), colour theme never changed; first IPVIO, Minimal, Modern dark.
+- Open: maintainer decisions D1 to D8 (plan section 7). `ui/redesign` no longer exists on the remote (D6). IDs: next free T-213; B-209 and B-210 reserved for this task (B-204 to B-208 are used by the T-210 and T-211 work on `dev`).
+- Not run: Gradle, JUnit, device.
+
+## HANDOFF 2026-12-10 (2) - T-211 phase B (MDBList lists) implemented
+## HANDOFF 2026-12-10 (3) - T-211 MDBList, phases A and B merged into `dev`
+
+**State:** both phases are in `dev`. Phase A (ratings on the detail screen): PR #299, merge commit `13a0e41`. Phase B (lists as categories in Movies and Series): PR #302, merge commit `b89db52`. CI (`build`, `test-change-warning`) was green on the merged heads (`567cc2e`, `2edee7a`). Both merged by the assistant on the maintainer's request; the review rule of `dev` was not met (no approving review), the merge went through on the maintainer's account. Branches `feature/T-153-mdblist-plan`, `feature/T-153-mdblist-phase-a` and `feature/T-210-mdblist-phase-b` are merged and can be deleted.
+**Task:** `docs/tasks/T-211-mdblist-integration.md` (plan, decisions, implementation and test steps of both phases). Renamed from T-153, then T-210, because `dev` uses both IDs for other tasks; the branch names keep the old IDs.
+**Done:**
+- Phase A: MDBList key on Settings > API keys, encrypted with `Secrets` in its own file `ipvio_mdblist` (not in `ipvio_keys`, backups, sync or the phone page; "Remove keys" also removes it). Detail screen line with Metacritic, Letterboxd, Trakt (never IMDb, Rotten Tomatoes or TMDB). Cache per title 7 days, 1 hour after a failure. B-206, B-207. `MdbListLogicTest` 25 tests.
+- Phase B: up to 10 public MDBList lists by address or ID, category "MDBList · <name>" with the playlist titles (title and year matching), refreshed once a day after the Trakt auto sync or by hand. List references device-wide in `ipvio_mdblist` (not in backups); matched IDs in `ipvio_importedlists` under new keys `MDBList|…`. B-208. `MdbListListsLogicTest` 14 tests.
+- Texts of both phases: `DictMdbList.kt`, 20 texts in all 16 languages, not reviewed by native speakers.
+**Checks run:** JVM tests 39/39 with kotlinc 2.0.21 (not Gradle; CI ran the unit tests and the debug build green). Syntax checks with kotlinc, `behaviour-check.sh`, `ui-check.sh`, `protected-check.sh`, `english-check.sh`, pre-release check section 2: no new finding. Not run: device test, Android Lint, a real MDBList API call (no key).
+**Open:**
+- Device test of B-206, B-207, B-208 (steps in the task file and in PRs #299 and #302), with a real MDBList key.
+- Unverified API details: the field names inside `ratings` (phase A reads `source` and `value`) and where the list paging cursor is (phase B reads `next_cursor` at the top level and in `pagination`).
+- MDBList terms of use for apps: not checked.
+- Decision: whether Backup restore and the profile code should also clear the MDBList key (today only "Remove keys" does).
+- Native speaker review of the `DictMdbList.kt` translations (ar, he, zh, uk first).
+- Found on `dev`, not caused by T-211: duplicate register entries B-109, B-163, B-204; missing B-155 marker `DictT153, DictT151)` in `Lang.kt`.
+**Next free:** T-212, B-209.
+
+## UPDATE - T-210 playlist end date with reminder (branch `claude/playlist-expiry-reminder`, from `dev`)
+
+- Done: end date per playlist in the playlist window (+1 week/month/year, no date), daily notification 7 days, 1 day, day of end, once after it ended. Files: `PlaylistExpiryLogic.kt`, `PlaylistExpiry.kt`, `PlaylistEditDialog.kt`, `PlaylistStore.kt`, `MainActivity.kt`, `PlaylistExpiryLogicTest.kt`, B-204, CHANGELOG, TRANSLATION-QUEUE, `docs/tasks/T-210-playlist-end-date-reminder.md`.
+- Checks run: JVM `PlaylistExpiryLogicTest` 9/9 passed (Kotlin compiler from `/opt/gradle-8.14.3/lib`, JUnit 4.13.2, no Gradle). `behaviour-check.sh`: 472 markers, 1 missing (`DictT153, DictT151)` in `Lang.kt`, already missing on `dev` before this change). `english-check.sh`: no code or comment finding. `ui-check.sh`: no new entry.
+- Not run: Android compile of the Android files (no SDK), device tests of B-204.
+- Done later: the 15 texts are translated into all 16 languages (`DictT210.kt`, registered in `Lang.kt`); native review open.
+- Open: device steps B-204; the decisions taken without the maintainer's answer: reminder 7/1/0 days, Xtream date as a button only, date travels with transfer and sync.
+- Next: maintainer builds in Android Studio, runs `PlaylistExpiryLogicTest` and the B-204 steps.
+
+## HANDOFF - T-208 end time on the picture
+
+Branch `claude/awesome-curie-fy6z4q`. Implemented: own end-time overlay (switch, corner, opacity, size, background), clock and end time can stack in one corner. Task file `docs/tasks/T-208-end-time-on-picture.md`, register B-201, CHANGELOG entry under Unreleased. Not compiled (no Gradle here), not device tested. Open: translations of the new German labels (TRANSLATION-QUEUE), device test steps 1–10. Next: maintainer builds in Android Studio, runs the JVM test `ClockLayoutLogicTest` and the device steps, then the decision on the translations.
+
+## UPDATE 2026-12-10 - issue #250 follow-up, task T-183
+
+Branch `claude/fix-250-series-continue-watching` (from `dev`), no PR. T-153 fixed the player path; this fixes marking the resume episode as watched by hand, which removed the entry. Files: `ManualWatchedLogic.kt`, `ManualWatchedLogicTest.kt` (7 tests, not run), `Store.kt` (`WatchStore.advance`), `DetailScreen.kt`, B-184, CHANGELOG, `docs/tasks/T-183-manual-watched-offers-next-episode.md`. Not run: Gradle, tests, device. Open: device test of B-146 and B-184.
+## UPDATE 2026-12-10 - T-180 issue #204 analysed (Mi Box update does not complete)
+
+- Done: read-only analysis, task file `docs/tasks/T-180-issue-204-update-does-not-complete-mi-box.md`. No code changed, nothing committed, no PR, issue untouched.
+- Finding: install path is `ACTION_VIEW` via FileProvider, result never awaited; Back is a normal cancel; signing matches the published key. Likely the unknown-sources settings page is what the reporter sees (`canRequestPackageInstalls()` false); unverified.
+- Open: data from the reporter (version, Mi Box model, Android version, screen photo); maintainer decides plan A or B. Not run: Gradle, JUnit, device.
+
+## UPDATE 2026-12-09 (6) - T-168 live preview removed, picked-up row stays in view
+
+- Done: `HomeLive.kt` and its hook removed (maintainer request), B-162 removed from the register; `BlockRow` scrolls the page with a picked-up row. Branch `claude/remove-home-live-follow`. Not run: Gradle, JUnit, device.
+## UPDATE 2026-12-09 (7) - T-178 Archive page
+
+- Done: archive page, menu id 12 (hidden), player entry, tests, docs (register B-175, CHANGELOG, translation queue). Branch `claude/archive-page`. Not run: Gradle, JUnit, device.
+
+## UPDATE 2026-12-09 - T-161 translations done (see `docs/tasks/HANDOFF-TRANSLATION.md`)
+
+T-153 texts translated into 13 languages, T-151 registration moved to `Lang.kt`, `DictT153Test` added. pre-release-check section 2 has no ERROR. Not compiled, tests not run, not device tested. Native review of ar, he, zh open. Details: `docs/tasks/T-161-translations-t151-t153.md`.
+## UPDATE 2026-12-09 (5) - T-164 Customize home live preview
+
+- Done: `HomeLive.kt` (bar with the real home screen behind), entry button on the page, MainActivity hook, register B-162, CHANGELOG, translation queue (1 key), task file. Branch `claude/settings-editors-tabs-grid` (PR 270).
+- Checks run: see the last report; not run: Gradle, JUnit, device.
+- Open: device test B-162; genre rows ("sg", "mg") cannot be scrolled to.
+
+## UPDATE 2026-12-09 (4) - fixes after maintainer feedback (branch `claude/settings-editors-tabs-grid`, PR 270)
+
+- Done: search for settings restored (it was removed by mistake; the header search pill at the top left of the Settings tab is hidden instead); tab bar tabs now side by side (they stacked: fillMaxWidth inside a wrapping Column); new setting `home_tiles` so the tile row can be switched on for the new home; View live bar restyled (tab bar, segmented choices, white "Fertig"); `BillboardLogicTest` case added.
+- Checks run: `behaviour-check.sh` (378 markers, 0 missing), `ui-check.sh` (0 over baseline). Not run: Gradle, JUnit, device.
+- Open: device test (B-126, B-140, B-160, B-161); a real-screen live preview for Customize home (only the miniature exists); picture cards on the View page; translation of 2 keys.
+
+## UPDATE 2026-12-09 (3) - T-163 settings tab bar, Menu editor, colour cards, search removed
+
+- Done: `SettingsTabBar` for all tabbed settings pages and the View page; `MenuEditor.kt` (Menu uses the pick-up editor + sidebar miniature); `ThemeCard.kt` (colour cards on Design and Color); search field and `SETTING_HITS` removed (B-140 removed, B-126 shortened); register B-161, CHANGELOG, translation queue (2 keys), task file.
+- Checks run: `behaviour-check.sh` (365 markers, 0 missing), `ui-check.sh` (0 over baseline). Not run: Gradle, JUnit, device; no Kotlin compiler here.
+- Open: device test of B-160 and B-161; picture cards on the View page (not built); T-161, T-162, T-163 are uncommitted (commit/push was denied by the permission check).
+
+## UPDATE 2026-12-09 (2) - T-162 home layout editor with live preview
+
+- Done: editor in `HomeLayout.kt` (pick up / move / drop, pill for visibility, live miniature), edit bars on the home screen removed, home button opens Settings, Boomer intro text; task file, register B-160, CHANGELOG, translation queue (3 new keys).
+- Checks run: `behaviour-check.sh` (0 missing), `ui-check.sh` (0 over baseline). Not run: Gradle, JUnit, device. No Kotlin compiler here, so syntax is unchecked.
+- Open: device test (B-160), translations of the 3 keys, `DictJ` entry "Direkt auf der Startseite bearbeiten" is now unused. T-161 and T-162 are uncommitted (commit was denied by the permission check).
+
+## UPDATE 2026-12-09 - T-161 settings overview grid
+
+- Done: overview is a 5-column grid (one column per group) plus a footer row; `SettingsCard(compact)`; test `SettingsGroupsTest`; register entry B-159; CHANGELOG line.
+- Checks run: `behaviour-check.sh` (359 markers, 0 missing), `ui-check.sh` (no new entries). Not run: Gradle build, JUnit, device.
+- Open: device check of title truncation and height (see `docs/tasks/T-161-settings-overview-grid.md`). Layout plan L1 (group spacing), L2 (`dpx`/`spx` in rows) and L3 (tabs on General) from the critique are not done. Nothing committed.
+
+## UPDATE 2026-12-09 - phone page fixes (branch claude/brave-albattani-fepkzo, on top of dev)
+
+Done, not device tested, not built: access code dialog (B-156), Sports Hub quick button, bottom bar on the Stalker page, Back via the view tree with dispatcher fallback (B-157), search filters sort/rating/year/category (B-158). Open: genre, country and language filters on the phone (items do not carry them; needs RemoteHub item fields); colour key popup on tap already exists in dev (T-160c), ask the maintainer to retest. Next: PR into `dev` after the maintainer's device test.
+
+## UPDATE 2026-12-08 (4) – issue #231, task T-154
+
+Branch `claude/issue-231-archive-day-focus` (from `dev`), no PR. `PlayerArchive.kt` changed with the maintainer's approval. Cause read in the code (unverified on a Fire TV): Left/Right handlers always consumed the key; the Day column had no focus target while loading; the show list kept its scroll state across days. Fix: `moveFocus` (scroll to the row, retry, else let the normal focus search run), list states per day, loading text takes the focus. Files: `PlayerArchive.kt`, `ArchiveFocusLogic.kt`, `ArchiveFocusLogicTest.kt` (11 tests, not run), B-154, CHANGELOG, `docs/tasks/T-154-archive-day-column-focus.md`. Checks run: behaviour-check (315 markers, 0 missing), protected-check, english-check, ui-check (no new deviation). Not run: Gradle, tests, device. IDs: T-153/B-146 belong to PR #253; this branch takes T-154/B-154, next free T-155/B-148.
+## HANDOFF 2026-12-08 (3) - T-151 mute score alerts per game and team (#130)
+
+**State:** branch `claude/brave-gauss-k1f0kp` from `main` (70ff690). Implemented: `SportAlertMuteLogic.kt` (pure logic), mute maps and setters in `SportAlerts.kt`, pills on the game page in `SportMatch.kt`, muted list in `SportSettings.kt`. Test `SportAlertMuteLogicTest.kt`. Docs: B-144 in `docs/BEHAVIOUR-REGISTER.md`, `docs/tasks/T-151-...md`, CHANGELOG line under Unreleased.
+
+**Checks:** `behaviour-check.sh`: 314 markers, 0 missing. `english-check.sh`: only UI and key strings flagged (German UI keys, existing convention). `protected-check.sh`: no protected identifier changed. NOT run: Kotlin compile, Gradle, unit test, device test (no Kotlin compiler or Android SDK here).
+
+**Open:** translations of the 4 new texts are in `DictT151.kt` for all 15 languages; native speaker review open (queue D3). `DictT151Test` added. Maintainer: build, run `SportAlertMuteLogicTest`, device test steps in B-144. T-057 stays as it was. Next issue: #250 (Sonnet, medium) per the maintainer; not verified here.
+
+---
+## UPDATE 2026-12-08 (3) - T-160 phone remote (issue #245) implemented
+
+Branch `claude/issue-245-phone-remote-tabs` (from `dev`). Plan approved by the maintainer, then implemented in one go: three tabs and new look of `/r` (B-150), D-pad and key route `key` (B-151), browsing with posters `browse`/`info` (B-152), colour keys on press and hold, empty at first, set on the phone (Setup > Color keys, with quick channel and category bindings) or in Settings > General > "Color keys" (B-153). Details, file list and checks: `docs/tasks/T-160-phone-remote-tabs-dpad-colour-keys.md`. Not compiled, JVM tests not run, not device tested; the page was rendered in Chromium with test data. Next free IDs: T-161 (T-159 is PR #256), B-154. Next: CI build and the device tests of B-150 to B-153; then a PR into `dev` when the maintainer asks.
+## UPDATE 2026-12-08 (5) - issue #209 analysed (branch `claude/issue-209-black-screen-ion-oom`)
+
+T-157 (`docs/tasks/T-157-issue-209-black-screen-after-background.md`): plan approved and implemented (decoder released after 8 s in the background, `BackgroundReleaseLogic.kt`, observer in `PlayerScreen.kt`, B-147, CHANGELOG). JVM tests 7/7; not built, not device tested. Reporter's answers still open. Next free task ID: T-158.
+## UPDATE 2026-12-08 (3) – issue #250, task T-153
+
+Branch `claude/issue-250-hidden-tv-show` (from `dev`), no PR. Cause found in the code (unverified on a device): in the database mode a series that is not in the in-memory window gets no episode list in the player, so a finished episode deletes the Continue watching entry instead of offering the next one. Fix: `MainActivity.kt` reads the series from `DbMatch.byId` when `SeriesLookupLogic.needsDatabaseLookup` says so. Files: `SeriesLookupLogic.kt`, `SeriesLookupLogicTest.kt` (7 tests, not run), `MainActivity.kt`, B-146, CHANGELOG, `docs/tasks/T-153-series-missing-after-episode.md`. Checks run: behaviour-check (315 markers, 0 missing), protected-check, english-check. Not run: Gradle, unit tests, device. Open: marking an episode watched by hand drops the entry without a next one (not changed). Next free: T-154, B-147. Next issue: #231 (Fire TV, Sonnet, medium).
+
 ## HANDOFF 2026-12-08 (2) - translation errors of the pre-release check
+
+## UPDATE 2026-12-08 – open pull requests reviewed
+
+PR #234 (T-143) closed without merge (the case no longer shows up since the database mode). PR #228 (HLS without IDR frames, by rotemlevi) was taken over on branch `claude/gifted-goldberg-sssjy5`: the commit is cherry-picked onto `dev`, task T-109 renumbered to **T-152** and behaviour entry B-046 to **B-145** (both IDs were taken on `dev`). Code unchanged. Not built, not device tested after the merge. PR #244 and #247 both claim T-151 (and #247 B-144): one must renumber. Next free: T-153, B-146.
 
 Update 2026-12-07 (release 1.5.6 prepared on `claude/gracious-goldberg-l3yqsi`): #235 and #236 merged into `dev`; version 1.5.6 (code 22), CHANGELOG section, `docs/release-notes/v1.5.6.md`. Fixed DictAudio/DictNlAudio/DictPlAudio registration (Lang.kt), B-106 entry. Open by maintainer decision: about 609 translation gaps (English/German text in other languages) reported by pre-release-check; translation comes later. Not device tested. Next: PR into `dev`, then `dev` to `main` merge commit.
 
@@ -1148,3 +1325,28 @@ Branch `feature/bg-subtitles-1.5.1` = upstream `v1.5.1` + Bulgarian subtitles (s
 - Done: step 2 as tiles sorted by entries, folder tiles (OK opens, OK held toggles), `choose_content` default on for fresh installs. Texts updated in `DictT109.kt`. Not device tested; CI build pending.
 
 **Sync fix (8 Dec 2026):** `sync-upstream.yml` now settles the two harmless conflicts itself (workflow files: fork version kept; `docs/tasks/WORK_STATE.md` and `CHANGELOG.md`: both sides kept). Before, upstream v1.5.6 stopped the merge on `build.yml` and `WORK_STATE.md`. v1.5.6 was merged into `bg` by hand. GitHub Actions was found switched off for the fork, so no scheduled sync ran; it has to be switched on in the repository settings.
+## HANDOFF 2026-12-09 - issue batch (issues from the list, one session per issue)
+
+Rules kept: no push to `dev` or `main`, no PR, no comments or closing on GitHub. Each issue on `claude/issue-N` from `origin/dev`.
+
+| Issue | Outcome | Branch / commit | Task / entry |
+|---|---|---|---|
+| #241 | fixed (option A), not device tested | `claude/issue-241` 0cbf3bf | T-161, B-139 updated |
+| #242 | existing fix `734e174`, check only, to device test | `claude/issue-242` | not re-implemented |
+| #185 | analysis, waiting for a sample VOD line | `claude/issue-185` | T-162 |
+| #190 | plan only (approval needed) | `claude/issue-190` | T-163 |
+| #210 | implemented, not compiled, translations missing | `claude/issue-210` 59bb9a8 / 7eed389 | T-164, B-156 |
+| #211 | already on dev (ar-SA requested), no change | none | none |
+| #216 | fixed, not compiled | `claude/issue-216` c75ee24 | T-165, B-157 |
+| #217 | analysis, needs diagnostics log | `claude/issue-217` | T-166 |
+| #219 | analysis, decision needed (A/B/C) | `claude/issue-219` | T-167 |
+| #221 | plan, decided: option B, default off, no code before player plan approval | `claude/issue-221` | T-168 |
+
+Next IDs: T-169, B-158. Still open from the list: #226, #227, #232, #233, #239, #243, #246, #248, #255 (in this order). #241 and #242 wait for the maintainer's device test. Overlap check before the big test branch: `CHANGELOG.md` and `docs/BEHAVIOUR-REGISTER.md` are touched by every issue branch (conflicts expected there, not in code).
+## UPDATE - issue #241, task T-161 (branch `claude/issue-241` from `dev`)
+
+Option A implemented: `DetailScreen.kt` sets `FocusScrollMode.off` for the embedded detail too. CHANGELOG line, B-139 updated, `docs/tasks/T-161-issue-241-embedded-detail-jitter.md`. Checks: behaviour-check 359 markers, 0 missing; protected-check no change; ui-check no new deviation. Not compiled, not device tested. Next: maintainer device test of B-139 steps; issue stays open until the maintainer confirms.
+
+## HANDOFF 2026-12-10 - issue pass on `claude/issue-68-release-provenance`
+
+Everything is in `docs/tasks/RECAP-2026-12-10.md` (code changes, decisions, release blockers, reply drafts). Branch from `dev` at `470c8d6`, 33 commits, T-184 to T-207, B-186 to B-200. Not compiled, no tests run, no device test. No PR, no comment, nothing closed. Next step: Gradle build and tests, device tests of B-186 to B-200, translations, merge into `dev` (resolve CHANGELOG and register conflicts), then the replies to the reporters.

@@ -81,6 +81,13 @@ def load_model():
         fn = re.search(r'fun loadUiTexts\(\) \{(.*?)\n\}', ui.read_text(encoding="utf-8"), re.S)
         if fn:
             lang = lang.replace("loadUiTexts()", fn.group(1))
+    # Same for every other loader function (loadT151Texts() ... in DictT*.kt): inline its body at the call
+    for call in sorted(set(re.findall(r'\b(load\w+Texts)\(\)', lang))):
+        for df in SRC.glob("Dict*.kt"):
+            fm = re.search(r'fun ' + call + r'\(\) \{(.*?)\n\}', df.read_text(encoding="utf-8"), re.S)
+            if fm:
+                lang = lang.replace(call + "()", fm.group(1))
+                break
     events = []
     for mm in re.finditer(r'I18nCore\.load\(([^)]*)\)', lang):
         events.append((mm.start(), "main", [x.strip() for x in mm.group(1).split(",") if x.strip()]))

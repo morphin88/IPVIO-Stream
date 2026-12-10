@@ -332,6 +332,62 @@ object DriveSync {
     }
 
     /** Forgets the sign-in and the remembered passphrase on this device (the files in Drive stay). */
+    /** #280: finished recordings are uploaded to Drive by themselves (off by default). Device-only flag in the Drive settings file. */
+    fun autoRecordings(c: Context): Boolean = prefs(c).getBoolean("rec_auto", false)
+    fun setAutoRecordings(c: Context, on: Boolean) { prefs(c).edit().putBoolean("rec_auto", on).apply() }
+
+    /**
+     * #280: uploads the file [file] into the app folder as [name] with a resumable upload in pieces of [DriveLogic.CHUNK];
+     * [onProgress] gets the bytes sent and the total. The local file is not touched. A failure starts the upload again from the
+     * beginning (no resume after an error yet).
+     */
+    suspend fun uploadFile(c: Context, file: java.io.File, name: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                net {
+                    val t = token(c)
+                    val dir = folder(c, t, create = true) ?: throw DriveException(Reason.GOOGLE, 0, "no folder")
+                    val total = file.length()
+                    if (total <= 0L) throw DriveException(Reason.GOOGLE, 0, "empty file")
+                    val meta = JSONObject().put("name", name).put("parents", JSONArray().put(dir))
+                        .put("appProperties", JSONObject().put("deviceId", Backup.deviceId(c)).put("kind", "recording"))
+                    val init = Request.Builder().url("$UPLOAD?uploadType=resumable&fields=id")
+                        .header("Authorization", "Bearer $t").header("X-Upload-Content-Type", "video/mp2t")
+                        .header("X-Upload-Content-Length", total.toString()).post(meta.toString().toRequestBody(JSON)).build()
+                    val loc = client.newCall(init).execute().use { r ->
+                        if (!r.isSuccessful) throw DriveException(Reason.GOOGLE, r.code)
+                        r.header("Location") ?: throw DriveException(Reason.GOOGLE, 0, "no upload address")
+                    }
+                    var offset = 0L
+                    java.io.RandomAccessFile(file, "r").use { raf ->
+                        val buf = ByteArray(DriveLogic.CHUNK)
+                        while (offset < total) {
+                            val n = minOf(buf.size.toLong(), total - offset).toInt()
+                            raf.seek(offset); raf.readFully(buf, 0, n)
+                            val put = Request.Builder().url(loc)
+                                .put(buf.toRequestBody("video/mp2t".toMediaType(), 0, n))
+                                .header("Content-Range", DriveLogic.contentRange(offset, offset + n - 1, total)).build()
+                            client.newCall(put).execute().use { r ->
+                                when {
+                                    r.code == 200 || r.code == 201 -> offset = total
+                                    r.code == 308 -> offset = maxOf(offset + n, DriveLogic.nextOffset(r.header("Range")))
+                                    else -> throw DriveException(Reason.GOOGLE, r.code)
+                                }
+                            }
+                            onProgress(offset, total)
+                        }
+                    }
+                }
+            }
+        }
+
+    /** #279: the daily automatic backup is on (off by default). Stored in the Drive settings file of this device only. */
+    fun autoBackup(c: Context): Boolean = prefs(c).getBoolean("auto", false)
+    fun setAutoBackup(c: Context, on: Boolean) { prefs(c).edit().putBoolean("auto", on).apply() }
+    /** Short result of the last automatic backup that failed ("" = none or it worked). */
+    fun autoError(c: Context): String = prefs(c).getString("auto_err", "") ?: ""
+    fun setAutoError(c: Context, s: String) { prefs(c).edit().putString("auto_err", s).apply() }
+
     fun disconnect(c: Context) {
         prefs(c).edit().remove("rt").remove("pp").apply()
         access = null

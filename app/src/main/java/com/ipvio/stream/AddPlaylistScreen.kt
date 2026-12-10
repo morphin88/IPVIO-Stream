@@ -234,7 +234,7 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
                         Column(
                             // T-119 (DESIGN.md 4.3): notice = accent stripe on the left, no surface or frame
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusCard))
-                                .drawBehind { drawRect(Accent1, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
+                                .drawBehind { drawRect(AccentMark, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
                                 .padding(start = 14.dp, top = 6.dp, end = 10.dp, bottom = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -343,7 +343,7 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
             Column(
                 // T-119 (DESIGN.md 4.3): notice = accent stripe on the left, no surface or frame
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusCard))
-                    .drawBehind { drawRect(Accent1, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
+                    .drawBehind { drawRect(AccentMark, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
                     .padding(start = 14.dp, top = 6.dp, end = 10.dp, bottom = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -504,7 +504,7 @@ private enum class PhoneHelp { BACKUP, PLAYLIST }
 
 /** Eye inside the password field (DESIGN.md 4.1): shows or hides the password. Focus is a white round fill. */
 @Composable
-private fun EyeToggle(shown: Boolean, onClick: () -> Unit) {
+internal fun EyeToggle(shown: Boolean, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(if (f) DS.FocusFill else Color.Transparent)
@@ -608,7 +608,7 @@ private fun ModeTab(text: String, selected: Boolean, modifier: Modifier = Modifi
         horizontalArrangement = Arrangement.Center
     ) {
         // The dot is always there (transparent when not chosen), so the text does not move when the choice changes
-        Box(Modifier.padding(end = 8.dp).size(7.dp).clip(CircleShape).background(if (!selected) Color.Transparent else if (f) DS.FocusInk else Accent1))
+        Box(Modifier.padding(end = 8.dp).size(7.dp).clip(CircleShape).background(if (!selected) Color.Transparent else if (f) DS.FocusInk else AccentMark))
         Text(text, color = ink, fontSize = DS.TextBody, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -618,10 +618,10 @@ private fun Step(n: Int, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Box(
             Modifier.size(28.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Surf)
-                .border(DS.Line, Accent1, RoundedCornerShape(DS.RadiusPillPercent)),
+                .border(DS.Line, AccentMark, RoundedCornerShape(DS.RadiusPillPercent)),
             contentAlignment = Alignment.Center
         ) {
-            Text(n.toString(), color = Accent1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(n.toString(), color = AccentMark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Text(text, color = Color.White, fontSize = 17.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 2.dp))
     }

@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) General.startupHandled = false
         // WorkManager sets up its database on first use: off the main thread, so the first screen is not delayed
         val app = applicationContext
-        Thread({ runCatching { Updater.apply(app) } }, "updater-apply").start()
+        Thread({ runCatching { Updater.apply(app); DriveAutoBackup.apply(app); PlaylistExpiry.apply(app) } }, "updater-apply").start()
         CrashLog.install(this)
         // T-070: image cache size and decoder count follow "Device performance" (Automatic: the detected memory, as before)
         DevicePerf.init(this)
@@ -77,6 +77,22 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         // T-096: background work waits while the viewer presses keys
         if (event.action == android.view.KeyEvent.ACTION_DOWN) Calm.onKey()
+        // T-160c: colour keys run the shortcut chosen in Settings (press and hold); keys without an action pass on as before
+        val colour = RemoteNav.colourOf(event.keyCode)
+        if (colour >= 0) {
+            val acts = General.colourKeys
+            val press = acts[ColourKeyLogic.slot(colour, false)]
+            val hold = acts[ColourKeyLogic.slot(colour, true)]
+            if (!press.empty || !hold.empty) {
+                val fire = when (event.action) {
+                    android.view.KeyEvent.ACTION_DOWN -> RemoteNav.tracker.down(colour, event.repeatCount, event.eventTime)
+                    android.view.KeyEvent.ACTION_UP -> RemoteNav.tracker.up(colour, event.eventTime)
+                    else -> null
+                }
+                if (fire != null) RemoteNav.run(this, if (fire) hold else press)
+                return true
+            }
+        }
         val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER
         if (ok && SportAlerts.current?.game != null && SportAlerts.jumpTarget(SportAlerts.current) != null) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) SportAlerts.jump()
@@ -119,8 +135,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        RemoteNav.attach(this)   // T-160: the phone remote's keys go into this window only while it is in front
         // After standby or app switch set the window flag again in case the system dropped it
         ScreenAwake.apply()
+        PlaylistStore.retryUnreadable(this)   // T-175 (#255): a stored list copy that could not be read at the start
+    }
+
+    override fun onPause() {
+        RemoteNav.detach(this)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -269,6 +292,7 @@ private fun AppContent() {
     LaunchedEffect(browse) { browse?.let { StalkerMore.attach(ctx, it) } ?: StalkerMore.detach() }
     var cats by remember { mutableStateOf<CatReq?>(null) }
     var playing by remember { mutableStateOf<PlayReq?>(null) }
+    LaunchedEffect(playing != null) { AppUpdate.playbackActive = playing != null }   // T-175 (#255): no update window during playback
     var tab by remember { mutableStateOf(SettingsLogic.resolveStartTab(General.startTab, AppSettings.menuOrder.toList(), AppSettings.menuHidden.toList())) }
     // W-002: the start page is the movie or series area: open its categories as well
     LaunchedEffect(Unit) { if (General.vodCats && (tab == 1 || tab == 2)) AppNav.pendingVodCats = tab }
@@ -276,7 +300,8 @@ private fun AppContent() {
     val states = listOf(
         rememberLazyListState(), rememberLazyListState(), rememberLazyListState(),
         rememberLazyListState(), rememberLazyListState(), rememberLazyListState(), rememberLazyListState(),
-        rememberLazyListState(), rememberLazyListState(), rememberLazyListState(), rememberLazyListState()
+        rememberLazyListState(), rememberLazyListState(), rememberLazyListState(), rememberLazyListState(),
+        rememberLazyListState(), rememberLazyListState()
     )
 
     // W-004: "What's new" once after an update to a new version
@@ -301,7 +326,11 @@ private fun AppContent() {
     // Waits 12 s (T-096, before 8 s) and a calm moment, so the first screens and the playlist refresh get the CPU and the network first.
     val traktReady = searchList.isNotEmpty() && !PlaylistStore.loading
     LaunchedEffect(traktReady) {
-        if (traktReady) { kotlinx.coroutines.delay(StartupLogic.TRAKT_DELAY_MS); Calm.await(); runCatching { TraktSync.autoSync(ctx) } }
+        if (traktReady) {
+            kotlinx.coroutines.delay(StartupLogic.TRAKT_DELAY_MS); Calm.await(); runCatching { TraktSync.autoSync(ctx) }
+            // T-211: MDBList lists, at most once a day (same wait; nothing happens without lists or a key)
+            runCatching { MdbListLists.autoRefresh(ctx) }
+        }
     }
     // New app version on GitHub? Check silently once a day; a find appears in the bell at the top right.
     LaunchedEffect(Unit) {
@@ -317,7 +346,8 @@ private fun AppContent() {
             // T-048b: the plan of this playlist (its own, otherwise the general one)
             val skip = !SettingsLogic.refreshDue(PlaylistRefresh.effective(ctx, u), PlaylistRefresh.lastFor(ctx, u), System.currentTimeMillis(), General.zone())
             val ok = PlaylistStore.load(ctx, u, false, skip, startup = true)
-            if (ok && !skip) PlaylistRefresh.markFor(ctx, u)
+            // T-172 (#233): a failed download with the stored list on screen must not count as today's refresh
+            if (StartupLogic.shouldMarkRefreshed(ok, skip, PlaylistStore.refreshError)) PlaylistRefresh.markFor(ctx, u)
             // Other playlists with their own plan that is due: in the background, after the first screens
             delay(StartupLogic.OTHER_PLAYLISTS_DELAY_MS)
             Calm.await()   // T-096
@@ -374,6 +404,12 @@ private fun AppContent() {
 
     fun start(item: Item, title: String, url: String, startMs: Long = 0L) {
         if (DemoMode.active) return   // sample entries have no stream address
+        // #104: the placeholder of a series is no stream (the provider refuses it with 405): never start it
+        if (XtreamLogic.isPlaceholderUrl(url)) {
+            Diag.note("Playback not started: the series has no loaded episode")
+            AppToast.show(ctx, Lang.tr("Die Folgen konnten nicht geladen werden. Verbindung oder Zugang prüfen."))
+            return
+        }
         // T-104: end the muted live preview of the home screen first (one connection per login with many providers)
         LivePreviewHub.stopNow()
         History.add(ctx, item.id)
@@ -489,6 +525,65 @@ private fun AppContent() {
             }
         }
     }
+    // T-160: area or shortcut from the phone remote or a colour key (RemoteNav.run)
+    LaunchedEffect(RemoteNav.request, all) {
+        val b = RemoteNav.request ?: return@LaunchedEffect
+        val a = b.action
+        if (all.isEmpty()) return@LaunchedEffect
+        RemoteNav.request = null
+        RemoteUi.show = false
+        General.startupHandled = true
+        fun leave() { playing = null; top = null; trail.clear(); browse = null; cats = null; adding = false }
+        when (a) {
+            ColourKeyLogic.Action.LAST_CHANNEL -> {
+                // Outside the player (or on a movie): the last watched live channel; the one playing now is skipped
+                val now = playing?.itemId
+                val ch = History.ids.asSequence().filter { it != now }.firstNotNullOfOrNull { id -> liveAll.firstOrNull { it.id == id } }
+                if (ch != null) { leave(); ZapContext.list = emptyList(); ZapContext.key = null; start(ch, ch.title, ch.url) }
+            }
+            ColourKeyLogic.Action.CONTINUE -> {
+                // Newest entry of Continue watching, started like a title sent from the phone (same resume position)
+                val byId = all.associateBy { it.id }
+                val e = WatchStore.entries.firstOrNull { byId[it.itemId]?.let { i -> i.kind != Kind.LIVE } == true }
+                if (e != null) {
+                    var s = e.season; var n = e.ep
+                    if (byId[e.itemId]?.kind == Kind.SERIES && s == 0 && n == 0) ResumeLogic.seasonEp(e.title)?.let { p -> s = p.first; n = p.second }
+                    leave(); RemoteHub.playReq = RemoteHub.Play(e.itemId, s, n)
+                }
+            }
+            ColourKeyLogic.Action.GUIDE -> { leave(); openEpg() }
+            ColourKeyLogic.Action.SURPRISE -> {
+                val pick = RemoteBrowse.surprise(all)
+                if (pick != null) { leave(); open(pick) }
+            }
+            // Quick key for one channel
+            ColourKeyLogic.Action.CHANNEL -> {
+                val ch = liveAll.firstOrNull { it.id == b.arg }
+                if (ch != null) { leave(); ZapContext.list = emptyList(); ZapContext.key = null; start(ch, ch.title, ch.url) }
+            }
+            // Categories page of movies or series (the area opens it as soon as its data is ready, as with W-002)
+            ColourKeyLogic.Action.CATEGORIES -> {
+                val t = ColourKeyLogic.tabOfKind(b.arg)
+                leave(); goTab(t); AppNav.pendingVodCats = t
+            }
+            // One category: Live TV selects it in the category column; movies and series open it like a pick on the categories page
+            ColourKeyLogic.Action.CATEGORY -> {
+                val (k, name) = ColourKeyLogic.category(b) ?: return@LaunchedEffect
+                val t = ColourKeyLogic.tabOfKind(k)
+                if (k == "l") { leave(); goTab(t); AppNav.liveSel = name }
+                else {
+                    val kind = if (k == "s") Kind.SERIES else Kind.MOVIE
+                    val list = all.filter { it.kind == kind && it.group == name && RemoteBrowse.visible(it) }
+                        .ifEmpty { if (PlaylistStore.dbKey != null) listOf(CatPlaceholder.of(kind, name)) else emptyList() }
+                    if (list.isNotEmpty()) {
+                        leave(); goTab(t); AppNav.pendingVodCats = -1
+                        browse = BrowseState(BrowseReq(name, list, 0, null, category = name, db = BrowseDbReq(kind, name)))
+                    }
+                }
+            }
+            else -> ColourKeyLogic.tabOf(a)?.let { t -> leave(); goTab(t) }
+        }
+    }
     // "Stop" on the phone: close the player
     LaunchedEffect(RemoteHub.closeTick) { if (RemoteHub.closeTick > 0 && playing != null) playing = null }
     // Reminders while the app is open: card with "Switch" (instead of a notification)
@@ -509,7 +604,11 @@ private fun AppContent() {
             General.startupHandled = true
             val lastId = History.ids.firstOrNull()
             val last = if (lastId == null || playing != null) null else all.firstOrNull { it.id == lastId }
-            if (last != null && last.kind == Kind.LIVE && General.resumeLive) start(last, last.title, last.url)
+            // #210: a chosen start channel always wins over what ran last (choosing one is the decision to start on it)
+            val fixedId = if (playing == null) StartChannelLogic.target(General.startChannel) { id -> all.any { it.id == id && it.kind == Kind.LIVE } } else null
+            val fixed = fixedId?.let { id -> all.firstOrNull { it.id == id } }
+            if (fixed != null) start(fixed, fixed.title, fixed.url)
+            else if (last != null && last.kind == Kind.LIVE && General.resumeLive) start(last, last.title, last.url)
             else if (last != null && last.kind != Kind.LIVE && General.resumeVod) {
                 // only with a remembered position (fully watched movies do not start from the beginning; for series possibly the next episode)
                 val e = WatchStore.entries.firstOrNull { it.itemId == last.id }
@@ -591,10 +690,15 @@ private fun AppContent() {
                     if (p.live || p.archive != null) null else all.firstOrNull { it.id == p.itemId }?.let { LazySeries.full(it) }
                 }
                 // Series with a placeholder (e.g. Resume from the home screen): fetch episodes in the background, the player uses them right after
-                val seriesItem by produceState(seriesBase, seriesBase) {
+                val seriesItem by produceState(seriesBase, seriesBase, p.itemId) {
                     value = seriesBase
                     val b = seriesBase
-                    if (b != null && LazySeries.isStub(b)) LazySeries.load(ctx, b)?.let { value = it }
+                    if (b != null && LazySeries.isStub(b)) { LazySeries.load(ctx, b)?.let { value = it } }
+                    // T-153: database mode, series not in the in-memory window: read it (with episodes) from the database, so the
+                    // player can offer the next episode and "Continue watching" moves on instead of dropping the series
+                    else if (SeriesLookupLogic.needsDatabaseLookup(b != null, p.live, p.archive != null, p.season, p.episode)) {
+                        withContext(Dispatchers.IO) { DbMatch.byId(p.itemId) }?.takeIf { it.kind == Kind.SERIES && it.episodes.isNotEmpty() }?.let { value = it }
+                    }
                 }
                 // New start from outside (e.g. reminder "Switch") during playback: rebuild the player
                 key(p) {
@@ -672,6 +776,8 @@ private fun AppContent() {
             else -> {}
         }
         if (RemoteUi.show) RemoteOverlay(Modifier.align(Alignment.Center))
+        // T-153: guide channel picker of the channel menu (Live TV and player)
+        EpgPickerHost()
         // W-004: not over the player or the add screen, and not at the same time as the update dialog
         if (p == null && !adding && (AppUpdate.available == null || AppUpdate.promptDismissed)) WhatsNewHost()
         // Live preview of the View settings: bar at the bottom, the real app stays visible
@@ -681,7 +787,7 @@ private fun AppContent() {
             goTab(MenuLogic.SETTINGS)
         }
         // Genre detection in the background: unobtrusive at the top right, never in the player
-        if (p == null && !adding) MetaBadge(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 22.dp))
+        if (p == null && !adding) MetaBadge(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = MetaBadgeEnd))
         remindNow?.let { r ->
             ReminderCard(r, Modifier.align(Alignment.TopCenter).padding(top = 24.dp), onClose = { remindNow = null }) {
                 remindNow = null

@@ -92,10 +92,11 @@ fun DetailScreen(
     showActions: Boolean = true
 ) {
     val ctx = LocalContext.current
-    // Full detail page of a movie or series: no focus centring, the page does not jump while moving (see SmoothSpec)
+    // Detail page of a movie or series, also when embedded in the category list: no focus centring, the page does not
+    // jump while moving (see SmoothSpec). Embedded, the list above moves only as far as needed (issue #241, T-161)
     DisposableEffect(embedded) {
-        if (!embedded) FocusScrollMode.off = true
-        onDispose { if (!embedded) FocusScrollMode.off = false }
+        FocusScrollMode.off = true
+        onDispose { FocusScrollMode.off = false }
     }
     var tryNo by remember(item.id) { mutableIntStateOf(0) }
     // Cinema preview without buttons (info only) does not need the episodes
@@ -503,6 +504,8 @@ private fun DetailScreenFull(
                         if (!trailerVisible) Text(raw = true, text = item.title, color = Tok.TextHi, fontSize = spx(84), lineHeight = spx(84), fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-1.5).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (!trailerVisible) HeroMetaLine(item, meta, dots = false)
+                        // T-211 (B-207): extra ratings from MDBList (only with a key; nothing on failure)
+                        if (!trailerVisible && showActions && item.kind != Kind.LIVE) MdbListLine(meta)
                         // Tracks of the file read from its header (T-033, issue #24); series: first episode of the shown season
                         if (showActions && item.kind != Kind.LIVE && !DemoMode.active && !trailerVisible) playUrl?.let { ProbeLine(it) }
                         // Movie started: small progress bar with remaining time
@@ -602,7 +605,8 @@ private fun DetailScreenFull(
                                 fun dropResume(keys: Collection<Long>) {
                                     if (resume == null) return
                                     val rk = resumeSE?.let { ResumeLogic.key(it.first, it.second) }
-                                    if (item.kind != Kind.SERIES || rk in keys) WatchStore.remove(ctx, item.id)
+                                    if (item.kind != Kind.SERIES) WatchStore.remove(ctx, item.id)
+                                    else if (rk in keys) advanceResume(ctx, item, rk!!)
                                 }
                                 if (item.kind == Kind.SERIES) {
                                     val seasonKeys = eps.map { ResumeLogic.key(it.season, it.num) }
@@ -673,7 +677,8 @@ private fun DetailScreenFull(
                             else "Diese Quelle war zuletzt nicht erreichbar.",
                             DS.Warning, 14.sp, iconSize = 16.dp, maxLines = 3
                         )
-                        if (showOptions && !trailerVisible && multi) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // T-216: only with at least one dropdown, so "applies to all episodes" never stands alone
+                        if (showOptions && !trailerVisible && DetailOptionsLogic.showOptionsRow(multi, qualities.size, langs.size, labels.size)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (qualities.size > 1) {
                                 val qo = listOf("Automatisch (passend zum Gerät)") + qualities
                                 DropdownPill("Qualität", prefQ ?: "Automatisch", qo, qo.indexOf(prefQ).coerceAtLeast(0), active = prefQ != null) {
@@ -806,7 +811,7 @@ private fun DetailScreenFull(
                                         val k = ResumeLogic.key(ep.season, ep.num)
                                         val seen = progress[k]?.done == true
                                         EpProgress.mark(ctx, item.id, listOf(k), !seen)
-                                        if (!seen && resumeSE?.let { ResumeLogic.key(it.first, it.second) } == k) WatchStore.remove(ctx, item.id)
+                                        if (!seen && resume != null && resumeSE?.let { ResumeLogic.key(it.first, it.second) } == k) advanceResume(ctx, item, k)
                                         progVer++
                                     }
                                     , dlState = DownloadStore.progress[DownloadLogic.keyFor(episodeDownloadItem(item, ep))],
@@ -893,7 +898,8 @@ private fun EpisodeRow(ep: Episode, em: EpMeta?, v: Variant, prog: ResumeLogic.E
                 Text(raw = true, text = "S${ep.season} · E${ep.num}  ${em?.name ?: ep.title}", color = if (f) Tok.TextHi else Tok.TextMid, fontSize = spx(if (f) 26 else 24), fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 v.quality?.let { QualityBadge(it) }
-                em?.imdb?.let { Badge("IMDb $it", DS.ImdbYellow, Color.Black) }
+                // T-214 (DESIGN.md 4.2): IMDb rating as text, no yellow badge
+                em?.imdb?.let { Text(raw = true, text = "IMDb $it", color = if (f) Tok.TextHi else Tok.TextMid, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 if (em?.imdb == null) em?.rating?.let { RatingBadge(it, DS.Overlay2) }
                 em?.runtime?.let { Badge("$it Min") }
                 // T-052a: download state of the episode
@@ -915,11 +921,11 @@ private fun EpisodeRow(ep: Episode, em: EpMeta?, v: Variant, prog: ResumeLogic.E
 private fun SeasonEntry(season: Int, selected: Boolean, count: Int, seen: Int, modifier: Modifier, onRight: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusField)
-    val bgC by animateColorAsState(if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = 0.18f) else DS.Overlay1, focusTween(), label = "seasonBg")
+    val bgC by animateColorAsState(if (f) DS.FocusFill else if (selected) AccentMark.copy(alpha = 0.18f) else DS.Overlay1, focusTween(), label = "seasonBg")
     val ink = if (f) DS.FocusInk else if (selected) Tok.TextHi else Tok.TextMid
     Column(
         modifier.fillMaxWidth().clip(shape).background(bgC)
-            .border(DS.Line, if (f) DS.FocusFill else if (selected) Accent1 else DS.GlassLine, shape)
+            .border(DS.Line, if (f) DS.FocusFill else if (selected) AccentMark else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .onPreviewKeyEvent { ev ->
                 if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionRight) { if (ev.nativeKeyEvent.repeatCount == 0) onRight(); true } else false
@@ -935,4 +941,39 @@ private fun SeasonEntry(season: Int, selected: Boolean, count: Int, seen: Int, m
             Box(Modifier.fillMaxHeight().fillMaxWidth(seen.toFloat() / count).background(if (f) DS.FocusInk else Accent2))
         }
     }
+}
+
+/**
+ * T-183 (issue #250): the resume episode [rk] was marked as watched by hand. "Continue watching" moves on to the next episode
+ * that is not watched yet (as when the player finishes an episode); without one, the entry is removed.
+ */
+private fun advanceResume(ctx: Context, item: Item, rk: Long) {
+    val eps = item.episodes.sortedWith(compareBy({ it.season }, { it.num }))
+    val seen = EpProgress.of(ctx, item.id).filterValues { it.done }.keys
+    val nk = ManualWatchedLogic.nextUnseen(eps.map { ResumeLogic.key(it.season, it.num) }, rk, seen)
+    val nx = nk?.let { k -> eps.firstOrNull { ResumeLogic.key(it.season, it.num) == k } }
+    val next = nx?.let {
+        val pref = VariantPref.get(ctx, item.id)
+        Entry(item.id, item.title + " S" + it.season + "E" + it.num, pickVariant(it, pref.first, pref.second, pref.third, PlaybackPrefs.cap(ctx)).url,
+            0L, 0L, System.currentTimeMillis(), it.season, it.num, true)
+    }
+    WatchStore.advance(ctx, item.id, next)
+}
+
+/**
+ * T-211 (B-207): one line with the MDBList ratings that OMDb does not show (Metacritic, Letterboxd, Trakt ...), below the
+ * meta line. Nothing is shown without a key, without an ID, while loading or when the call fails (no spinner, no error).
+ */
+@Composable
+private fun MdbListLine(meta: Meta?) {
+    val ctx = LocalContext.current
+    MdbListApi.init(ctx)
+    if (!MdbListApi.hasKey) return
+    val imdb = meta?.imdbId
+    val tmdb = meta?.tmdbId
+    val tv = meta?.isTv == true
+    val line by produceState("", imdb, tmdb, tv) {
+        value = if (imdb == null && (tmdb == null || tmdb <= 0)) "" else MdbListLogic.line(MdbListApi.ratings(ctx, imdb, tmdb, tv))
+    }
+    if (line.isNotEmpty()) Text(raw = true, text = line, color = Tok.TextMid, fontSize = spx(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

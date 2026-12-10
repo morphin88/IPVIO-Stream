@@ -73,6 +73,16 @@ object Config {
         prefs(c).edit().putString("opensubtitles", OS_KEY).putString("subdl", SD_KEY).apply()
     }
 
+    /**
+     * T-219: API keys sent from the phone (the /keys page, also linked in Setup on the phone remote). Only the keys the phone
+     * sent change; the others keep their stored value. Call on the main thread.
+     */
+    fun savePhoneKeys(c: Context, got: Map<String, String>) {
+        val m = PhoneImportLogic.mergeKeys(mapOf("tmdb" to ownTmdb(c), "omdb" to ownOmdb(c), "os" to OS_KEY, "sd" to SD_KEY), got)
+        save(c, m["tmdb"].orEmpty(), m["omdb"].orEmpty())
+        saveSubs(c, m["os"].orEmpty(), m["sd"].orEmpty())
+    }
+
     /** Entered key (for the input field); keys from secrets.properties are not shown. */
     fun ownTmdb(c: Context): String = clean(prefs(c).getString("tmdb", "").orEmpty())
     fun ownOmdb(c: Context): String = clean(prefs(c).getString("omdb", "").orEmpty())

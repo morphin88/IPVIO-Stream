@@ -282,13 +282,13 @@ private fun ChoiceTile(
     val shape = RoundedCornerShape(DS.RadiusField)
     val checked = state != ContentChoiceLogic.State.NONE
     // DESIGN.md 3: focus = white tile with dark ink; a chosen tile keeps its accent surface and line
-    val bgC by animateColorAsState(if (f) DS.FocusFill else if (checked) lerp(Surf, Accent1, 0.18f) else Surf, focusTween(), label = "choiceBg")
+    val bgC by animateColorAsState(if (f) DS.FocusFill else if (checked) lerp(Surf, AccentMark, 0.18f) else Surf, focusTween(), label = "choiceBg")
     val ink = if (f) DS.FocusInk else Color.White
     val inkMuted = if (f) DS.FocusInk.copy(alpha = 0.7f) else Muted
     Row(
         modifier.fillMaxWidth().height(54.dp).clip(shape)
             .background(bgC)
-            .border(if (checked && !f) DS.Border else DS.Line, if (f) DS.FocusFill else if (checked) Accent1 else DS.Hairline, shape)
+            .border(if (checked && !f) DS.Border else DS.Line, if (f) DS.FocusFill else if (checked) AccentMark else DS.Hairline, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),

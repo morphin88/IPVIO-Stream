@@ -7,7 +7,7 @@ All settings are on the **Settings** tab of the sidebar. They are grouped into t
 | General | Start screen, exit behaviour, autostart, landscape on phones, device performance (Automatic, Weak device, Strong device) |
 | Language & region | App language (10 languages), clock format, time zone |
 | View | Card size and artwork with live preview, sidebar position (left, right, top) and labels, grid, default cinema view |
-| Design | Colour theme, background, fonts (Outfit, Inter, system), text and display size, animations |
+| Design | Style (IPVIO, Minimal, Modern dark: background, menu, home screen and cards in one step; the colour theme stays), colour theme, background, fonts (Outfit, Inter, system), text and display size, animations |
 | Menu | Order and visibility of sidebar entries |
 | Player | Seek steps, skip intro/credits, quality, 4K check, source fallback on broken links, frame-rate matching, aspect ratio |
 | Audio & subtitles | Preferred audio and subtitle languages, sound levelling (louder quiet channels, clearer speech, night mode; on by default), subtitle style, remember per title |

@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,5 +29,16 @@ class StartupLogicTest {
     @Test fun updateCheckNoLongerRunsWithTheSearchIndex() {
         assertTrue(StartupLogic.UPDATE_CHECK_DELAY_MS > StartupLogic.SEARCH_INDEX_DELAY_MS)
         assertTrue(StartupLogic.UPDATE_CHECK_DELAY_MS > DevicePerfLogic.GENRE_DELAY_MS)
+    }
+
+    @Test fun failedStartRefreshDoesNotCountAsDone() {
+        assertFalse(StartupLogic.shouldMarkRefreshed(loadReturned = true, skipped = false, refreshError = "network"))
+    }
+    @Test fun successfulStartRefreshCountsAsDone() {
+        assertTrue(StartupLogic.shouldMarkRefreshed(loadReturned = true, skipped = false, refreshError = null))
+    }
+    @Test fun skippedOrFailedLoadIsNeverMarked() {
+        assertFalse(StartupLogic.shouldMarkRefreshed(loadReturned = true, skipped = true, refreshError = null))
+        assertFalse(StartupLogic.shouldMarkRefreshed(loadReturned = false, skipped = false, refreshError = null))
     }
 }

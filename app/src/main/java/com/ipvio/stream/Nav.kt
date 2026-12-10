@@ -95,6 +95,10 @@ object AppNav {
     @Volatile var focusTab = -1
     /** Open the TV guide at the next start of the player (Live TV > "TV guide"). */
     @Volatile var openGuide = false
+    /** T-178: show of the Archive page to play from the archive as soon as the player has opened that channel (channel id, show). */
+    @Volatile var archiveShow: Pair<String, EpgEntry>? = null
+    /** T-160c: Live TV category a colour key asked for (consumed by LiveTab); null = none. */
+    var liveSel by androidx.compose.runtime.mutableStateOf<String?>(null)
 }
 
 object RowStates {

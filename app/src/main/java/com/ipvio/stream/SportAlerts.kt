@@ -90,6 +90,28 @@ object SportAlerts {
     fun clearPins(c: Context) { pinned.clear(); savePins(c) }
     private fun savePins(c: Context) { prefs(c).edit().putString("pinned", pinned.joinToString("\n")).apply() }
 
+    /** Games whose alerts are switched off (key "league|id" -> label). T-151. */
+    val mutedGames = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    /** Teams whose alerts are switched off (team key -> team name). T-151. */
+    val mutedTeams = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    /** True when the alerts for this game are switched off, for the game itself or for one of its teams. */
+    fun isMuted(g: SportData.Game) = SportAlertMuteLogic.isMuted(g.key, SportFavs.key(g.home), SportFavs.key(g.away), mutedGames.keys, mutedTeams.keys)
+    fun isGameMuted(key: String) = key in mutedGames
+    fun isTeamMuted(key: String) = key in mutedTeams
+    /** Switches the alerts of one game on or off. Stored in the same preference file as the other alert settings. */
+    fun setGameMute(c: Context, key: String, label: String, muted: Boolean) {
+        init(c)
+        if (muted) mutedGames[key] = label.replace('\t', ' ').replace('\n', ' ') else mutedGames.remove(key)
+        prefs(c).edit().putString("mutedGames", SportAlertMuteLogic.encode(mutedGames.toMap())).apply()
+    }
+    /** Switches the alerts of one team on or off. Blank team names are ignored. */
+    fun setTeamMute(c: Context, key: String, name: String, muted: Boolean) {
+        init(c)
+        if (key.isBlank()) return
+        if (muted) mutedTeams[key] = name.replace('\t', ' ').replace('\n', ' ') else mutedTeams.remove(key)
+        prefs(c).edit().putString("mutedTeams", SportAlertMuteLogic.encode(mutedTeams.toMap())).apply()
+    }
+
     /** Running games of your teams (for the mini window). */
     var live by mutableStateOf<List<SportData.Game>>(emptyList())
     /** When setting up, the window shows an example even if nothing is running. */
@@ -112,6 +134,8 @@ object SportAlerts {
         miniTime = prefs(c).getBoolean("mtime", true)
         miniLayout = prefs(c).getInt("mlayout", 0).coerceIn(0, 2)
         pinned.clear(); pinned.addAll((prefs(c).getString("pinned", "") ?: "").split("\n").filter { it.isNotBlank() })
+        mutedGames.clear(); mutedGames.putAll(SportAlertMuteLogic.decode(prefs(c).getString("mutedGames", "") ?: ""))
+        mutedTeams.clear(); mutedTeams.putAll(SportAlertMuteLogic.decode(prefs(c).getString("mutedTeams", "") ?: ""))
     }
 
     fun setMini(c: Context, on: Boolean = miniOn, pos: Int = miniPos, size: Int = miniSize, names: Boolean = miniNames, time: Boolean = miniTime, layout: Int = miniLayout) {
@@ -155,7 +179,7 @@ object SportAlerts {
                         val prev = last[id]
                         last[id] = Snap(g.state, h, a)
                         val line = g.home.short + " " + (h ?: 0) + " : " + (a ?: 0) + " " + g.away.short
-                        if (!enabled) continue
+                        if (!enabled || isMuted(g)) continue
                         if (g.state == 0 && g.start - now in 0..600 && soonDone.add(id)) {
                             post(Alert(Lang.tr("Dein Team spielt gleich"), g.home.short + " – " + g.away.short + "  ·  " + hhmm(g.start)), 0)
                         }

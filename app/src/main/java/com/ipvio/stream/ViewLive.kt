@@ -60,14 +60,14 @@ private val LIVE_TABS = listOf("Karten", "Seitenleiste", "Raster", "Startseite",
 
 /** Small choice chip: the chosen one is filled and has a check mark, the highlighted one is white. */
 @Composable
-private fun LChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun LChip(label: String, selected: Boolean, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
     // T-114: glass with a 1 dp line at rest, white when focused (DESIGN.md 4.1)
     Row(
         Modifier.height(32.dp).clip(shape)
             .background(if (f) DS.FocusFill else if (selected) Accent1 else DS.Overlay3)
-            .border(DS.Line, if (f) DS.FocusFill else if (selected) Accent1 else DS.GlassLine, shape)
+            .border(DS.Line, if (f) DS.FocusFill else if (selected) AccentMark else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
@@ -79,12 +79,50 @@ private fun LChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One setting: small label and its choices in a row. */
+/**
+ * One setting: small label and its choices as one segmented control (T-163). The chosen segment is a lighter surface with bold text,
+ * the focused one is white. The green check chips are gone: green with a check marked tabs, choices and "Done" alike.
+ */
 @Composable
 private fun LRow(label: String, choices: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val shape = RoundedCornerShape(DS.RadiusField)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = Muted, fontSize = 15.sp, maxLines = 1)
-        choices.forEachIndexed { i, c -> LChip(c, selected == i) { onPick(i) } }
+        Row(Modifier.clip(shape).background(DS.Overlay1).border(DS.Line, DS.GlassLine, shape)) {
+            choices.forEachIndexed { i, c -> LSegment(c, selected == i) { onPick(i) } }
+        }
+    }
+}
+
+@Composable
+private fun LSegment(label: String, selected: Boolean, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    Box(
+        Modifier.height(32.dp).clip(RoundedCornerShape(DS.RadiusField))
+            .background(if (f) DS.FocusFill else if (selected) DS.Overlay4 else Color.Transparent)
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (f) DS.FocusInk else if (selected) Color.White else Muted, fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** "Done": the one primary action of the bar, a white pill (an action is not a chosen state, so no green check). */
+@Composable
+internal fun LDone(onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    Row(
+        Modifier.height(32.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(if (f) Accent1 else Color.White)
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        AppIcon(AIcon.Check, DS.FocusInk, size = 16.dp)
+        Text("Fertig", color = DS.FocusInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -200,12 +238,12 @@ fun ViewLivePanel(ctx: Context, goTab: (Int) -> Unit, closeCats: () -> Unit, onD
                 Modifier.fillMaxWidth().background(Tok.GlassStrong).padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Live-Vorschau", color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp, top = 6.dp))
-                    LIVE_TABS.forEachIndexed { i, l -> LChip(l, ViewLive.tab == i) { ViewLive.tab = i } }
-                    Spacer(Modifier.width(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Live-Vorschau", color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    // Tabs side by side as in the Settings (T-163); the page behind follows the chosen tab
+                    Box(Modifier.weight(1f)) { SettingsTabBar(LIVE_TABS, ViewLive.tab) { ViewLive.tab = it } }
                     LChip(if (ViewLive.atTop) "Leiste nach unten" else "Leiste nach oben", false) { ViewLive.atTop = !ViewLive.atTop }
-                    LChip("Fertig", true) { onDone() }
+                    LDone { onDone() }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.weight(1f)) { LiveControls(ctx) }

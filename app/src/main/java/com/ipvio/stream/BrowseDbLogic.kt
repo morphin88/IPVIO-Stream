@@ -32,6 +32,13 @@ object BrowseDbLogic {
         else -> null
     }
 
+    /**
+     * Database mode, a sort [orderOf] does not serve: the order the pass starts from. "Zuletzt geändert"
+     * ([SeriesModLogic.SORT_INDEX]) starts from the newest titles, so titles without a date keep the "recently added"
+     * order behind the dated ones (as on the old path); the others from the provider's order.
+     */
+    fun passBase(browseSort: Int): Order = if (browseSort == SeriesModLogic.SORT_INDEX) Order.NEW else Order.PROVIDER
+
     // ------------------------------------------------------------------ id read
 
     /**

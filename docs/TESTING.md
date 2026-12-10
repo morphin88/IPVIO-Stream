@@ -61,6 +61,15 @@ Automatic checks:
 | T19 | Calm moment after the last key, longest waits, genre detection batch size and pause on weak devices, version step every 96 titles, fixed order of the start jobs (T-096) | exists (`CalmLogicTest`, `StartupLogicTest`) |
 | T24 | No new hard-coded colours or corner radii per file against a committed baseline (`.claude/scripts/ui-check.sh`, `docs/DESIGN.md` section 6, T-112) | exists as a script, run by hand and by the `/ui-system` skill; not in CI (CI change needs approval) |
 | T16 | What "Device performance" switches, card image sizes, translations of its texts (T-070) | exists (`DevicePerfLogicTest`, `DictT070Test`) |
+| T40 | MDBList ratings (T-211 phase A): request and URL building, key cleaning, HTTP outcomes, parser, OMDb overlap filter, line text, cache file format and expiry (7 days, 1 hour after a failure) | exists (`MdbListLogicTest`); 25/25 run with kotlinc 2.0.21, not yet with Gradle |
+| T41 | MDBList lists (T-211 phase B): list address parser, info and items URLs (cursor encoding), list name, items to rows (movies and shows, year), paging cursor and end, matching against a playlist in list order, stored references, add limits, category title, daily refresh rule | exists (`MdbListListsLogicTest`); 14/14 run with kotlinc 2.0.21 (with a scratch `Item` stub), not yet with Gradle |
+| T42 | Selectable styles (T-212a, issue #300): missing or unknown `look_style` falls back to IPVIO, values per style, change list in display order, device-wide flags, accent never part of a style, style key in the Design reset | exists (`StyleLogicTest`); 13/13 run with kotlinc 2.0.21, not yet with Gradle |
+| T43 | Style tab texts (T-212b): every new text in all 16 languages, same placeholders, English column without German letters, keys equal to the texts in `SettingsHub` | exists (`DictT212Test`); 7/7 run with kotlinc 2.0.21, not yet with Gradle |
+| T44 | Accent marks (T-215): mark colour rule (colour 1 from 3:1, else the brighter one), every preset on every background at least 3:1, IPVIO green unchanged, new "Slate" values | exists (`AccentMarkTest` 7/7 run with kotlinc 2.0.21; the preset loop in `CoreLogicTest` needs `Look`, runs in CI) |
+| T45 | Series options row (T-216): no row without a choice, row with any dropdown choice | exists (`DetailOptionsLogicTest`); 3/3 run with kotlinc 2.0.21, not yet with Gradle |
+| T46 | Header room for the genre card (T-217): reserved width, gap between buttons and card for several header paddings, never negative | exists (`HeaderRoomLogicTest`); 3/3 run with kotlinc 2.0.21, not yet with Gradle |
+| T47 | API keys from the phone remote (T-219): stored keys kept unless sent, blank and unknown fields ignored, code prefilled on the keys page, Setup row on the remote page | exists (`PhoneImportTest`, CI only; `RemoteLogicTest` 20/20 run with kotlinc 2.0.21) |
+| T48 | Banner reading shade (T-220): darkest at the left, never darker to the right, gone before the right edge, covers the text zone | exists (`BillboardLogicTest`); 21/21 run with kotlinc 2.0.21, not yet with Gradle |
 
 Manual checks on a device or Fire TV, for each release:
 

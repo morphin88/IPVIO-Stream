@@ -157,15 +157,15 @@ fun seriesCountText(item: Item): String {
 }
 
 /**
- * Ratings: IMDb (yellow) and Rotten Tomatoes (tomato + percent) if available; otherwise the TMDB rating with a star.
+ * Ratings: IMDb and Rotten Tomatoes (tomato + percent) if available; otherwise the TMDB rating with a star.
+ * T-214 (DESIGN.md 4.2): the IMDb rating is text in the meta line like the other values, no yellow badge.
  * [sp] = font size in design pixels.
  */
 @Composable
 fun ScoreRow(m: Meta, sp: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(sp * 0.6f))) {
         m.imdbRating?.let {
-            Text(raw = true, text = "IMDb $it", color = Color.Black, fontSize = spx(sp * 0.9f), fontWeight = FontWeight.ExtraBold, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.ImdbYellow).padding(horizontal = dpx(sp * 0.5f), vertical = dpx(sp * 0.12f)))
+            Text(raw = true, text = "IMDb $it", color = Color.White, fontSize = spx(sp), fontWeight = FontWeight.Bold, maxLines = 1)
         }
         m.rtRating?.let {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(sp * 0.3f))) {
@@ -175,8 +175,8 @@ fun ScoreRow(m: Meta, sp: Int) {
         }
         if (m.imdbRating == null && m.rtRating == null) m.rating?.let { r ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(sp * 0.3f))) {
-                AppIcon(AIcon.Star, Accent1, size = dpx(sp * 1.1f))
-                Text(raw = true, text = String.format("%.1f", r), color = Accent1, fontSize = spx(sp), fontWeight = FontWeight.SemiBold)
+                AppIcon(AIcon.Star, AccentMark, size = dpx(sp * 1.1f))
+                Text(raw = true, text = String.format("%.1f", r), color = AccentMark, fontSize = spx(sp), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -510,7 +510,7 @@ fun ChannelNowCard(item: Item, modifier: Modifier, cardHeight: Dp = dpx(110), on
         val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
         // T-115 (DESIGN.md 4.2): 3 dp line, no track
         Box(Modifier.fillMaxWidth().height(DS.ProgressHeight)) {
-            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
+            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(AccentMark))
         }
     }
 }
@@ -557,7 +557,7 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
     val img: String? = when {
-        item.kind == Kind.LIVE -> item.logo
+        item.kind == Kind.LIVE -> Xmltv.logoFor(item)
         m?.poster != null -> cardPoster(m.poster)
         st.done -> item.logo
         else -> null
@@ -620,7 +620,7 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, o
                     raw = item.kind != Kind.SERIES
                 )
                 m?.rating?.let {
-                    AppIcon(AIcon.Star, Accent1, size = dpx(14))
+                    AppIcon(AIcon.Star, AccentMark, size = dpx(14))
                     Spacer(Modifier.width(dpx(5)))
                     Text(raw = true, text = String.format("%.1f", it), color = Color.White, fontSize = DS.TextHint, fontWeight = FontWeight.SemiBold)
                 }
@@ -674,7 +674,8 @@ fun CardRow(
                     else false
                 }.onFocusChanged { st -> if (st.hasFocus) cur = i }
                 when {
-                    it.kind == Kind.LIVE -> ChannelNowCard(it, track.width(g.chan).then(fr)) { onOpen(it) }
+                    // The same card size as the row "Zuletzt geschaut · Live TV" (LiveRecentRow): at the plain channel width the end time was cut off
+                    it.kind == Kind.LIVE -> ChannelNowCard(it, track.width(g.chan * 1.15f).then(fr), cardHeight = dpx(128)) { onOpen(it) }
                     style == CARD_LAND -> LandscapeCard(it, track.width(g.land).restoreFocus(it.id).then(fr)) { onOpen(it) }
                     // 17c: on the home screen no preview expands (the info is already shown large at the top), Top 10 without numbers
                     else -> RowPosterCard(it, g.poster, track.restoreFocus(it.id).then(fr), overlay = 0, expand = false) { onOpen(it) }
@@ -968,8 +969,8 @@ fun ChannelDetailCard(item: Item, modifier: Modifier, reorder: List<Item>? = nul
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
                     Text(raw = true, text = item.title, color = Tok.TextLow, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     // Typeset: status badge 12 sp (was 11 sp); same badge exception as LIVE
-                    if (nowE != null) Text("JETZT", color = Accent1, fontSize = spx(12), fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, Accent1.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(6), vertical = dpx(1)))
+                    if (nowE != null) Text("JETZT", color = AccentMark, fontSize = spx(12), fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, AccentMark.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(6), vertical = dpx(1)))
                 }
                 Text(
                     raw = true, text = nowE?.title ?: if (epg == null) "" else "Kein Programm verfügbar",
@@ -981,7 +982,7 @@ fun ChannelDetailCard(item: Item, modifier: Modifier, reorder: List<Item>? = nul
         }
         val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
         Box(Modifier.padding(top = dpx(10)).fillMaxWidth().height(DS.ProgressHeight)) {
-            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
+            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(AccentMark))
         }
     }
 }

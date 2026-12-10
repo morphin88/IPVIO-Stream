@@ -45,6 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -129,6 +131,13 @@ jobs:
             jq --arg n "$NOTE" '. + {notes: ($n | .[0:300])}' update.json > update.tmp && mv update.tmp update.json
           fi
           cat update.json
+
+      # Build provenance (issue #68): a signed statement that IPVIO-Stream.apk was built by this workflow from this commit.
+      # Check it with: gh attestation verify IPVIO-Stream.apk --repo Emrodev/IPVIO-Stream
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: IPVIO-Stream.apk
 
       # Release text: docs/release-notes/v<versionName>.md if it exists (CLAUDE.md section 18), otherwise GitHub's PR list
       - name: Publish GitHub release

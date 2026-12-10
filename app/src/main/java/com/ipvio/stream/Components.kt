@@ -201,7 +201,7 @@ fun PosterCard(
     val shape = RoundedCornerShape(DS.RadiusCard)
     val live = item.kind == Kind.LIVE
     val img: String? = when {
-        live -> item.logo
+        live -> Xmltv.logoFor(item)
         m?.poster != null -> cardPoster(m.poster)
         st.done -> item.logo
         else -> null

@@ -27,6 +27,8 @@ import java.text.NumberFormat
 
 /** Width of the display so headers can leave room on the right. */
 val MetaBadgeWidth = 250.dp
+/** T-217: distance of the card to the right screen edge (placed in MainActivity); the home header keeps room for it. */
+val MetaBadgeEnd = 22.dp
 
 /**
  * Subtle progress indicator at the top right while genres and countries are detected in the background.
@@ -39,7 +41,7 @@ fun MetaBadge(modifier: Modifier = Modifier) {
         val done = Classifier.progress.coerceIn(0, total)
         val frac by animateFloatAsState(done.toFloat() / total, tween(500), label = "meta")
         val nf = NumberFormat.getIntegerInstance()
-        val a1 = Accent1
+        val a1 = AccentMark   // T-215: progress mark on a dark surface
         val shape = RoundedCornerShape(DS.RadiusM)
         Row(
             Modifier.width(MetaBadgeWidth).clip(shape)

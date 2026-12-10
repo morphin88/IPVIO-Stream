@@ -87,8 +87,9 @@ private fun BackdropTint(c: Item, modifier: Modifier) {
         val col = colorFor(c)
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), Color.Transparent), radius = 1400f, center = androidx.compose.ui.geometry.Offset(1500f, 380f))))
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(lerp(col, Color.White, 0.2f).copy(alpha = 0.22f), Color.Transparent), radius = 900f, center = androidx.compose.ui.geometry.Offset(1900f, 900f))))
-        if (c.logo != null) AsyncImage(
-            c.logo, null,
+        val lg = Xmltv.logoFor(c)   // T-153: guide logo as fallback
+        if (lg != null) AsyncImage(
+            lg, null,
             Modifier.align(Alignment.TopEnd).padding(top = dpx(60), end = dpx(80)).size(dpx(360)).graphicsLayer { alpha = 0.12f },
             contentScale = ContentScale.Fit
         )
@@ -126,7 +127,7 @@ fun LiveNowPanel(ch: Item?, modifier: Modifier = Modifier, compact: Boolean = fa
                     Text(raw = true, text = hhmm(nowE.start), color = Muted, fontSize = spx(17))
                     // T-114 (DESIGN.md 4.2): 3 dp line, no track
                     Box(Modifier.weight(1f).height(DS.ProgressHeight)) {
-                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
+                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(AccentMark))
                     }
                     Text(raw = true, text = hhmm(nowE.end), color = Muted, fontSize = spx(17))
                 }

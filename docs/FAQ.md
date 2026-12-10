@@ -36,6 +36,9 @@ No, as long as the new APK is signed with the same key as the installed one (see
 **The update does not install and says the signature does not match.**
 Install the APK from the official release. An APK signed by someone else cannot replace the installed app without removing your data.
 
+**Google Play Protect says "harmful app blocked" when I install the APK.**
+This was reported on two Xiaomi TV boxes (Android TV 9) with version 1.4.4 (issue #129). Play Protect gives no reason, and nothing in the app is known to trigger it. Before you install, check that the file is the official one: the SHA-256 digest of the signing certificate must match the one in the README section "Verify the APK" (`apksigner verify --print-certs IPVIO-Stream.apk`). If you trust the file, use the choice "Install anyway" in the Play Protect window when it is offered (under "More details"); on some boxes the window offers no such choice and the install fails (ADB: `INSTALL_FAILED_VERIFICATION_FAILURE`). Turning Play Protect off for the install is your own decision; turn it on again afterwards. The project cannot change how Play Protect rates an app. We have not found a fix yet.
+
 ## Playlists
 
 **My Xtream login works in other apps but not here (e.g. "error 884").**

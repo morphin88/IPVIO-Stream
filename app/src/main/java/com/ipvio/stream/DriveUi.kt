@@ -116,6 +116,18 @@ internal fun DriveSection(ctx: Context) {
                 }
             }
         }
+        // #279: the daily backup in the background (off by default)
+        var autoOn by remember { mutableStateOf(DriveSync.autoBackup(ctx)) }
+        ToggleRow(
+            "Täglich automatisch sichern",
+            "Sichert einmal am Tag im Hintergrund in Google Drive, nur im WLAN oder LAN, nicht im Mobilfunk. Mit Sync-Passwort werden auch Playlists mitgesichert. Das Sync-Passwort wird dafür auf diesem Gerät gespeichert.",
+            autoOn
+        ) {
+            autoOn = it
+            DriveSync.setAutoBackup(ctx, it)
+            DriveAutoBackup.apply(ctx)
+        }
+        if (autoOn && DriveSync.autoError(ctx).isNotEmpty()) Text("Last automatic backup failed: " + DriveSync.autoError(ctx), color = Muted, fontSize = 15.sp)
         remotes?.takeIf { it.isNotEmpty() }?.let { list ->
             DriveRestore(ctx, list, pass) { status = it }
         }

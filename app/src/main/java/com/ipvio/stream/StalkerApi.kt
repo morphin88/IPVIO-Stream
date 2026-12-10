@@ -119,6 +119,7 @@ object StalkerApi {
             synchronized(sessions) { sessions[src.key] = s; knownEndpoint[src.key] = ep }
             return s
         }
+        Diag.note(StalkerModelLogic.failNote(src.model, seen))
         throw PlaylistError(
             if (seen.isNotEmpty()) "Das Portal antwortet nicht richtig ($seen). Adresse und MAC-Adresse prüfen."
             else "Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen."
@@ -249,6 +250,7 @@ object StalkerApi {
         out.flush()
         if (n == 0) {
             val why = if (note.isNotEmpty()) " ($note)" else ""
+            Diag.note(StalkerModelLogic.failNote(s.src.model, note, "no channels"))
             throw PlaylistError("Das Portal hat keine Sender geliefert$why. MAC-Adresse und Abo beim Anbieter prüfen.")
         }
         return n

@@ -200,6 +200,9 @@ class StringPool {
 }
 
 object M3uParser {
+    /** #151: provider series (placeholders) joined by "Combine seasons" in the last parse; for the diagnostics line only. */
+    @Volatile var lastSeasonJoins = 0
+
     /** Language of an entry; the category is examined only once per name. */
     private class LangOf(private val pool: StringPool) {
         private val byGroup = HashMap<String, String>()
@@ -459,7 +462,10 @@ object M3uParser {
         }
 
     /** An entry of the list: the #EXTINF line is only split further on demand (logo, tvg-id). */
-    private class Entry(val info: String, val name: String, val group: String, val url: String)
+    private class Entry(val info: String, val name: String, val group: String, val url: String) {
+        /** T-175 (#255): display title of movies and channels (whole text after the first unquoted comma); kind, season and series key still use [name]. */
+        fun title(): String = M3uNameLogic.displayTitle(info, name)   // a function, not a stored value: no extra field per entry of a large list
+    }
 
     /** Counts titles and amount of data per language; series count once per language (not every episode). */
     private class Stats {
@@ -660,7 +666,7 @@ object M3uParser {
         val cut = CategoryCut.of(hidden)   // T-109c: categories the user left out (null = none)
         val cross = if (allLangs) CatalogModeLogic.Cross() else null
 
-        var nEntries = 0; var nSep = 0; var nLang = 0; var nMode = 0; var nEp = 0
+        var nEntries = 0; var nSep = 0; var nLang = 0; var nMode = 0; var nEp = 0; var nJoin = 0
         // T-108 (F22): [spill] (database mode only): once its memory guard asks for it, the collected episodes go to device
         // storage and every later one too; the series are built from it at the end in the same order. Null: as before.
         var spilled: EpisodeSpill? = null
@@ -712,7 +718,7 @@ object M3uParser {
                     // #151: a provider series that is one season of a show ("Show S02") joins the other seasons of that show
                     var seasonOf = false
                     if (mergeSeasons && e.url.endsWith("." + XtreamLogic.LAZY_EXT)) {
-                        SeasonMergeLogic.split(cleaned)?.let { (b, s) -> cleaned = b; season = s; seasonOf = true }
+                        SeasonMergeLogic.split(cleaned)?.let { (b, s) -> cleaned = b; season = s; seasonOf = true; nJoin++ }
                     }
                     val base = if (cleaned === memoBaseOf) memoBase else cleaned.lowercase().also { memoBaseOf = cleaned; memoBase = it }
                     if (allLangs) cross?.add(base, kd.lang)
@@ -739,15 +745,15 @@ object M3uParser {
                     acc.add(season, num, pool.of(EpisodeTable.prefixOf(e.url)), e.url, label, q, vl)
                 }
                 Kind.MOVIE -> {
-                    val year = YEAR.find(e.name)?.groupValues?.get(1)?.toIntOrNull()
-                    emit(Item(e.url.hashCode().toString(), Kind.MOVIE, TitleText.title(clean(e.name)), year, e.url,
+                    val year = (YEAR.find(e.name) ?: YEAR.find(e.title()))?.groupValues?.get(1)?.toIntOrNull()
+                    emit(Item(IdAlias.idOf(e.url), Kind.MOVIE, TitleText.title(clean(e.title())), year, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q, lang = kd.lang,
                         added = attr(e.info, "added")?.toLongOrNull() ?: 0L,
                         tmdb = attr(e.info, "tmdb")?.toIntOrNull()?.takeIf { it > 0 } ?: 0))
                 }
                 Kind.LIVE -> {
-                    val id = e.url.hashCode().toString()
-                    emit(Item(id, Kind.LIVE, TitleText.decode(e.name), null, e.url,
+                    val id = IdAlias.idOf(e.url)   // T-170 (#227): stays the same when the login of the playlist changes
+                    emit(Item(id, Kind.LIVE, TitleText.decode(e.title()), null, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q,
                         tvgId = attr(e.info, "tvg-id")?.ifBlank { null }, lang = kd.lang))
                     CatchupLogic.fromInfo(e.info, e.url, headCu)?.let { catchup[id] = it }
@@ -790,6 +796,7 @@ object M3uParser {
             emit(Item("s_$key", Kind.SERIES, title, year, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang))
         }
         out.trimToSize()
+        lastSeasonJoins = nJoin
         return ParsedPlaylist(out, epgFromHeader(header), st.counts(), st.bytes, catchup, ParseReport(nEntries, nSep, nLang, nMode, nEp), cross?.sets())
         } finally {
             spilled?.close()   // T-108 (F22): the temporary episode storage is removed in every case

@@ -35,6 +35,18 @@ class Round21Test {
         assertNull(XtreamLogic.parseLazy("http://srv.tld:8080/movie/user/pass/4711.xtser"))
     }
 
+    @Test fun placeholderIsNeverTreatedAsAnEpisode() {
+        assertTrue(XtreamLogic.isPlaceholderUrl("http://srv.tld/series/u/p/1.xtser"))
+        assertFalse(XtreamLogic.isPlaceholderUrl("http://srv.tld/series/u/p/1.mkv"))
+        // a placeholder whose login cannot be read (not numeric id): not lazy, but still a placeholder, so it is never shown or played
+        val odd = stubItem("http://srv.tld/series/u/p/abc.xtser")
+        assertFalse(XtreamLogic.isLazy(odd))
+        assertTrue(XtreamLogic.hasPlaceholder(odd))
+        assertTrue(LazySeries.isStub(odd))
+        assertFalse(XtreamLogic.hasPlaceholder(odd.copy(episodes = listOf(Episode(1, 1, "E1", "http://srv.tld/series/u/p/9.mkv")))))
+        assertFalse(XtreamLogic.hasPlaceholder(odd.copy(kind = Kind.MOVIE)))
+    }
+
     @Test fun serieMitPlatzhalterErkennen() {
         val s = stubItem("http://srv.tld/series/u/p/1.xtser")
         assertTrue(XtreamLogic.isLazy(s))

@@ -53,4 +53,9 @@ class SeasonMergeLogicTest {
         val one = listOf(ep(1, 1))
         assertSame(one, SeasonMergeLogic.remap(one, 1))
     }
+
+    @Test fun diagnosticsLine_namesTheCountOnly() {
+        assertEquals("Combine seasons: 0 provider series with a season marker joined", SeasonMergeLogic.note(0))
+        assertEquals("Combine seasons: 12 provider series with a season marker joined", SeasonMergeLogic.note(12))
+    }
 }

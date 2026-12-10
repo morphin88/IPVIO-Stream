@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Issue 300 – style sketch (T-212)</title>
+<!-- Planning sketch only (T-212). Not app code. Colours are the existing tokens of Look.kt / Ui.kt (BGS, ACCENTS, DS, Tok).
+     Posters are neutral placeholders. Each panel is one 16:9 TV screen at half size. -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1130px;background:#2a2d34;font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:#F4F6FB;padding:16px;display:grid;grid-template-columns:936px 936px;grid-template-rows:auto 527px 527px;gap:14px 16px}
+h1{grid-column:1/3;font-size:20px;font-weight:600;color:#D3D7E2;letter-spacing:.2px}
+h1 span{color:#A0A6B8;font-weight:400}
+.tv{position:relative;width:936px;height:527px;overflow:hidden;border-radius:6px;outline:1px solid #ffffff22}
+.tag{position:absolute;z-index:9;right:10px;top:10px;background:#000c;border:1px solid #ffffff40;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.tag b{color:#fff}.tag i{font-style:normal;color:#A0A6B8;font-weight:400}
+/* sidebar */
+.side{position:absolute;left:0;top:0;bottom:0;width:52px;display:flex;flex-direction:column;align-items:center;gap:15px;padding-top:14px;background:#0000002e}
+.side.lab{width:122px;align-items:stretch;padding:14px 10px 0}
+.ic{width:18px;height:18px;border:2px solid #D3D7E2;border-radius:5px;opacity:.85}
+.side .it{display:flex;align-items:center;gap:8px;height:30px;justify-content:center;border-radius:12px;width:38px}
+.side.lab .it{justify-content:flex-start;width:auto;padding-left:9px;font-size:12px;color:#D3D7E2}
+.it.act{background:rgba(74,222,128,.16)}.it.act .ic{border-color:#4ADE80}.side.lab .it.act{color:#4ADE80}
+.logo{width:22px;height:30px;border-radius:9px;background:linear-gradient(135deg,#4ADE80,#2DD4BF);margin:0 auto 6px}
+.top{position:absolute;left:0;right:0;top:0;height:44px;display:flex;align-items:center;gap:6px;padding:0 22px;z-index:5}
+.top .logo{width:16px;height:22px;margin:0 14px 0 0}
+.tab{font-size:12px;padding:6px 12px;border-radius:999px;color:#D3D7E2}
+.tab.act{background:#fff;color:#0B0F19;font-weight:600}
+/* content */
+.main{position:absolute;top:0;right:0;bottom:0}
+.hero{position:absolute;left:0;right:0;top:0}
+.art{position:absolute;inset:0;background:linear-gradient(160deg,#8a6a4c 0%,#5b4436 40%,#26283a 100%)}
+.art.cool{background:linear-gradient(160deg,#4d6f8f 0%,#34465f 45%,#161c28 100%)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:60%}
+.vig{position:absolute;inset:0}
+.copy{position:absolute;left:24px}
+.kick{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:2.5px;font-weight:600;color:#86EFAC;margin-bottom:6px}
+.kick .bar{width:3px;height:13px;border-radius:2px;background:#4ADE80}
+.ttl{font-size:38px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.meta{font-size:11px;color:#D3D7E2;margin:8px 0 6px;display:flex;gap:7px;align-items:center}
+.meta .y{color:#86EFAC}.meta .imdb{background:#F5C518;color:#000;font-weight:800;border-radius:3px;padding:1px 4px}
+.desc{font-size:11px;color:#D3D7E2;width:330px;line-height:1.35}
+.btns{display:flex;gap:7px;margin-top:10px}
+.pill{font-size:11px;font-weight:600;padding:7px 14px;border-radius:999px;border:1px solid #ffffff40;background:#0B0F19cc}
+.pill.f{background:#fff;color:#0B0F19;border-color:#fff;transform:scale(1.04)}
+.tiles{position:absolute;left:18px;right:18px;display:flex;gap:8px}
+.qt{flex:1;height:44px;border-radius:6px;display:flex;align-items:center;gap:7px;padding-left:9px;font-size:11px;font-weight:700}
+.qt .ic{width:14px;height:14px}
+.qt small{display:block;font-weight:400;font-size:9px;color:#D3D7E2}
+.row{position:absolute;left:18px;right:0}
+.sh{font-size:14px;font-weight:700;margin-bottom:7px}
+.cards{display:flex;gap:8px}
+.p{flex:none;border-radius:6px;position:relative}
+.p.f{outline:3px solid #fff;outline-offset:-1px;transform:scale(1.04);z-index:2}
+.pt{font-size:9px;color:#D3D7E2;margin-top:4px;white-space:nowrap}
+.wide .p{width:150px;height:84px}
+</style></head><body>
+<h1>Issue #300: four styles on the home screen <span>· planning sketch for T-212, not pixel-exact · accent stays the user's colour theme (IPVIO green shown) · posters are placeholders</span></h1>
+<div id="a" class="tv"></div><div id="b" class="tv"></div><div id="c" class="tv"></div><div id="d" class="tv"></div>
+<script>
+const P=['#6b5d4f','#3f5566','#58405e','#2f5b4f','#6a4a3c','#46506b','#5f5a39','#3d4b58','#6b3f48','#3c5a5f'];
+function side(lab){let h='<div class="side'+(lab?' lab':'')+'">'+(lab?'<div class="logo" style="margin:0 0 8px 6px"></div>':'<div class="logo"></div>');
+ ['Home','Live TV','Movies','Series','Favorites','My list','History','Settings'].forEach((n,i)=>{h+='<div class="it'+(i==0?' act':'')+'"><div class="ic"></div>'+(lab?n:'')+'</div>'});return h+'</div>';}
+function topbar(){let h='<div class="top"><div class="logo"></div>';['Home','Live TV','Movies','Series','Favorites','My list'].forEach((n,i)=>h+='<div class="tab'+(i==0?' act':'')+'">'+n+'</div>');return h+'</div>';}
+function hero(o){return `<div class="hero" style="height:${o.h}px"><div class="art ${o.cool?'cool':''}"></div><div class="fade" style="background:linear-gradient(to top,${o.bg},${o.bg}00)"></div>
+ <div class="vig" style="background:linear-gradient(to right,${o.bg}ee 0%,${o.bg}88 35%,${o.bg}00 65%)"></div>
+ <div class="copy" style="top:${o.ct}px"><div class="kick">${o.bar?'<span class="bar"></span>':''}MOVIE</div><div class="ttl" style="font-size:${o.ts}px">Night Harbour</div>
+ <div class="meta"><span class="y">2019</span>|<span>Drama</span>|<span>2 h 4 min</span>|${o.imdb?'<span class="imdb">IMDb 7.4</span>':'<span>★ 7.4</span>'}</div>
+ <div class="desc">A harbour pilot keeps one last promise on the night the fog does not lift.</div>
+ <div class="btns"><div class="pill f">▶ Watch now</div><div class="pill">ⓘ More info</div></div></div></div>`;}
+function tiles(top,neutral,bg){const hue=[['#6B3A0E','#2B1708','#F59E0B'],['#1E3A8A','#0F1B45','#60A5FA'],['#4C1D95','#22104A','#C084FC'],['#7F1D1D','#3A0B0B','#FB7185'],['#134E4A','#082725','#2DD4BF']];
+ const n=[['Live TV','5347 channels'],['Movies','10093 movies'],['Series','4437 series'],['Favorites','Your picks'],['My list','12 titles']];
+ return `<div class="tiles" style="top:${top}px">`+n.map((t,i)=>{const s=neutral?`background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10)`:`background:linear-gradient(${hue[i][0]},${hue[i][1]});border:1px solid ${hue[i][2]}55`;
+ const ic=neutral?'#4ADE80':hue[i][2];return `<div class="qt" style="${s}"><div class="ic" style="border-color:${ic}"></div><div>${t[0]}<small>${t[1]}</small></div></div>`}).join('')+'</div>';}
+function row(top,title,w,h,n,titles,off){let c='';for(let i=0;i<n;i++)c+=`<div><div class="p${i==0&&off?' f':''}" style="width:${w}px;height:${h}px;background:linear-gradient(170deg,${P[(i+(off||0))%10]},#151922)"></div>${titles?'<div class="pt">Title '+(i+1)+'</div>':''}</div>`;
+ return `<div class="row" style="top:${top}px"><div class="sh">${title}</div><div class="cards">${c}</div></div>`;}
+function tag(n,d){return `<div class="tag"><b>${n}</b> <i>· ${d}</i></div>`;}
+// A IPVIO (today, default): Deep blue, sidebar left icons, Big preview, kicker bar, IMDb badge
+(()=>{const bg='#070B14',el=document.getElementById('a');el.style.background=bg;
+ el.innerHTML=side(false)+`<div class="main" style="left:52px">${hero({h:330,bg,ct:70,bar:true,imdb:true,ts:38})}${row(330,'Continue watching',92,138,9,false,0)}</div>`+tag('IPVIO (default)','today’s look, unchanged · Deep blue');})();
+// B Minimal: Graphite, Classic home, static banner, no kicker bar, neutral tiles, titles under posters
+(()=>{const bg='#121316',el=document.getElementById('b');el.style.background=bg;
+ el.innerHTML=side(false)+`<div class="main" style="left:52px">${hero({h:250,bg,ct:42,bar:false,imdb:true,ts:30,cool:true})}${tiles(232,true,bg)}${row(296,'Continue watching',80,120,10,true,0)}</div>`+tag('Minimal','Classic home · static banner · Graphite');})();
+// C Modern dark: OLED black, menu on top, Big preview, wide still-image cards, neutral tiles
+(()=>{const bg='#000000',el=document.getElementById('c');el.style.background=bg;
+ el.innerHTML=`<div class="main" style="left:0">${hero({h:330,bg,ct:96,bar:true,imdb:true,ts:38,cool:true})}${topbar()}${`<div class="row wide" style="top:338px;left:24px"><div class="sh">Continue watching</div><div class="cards">`+[0,1,2,3,4,5].map(i=>`<div class="p${i==0?' f':''}" style="width:150px;height:84px;background:linear-gradient(170deg,${P[i+3]},#0b0c10)"></div>`).join('')+'</div></div>'}</div>`+tag('Modern dark','menu on top · still images · OLED black');})();
+// D Cinema: Midnight, sidebar with text, Big preview taller, wide scene preview on highlight
+(()=>{const bg='#07080C',el=document.getElementById('d');el.style.background=bg;
+ el.innerHTML=side(true)+`<div class="main" style="left:122px">${hero({h:372,bg,ct:96,bar:true,imdb:true,ts:44})}${row(370,'Continue watching',86,129,9,false,1)}</div>`+tag('Cinema','menu with text · wide scene preview · Midnight');})();
+</script></body></html>

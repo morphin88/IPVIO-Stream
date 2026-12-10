@@ -88,10 +88,23 @@ class UpdateLogicTest {
     }
 
     @Test fun pflicht_update() {
-        assertTrue(UpdateLogic.isRequired(4, 0, true))
-        assertTrue(UpdateLogic.isRequired(2, 3, false))
-        assertFalse(UpdateLogic.isRequired(3, 3, false))
-        assertFalse(UpdateLogic.isRequired(2, 0, false))
+        assertTrue(UpdateLogic.isRequired(4, 0, true, honour = true))
+        assertTrue(UpdateLogic.isRequired(2, 3, false, honour = true))
+        assertFalse(UpdateLogic.isRequired(3, 3, false, honour = true))
+        assertFalse(UpdateLogic.isRequired(2, 0, false, honour = true))
+    }
+
+    @Test fun updatesAreOptionalByDefault() {
+        assertFalse(UpdateLogic.HONOUR_REQUIRED)
+        assertFalse(UpdateLogic.isRequired(4, 0, true))
+        assertFalse(UpdateLogic.isRequired(2, 3, false))
+    }
+
+    @Test fun updateWindowWaitsForPlayback() {
+        assertTrue(UpdateLogic.promptVisible(available = true, dismissed = false, playing = false))
+        assertFalse(UpdateLogic.promptVisible(available = true, dismissed = false, playing = true))
+        assertFalse(UpdateLogic.promptVisible(available = true, dismissed = true, playing = false))
+        assertFalse(UpdateLogic.promptVisible(available = false, dismissed = false, playing = false))
     }
 
     @Test fun apk_version() {
@@ -130,5 +143,35 @@ class UpdateLogicTest {
         // Fire OS 7 / Android 9: the downloaded APK's signer stays empty -> the installer decides, the update is not stopped
         assertEquals(UpdateLogic.SignerVerdict.UNKNOWN, UpdateLogic.signerVerdict(a, emptySet(), emptySet()))
         assertEquals(UpdateLogic.SignerVerdict.UNKNOWN, UpdateLogic.signerVerdict(emptySet(), a, emptySet()))
+    }
+
+    // ---- T-180 (issue #204): install result and status text ----
+
+    @Test
+    fun installStartedWhenPermittedAndLaunched() {
+        assertEquals(UpdateLogic.InstallResult.STARTED, UpdateLogic.installResult(canInstall = true, launched = true, settingsOpened = false))
+    }
+
+    @Test
+    fun installNeedsPermissionWhenSettingsPageOpened() {
+        assertEquals(UpdateLogic.InstallResult.NEEDS_PERMISSION, UpdateLogic.installResult(canInstall = false, launched = false, settingsOpened = true))
+    }
+
+    @Test
+    fun installLaunchFailedWhenPermittedButInstallerDoesNotOpen() {
+        assertEquals(UpdateLogic.InstallResult.LAUNCH_FAILED, UpdateLogic.installResult(canInstall = true, launched = false, settingsOpened = false))
+    }
+
+    @Test
+    fun installLaunchFailedWhenNeitherSettingsNorInstallerOpen() {
+        assertEquals(UpdateLogic.InstallResult.LAUNCH_FAILED, UpdateLogic.installResult(canInstall = false, launched = false, settingsOpened = false))
+    }
+
+    @Test
+    fun everyInstallResultHasItsOwnText() {
+        val texts = UpdateLogic.InstallResult.values().map { UpdateLogic.installStatus(it) }
+        assertEquals(texts.size, texts.toSet().size)
+        assertEquals("Installation gestartet", UpdateLogic.installStatus(UpdateLogic.InstallResult.STARTED))
+        assertTrue(UpdateLogic.installStatus(UpdateLogic.InstallResult.NEEDS_PERMISSION).contains("Apps installieren"))
     }
 }

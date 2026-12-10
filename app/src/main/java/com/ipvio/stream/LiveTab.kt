@@ -145,6 +145,8 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     var hot by remember { mutableStateOf(sel) }
     LaunchedEffect(sel) { if (hot != sel) hot = sel }   // other places set [sel] directly (menus, new list, search)
     LaunchedEffect(hot) { if (hot != sel) { kotlinx.coroutines.delay(CAT_REST_MS); sel = hot } }
+    // T-160c: a colour key (remote or phone) opens one Live TV category; consumed once
+    LaunchedEffect(AppNav.liveSel) { AppNav.liveSel?.let { k -> AppNav.liveSel = null; hot = k; sel = k } }
     HiddenCats.init(ctx)
     CatOrder.init(ctx)
     // Channel name search ("SEARCH" entry): text is kept while the tab is open
@@ -346,6 +348,10 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                 // Stable keys: after moving a category, focus and menu state move with the row (duplicates get an index suffix)
                 itemsIndexed(names, key = { i, n -> catKeys.getOrElse(i) { "$n#$i" } }) { i, n ->
                     val ml = ChannelLists.byKey(n)
+                    // Edge wrap targets: the first and the last row must carry their focus requester whatever kind of row they are
+                    // (the first row can be the playlist chooser, the last one the "hidden" row; before, only plain rows had them)
+                    val edgeMod = (if (i == 0) Modifier.focusRequester(firstCat) else Modifier)
+                        .then(if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier)
                     if (n == "GUIDE") {
                         // TV guide as in the design: starts the last watched (otherwise first) channel of the selection and opens the guide
                         CatRow("TV-Guide", -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Grid) {
@@ -374,7 +380,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                         var plChanged by remember { mutableStateOf(false) }
                         val lbl = Lang.tr("Playlist") + ": " + sectionPlaylistValue(ctx, SectionSourceLogic.SECTION_LIVE, AreaSource.selectedKeys(ctx, SectionSourceLogic.SECTION_LIVE))
                         Box {
-                            CatRow(lbl, -1, false, Modifier.focusRequester(plFocus), onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Download, raw = true) { plChanged = false; plOpen = true }
+                            CatRow(lbl, -1, false, Modifier.focusRequester(plFocus).then(edgeMod), onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Download, raw = true) { plChanged = false; plOpen = true }
                             if (plOpen) SectionPlaylistPopup(SectionSourceLogic.SECTION_LIVE, onChanged = { plChanged = true }) {
                                 plOpen = false; plBack = true
                                 // The chosen category may not exist in the new selection: then "All channels"
@@ -399,7 +405,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                         var hidMenu by remember { mutableStateOf(false) }
                         val hid = HiddenCats.list.filter { it in groups || it in genres }
                         Box {
-                            CatRow(Lang.tr("Ausgeblendete") + " (" + hid.size + ")", -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = {}, onFav = {}, icon = AIcon.Sliders, raw = true) { hidMenu = true }
+                            CatRow(Lang.tr("Ausgeblendete") + " (" + hid.size + ")", -1, false, edgeMod, onFocus = { catFocusIdx = i }, onRight = {}, onFav = {}, icon = AIcon.Sliders, raw = true) { hidMenu = true }
                             if (hidMenu) OptionPopup(listOf("Alle wieder einblenden") + hid.map { LiveGenre.byKey(it)?.label ?: it }, -1, { hidMenu = false }) { i ->
                                 hidMenu = false
                                 if (i == 0) HiddenCats.showAll(ctx) else HiddenCats.show(ctx, hid[i - 1])
@@ -528,7 +534,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AppIcon(AIcon.Lists, Accent1, size = 22.dp)
+                    AppIcon(AIcon.Lists, AccentMark, size = 22.dp)
                     Text(raw = true, text = curList.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     PillButton("Sender hinzufügen", if (list.isEmpty()) Modifier.focusRequester(firstChan) else Modifier, icon = AIcon.Plus) { addTo = curList.id; query = ""; sel = "SEARCH"; addFocusTick++ }
@@ -545,7 +551,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AppIcon(AIcon.Plus, Accent1, size = 22.dp)
+                    AppIcon(AIcon.Plus, AccentMark, size = 22.dp)
                     Text(raw = true, text = Lang.tr("Zu „") + addList.name + Lang.tr("“ hinzufügen: OK auf einem Sender fügt ihn hinzu bzw. entfernt ihn wieder"),
                         color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     PillButton("Fertig", light = true) { finishAdd() }
@@ -665,7 +671,7 @@ private fun CatRow(
     val shape = RoundedCornerShape(DS.RadiusField)
     // T-114 (DESIGN.md 3): focus = white fill with dark ink, colours follow with the shared focus timing
     val bgC by animateColorAsState(
-        if (floating) Accent2.copy(alpha = 0.30f) else if (f) DS.FocusFill else if (selected) Accent1.copy(alpha = 0.16f) else Color.Transparent, focusTween(), label = "catBg")
+        if (floating) Accent2.copy(alpha = 0.30f) else if (f) DS.FocusFill else if (selected) AccentMark.copy(alpha = 0.16f) else Color.Transparent, focusTween(), label = "catBg")
     val ink by animateColorAsState(if (f && !floating) DS.FocusInk else Color.White, focusTween(), label = "catInk")
     val inkMuted by animateColorAsState(if (f && !floating) DS.FocusInk.copy(alpha = 0.7f) else Muted, focusTween(), label = "catMuted")
     Row(
@@ -758,7 +764,7 @@ private class RowInk(val hi: Color, val mid: Color, val acc: Color, val gold: Co
 private fun RowScope.ChannelLineContent(item: Item, epg: List<EpgEntry>, variantCount: Int, dims: RowDims, ink: RowInk) {
     val nowE = Epg.current(epg)
     val nextE = epg.firstOrNull { nowE != null && it.start >= nowE.end }
-    ChannelLogo(item.logo, item.title, dims.logo)
+    ChannelLogo(Xmltv.logoFor(item), item.title, dims.logo)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dims.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(raw = true, text = item.title, color = ink.hi, fontSize = dims.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -789,7 +795,7 @@ private fun RowScope.ChannelLineContent(item: Item, epg: List<EpgEntry>, variant
 
 /** Logo of a channel row. Own composable with plain String parameters, so a focus change of the row skips it (no new image request). */
 @Composable
-private fun ChannelLogo(logo: String?, title: String, size: Dp) {
+internal fun ChannelLogo(logo: String?, title: String, size: Dp) {
     Box(Modifier.size(size).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay2), contentAlignment = Alignment.Center) {
         if (logo != null) AsyncImage(logo, null, Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit)
         else Text(raw = true, text = title.take(2).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
@@ -820,6 +826,12 @@ fun ChannelMenu(item: Item, inList: ChList?, onNewList: (() -> Unit)?, variants:
         else acts.add(Triple("Zu „${l.name}“", AIcon.Plus) { ChannelLists.add(ctx, l.id, item.id) })
     }
     if (onNewList != null) acts.add(Triple("Neue Senderliste …", AIcon.Plus, onNewList))
+    // #210: this channel plays at start (with "Play last channel at start" on)
+    acts.add(Triple(if (General.startChannel == item.id) "Startsender entfernen" else "Als Startsender festlegen", AIcon.Play) {
+        General.setStartChannel(ctx, StartChannelLogic.toggle(General.startChannel, item.id))
+    })
+    // T-153: tie the channel to any channel of the TV guide by hand
+    acts.add(Triple(if (Xmltv.manualFor(item) != null) "TV-Guide wählen (eigene Wahl) …" else "TV-Guide wählen …", AIcon.Edit) { EpgPicker.open(item, variants) })
     OptionPopup(acts.map { it.first }, -1, onClose, acts.map { it.second }) { i -> onClose(); acts[i].third() }
 }
 

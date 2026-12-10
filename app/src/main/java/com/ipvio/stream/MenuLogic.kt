@@ -5,7 +5,7 @@ package com.ipvio.stream
  * Guarantees: every area occurs exactly once, "Start" (0) and "Settings" (5) can never be hidden.
  */
 object MenuLogic {
-    const val COUNT = 12
+    const val COUNT = 13
     const val HOME = 0
     const val SEARCH = 4
     const val SETTINGS = 5
@@ -19,14 +19,17 @@ object MenuLogic {
     const val SPORT = 10
     /** T-052a: sidebar tab with the downloads (queue, delete). */
     const val DOWNLOADS = 11
+    /** T-178: Archive (catch-up): past shows of the channels that offer an archive. Hidden by default. */
+    const val ARCHIVE = 12
     /** As in the draft: Home, Live TV, movies, series, EPG, favorites, "Meine Liste", (search), settings. */
-    val DEFAULT_ORDER = listOf(0, 3, 1, 2, SPORT, EPG, FAVS, MYLIST, VERLAUF, SEARCH, DOWNLOADS, 5)
+    val DEFAULT_ORDER = listOf(0, 3, 1, 2, SPORT, EPG, FAVS, MYLIST, VERLAUF, SEARCH, DOWNLOADS, ARCHIVE, 5)
     /**
      * Search sits at the top in the header, not in the sidebar: hidden by default.
      * EPG (round 14, user's wish): also hidden – the TV guide is reachable via Live TV.
-     * Both can be shown again under Settings > Menu.
+     * Archive (T-178) is hidden at first as well, so that nothing changes for existing users.
+     * All three can be shown again under Settings > Menu.
      */
-    const val DEFAULT_HIDDEN = "4,6"
+    const val DEFAULT_HIDDEN = "4,6,12"
 
     fun parseOrder(raw: String?): List<Int> {
         val order = (raw ?: DEFAULT_ORDER.joinToString(",")).split(",").mapNotNull { it.trim().toIntOrNull() }

@@ -7,6 +7,29 @@ import java.util.TimeZone
 
 /** Pure logic for the Google Drive sync (W-010): file names, Drive times, sign-in poll answers. No Android here. */
 object DriveLogic {
+    /** Issue #280: size of one piece of a resumable upload; Google wants a multiple of 256 KiB (except for the last piece). */
+    const val CHUNK = 16 * 256 * 1024
+
+    /** `Content-Range` of one piece: bytes [start] to [endInclusive] of [total]. */
+    fun contentRange(start: Long, endInclusive: Long, total: Long): String = "bytes $start-$endInclusive/$total"
+
+    /** Next byte to send after a "308 Resume Incomplete" answer: from its `Range` header ("bytes=0-524287"); null = nothing stored yet. */
+    fun nextOffset(rangeHeader: String?): Long {
+        val end = rangeHeader?.substringAfter('-', "")?.trim()?.toLongOrNull() ?: return 0L
+        return end + 1
+    }
+
+    /** File name of a recording in Drive: "2026-12-10 2015 Title.ts"; characters that Drive or file systems dislike are removed. */
+    fun recordingName(title: String, startMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
+        val f = SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).apply { timeZone = zone }
+        val clean = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]+"""), " ").replace(Regex("""\s+"""), " ").trim().take(80)
+        return f.format(java.util.Date(startMs)) + (if (clean.isEmpty()) "" else " $clean") + ".ts"
+    }
+
+    /** Issue #279: the automatic backup asks WorkManager to try again only after a network failure, at most three tries in all. */
+    const val AUTO_MAX_TRIES = 3
+    fun autoRetry(networkFailure: Boolean, attempt: Int): Boolean = networkFailure && attempt + 1 < AUTO_MAX_TRIES
+
     /** One file per device in the app's folder, so no device overwrites another one. */
     const val PREFIX = "ipvio_sync_"
     const val SUFFIX = ".json"

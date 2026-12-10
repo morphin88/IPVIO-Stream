@@ -69,6 +69,21 @@ http://h/x
         }
     }
 
+    @Test fun accentMark_everyPresetOnEveryBackground_reachesThreeToOne() {
+        // T-215: icons, lines and selected borders in the accent stay visible for every colour theme and background
+        for (p in Look.ACCENTS) for (bg in Look.BGS) {
+            val m = ThemeMath.markRgb(p.fill, p.highlight, bg.bg)
+            assertTrue(p.name + " / " + bg.name, ThemeMath.contrast(m, bg.bg) >= ThemeMath.MARK_MIN)
+        }
+        // T-215: the new "Slate" values: colour 1 reaches 3:1 everywhere, colour 2 is clearly darker than the white focus
+        val slate = Look.ACCENTS[11]
+        assertEquals(0x7C8BA1, slate.fill)
+        for (bg in Look.BGS) assertTrue(bg.name, ThemeMath.contrast(slate.fill, bg.bg) >= ThemeMath.MARK_MIN)
+        assertTrue(ThemeMath.contrast(slate.highlight, 0xFFFFFF) >= 1.8)
+        // the default theme keeps colour 1 on every background, so its look does not change
+        for (bg in Look.BGS) assertEquals(Look.BRAND_GREEN, ThemeMath.markRgb(Look.ACCENTS[0].fill, Look.ACCENTS[0].highlight, bg.bg))
+    }
+
     @Test fun farben_eigeneFarbeIstFuerJedenFarbtonLesbar() {
         for (bg in Look.BGS) for (h in 0 until 360) {
             val (fill, hi) = ThemeMath.accentFromHue(h, bg.bg)
@@ -138,17 +153,17 @@ http://h/x
     }
 
     // ---------------------------------------------------------------- Menu
-    @Test fun menue_standard() = assertEquals(listOf(0, 3, 1, 2, 10, 6, 7, 8, 9, 4, 11, 5), MenuLogic.parseOrder(null))
+    @Test fun menue_standard() = assertEquals(listOf(0, 3, 1, 2, 10, 6, 7, 8, 9, 4, 11, 12, 5), MenuLogic.parseOrder(null))
 
     @Test fun menue_alteReihenfolge_neueBereicheVorEinstellungen() {
-        assertEquals(listOf(0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 5), MenuLogic.parseOrder("0,1,2,3,4,5"))
-        assertEquals(listOf(6, 7, 8, 9, 10, 11, 5, 0, 1, 2, 3, 4), MenuLogic.parseOrder("5,0,1,2,3,4"))
-        assertEquals(listOf(0, 4, 1, 2, 3, 6, 7, 8, 9, 10, 11, 5), MenuLogic.parseOrder("0,4,1,2,3,6,5"))
+        assertEquals(listOf(0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 5), MenuLogic.parseOrder("0,1,2,3,4,5"))
+        assertEquals(listOf(6, 7, 8, 9, 10, 11, 12, 5, 0, 1, 2, 3, 4), MenuLogic.parseOrder("5,0,1,2,3,4"))
+        assertEquals(listOf(0, 4, 1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 5), MenuLogic.parseOrder("0,4,1,2,3,6,5"))
     }
 
     @Test fun menue_kaputteWerteWerdenRepariert() {
         val o = MenuLogic.parseOrder("11,3,3,x,-1,2")
-        assertEquals(listOf(11, 3, 2, 0, 1, 4, 6, 7, 8, 9, 10, 5), o)
+        assertEquals(listOf(11, 3, 2, 0, 1, 4, 6, 7, 8, 9, 10, 12, 5), o)
         assertEquals(MenuLogic.COUNT, o.toSet().size)
     }
 
@@ -157,12 +172,18 @@ http://h/x
         assertEquals(emptyList<Int>(), MenuLogic.toggle(emptyList(), 0))
         assertEquals(emptyList<Int>(), MenuLogic.toggle(emptyList(), 5))
         val all = MenuLogic.visible(MenuLogic.DEFAULT_ORDER, listOf(1, 2, 3, 4, 6, 7, 8, 9, 10))
-        assertEquals(listOf(0, 11, 5), all)
+        assertEquals(listOf(0, 11, 12, 5), all)
+    }
+
+    @Test fun menue_archivIstStandardmaessigVersteckt() {
+        assertEquals(listOf(4, 6, 12), MenuLogic.parseHidden(MenuLogic.DEFAULT_HIDDEN))
+        assertEquals(12, MenuLogic.ARCHIVE)
+        assertEquals(MenuLogic.COUNT, MenuLogic.DEFAULT_ORDER.size)
     }
 
     @Test fun menue_verschiebenUndGrenzen() {
         val o = MenuLogic.DEFAULT_ORDER
-        assertEquals(listOf(3, 0, 1, 2, 10, 6, 7, 8, 9, 4, 11, 5), MenuLogic.move(o, 0, 1))
+        assertEquals(listOf(3, 0, 1, 2, 10, 6, 7, 8, 9, 4, 11, 12, 5), MenuLogic.move(o, 0, 1))
         assertEquals(o, MenuLogic.move(o, 0, -1))
         assertEquals(o, MenuLogic.move(o, 5, 1))
         assertEquals(o, MenuLogic.move(o, 99, 1))

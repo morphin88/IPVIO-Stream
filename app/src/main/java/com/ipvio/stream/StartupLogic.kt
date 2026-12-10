@@ -42,4 +42,12 @@ object StartupLogic {
      */
     fun refreshDelayMs(shownFromStore: Boolean, userStarted: Boolean): Long =
         if (shownFromStore && !userStarted) REFRESH_DELAY_MS else 0L
+
+    /**
+     * T-172 (issue #233): whether the start counts the day as refreshed. [loadReturned] is also true when the download
+     * failed and only the stored list is on screen (the load then sets [refreshError]). A successful download marks the
+     * refresh itself, so the start marks only when nothing failed. [skipped] = the refresh was not due.
+     */
+    fun shouldMarkRefreshed(loadReturned: Boolean, skipped: Boolean, refreshError: String?): Boolean =
+        loadReturned && !skipped && refreshError == null
 }

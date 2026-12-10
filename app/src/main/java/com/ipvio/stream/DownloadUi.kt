@@ -289,8 +289,11 @@ fun DownloadList(ctx: Context, onPlay: ((DownloadStore.Entry) -> Unit)? = null) 
     run { DownloadStore.version }
     // Live: the list redraws every second, so the percentage moves while a download runs
     var tick by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
     val rows = run { tick; DownloadStore.progress.size; DownloadStore.entries(ctx) }
+    // only while a download runs or waits (before: every second, also with nothing to update, which read the
+    // stored list of finished downloads again each time)
+    val running = rows.any { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.QUEUED }
+    LaunchedEffect(running) { while (running) { delay(1000); tick++ } }
     if (rows.isEmpty()) {
         Text("Keine Downloads.", color = Muted, fontSize = 16.sp)
         return

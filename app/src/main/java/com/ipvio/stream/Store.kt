@@ -37,7 +37,7 @@ object SubStyle {
     val EDGES = listOf("Kein", "Schatten", "Kontur")
 }
 
-val MENU_LABELS = listOf("Home", "Filme", "Serien", "Live TV", "Suche", "Einstellungen", "EPG", "Favoriten", "Meine Liste", "Verlauf", "Sport", "Downloads")
+val MENU_LABELS = listOf("Home", "Filme", "Serien", "Live TV", "Suche", "Einstellungen", "EPG", "Favoriten", "Meine Liste", "Verlauf", "Sport", "Downloads", "Archiv")
 
 object AppSettings {
     var ipvioFilter by mutableStateOf(false)
@@ -93,6 +93,13 @@ object AppSettings {
     var clockPos by mutableIntStateOf(0)
     var clockOpacity by mutableIntStateOf(70)
     var clockSize by mutableIntStateOf(1)
+    /** T-208: end time on the picture. Own switch, corner (same numbers as clockPos, default bottom right), opacity, size and background box. */
+    var endOverlayOn by mutableStateOf(false)
+    var endOverlayPos by mutableIntStateOf(2)
+    var endOverlayOpacity by mutableIntStateOf(70)
+    var endOverlaySize by mutableIntStateOf(1)
+    var endOverlayBg by mutableStateOf(true)
+    var endOverlayBgOpacity by mutableIntStateOf(40)
     val menuOrder = mutableStateListOf(*MenuLogic.DEFAULT_ORDER.toTypedArray())
     val menuHidden = mutableStateListOf(*MenuLogic.parseHidden(MenuLogic.DEFAULT_HIDDEN).toTypedArray())
     val searchHistory = mutableStateListOf<String>()
@@ -150,12 +157,23 @@ object AppSettings {
         clockPos = p.getInt("clock_pos", 0).coerceIn(0, 3)
         clockOpacity = p.getInt("clock_opacity", 70).coerceIn(20, 100)
         clockSize = p.getInt("clock_size", 1).coerceIn(0, 2)
+        endOverlayOn = p.getBoolean("endov_on", false)
+        endOverlayPos = p.getInt("endov_pos", 2).coerceIn(0, 3)
+        endOverlayOpacity = p.getInt("endov_opacity", 70).coerceIn(20, 100)
+        endOverlaySize = p.getInt("endov_size", 1).coerceIn(0, 2)
+        endOverlayBg = p.getBoolean("endov_bg", true)
+        endOverlayBgOpacity = p.getInt("endov_bg_op", 40).coerceIn(10, 100)
         menuOrder.clear(); menuOrder.addAll(MenuLogic.parseOrder(p.getString("menu_order", null)))
         menuHidden.clear(); menuHidden.addAll(MenuLogic.parseHidden(p.getString("menu_hidden", MenuLogic.DEFAULT_HIDDEN)))
         // One-time (round 14): remove "EPG" from the sidebar (it only opened the TV guide, which exists in Live TV)
         if (p.getInt("menu_ver", 1) < 2) {
             if (MenuLogic.EPG !in menuHidden) menuHidden.add(MenuLogic.EPG)
             p.edit().putInt("menu_ver", 2).putString("menu_hidden", menuHidden.joinToString(",")).apply()
+        }
+        // One-time (T-178): the new Archive entry starts hidden, so the sidebar of existing installs stays as it is
+        if (p.getInt("menu_ver", 1) < 3) {
+            if (MenuLogic.ARCHIVE !in menuHidden) menuHidden.add(MenuLogic.ARCHIVE)
+            p.edit().putInt("menu_ver", 3).putString("menu_hidden", menuHidden.joinToString(",")).apply()
         }
         searchHistory.clear()
         searchHistory.addAll((p.getString("search_hist", "") ?: "").split("\n").filter { it.isNotBlank() })
@@ -201,6 +219,37 @@ object AppSettings {
         Look.bgIdx = p.getInt("look_bg", Look.LEGACY_BG).coerceIn(0, Look.BGS.lastIndex)
         Look.motionChoice = p.getInt("look_motion", 2).coerceIn(0, 2)
         Look.uiScale = p.getInt("look_scale", Look.DEFAULT_SCALE).coerceIn(0, Look.SCALES.lastIndex)
+        // T-212: missing key = IPVIO (today's look); nothing is written until the user picks a style
+        Look.styleIdx = StyleLogic.sanitize(p.getInt(StyleLogic.KEY, StyleLogic.IPVIO))
+    }
+
+    /** T-212: stores the chosen style id only. [applyStyle] also writes the style's settings. */
+    fun setStyle(c: Context, style: Int) {
+        Look.styleIdx = StyleLogic.sanitize(style)
+        prefs(c).edit().putInt(StyleLogic.KEY, Look.styleIdx).apply()
+    }
+
+    /** T-212b: the settings a style can change, as they are now (background, menu, home screen, cards). */
+    fun styleValues(): StyleLogic.Values = StyleLogic.Values(
+        bg = Look.bgIdx, menuPos = SidebarPrefs.pos, menuLabels = SidebarPrefs.labels, homeClassic = General.homeClassic,
+        heroSec = General.heroSec, trailerHome = General.trailerHome, cardArt = General.cardArt, previewStyle = General.previewStyle
+    )
+
+    /**
+     * T-212b: applies a style through the existing setters, so every value lands in its usual key, and stores the style id.
+     * The colour theme, animations, display size, card size and everything else stay as they are (plan decision D3).
+     */
+    fun applyStyle(c: Context, style: Int) {
+        val s = StyleLogic.of(style)
+        val v = s.values
+        setLook(c, Look.accentIdx, Look.custom, v.bg, Look.motionChoice, Look.uiScale, Look.custom2)
+        SidebarPrefs.set(c, pos = v.menuPos, labels = v.menuLabels)
+        General.setHomeClassic(c, v.homeClassic)
+        General.setHeroSec(c, v.heroSec)
+        General.setTrailerHome(c, v.trailerHome)
+        General.setCardView(c, General.cardSize, v.cardArt)
+        General.setPreviewStyle(c, v.previewStyle)
+        setStyle(c, s.id)
     }
 
     /** Saves color theme, background, animation level and display size. */
@@ -330,6 +379,19 @@ object AppSettings {
     fun setClock(c: Context, on: Boolean, pos: Int, opacity: Int, size: Int) {
         clockOn = on; clockPos = pos.coerceIn(0, 3); clockOpacity = opacity.coerceIn(20, 100); clockSize = size.coerceIn(0, 2)
         prefs(c).edit().putBoolean("clock_on", on).putInt("clock_pos", clockPos).putInt("clock_opacity", clockOpacity).putInt("clock_size", clockSize).apply()
+    }
+
+    /** T-208: end time on the picture (on/off, corner, opacity, size). */
+    fun setEndOverlay(c: Context, on: Boolean, pos: Int, opacity: Int, size: Int) {
+        endOverlayOn = on; endOverlayPos = pos.coerceIn(0, 3); endOverlayOpacity = opacity.coerceIn(20, 100); endOverlaySize = size.coerceIn(0, 2)
+        prefs(c).edit().putBoolean("endov_on", on).putInt("endov_pos", endOverlayPos).putInt("endov_opacity", endOverlayOpacity)
+            .putInt("endov_size", endOverlaySize).apply()
+    }
+
+    /** T-208: background box of the end time. */
+    fun setEndOverlayBg(c: Context, on: Boolean, opacity: Int) {
+        endOverlayBg = on; endOverlayBgOpacity = opacity.coerceIn(10, 100)
+        prefs(c).edit().putBoolean("endov_bg", on).putInt("endov_bg_op", endOverlayBgOpacity).apply()
     }
 
     fun setGrid(c: Context, cols: Int, rows: Int) {
@@ -603,6 +665,16 @@ object WatchStore {
         if (!fin) entries.add(0, e)
         else if (next != null) entries.add(0, next.copy(pos = 0L, dur = 0L, next = true))
         while (entries.size > 30) entries.removeAt(entries.lastIndex)
+        persist(c)
+    }
+
+    /**
+     * T-183: after episodes were marked as watched by hand, the entry moves on to [next] (or is removed when there is none).
+     * Same result as a finished episode in the player.
+     */
+    fun advance(c: Context, itemId: String, next: Entry?) {
+        entries.removeAll { it.itemId == itemId }
+        if (next != null) entries.add(0, next.copy(pos = 0L, dur = 0L, next = true))
         persist(c)
     }
 

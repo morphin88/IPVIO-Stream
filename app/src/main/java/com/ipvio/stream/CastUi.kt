@@ -221,6 +221,9 @@ private fun OverviewTab(owned: List<Item>, onOpen: (Item) -> Unit, first: FocusR
     }
 }
 
+/** Smallest card width of the filmography grid (issue #206): 100 dp gives four per row on a 960 dp wide TV screen, before 150 dp gave three. */
+private val FILMO_CARD_MIN = 100.dp
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FilmographyTab(
@@ -241,7 +244,7 @@ private fun FilmographyTab(
         entries.isEmpty() && failed -> Text("Keine Titel in deiner Playlist", color = Muted, fontSize = 16.sp)
         shown.isEmpty() -> Text("Keine Titel für diesen Filter.", color = Muted, fontSize = 16.sp)
         else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(150.dp),
+            columns = GridCells.Adaptive(FILMO_CARD_MIN),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -258,12 +261,23 @@ private fun FilmographyTab(
     }
 }
 
-/** A title of the person that is NOT in the own playlist: dimmed, marked, not clickable. */
+/**
+ * A title of the person that is NOT in the own playlist: dimmed and marked. It takes focus (issue #206, #269) so the D-pad can
+ * move past it to the titles behind it; OK does nothing, it is not playable.
+ */
 @Composable
 private fun MissingCard(e: FilmoEntry, modifier: Modifier) {
-    Column(modifier.graphicsLayer { alpha = 0.5f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    var f by remember { mutableStateOf(false) }
+    val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "missing")
+    Column(
+        modifier.graphicsLayer { scaleX = s; scaleY = s; alpha = if (f) 0.85f else 0.5f }
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = {}),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(DS.RadiusCard)).background(Surf),
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(DS.RadiusCard)).background(Surf)
+                .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { if (f) DS.FocusFill else Color.Transparent },
             contentAlignment = Alignment.Center
         ) {
             if (e.poster != null) AsyncImage(e.poster, e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

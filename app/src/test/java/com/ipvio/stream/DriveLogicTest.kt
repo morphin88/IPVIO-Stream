@@ -59,4 +59,28 @@ class DriveLogicTest {
         assertEquals(DriveLogic.Poll.EXPIRED, DriveLogic.pollAnswer("expired_token"))
         assertEquals(DriveLogic.Poll.FAILED, DriveLogic.pollAnswer("invalid_client"))
     }
+
+    @Test fun autoBackupRetriesOnlyAfterANetworkFailure_andNotMoreThanThreeTimes() {
+        assertEquals(true, DriveLogic.autoRetry(true, 0))
+        assertEquals(true, DriveLogic.autoRetry(true, 1))
+        assertEquals(false, DriveLogic.autoRetry(true, 2))
+        assertEquals(false, DriveLogic.autoRetry(false, 0))
+    }
+
+    @Test fun uploadPiecesAreAMultipleOf256KiB_andRangesAreWritten() {
+        assertEquals(0, DriveLogic.CHUNK % (256 * 1024))
+        assertEquals("bytes 0-4194303/10000000", DriveLogic.contentRange(0, 4_194_303, 10_000_000))
+    }
+
+    @Test fun nextOffset_followsTheRangeHeaderOfAResumeAnswer() {
+        assertEquals(0L, DriveLogic.nextOffset(null))
+        assertEquals(524_288L, DriveLogic.nextOffset("bytes=0-524287"))
+    }
+
+    @Test fun recordingName_hasTheDateAndNoForbiddenCharacters() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        assertEquals("2026-12-10 2015 Tagesschau.ts", DriveLogic.recordingName("Tagesschau", 1_796_933_700_000L, utc))
+        assertEquals("2026-12-10 2015 A B C.ts", DriveLogic.recordingName("A/B: C?", 1_796_933_700_000L, utc))
+        assertEquals("2026-12-10 2015.ts", DriveLogic.recordingName("  ", 1_796_933_700_000L, utc))
+    }
 }

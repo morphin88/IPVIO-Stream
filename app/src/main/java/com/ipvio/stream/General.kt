@@ -21,9 +21,13 @@ object General {
     var autoStart by mutableStateOf(false)
     var startTab by mutableIntStateOf(0)
     var resumeLive by mutableStateOf(false)
+    /** #210: id of the live channel played at start instead of the last one (empty = none). */
+    var startChannel by mutableStateOf("")
     /** Resume the last watched movie / series at start at the remembered position. */
     var resumeVod by mutableStateOf(false)
     var confirmExit by mutableStateOf(true)
+    /** T-160c: binding per colour key, press and hold (8 slots, all empty at first, see [ColourKeyLogic]); stored as "colour_keys". */
+    var colourKeys by mutableStateOf(ColourKeyLogic.DEFAULTS)
     /** #95: keep the screen awake while the app is open, not only during playback (default off = as before). */
     var keepAwakeBrowse by mutableStateOf(false)
     /** Detail page: the trailer starts behind the header after 2 s, like Prime Video (default on). */
@@ -32,6 +36,8 @@ object General {
     var trailerHome by mutableStateOf(true)
     /** T-106: home screen "Classic" (the big preview as before T-103 / T-104); default: the new big preview. */
     var homeClassic by mutableStateOf(false)
+    /** T-163: the tile row (Live TV, Movies, Series, ...) on the new home screen; default off, as the new home never showed it. */
+    var homeTiles by mutableStateOf(false)
     /** W-002: "Movies" / "Series" in the sidebar open the categories screen right away instead of their home page. */
     var vodCats by mutableStateOf(false)
     /** Live TV: show the quality variants of one channel (8K/4K/FHD/HD/SD) as a single row. */
@@ -62,7 +68,7 @@ object General {
      * than the TV (16:9 on a 16:9 screen looks identical); 3–5 always change the picture visibly.
      * The labels are translated through the dictionaries (DictB, DictO); saved settings store the index only.
      */
-    val ASPECT_NAMES = listOf("Einpassen", "Zuschneiden", "Strecken", "Zoom 115 %", "Zoom 133 %", "4:3")
+    val ASPECT_NAMES = listOf("Einpassen", "Zuschneiden", "Strecken", "Zoom 115 %", "Zoom 133 %", "4:3", "16:9", "Originalgröße")
     /** Card size in the rows ("View" button at the top): 0 = small, 1 = normal, 2 = large. */
     var cardSize by mutableIntStateOf(2)
     /** Titles per row in rows, grid and categories ("View" button): 0 = automatic by card size. */
@@ -130,14 +136,17 @@ object General {
         autoStart = p.getBoolean("auto_start", false)
         startTab = p.getInt("start_tab", 0).coerceIn(0, 4)
         resumeLive = p.getBoolean("resume_live", false)
+        startChannel = p.getString("start_channel", "") ?: ""
         resumeVod = p.getBoolean("resume_vod", false)
         confirmExit = p.getBoolean("confirm_exit", true)
+        colourKeys = ColourKeyLogic.parse(p.getString("colour_keys", null))
         keepAwakeBrowse = p.getBoolean("keep_awake_browse", false)
         trailerPreview = p.getBoolean("trailer_preview", true)
         // T-103: on unless switched off (before: off unless switched on). A stored choice stays; "Weak device" has no
         // big preview at all, so no trailer there either
         trailerHome = p.getBoolean("trailer_home", true)
         homeClassic = p.getBoolean("home_classic", false)
+        homeTiles = p.getBoolean("home_tiles", false)
         vodCats = p.getBoolean("vod_cats", false)
         bundleLive = p.getBoolean("bundle_live", true)
         channelRowSize = p.getInt("channel_row_size", 1).coerceIn(0, 2)
@@ -181,7 +190,13 @@ object General {
     }
 
     fun setAutoStart(c: Context, v: Boolean) { autoStart = v; prefs(c).edit().putBoolean("auto_start", v).apply() }
+    fun setColourKey(c: Context, slot: Int, b: ColourKeyLogic.Binding) {
+        if (slot !in 0 until ColourKeyLogic.SLOTS) return
+        colourKeys = ColourKeyLogic.with(colourKeys, slot, b)
+        prefs(c).edit().putString("colour_keys", ColourKeyLogic.write(colourKeys)).apply()
+    }
     fun setStartTab(c: Context, v: Int) { startTab = v.coerceIn(0, 4); prefs(c).edit().putInt("start_tab", startTab).apply() }
+    fun setStartChannel(c: Context, id: String) { startChannel = id; prefs(c).edit().putString("start_channel", id).apply() }
     fun setResumeLive(c: Context, v: Boolean) { resumeLive = v; prefs(c).edit().putBoolean("resume_live", v).apply() }
     fun setResumeVod(c: Context, v: Boolean) { resumeVod = v; prefs(c).edit().putBoolean("resume_vod", v).apply() }
     fun setBundleLive(c: Context, v: Boolean) { bundleLive = v; prefs(c).edit().putBoolean("bundle_live", v).apply() }
@@ -191,6 +206,7 @@ object General {
     fun setKeepAwakeBrowse(c: Context, v: Boolean) { keepAwakeBrowse = v; prefs(c).edit().putBoolean("keep_awake_browse", v).apply() }
     fun setTrailerPreview(c: Context, v: Boolean) { trailerPreview = v; prefs(c).edit().putBoolean("trailer_preview", v).apply() }
     fun setTrailerHome(c: Context, v: Boolean) { trailerHome = v; prefs(c).edit().putBoolean("trailer_home", v).apply() }
+    fun setHomeTiles(c: Context, v: Boolean) { homeTiles = v; prefs(c).edit().putBoolean("home_tiles", v).apply() }
     fun setHomeClassic(c: Context, v: Boolean) { homeClassic = v; prefs(c).edit().putBoolean("home_classic", v).apply() }
     fun setPlan(c: Context, mode: Int = refreshMode, interval: Int = refreshInterval, hour: Int = refreshHour, minute: Int = refreshMinute, dow: Int = refreshDow) {
         refreshMode = mode.coerceIn(0, 4); refreshInterval = interval.coerceIn(1, 168)

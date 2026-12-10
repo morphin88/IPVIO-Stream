@@ -57,7 +57,7 @@ private fun activityOf(c: Context): ComponentActivity? = when (c) {
  * channel logo stays). A TextureView is used so the preview's gradients and text are drawn over the video.
  */
 @Composable
-fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier) {
+fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, startDelayMs: Long = BillboardLogic.LIVE_PREVIEW_DELAY_MS) {
     val ctx = LocalContext.current
     val lifecycle = remember(ctx) { activityOf(ctx) }?.lifecycle
     var resumed by remember { mutableStateOf(true) }
@@ -76,7 +76,7 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier) {
     var started by remember(item.id, run) { mutableStateOf(false) }
     LaunchedEffect(item.id, run) {
         if (!run) return@LaunchedEffect
-        delay(BillboardLogic.LIVE_PREVIEW_DELAY_MS)
+        delay(startDelayMs)
         started = true
     }
     if (!started) return

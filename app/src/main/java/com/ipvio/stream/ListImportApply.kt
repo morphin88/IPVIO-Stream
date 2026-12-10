@@ -28,7 +28,30 @@ object ImportedLists {
     fun allIds(c: Context): Set<String> {
         val out = HashSet<String>()
         for (src in SOURCES) for (st in ListImportLogic.Status.values()) out.addAll(ids(c, src, st))
+        for (r in MdbListLists.refs(c)) out.addAll(listIds(c, MdbListListsLogic.storeKey(r)))   // T-211
         return out
+    }
+
+    // ---- T-211 phase B: MDBList lists, own keys "MDBList|<ref>" next to the existing ones (those stay as they are) ----
+
+    private const val LIST_SYNC = "MDBList|@sync"
+
+    fun setList(c: Context, key: String, ids: List<String>) {
+        prefs(c).edit().putString(key, ids.joinToString(SEP)).apply()
+    }
+
+    fun removeList(c: Context, key: String) {
+        prefs(c).edit().remove(key).apply()
+    }
+
+    private fun listIds(c: Context, key: String): List<String> =
+        (prefs(c).getString(key, "") ?: "").split(SEP).filter { it.isNotEmpty() }
+
+    /** Time of the last complete MDBList refresh in this profile (0 = never). */
+    fun listSyncMs(c: Context): Long = runCatching { prefs(c).getLong(LIST_SYNC, 0L) }.getOrDefault(0L)
+
+    fun setListSyncMs(c: Context, ms: Long) {
+        prefs(c).edit().putLong(LIST_SYNC, ms).apply()
     }
 
     /** Category name shown in the lists, e.g. "Letterboxd · Gesehen". */
@@ -41,6 +64,11 @@ object ImportedLists {
         for (src in SOURCES) for (st in ListImportLogic.Status.values()) {
             val l = ids(c, src, st).mapNotNull { byId[it] }.filter { it.kind == kind }
             if (l.isNotEmpty()) out[title(src, st)] = l
+        }
+        // T-211: MDBList lists after the existing sources, in the order they were added
+        for (r in MdbListLists.refs(c)) {
+            val l = listIds(c, MdbListListsLogic.storeKey(r)).mapNotNull { byId[it] }.filter { it.kind == kind }
+            if (l.isNotEmpty()) out[MdbListListsLogic.categoryTitle(r)] = l
         }
         return out
     }

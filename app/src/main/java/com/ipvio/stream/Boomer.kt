@@ -491,7 +491,7 @@ internal fun BoomerPage(ctx: Context, onExit: () -> Unit) {
             SectionTitle("Was der Bildschirm zeigt")
             BlockLayoutPage(
                 ctx, BoomerLayout,
-                "Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt."
+                "Schalte Reihen ein oder aus und lege ihre Reihenfolge fest. Reihen ohne Inhalt bleiben automatisch versteckt."
             )
 
             SectionTitle("Sender auswählen")

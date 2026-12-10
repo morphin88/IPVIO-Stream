@@ -520,7 +520,8 @@ fun HomeScreen(
             // Round 20: the View button is gone (now in Settings > View), only bell and profile at the top right
             showView = false,
             // Without a big picture (no title images yet): the first tab is the target from the sidebar
-            firstIsContent = isVod && ready.isEmpty()
+            firstIsContent = isVod && ready.isEmpty(),
+            showSearch = tab != MenuLogic.SETTINGS
         )
     }
     // Tiles with real images from the own library (round 15): scene image of a top title per area,
@@ -545,7 +546,7 @@ fun HomeScreen(
         pick(MenuLogic.MYLIST, watchList.filter { it.kind != Kind.LIVE }.ifEmpty { topS.drop(3) })
         HomeLookCache.tiles = HomeLookCache.Tiles(topM, topS, favVod.size, watchList.size, HashMap(out))
     }
-    val liveLogos = nowChannels.mapNotNull { it.logo }.take(3)
+    val liveLogos = nowChannels.mapNotNull { Xmltv.logoFor(it) }.take(3)
     // #109: after playback the list is rebuilt and briefly empty; show the last count while it loads instead of 0
     val lastLive = remember { IntArray(1) }
     if (live.isNotEmpty()) lastLive[0] = live.size
@@ -557,12 +558,15 @@ fun HomeScreen(
     if (series.isNotEmpty()) lastSeries[0] = series.size
     val movieCount = if (movies.isEmpty() && PlaylistStore.loading) lastMovies[0] else movies.size
     val seriesCount = if (series.isEmpty() && PlaylistStore.loading) lastSeries[0] else series.size
+    // T-212c: the style decides between the tiles' own hues and the neutral tone (DS.tileTone)
+    val tLive = DS.tileTone(DS.TileLive); val tMovies = DS.tileTone(DS.TileMovies); val tSeries = DS.tileTone(DS.TileSeries)
+    val tFavs = DS.tileTone(DS.TileFavorites); val tMyList = DS.tileTone(DS.TileMyList)
     val tiles = listOf(
-        QuickTile("Live TV", "$liveCount Sender", 3, DS.TileLive.top, DS.TileLive.bottom, DS.TileLive.icon, logos = liveLogos) { onTab(3) },
-        QuickTile("Filme", "$movieCount Filme", 1, DS.TileMovies.top, DS.TileMovies.bottom, DS.TileMovies.icon, image = tileImg[1]) { onTab(1) },
-        QuickTile("Serien", "$seriesCount Serien", 2, DS.TileSeries.top, DS.TileSeries.bottom, DS.TileSeries.icon, image = tileImg[2]) { onTab(2) },
-        QuickTile("Favoriten", "Deine Auswahl", 7, DS.TileFavorites.top, DS.TileFavorites.bottom, DS.TileFavorites.icon, image = tileImg[MenuLogic.FAVS]) { onTab(MenuLogic.FAVS) },
-        QuickTile("Meine Liste", "${watchList.count { it.kind != Kind.LIVE }} Titel", 8, DS.TileMyList.top, DS.TileMyList.bottom, DS.TileMyList.icon, image = tileImg[MenuLogic.MYLIST]) { onTab(MenuLogic.MYLIST) }
+        QuickTile("Live TV", "$liveCount Sender", 3, tLive.top, tLive.bottom, tLive.icon, logos = liveLogos) { onTab(3) },
+        QuickTile("Filme", "$movieCount Filme", 1, tMovies.top, tMovies.bottom, tMovies.icon, image = tileImg[1]) { onTab(1) },
+        QuickTile("Serien", "$seriesCount Serien", 2, tSeries.top, tSeries.bottom, tSeries.icon, image = tileImg[2]) { onTab(2) },
+        QuickTile("Favoriten", "Deine Auswahl", 7, tFavs.top, tFavs.bottom, tFavs.icon, image = tileImg[MenuLogic.FAVS]) { onTab(MenuLogic.FAVS) },
+        QuickTile("Meine Liste", "${watchList.count { it.kind != Kind.LIVE }} Titel", 8, tMyList.top, tMyList.bottom, tMyList.icon, image = tileImg[MenuLogic.MYLIST]) { onTab(MenuLogic.MYLIST) }
     )
     DisposableEffect(Unit) { onDispose { HomeReturn.returning = true } }
 
@@ -855,6 +859,7 @@ fun HomeScreen(
                     }
                 }
                 tab == 3 -> LiveTab(live, liveP, favLive, onOpen, onPlayNow)
+                tab == MenuLogic.ARCHIVE -> ArchivePage(live) { c, e, l -> ZapContext.list = l; ZapContext.key = null; AppNav.archiveShow = c.id to e; onOpen(c) }
                 tab == MenuLogic.SPORT -> SportHub(live) { ch, l -> ZapContext.list = l; ZapContext.key = null; onOpen(ch) }
                 // The selected row stays in the lower half (PivotSpec); rows above are hidden so that at the top
                 // title and info of the selected title are free (billboard)
@@ -880,20 +885,11 @@ fun HomeScreen(
                     when (tab) {
                         0 -> {
                             // Order and selection of the blocks: Settings > Customize home (HomeLayout)
-                            if (HomeEdit.active) item(key = "editTop") {
-                                Row(Modifier.padding(start = RowPadX + dpx(2), top = dpx(12)), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    PillButton("Fertig", light = true, icon = AIcon.Check) { HomeEdit.active = false }
-                                    Text("Bearbeiten: Über jeder Reihe kannst du sie verschieben oder ausblenden.", color = Muted, fontSize = 15.sp)
-                                }
-                            }
-                            if (HomeEdit.active) item(key = "ebhero") { HomeEditBar(ctx, "hero") }
                             if (ready.isNotEmpty() && HomeLayout.shown("hero")) item(key = "hero") { Hero(ready.toList(), heroH, true, onOpen, onPlayNow, header, { heroScroll(states[0]) }) { scope.launch { states[0].animateScrollToItem(0) } } }
                             else item(key = "top") { header(Modifier) }
                             val wl = wlVod
-                            for (blockId in BillboardLogic.homeOrder(HomeLayout.order, General.homeClassic)) {
+                            for (blockId in BillboardLogic.homeOrder(HomeLayout.order, General.homeClassic, General.homeTiles)) {
                                 if (blockId == "hero") continue
-                                val editing = HomeEdit.active
-                                if (editing) item(key = "eb$blockId") { HomeEditBar(ctx, blockId) }
                                 if (!HomeLayout.shown(blockId)) continue
                                 when (blockId) {
                                     "tiles" -> { item(key = "tiles") { QuickTiles(tiles) } }
@@ -936,7 +932,7 @@ fun HomeScreen(
                             // Build own home screen: entry at the end of the page
                             item(key = "editHome") {
                                 Row(Modifier.padding(start = RowPadX + dpx(2), top = dpx(24))) {
-                                    SmallPill("Startseite anpassen", icon = AIcon.Sliders) { HomeEdit.active = true; scope.launch { states[0].animateScrollToItem(0) } }
+                                    SmallPill("Startseite anpassen", icon = AIcon.Sliders) { SettingsNav.openPage = SettingsNav.HOME; onTab(MenuLogic.SETTINGS) }
                                 }
                             }
                             if (movies.isEmpty() && series.isEmpty()) {
@@ -1303,7 +1299,7 @@ private fun Hero(
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         scaleX = if (runBar) prog.value.coerceIn(0.08f, 1f) else 1f
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                    }.background(Accent1))
+                    }.background(AccentMark))
                 }
                 else Box(Modifier.width(dpx(7)).height(dpx(7)).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color.White.copy(alpha = .45f)))
             }
@@ -1335,7 +1331,9 @@ private fun BillboardLayer(fade: () -> Float, calm: () -> Float, item: State<Ite
     // Trailer only while the picture is fully there (not while it fades in or out)
     val full by remember { derivedStateOf { fade() > 0.95f } }
     // T-104: the muted live preview only while the picture is fully there and the home screen is not hidden under a page
-    BillboardBackdrop(bi, Modifier.fillMaxSize().graphicsLayer { alpha = fade() }, trailerOn = General.trailerHome && full && !Billboard.trailerStopped, liveOn = full && !hidden, calmFade = calm, cinema = !General.homeClassic)
+    // no trailer either while this screen is kept hidden under a detail or person page (it played on, with sound,
+    // under the page; the home trailer is on by default)
+    BillboardBackdrop(bi, Modifier.fillMaxSize().graphicsLayer { alpha = fade() }, trailerOn = General.trailerHome && full && !Billboard.trailerStopped && !hidden, liveOn = full && !hidden, calmFade = calm, cinema = !General.homeClassic, readShade = true)
     bi?.let { BillboardInfo(it, infoMod.graphicsLayer { alpha = fade() * (1f - calm()); translationY = (1f - fade()) * 20.dp.toPx() }) }
 }
 

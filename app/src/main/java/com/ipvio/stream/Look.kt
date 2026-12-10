@@ -45,7 +45,9 @@ object Look {
         AccentPreset("Eisblau", 0x0E7490, 0x67E8F9),
         AccentPreset("Limette", 0x4D7C0F, 0xBEF264),
         AccentPreset("Purpur", 0x7E22CE, 0xE879F9),
-        AccentPreset("Schiefer", 0x475569, 0xE2E8F0)
+        // T-215: lighter than before (#475569 / #E2E8F0): colour 1 reaches 3:1 on every background (text on it turns dark),
+        // colour 2 is no longer almost white, so it is not mistaken for the white focus. Same position, so stored choices stay.
+        AccentPreset("Schiefer", 0x7C8BA1, 0xB8C2D0)
     )
     /** Color swatches for the custom color (2 rows of 10). */
     val SWATCHES = listOf(
@@ -99,6 +101,10 @@ object Look {
     /** T-070: the level in use: "Off" while "Device performance" is "Weak device", otherwise the choice. */
     val motion: Int get() = if (DevicePerf.reduceVisuals) 0 else motionChoice
     var uiScale by mutableIntStateOf(DEFAULT_SCALE)
+    /** T-212: chosen style (`look_style`, see [StyleLogic]); [StyleLogic.IPVIO] = today's look. */
+    var styleIdx by mutableIntStateOf(StyleLogic.IPVIO)
+    /** The active style with its treatments (quick tile tone, kicker bar). */
+    val style: StyleLogic.Style get() = StyleLogic.of(styleIdx)
 
     private fun bgRgb(): Int = BGS[bgIdx.coerceIn(0, BGS.lastIndex)].bg
 
@@ -122,6 +128,8 @@ object Look {
     val surf2: Color get() = c(BGS[bgIdx.coerceIn(0, BGS.lastIndex)].surf2)
     val accent1: Color get() = c(fillRgb())
     val accent2: Color get() = c(highRgb())
+    /** T-215: accent marks on the page (icons, lines, stripes, selected borders): colour 1, or colour 2 where colour 1 is too dark. */
+    val accentMark: Color get() = c(ThemeMath.markRgb(fillRgb(), highRgb(), bgRgb()))
     /** Text on color-1 surfaces (white or navy, whichever is readable). */
     val onAccent: Color get() = c(ThemeMath.onAccent(fillRgb()))
 
@@ -137,7 +145,7 @@ object Look {
         return LookPalette(c(b.bg), c(b.surf), c(b.surf2), c(fill), c(high), c(ThemeMath.onAccent(fill)))
     }
 
-    fun reset() { accentIdx = DEFAULT_ACCENT; custom = BRAND_GREEN; custom2 = -1; bgIdx = DEFAULT_BG; motionChoice = 2; uiScale = DEFAULT_SCALE }
+    fun reset() { accentIdx = DEFAULT_ACCENT; custom = BRAND_GREEN; custom2 = -1; bgIdx = DEFAULT_BG; motionChoice = 2; uiScale = DEFAULT_SCALE; styleIdx = StyleLogic.IPVIO }
 }
 
 /** Focus enlargement, depending on the chosen animation level. */

@@ -16,7 +16,7 @@ object LazySeries {
     private val done = ConcurrentHashMap<String, Hit>()
     private const val MAX_AGE = 30 * 60_000L
 
-    fun isStub(i: Item): Boolean = XtreamLogic.isLazy(i) || StalkerLogic.isLazy(i) || fromDb(i)
+    fun isStub(i: Item): Boolean = XtreamLogic.isLazy(i) || StalkerLogic.isLazy(i) || fromDb(i) || XtreamLogic.hasPlaceholder(i)
 
     /**
      * T-108 (R2): a series read from the playlist database for a list (search, Top lists, person pages …) comes without its
@@ -45,6 +45,8 @@ object LazySeries {
             val r = withContext(Dispatchers.IO) { DbMatch.byId(i.id) } ?: return null
             if (r.episodes.isEmpty()) return null
             if (XtreamLogic.isLazy(r) || StalkerLogic.isLazy(r)) return load(ctx, r)?.also { done[i.id] = Hit(it, System.currentTimeMillis()) }
+            // #104: a placeholder the login cannot be read from is not an episode: report "not loaded" instead of showing it
+            if (XtreamLogic.hasPlaceholder(r)) { Diag.note("Series episodes: placeholder could not be resolved (database)"); return null }
             done[i.id] = Hit(r, System.currentTimeMillis())
             return r
         }
@@ -63,7 +65,11 @@ object LazySeries {
             r
         }
         val parts = XtreamLogic.lazyParts(i)
-        if (parts.isEmpty()) return i
+        if (parts.isEmpty()) {
+            // #104: the placeholder is still there but its login cannot be read: not loaded, never shown as an episode
+            if (XtreamLogic.hasPlaceholder(i)) { Diag.note("Series episodes: placeholder could not be resolved"); return null }
+            return i
+        }
         return withContext(Dispatchers.IO) {
             val api = PlaylistStore.xtreamApi(ctx)
             var eps: List<Episode>? = null

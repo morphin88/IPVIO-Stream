@@ -104,7 +104,7 @@ internal object BrowseDb {
         try {
             if (dbMode) BrowseDbLogic.dbModeReason(want)?.let { Diag.note("Browse database: window ($it)"); return null }
             else BrowseDbLogic.oldPathReason(want)?.let { Diag.note("Browse database: old path ($it)"); return null }
-            val order = BrowseDbLogic.orderOf(sort) ?: BrowseDbLogic.Order.PROVIDER.takeIf { dbMode } ?: return null
+            val order = BrowseDbLogic.orderOf(sort) ?: BrowseDbLogic.passBase(sort).takeIf { dbMode } ?: return null
             val cat = (if (dbMode) PlaylistStore.catalog(c) else PlaylistStore.shownUrl?.let { Catalog.get(c, PlaylistStore.key(it)) })
                 ?: run { Diag.note("Browse database: old path (no database)"); return null }
             if (!cat.serves(PlaylistStore.hiddenNow)) { Diag.note("Browse database: old path (other language choice)"); return null }

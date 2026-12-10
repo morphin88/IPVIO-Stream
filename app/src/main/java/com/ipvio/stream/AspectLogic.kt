@@ -18,6 +18,20 @@ object AspectLogic {
         }
     }
 
+    /** Mode 6 "16:9": the largest 16:9 area inside a [w] × [h] screen (bars on the sides of a wider screen, above and below on a taller one). */
+    fun box169(w: Int, h: Int): Pair<Int, Int> = box(0, 16f / 9f, w, h)
+
+    /**
+     * Mode 7 "Original size": the picture at its own pixel size ([vw] × [vh], pixel shape [par]), never enlarged; a picture
+     * larger than the screen is reduced to fit. Without a known size it fills the screen.
+     */
+    fun original(vw: Int, vh: Int, par: Float, w: Int, h: Int): Pair<Int, Int> {
+        if (vw <= 0 || vh <= 0 || w <= 0 || h <= 0) return w to h
+        val pw = vw * (if (par > 0f) par else 1f)
+        val scale = minOf(1f, w / pw, h / vh.toFloat())
+        return Math.round(pw * scale) to Math.round(vh * scale)
+    }
+
     /** True when the video has (almost) the shape of the screen: then fit, crop and stretch look the same. */
     fun sameShape(ar: Float, screen: Float): Boolean = ar > 0f && kotlin.math.abs(ar / screen - 1f) < 0.02f
 }

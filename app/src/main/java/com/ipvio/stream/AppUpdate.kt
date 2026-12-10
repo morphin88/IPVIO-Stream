@@ -54,6 +54,8 @@ object AppUpdate {
 
     /** "Später" tapped in the start dialog: stays hidden until the app is started again. */
     var promptDismissed by mutableStateOf(false)
+    /** T-175 (#255): true while a channel, movie or episode is open in the player; the start dialog waits until it is closed. */
+    var playbackActive by mutableStateOf(false)
 
     private fun prefs(c: Context) = c.getSharedPreferences("ipvio_upd", Context.MODE_PRIVATE)
     fun url(c: Context) = prefs(c).getString("url", "").orEmpty().ifBlank { DEFAULT_URL }
@@ -188,7 +190,7 @@ object AppUpdate {
                 if (problem != null) {
                     f.delete()
                     status(problem)
-                } else status(if (install(c, f)) "Installation gestartet" else "Erlaube der App einmal „Apps installieren“ und tippe dann erneut.")
+                } else status(UpdateLogic.installStatus(install(c, f)))
             }
             .onFailure { status(it.message ?: "Fehler") }
     }
@@ -231,20 +233,30 @@ object AppUpdate {
         }
     }
 
-    /** Opens the system installer. If the "Apps from unknown sources" permission is missing, its setting opens instead. */
-    fun install(c: Context, apk: File): Boolean {
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !c.packageManager.canRequestPackageInstalls()) {
-            runCatching {
+    /**
+     * Opens the system installer. If the "Apps from unknown sources" permission is missing, its setting opens instead.
+     * T-180: the result says which of the three happened; the values are also written to the log (tag IPVIO-UPD), because
+     * some TV boxes report the permission as missing although the switch looks on (issue #204, unverified).
+     */
+    fun install(c: Context, apk: File): UpdateLogic.InstallResult {
+        val can = android.os.Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
+        var settingsOpened = false
+        var launched = false
+        if (!can) {
+            settingsOpened = runCatching {
                 c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            return false
+            }.isSuccess
+        } else {
+            launched = runCatching {
+                val uri = FileProvider.getUriForFile(c, c.packageName + ".fileprovider", apk)
+                c.startActivity(
+                    Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { android.util.Log.w("IPVIO-UPD", "installer launch failed: " + it) }.isSuccess
         }
-        val uri = FileProvider.getUriForFile(c, c.packageName + ".fileprovider", apk)
-        return runCatching {
-            c.startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }.isSuccess
+        val r = UpdateLogic.installResult(can, launched, settingsOpened)
+        android.util.Log.i("IPVIO-UPD", "install: canRequestPackageInstalls=$can, API ${android.os.Build.VERSION.SDK_INT}, result=$r")
+        return r
     }
 }

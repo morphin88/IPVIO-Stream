@@ -76,7 +76,7 @@ fun PlaylistLoadingOverlay() {
         else -> 0f
     }
     val frac by animateFloatAsState(target, tween(600), label = "frac")
-    val line = Accent1.copy(alpha = 0.85f)
+    val line = AccentMark.copy(alpha = 0.85f)
     val barW = 480.dp
 
     // An accidental Back does not cancel: only the second press within 3 s
@@ -304,13 +304,13 @@ internal fun LangTile(code: String, count: String, checked: Boolean, onClick: ()
     val shape = RoundedCornerShape(DS.RadiusField)
     val unknown = code == LangTagLogic.UNKNOWN
     // T-120 (DESIGN.md 3): focus = white row with dark ink; a chosen language keeps its accent surface and line
-    val bgC by animateColorAsState(if (f) DS.FocusFill else if (checked) lerp(Surf, Accent1, 0.18f) else Surf, focusTween(), label = "langBg")
+    val bgC by animateColorAsState(if (f) DS.FocusFill else if (checked) lerp(Surf, AccentMark, 0.18f) else Surf, focusTween(), label = "langBg")
     val ink = if (f) DS.FocusInk else Color.White
     val inkMuted = if (f) DS.FocusInk.copy(alpha = 0.7f) else Muted
     Row(
         Modifier.fillMaxWidth().height(68.dp).clip(shape)
             .background(bgC)
-            .border(if (checked && !f) DS.Border else DS.Line, if (f) DS.FocusFill else if (checked) Accent1 else DS.Hairline, shape)
+            .border(if (checked && !f) DS.Border else DS.Line, if (f) DS.FocusFill else if (checked) AccentMark else DS.Hairline, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
@@ -365,7 +365,7 @@ fun PlaylistLoadInline() {
         val read = PlaylistStore.bytesRead
         val f = ReloadStatusLogic.fraction(PlaylistStore.totalBytes, read, PlaylistStore.downloadDone)
         val frac by animateFloatAsState(f ?: 0f, tween(400), label = "reloadFrac")
-        val line = Accent1.copy(alpha = 0.85f)
+        val line = AccentMark.copy(alpha = 0.85f)
         BoxWithConstraints(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(Color.White.copy(alpha = 0.08f))) {
             if (f != null) Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(line))
             else {

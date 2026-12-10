@@ -203,23 +203,42 @@ class RestartActivity : Activity() {
 fun ProfilePicker(onPick: (Int) -> Unit) {
     val ctx = LocalContext.current
     // Last active profile locked (parental control with PIN)? Then another profile can only be left with the PIN.
+    // a profile with a PIN also opens only with its PIN (before, any other profile could open it). [needs] = the
+    // profiles whose PIN is still to be entered, in order (ParentalLogic.pinsToSwitch).
     var pending by remember { mutableStateOf<Int?>(null) }
+    var needs by remember { mutableStateOf<List<Int>>(emptyList()) }
     var pinErr by remember { mutableStateOf<String?>(null) }
     val pid = pending
-    if (pid != null) {
+    val askFor = needs.firstOrNull()
+    if (pid != null && askFor != null) {
         Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
             Box(Modifier.width(420.dp)) {
-                PinPad(
-                    "PIN eingeben", "Das zuletzt genutzte Profil ist durch den Jugendschutz gesperrt. Zum Wechseln bitte dessen PIN eingeben.", pinErr,
-                    { if (Parental.verifyFor(ctx, Profiles.active, it)) { pending = null; pinErr = null; onPick(pid) } else pinErr = Parental.pinError() },
-                    { pending = null; pinErr = null }
-                )
+                val leaving = askFor == Profiles.active
+                val askName = Profiles.list.firstOrNull { it.id == askFor }?.let { Profiles.displayName(it) } ?: ""
+                // New pad per step: no typed digits or focus carried over from the previous PIN
+                androidx.compose.runtime.key(askFor) {
+                    PinPad(
+                        if (leaving) "PIN eingeben" else Lang.tr("Aktuelle PIN für „{0}“").replace("{0}", askName),
+                        if (leaving) "Das zuletzt genutzte Profil ist durch den Jugendschutz gesperrt. Zum Wechseln bitte dessen PIN eingeben." else Lang.tr("4 Ziffern. Ein Profil mit PIN öffnest du nur mit dieser PIN."),
+                        pinErr,
+                        {
+                            if (Parental.verifyFor(ctx, askFor, it)) {
+                                pinErr = null
+                                val rest = needs.drop(1)
+                                needs = rest
+                                if (rest.isEmpty()) { pending = null; onPick(pid) }
+                            } else pinErr = Parental.pinError()
+                        },
+                        { pending = null; needs = emptyList(); pinErr = null }
+                    )
+                }
             }
         }
         return
     }
     val pick: (Int) -> Unit = { id ->
-        if (id != Profiles.active && Parental.profileLocked(ctx, Profiles.active)) pending = id else onPick(id)
+        val steps = ParentalLogic.pinsToSwitch(Profiles.active, id, Parental.profileLocked(ctx, Profiles.active), Parental.hasPinFor(ctx, id))
+        if (steps.isEmpty()) onPick(id) else { needs = steps; pending = id }
     }
     val first = remember { FocusRequester() }
     val start = remember { Profiles.list.indexOfFirst { it.id == Profiles.active }.coerceAtLeast(0) }

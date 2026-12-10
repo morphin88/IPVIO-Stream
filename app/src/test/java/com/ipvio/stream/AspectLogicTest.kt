@@ -25,4 +25,17 @@ class AspectLogicTest {
         assertFalse(AspectLogic.sameShape(4f / 3f, 16f / 9f))
         assertFalse(AspectLogic.sameShape(0f, 16f / 9f))
     }
+
+    @Test fun box169_isTheLargestSixteenByNineAreaOnAnyScreen() {
+        assertEquals(1920 to 1080, AspectLogic.box169(1920, 1080))
+        assertEquals(1440 to 810, AspectLogic.box169(2560, 810))   // wider screen: bars at the sides
+        assertEquals(1600 to 900, AspectLogic.box169(1600, 1000))  // taller screen (16:10): bars above and below
+    }
+
+    @Test fun original_keepsTheOwnPixelSize_neverEnlargesAndShrinksToFit() {
+        assertEquals(720 to 576, AspectLogic.original(720, 576, 1f, 1920, 1080))
+        assertEquals(1024 to 576, AspectLogic.original(720, 576, 1.4222f, 1920, 1080))   // 4:3 pixel shape
+        assertEquals(1920 to 1080, AspectLogic.original(3840, 2160, 1f, 1920, 1080))
+        assertEquals(1920 to 1080, AspectLogic.original(0, 0, 1f, 1920, 1080))
+    }
 }

@@ -330,7 +330,6 @@ Count: 614 unique texts (455 short labels, 159 long descriptions)
 - Live-Ergebnisse sind am Fernseher ausgeschaltet (Sports Hub).
 - Live-TV-Kategorien
 - Live-TV-Player: weniger Knöpfe, Zurückspulen bei Sendern mit Archiv und eine eigene Knopf-Auswahl
-- Live-Vorschau starten
 - Logo
 - Logos und Bilder zeigen
 - Lädt {0} %
@@ -619,3 +618,44 @@ Count: 614 unique texts (455 short labels, 159 long descriptions)
 - „Was ist neu“ erscheint auch nach einer Test-Version
 - 日本語
 - 한국어
+
+## T-162 (9 Dec 2026): new German keys, not translated yet
+- OK: Reihe greifen und ablegen. Hoch und Runter verschieben sie. Rechts wählt „Gezeigt“ oder „Versteckt“.
+- Schalte Reihen und Widgets der Startseite ein oder aus und lege ihre Reihenfolge fest. Die Änderung gilt sofort.
+- Schalte Reihen ein oder aus und lege ihre Reihenfolge fest. Reihen ohne Inhalt bleiben automatisch versteckt.
+
+## T-163 (9 Dec 2026): new German keys, not translated yet
+- OK: Eintrag greifen und ablegen. Hoch und Runter verschieben ihn. Rechts wählt „Gezeigt“ oder „Versteckt“.
+- Immer sichtbar
+
+## T-164 (9 Dec 2026): new German key, not translated yet
+- OK: Reihe greifen. Links und Rechts verschieben sie. OK legt sie ab.
+
+## T-178 (9 Dec 2026): new German keys, not translated yet
+- Sender mit Archiv
+- Sendungen nachträglich ansehen
+- Kein Sender mit Archiv
+- Ob es ein Archiv gibt und wie weit es zurückreicht, bestimmt dein Anbieter. Wird für einen Sender ein Archiv gemeldet, erscheint er hier.
+- Tage
+
+## T-210 playlist end date (translated into all app languages in `DictT210.kt`; native review open)
+
+- Ablaufdatum
+- Kein Ablaufdatum gesetzt
+- Abgelaufen am {0}
+- Läuft am {0} ab (noch {1} Tage)
+- +1 Woche
+- +1 Monat
+- +1 Jahr
+- Kein Datum
+- Datum vom Anbieter übernehmen ({0})
+- Erinnerung 7 Tage, 1 Tag und am Tag vor dem Ablauf, als Benachrichtigung. Nach „Übernehmen“ gilt das Datum.
+- Playlist-Ablauf
+- Abgelaufen
+- Läuft heute ab
+- Läuft morgen ab
+- Läuft in {0} Tagen ab
+
+## T-212b style tab (translated into all app languages in `DictT212.kt`; native review open)
+
+The 12 rows of `DictT212` in `app/src/main/java/com/ipvio/stream/DictT212.kt` (English: "Style", "Minimal", "Modern dark", the three style descriptions, "Changes: {0}", "This style is set.", "Home screen settings apply to all profiles.", the tab hint, "Style "{0}" applied", "Card picture"). The German keys are listed only in that file (CLAUDE.md section 4).

@@ -33,7 +33,7 @@ object Recorder {
     }
 
     /** Finished or running recording on the storage. */
-    class RecFile(val file: File, val channel: String, val title: String, val startMs: Long, val endMs: Long, val bytes: Long, val running: Boolean)
+    class RecFile(val file: File, val channel: String, val title: String, val startMs: Long, val endMs: Long, val bytes: Long, val running: Boolean, val uploaded: Boolean = false)
 
     val active = mutableStateListOf<Rec>()
 
@@ -127,6 +127,8 @@ object Recorder {
 
     private fun done(r: Rec) {
         val c = appCtx
+        // #280: a recording that ended without an error goes to Google Drive by itself when the switch is on
+        if (c != null && r.error == null && DriveSync.available() && DriveSync.connected && DriveSync.autoRecordings(c)) DriveRecUpload.enqueue(c, r.file)
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             active.remove(r)
             if (c != null) RecordService.update(c)
@@ -142,6 +144,15 @@ object Recorder {
         }
     }
 
+    /** #280: remembers in the recording's info file that a copy is in Google Drive (the key "drive" is new; nothing else changes). */
+    fun markUploaded(f: File) {
+        runCatching {
+            val mf = metaFile(f)
+            val o = if (mf.isFile) JSONObject(mf.readText()) else JSONObject()
+            mf.writeText(o.put("drive", true).toString())
+        }
+    }
+
     /** Recordings on the chosen storage (and the others), newest first. */
     fun list(c: Context): List<RecFile> {
         val out = ArrayList<RecFile>()
@@ -151,7 +162,7 @@ object Recorder {
                 val m = runCatching { JSONObject(metaFile(f).readText()) }.getOrNull()
                 val running = active.any { it.file == f && it.running }
                 out.add(RecFile(f, m?.optString("ch").orEmpty(), m?.optString("title")?.ifBlank { null } ?: f.name.removeSuffix(".ts"),
-                    m?.optLong("start") ?: f.lastModified(), m?.optLong("end") ?: f.lastModified(), f.length(), running))
+                    m?.optLong("start") ?: f.lastModified(), m?.optLong("end") ?: f.lastModified(), f.length(), running, m?.optBoolean("drive") == true))
             }
         }
         return out.sortedByDescending { it.startMs }

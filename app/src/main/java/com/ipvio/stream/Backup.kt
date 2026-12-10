@@ -41,7 +41,9 @@ object Backup {
         // T-049d: Sports Hub settings
         "ipvio_sportset",
         // T-062: buttons of the Live TV player
-        "ipvio_playerbtns"
+        "ipvio_playerbtns",
+        // T-153: own choice of TV guide channel per live channel
+        "ipvio_epgmap"
     )
 
     /** Own API keys (TMDB, OMDb); not profile-scoped. Only travel inside the encrypted part of a sync. */

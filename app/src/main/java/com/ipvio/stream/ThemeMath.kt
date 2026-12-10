@@ -100,6 +100,19 @@ object ThemeMath {
     /** Dark text for very light accent colors (e.g. neon green): company color navy. */
     const val INK = 0x0B0F19
 
+    /** T-215: smallest contrast of an accent mark (icon, line, stripe, selected border) against the page (WCAG 1.4.11). */
+    const val MARK_MIN = 3.0
+
+    /**
+     * T-215: colour for accent marks on the page background [bg]: colour 1 ([fill]) while it reaches [MARK_MIN], otherwise
+     * whichever of colour 1 and colour 2 ([high]) stands out more. Fills behind text keep colour 1 (see [onAccent]).
+     */
+    fun markRgb(fill: Int, high: Int, bg: Int): Int {
+        val cf = contrast(fill, bg)
+        if (cf >= MARK_MIN) return fill
+        return if (contrast(high, bg) > cf) high else fill
+    }
+
     /**
      * Text color on an accent surface: white as long as it is well readable (contrast >= 4), otherwise the better readable
      * of white and dark navy. So even very light colors like #39FF13 remain usable as a surface.

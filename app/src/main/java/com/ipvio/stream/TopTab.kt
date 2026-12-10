@@ -49,7 +49,7 @@ fun TopTab(text: String, active: Boolean, modifier: Modifier = Modifier, aicon: 
         // The accent underline marks the chosen top-level tab (not shown while the tab has focus)
         Box(
             Modifier.padding(top = dpx(6)).fillMaxWidth().height(3.dp)
-                .background(if (active && !f) Accent1 else Color.Transparent)
+                .background(if (active && !f) AccentMark else Color.Transparent)
         )
     }
 }

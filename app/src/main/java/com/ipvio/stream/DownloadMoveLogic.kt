@@ -22,4 +22,22 @@ object DownloadMoveLogic {
 
     /** True when [freeBytes] on the new place leaves [MARGIN] after the [bytes] of the downloads are copied. */
     fun hasRoom(bytes: Long, freeBytes: Long): Boolean = freeBytes >= bytes + MARGIN
+
+    /** every file below [dir], also in sub-folders (the download cache keeps its media in sub-folders 0 to 9). */
+    fun filesOf(dir: java.io.File): List<java.io.File> =
+        if (!dir.isDirectory) emptyList() else dir.walkTopDown().filter { it.isFile }.toList()
+
+    /**
+     * copies [files] (from [filesOf]) from [from] to the same relative place below [to]. Every copy is added to
+     * [copies] before it is written, so a caller can remove them again; a copy with another size throws an IOException.
+     */
+    fun copyTree(from: java.io.File, to: java.io.File, files: List<java.io.File>, copies: MutableList<java.io.File>) {
+        for (f in files) {
+            val t = java.io.File(to, f.relativeTo(from).path)
+            t.parentFile?.mkdirs()
+            copies.add(t)
+            f.copyTo(t, overwrite = true)
+            if (t.length() != f.length()) throw java.io.IOException("copy size differs")
+        }
+    }
 }

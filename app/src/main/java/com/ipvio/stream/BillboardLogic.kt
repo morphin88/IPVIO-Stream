@@ -5,6 +5,12 @@ package com.ipvio.stream
  */
 object BillboardLogic {
     /**
+     * T-220: reading shade of the banner (position across the width, 0 = left edge, and the opacity of the theme background there).
+     * Darkest behind title, meta line and description at the left, gone before the right edge, so that part of the picture stays
+     * free. Text stayed hard to read on bright pictures with the fade from the bottom alone (maintainer, 10 Dec 2026).
+     */
+    val READ_SHADE: List<Pair<Float, Float>> = listOf(0f to 0.90f, 0.25f to 0.82f, 0.45f to 0.66f, 0.62f to 0.55f, 0.75f to 0.25f, 0.88f to 0f)
+    /**
      * Title size in design points by title length. Before: 84 / 66 / 54, which the maintainer found too big (1 Dec 2026).
      * The title stays on one line (long titles get smaller).
      */
@@ -70,10 +76,11 @@ object BillboardLogic {
     /**
      * Order of the home blocks. The new home screen has no quick tiles (Live TV, Movies, Series, Favorites ...; the sidebar does
      * that): "tiles" is dropped, and the Live TV row ("chnow") takes its place directly under the big picture (reference picture).
-     * Every other block keeps its place. Classic is returned unchanged.
+     * Every other block keeps its place. Classic is returned unchanged, and so is the order when the tile row is switched on ([tilesOn], T-163).
      */
-    fun homeOrder(order: List<String>, classic: Boolean): List<String> {
-        if (classic) return order
+    fun homeOrder(order: List<String>, classic: Boolean, tilesOn: Boolean = false): List<String> {
+        // T-163: with the tile row switched on (Settings > Customize home) the new home keeps the order as chosen
+        if (classic || tilesOn) return order
         val t = order.indexOf("tiles")
         val c = order.indexOf("chnow")
         val moved = if (t >= 0 && c > t) order.toMutableList().also { it[t] = "chnow"; it[c] = "tiles" } else order

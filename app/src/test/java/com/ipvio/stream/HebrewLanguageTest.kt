@@ -10,7 +10,8 @@ class HebrewLanguageTest {
     private val hebrew = listOf(DictHe1, DictHe2, DictHe3, DictHe4, DictHe5, DictHe6, DictHe7, DictHe8, DictHe9, DictT109He)
 
     @Test fun hebrewIsAppendedSoStoredIndicesDoNotMove() {
-        assertEquals(I18nCore.CODES.size - 1, he)
+        assertEquals(14, he)
+        assertEquals(I18nCore.CODES.indexOf("uk"), he + 1)
         assertEquals(13, I18nCore.CODES.indexOf("pt"))
         assertEquals("עברית", I18nCore.NATIVE[he])
         assertEquals(I18nCore.CODES.size, I18nCore.NATIVE.size)

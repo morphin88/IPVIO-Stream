@@ -122,11 +122,14 @@ object BrowsePrefs {
     }
 }
 
-internal val SORTS = listOf("Neu hinzugefügt", "Beliebtheit", "Rating: beste zuerst", "Rating: schwächste zuerst", "Jahr: neueste zuerst", "Jahr: älteste zuerst", "A–Z", "Z–A", "Playlist")
+internal val SORTS = listOf("Neu hinzugefügt", "Beliebtheit", "Rating: beste zuerst", "Rating: schwächste zuerst", "Jahr: neueste zuerst", "Jahr: älteste zuerst", "A–Z", "Z–A", "Playlist", "Zuletzt geändert")
 
 /** Sort a list starts with: the fixed default from the settings, otherwise the one the tab brought along. */
 internal fun defaultSort(tabSort: Int): Int =
     if (AppSettings.browseSort in SORTS.indices) AppSettings.browseSort else tabSort.coerceIn(0, SORTS.lastIndex)
+
+/** Index of "Zuletzt geändert" in [SORTS]: appended at the end so stored sort indexes (browse_sort, fixed indexes in Home and Search) keep their meaning. */
+internal const val SORT_LAST_MODIFIED = SeriesModLogic.SORT_INDEX
 private val RATING_LABELS = listOf("Alle", "≥ 5", "≥ 6", "≥ 7", "≥ 8", "≥ 9")
 private val RATING_VALUES = listOf(0.0, 5.0, 6.0, 7.0, 8.0, 9.0)
 
@@ -399,6 +402,8 @@ private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
         5 -> f.sortedByCached(false) { if (yearOf(it) == 0) 9999 else yearOf(it) }
         6 -> f.sortedByCached(false) { it.title.lowercase() }
         7 -> f.sortedByCached(true) { it.title.lowercase() }
+        // Series with new episodes first (Xtream "last_modified"); titles without a value keep the "recently added" order
+        SORT_LAST_MODIFIED -> SeriesModLogic.sortNewestFirst(f, { it.added }) { SeriesMod.of(it) }
         else -> f
     }
 }
@@ -419,6 +424,8 @@ private fun passOf(k: BrowseKey, whole: Boolean): BrowseDb.Pass {
         3 -> BrowseDb.Pass(all, { MetaRepo.cached(it)?.score() ?: 99.0 }, false)
         4 -> BrowseDb.Pass(all, { yearOf(it).toDouble() }, true)
         5 -> BrowseDb.Pass(all, { (if (yearOf(it) == 0) 9999 else yearOf(it)).toDouble() }, false)
+        // Series with new episodes first; the pass starts from the "recently added" order ([BrowseDbLogic.passBase])
+        SORT_LAST_MODIFIED -> BrowseDb.Pass(all, { SeriesMod.of(it).toDouble() }, true)
         else -> BrowseDb.Pass(all, null, false)
     }
 }
@@ -474,6 +481,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
     val countries = facets?.countries.orEmpty()
     val years = facets?.years.orEmpty()
     val browseKind = remember(req) { req.items.firstOrNull()?.kind }
+    remember { SeriesMod.init(ctx); 0 }
     // Restore the saved language once, before the first list is computed
     remember(state) { if (!state.langInit) { state.langInit = true; state.lang = BrowseLangPrefs.get(ctx, browseKind) }; 0 }
     // T-069: counted in the background ("All movies" can have 60,000 titles), like the other filter choices; the pill appears with the result
@@ -609,8 +617,10 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     item {
-                        DropdownTile("Sortierung", SORTS[state.sort], SORTS, state.sort,
-                            active = state.sort != req.sort, modifier = Modifier.focusRequester(filterFocus), icon = FIcon.Sort) { state.sort = it }
+                        // "Zuletzt geändert" only for series (movies have no such date from the provider)
+                        val sortIds = remember(browseKind) { SORTS.indices.filter { it != SORT_LAST_MODIFIED || browseKind == Kind.SERIES } }
+                        DropdownTile("Sortierung", SORTS[state.sort], sortIds.map { SORTS[it] }, sortIds.indexOf(state.sort).coerceAtLeast(0),
+                            active = state.sort != req.sort, modifier = Modifier.focusRequester(filterFocus), icon = FIcon.Sort) { state.sort = sortIds[it] }
                     }
                     item {
                         DropdownTile("Rating", RATING_LABELS[state.minRi], RATING_LABELS, state.minRi, active = state.minRi != 0, icon = FIcon.Rating) { state.minRi = it }

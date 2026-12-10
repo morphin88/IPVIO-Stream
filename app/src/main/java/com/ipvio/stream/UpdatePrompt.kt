@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 fun UpdatePromptHost() {
     val ctx = LocalContext.current
     val upd = AppUpdate.available
-    if (upd == null || AppUpdate.promptDismissed) return
+    if (upd == null || !UpdateLogic.promptVisible(true, AppUpdate.promptDismissed, AppUpdate.playbackActive)) return
     val scope = rememberCoroutineScope()
     var status by remember(upd) { mutableStateOf("") }
     var busy by remember(upd) { mutableStateOf(false) }

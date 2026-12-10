@@ -36,10 +36,6 @@ internal fun ViewPage(ctx: Context, live: Boolean = false) {
     CatPrefs.init(ctx); BrowsePrefs.init(ctx)
     val tabs = listOf("Karten", "Seitenleiste", "Raster", "Startseite", "Kategorien")
     val tab = ViewLive.tab
-    // When a tab is highlighted, the sub page switches immediately: Left/Right pages through all areas
-    val tabChips: @Composable () -> Unit = {
-        tabs.forEachIndexed { i, l -> ViewChip(l, tab == i, { on -> if (on) ViewLive.tab = i }) { ViewLive.tab = i } }
-    }
     // Live panel: only the area that was started; the real app behind shows the matching screen
     if (live) {
         Text(tabs[tab], color = Accent2, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
@@ -52,7 +48,8 @@ internal fun ViewPage(ctx: Context, live: Boolean = false) {
         }
         return
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { tabChips() }
+    // When a tab is highlighted, the sub page switches immediately: Left/Right pages through all areas
+    SettingsTabBar(tabs, tab, selectOnFocus = true) { ViewLive.tab = it }
     if (!live) Hint(
         when (tab) {
             0 -> "Karten: So sehen einzelne Filme und Serien in den Listen aus (Poster oder breites Bild, Größe, Infos)."

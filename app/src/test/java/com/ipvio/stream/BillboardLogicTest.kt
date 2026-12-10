@@ -74,6 +74,12 @@ class BillboardLogicTest {
         assertEquals(order, BillboardLogic.homeOrder(order, classic = true))
     }
 
+    @Test fun homeOrderKeepsTheOrderWhenTilesAreSwitchedOn() {
+        val order = listOf("hero", "tiles", "resume", "chnow", "newm")
+        assertEquals(order, BillboardLogic.homeOrder(order, classic = false, tilesOn = true))
+        assertEquals(listOf("hero", "chnow", "resume", "newm"), BillboardLogic.homeOrder(order, classic = false, tilesOn = false))
+    }
+
     @Test fun homeOrderDropsTilesAlsoWithoutLiveRow() {
         assertEquals(listOf("hero", "chnow"), BillboardLogic.homeOrder(listOf("hero", "chnow", "tiles"), false))
         assertEquals(listOf("hero", "newm"), BillboardLogic.homeOrder(listOf("hero", "tiles", "newm"), false))
@@ -111,5 +117,22 @@ class BillboardLogicTest {
         assertEquals(0.5f, BillboardLogic.rowPivot(true), 0f)
         assertTrue(BillboardLogic.rowPivot(false) > 0.5f)
         assertTrue(BillboardLogic.rowPivot(false) < 0.75f)
+    }
+
+    // T-220: reading shade of the banner
+    @Test fun readShade_isDarkestAtTheLeftAndGoneBeforeTheRightEdge() {
+        val st = BillboardLogic.READ_SHADE
+        assertTrue(st.first().first == 0f && st.first().second >= 0.85f)
+        st.zipWithNext().forEach { (a, b) -> assertTrue("positions grow", b.first > a.first); assertTrue("opacity never grows", b.second <= a.second) }
+        assertEquals(0f, st.last().second, 0f)
+        assertTrue("right part of the picture stays free", st.last().first <= 0.9f)
+    }
+
+    @Test fun readShade_coversTheTextZone() {
+        // the text column ends at about 68 % of the width: up to the middle at least 0.6, up to 62 % at least 0.5
+        for ((x, a) in BillboardLogic.READ_SHADE) {
+            if (x <= 0.45f) assertTrue("x=$x", a >= 0.6f)
+            if (x <= 0.62f) assertTrue("x=$x", a >= 0.5f)
+        }
     }
 }

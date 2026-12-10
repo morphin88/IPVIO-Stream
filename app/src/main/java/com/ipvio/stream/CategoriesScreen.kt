@@ -233,6 +233,8 @@ fun CategoriesScreen(
             Spacer(Modifier.height(10.dp))
             Box(Modifier.onFocusChanged { inPills = it.hasFocus }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Search (#225): the same search as the header pill of the other screens (tab 4), icon only
+                    SearchIconPill { onGoTab(MenuLogic.SEARCH) }
                     // Provider categories first; the choice is saved (same setting as "Automatic genres")
                     val modes = listOf("Anbieter-Kategorien", "Auto-Genres")
                     val sel = if (mode == 0) 1 else 0
@@ -619,6 +621,24 @@ private fun CatTile(name: String, items: List<Item>, modifier: Modifier, count: 
 }
 
 /** Explains why the automatic genres are empty (library too large) and what you can do. */
+/** Search button of the Categories pill row (#225): a round pill with the search icon, same focus colours as the header search. */
+@Composable
+private fun SearchIconPill(onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(DS.RadiusPillPercent)
+    Box(
+        Modifier.height(dpx(50)).width(dpx(70)).clip(shape)
+            .background(if (f) DS.FocusFill else Color.Black.copy(alpha = 0.8f))
+            .border(1.dp, if (f) DS.FocusFill else DS.GlassLine, shape)
+            .onFocusChanged { f = it.isFocused }
+            .trackFocus()
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        MenuIcon(MenuLogic.SEARCH, if (f) DS.FocusInk else Tok.TextMid, Modifier.size(dpx(22)))
+    }
+}
+
 @Composable
 private fun AutoGenresOff() {
     val all = PlaylistStore.channels

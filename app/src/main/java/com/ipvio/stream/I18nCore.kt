@@ -6,8 +6,8 @@ package com.ipvio.stream
  * Placeholders: {0} any text, {#0} number. A line break is written as \n.
  */
 object I18nCore {
-    val CODES = listOf("de", "en", "tr", "bs", "hr", "sr", "es", "fr", "it", "nl", "ar", "pl", "zh", "pt", "he")
-    val NATIVE = listOf("Deutsch", "English", "Türkçe", "Bosanski", "Hrvatski", "Srpski", "Español", "Français", "Italiano", "Nederlands", "العربية", "Polski", "简体中文", "Português (Brasil)", "עברית")
+    val CODES = listOf("de", "en", "tr", "bs", "hr", "sr", "es", "fr", "it", "nl", "ar", "pl", "zh", "pt", "he", "uk")
+    val NATIVE = listOf("Deutsch", "English", "Türkçe", "Bosanski", "Hrvatski", "Srpski", "Español", "Français", "Italiano", "Nederlands", "العربية", "Polski", "简体中文", "Português (Brasil)", "עברית", "Українська")
 
     private class Pat(val src: String, val re: Regex, val tr: Array<String?>, val numeric: BooleanArray)
 

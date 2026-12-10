@@ -38,6 +38,27 @@ object XtreamLogic {
 
     private fun qEnc(s: String) = URLEncoder.encode(s, "UTF-8")
 
+    private val GET_PARTS = Regex("""^https?://[^?#]+?/((?:get|player_api)\.php)\?(.*)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * T-170 (issue #227): the address [url] of an Xtream playlist with a new server, user name and password. The script
+     * (get.php or player_api.php) and every other parameter (type, output ...) stay as they were. Null when [url] is not an
+     * Xtream address or the new values are empty or not a valid server address.
+     */
+    fun withLogin(url: String, host: String, user: String, pass: String): String? {
+        val m = GET_PARTS.find(url.trim()) ?: return null
+        val fresh = PlaylistLogic.xtreamUrl(host, user, pass) ?: return null
+        val newBase = fresh.substringBefore("/get.php?")
+        val q = m.groupValues[2].split('&').joinToString("&") { p ->
+            when (p.substringBefore('=').lowercase()) {
+                "username" -> "username=" + qEnc(user.trim())
+                "password" -> "password=" + qEnc(pass.trim())
+                else -> p
+            }
+        }
+        return newBase + "/" + m.groupValues[1] + "?" + q
+    }
+
     /** Part of a path: as usual with providers unchanged, only special characters are encoded. */
     fun pathPart(s: String): String = if (SAFE.matches(s)) s else URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
@@ -102,12 +123,12 @@ object XtreamLogic {
     }
 
     /** A series from get_series (only what is needed for the episode list). */
-    data class Series(val id: String, val name: String, val cover: String?, val group: String)
+    data class Series(val id: String, val name: String, val cover: String?, val group: String, val lastMod: Long = 0L)
 
     fun seriesOf(f: Map<String, String>, cats: Map<String, String>): Series? {
         val id = idOf(f, "series_id") ?: return null
         val n = name(f["name"]).ifEmpty { return null }
-        return Series(id, n, attr(f["cover"]).takeIf { it.startsWith("http") }, group(f, cats))
+        return Series(id, n, attr(f["cover"]).takeIf { it.startsWith("http") }, group(f, cats), SeriesModLogic.parse(f["last_modified"]))
     }
 
     /** Ending of the placeholder address of a series whose episodes are only loaded on opening. */
@@ -162,6 +183,32 @@ object XtreamLogic {
     }
 
     fun isLazy(i: Item): Boolean = lazyUrls(i).isNotEmpty()
+
+    /** An address that is only the placeholder of a series (never a stream): a provider answers it with 405 (issue #104). */
+    fun isPlaceholderUrl(url: String): Boolean = url.endsWith(LAZY_SUFFIX)
+
+    /**
+     * The series still carries a placeholder as its episode, also when [lazyParts] cannot read its login out of the address.
+     * Cheap (first episode only), safe to call for many series.
+     */
+    fun hasPlaceholder(i: Item): Boolean {
+        if (i.kind != Kind.SERIES) return false
+        val first = i.episodes.firstOrNull() ?: return false
+        return isPlaceholderUrl(first.variants.firstOrNull()?.url ?: first.url)
+    }
+
+    /**
+     * Diagnostics line for the episodes of one series (T-189, issue #104): how many episodes and seasons arrived and which file
+     * extensions they use ("mkv, mp4"), so a series that shows one episode or a refused playback can be told apart. No ID,
+     * address or name. [urls] = the episode addresses.
+     */
+    fun episodeNote(urls: List<String>, seasons: Int): String {
+        val ext = urls.asSequence().map { it.substringAfterLast('.', "?").take(5).lowercase() }.distinct().take(4).joinToString(", ")
+        return "Series episodes: ${urls.size} in $seasons season(s)" + (if (urls.isEmpty()) "" else ", file type $ext")
+    }
+
+    /** Diagnostics line when the series request fails; [why] is a code such as "HTTP 405" or "no object", never an address. */
+    fun episodeFailNote(why: String): String = "Series episodes failed ($why)"
 
     /** Season, episode and address of an episode from get_series_info; null = unusable. [seasonKey] = season from the key of the response. */
     fun episodeParts(a: Acct, f: Map<String, String>, seasonKey: Int?): Triple<Int, Int, String>? {

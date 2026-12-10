@@ -73,7 +73,7 @@ Changes take effect on the TV at once.
 ## 7. Import data from the phone
 
 - **Lists** from Letterboxd (ZIP or CSV), MyAnimeList (XML) and Trakt (JSON). Titles that are in your playlist go to your watch list or history.
-- **API keys** for TMDB, OMDb, OpenSubtitles and SubDL. Paste them from the clipboard instead of typing with the remote. Empty fields keep the stored key. See [SUBTITLES.md](SUBTITLES.md).
+- **API keys** for TMDB, OMDb, OpenSubtitles and SubDL. Paste them from the clipboard instead of typing with the remote. Empty fields keep the stored key. On the phone remote: Setup > "API keys" (the code you already entered is filled in). See [SUBTITLES.md](SUBTITLES.md).
 - **TV guide address** (XMLTV) for the programme data.
 
 ## 8. Transfer and backup from the phone

@@ -56,6 +56,8 @@ object RemoteHub {
             }
         }
         s.onList = { name, bytes -> main.post { appCtx?.let { ListImportApply.run(it, name, bytes) } } }
+        // T-219: API keys from the phone remote (Setup > "API keys" opens /keys; the code is checked as on every page)
+        s.onKeys = { keys -> main.post { appCtx?.let { Config.savePhoneKeys(it, keys) } } }
         // Trakt sign-in from the phone page (T-031): the TV keeps the verifier and exchanges the code
         s.traktStart = { TraktSignIn.start() }
         s.traktFinish = { code, state -> appCtx?.let { TraktSignIn.finish(it, code, state) } ?: TraktAuth.Outcome.REJECTED }
@@ -87,7 +89,9 @@ object RemoteHub {
         return r
     }
 
-    private fun itemJson(i: Item) = RemoteLogic.item(i.id, i.title, i.year, qualityOf(i), i.group)
+    // T-160d: with poster and rating where the TV knows them (no network per title)
+    private fun itemJson(i: Item) = RemoteLogic.item(i.id, i.title, i.year, qualityOf(i), i.group, RemoteBrowse.poster(i), RemoteBrowse.rating(i),
+        RemoteBrowse.genres(i), RemoteBrowse.countries(i), i.lang, RemoteBrowse.langName(i))
 
     /** Live channel for the phone: like [itemJson] plus favorite flag and the running show (from the loaded XMLTV, no network). */
     private fun liveJson(i: Item): String {
@@ -140,7 +144,7 @@ object RemoteHub {
                     var s = e.season; var n = e.ep
                     if (it.kind == Kind.SERIES && s == 0 && n == 0) ResumeLogic.seasonEp(e.title)?.let { p -> s = p.first; n = p.second }
                     val pct = if (e.dur > 0) (e.pos * 100 / e.dur).toInt() else 0
-                    RemoteLogic.resume(it.id, it.title, if (it.kind == Kind.SERIES) "s" else "m", s, n, pct)
+                    RemoteLogic.resume(it.id, it.title, if (it.kind == Kind.SERIES) "s" else "m", s, n, pct, RemoteBrowse.poster(it))
                 }.take(LIMIT))
             }
             "cats" -> {
@@ -211,8 +215,33 @@ object RemoteHub {
                 "{\"ok\":true}"
             }
             "ctl" -> control(q["c"].orEmpty(), q["v"].orEmpty())
+            // T-160b: a key of the phone's remote tab (D-pad, Play/Pause, channel, mute, colour and area keys)
+            "key" -> key(q)
+            // T-160c: bindings of the colour keys, for the labels and the setup on the phone
+            "ckeys" -> ckeysJson()
+            // T-160c: assign one colour key slot from the phone ("s" = slot 0..7, "v" = binding as in ColourKeyLogic.parseSlot)
+            "ckset" -> {
+                val c = appCtx ?: return null
+                val slot = q["s"]?.toIntOrNull()?.takeIf { it in 0 until ColourKeyLogic.SLOTS } ?: return null
+                val b = ColourKeyLogic.parseSlot(q["v"]) ?: return null
+                // A channel must exist in the loaded list
+                if (b.action == ColourKeyLogic.Action.CHANNEL && all.none { it.id == b.arg && it.kind == Kind.LIVE }) return null
+                onMain(false) { General.setColourKey(c, slot, b); true }
+                ckeysJson()
+            }
+            // T-160d: browse movies and series: without "g" the categories, with "g" one page ("o" = cursor)
+            "browse" -> {
+                val c = appCtx ?: return null
+                val kind = RemoteBrowse.kindOf(q["k"]) ?: return null
+                val g = q["g"]
+                if (g == null) RemoteBrowse.categories(c, kind) else RemoteBrowse.page(c, kind, g, q["o"].orEmpty(), ::itemJson)
+            }
+            "info" -> {
+                val c = appCtx ?: return null
+                RemoteBrowse.info(c, q["id"] ?: return null)
+            }
             // Settings and Sports Hub on the phone (issues 17, 18, 20, 21)
-            "pls", "plmain", "plren", "pldel", "vcats", "vhide", "vfav", "vmove", "adult", "adultset", "langs", "setlang",
+            "pls", "plmain", "plren", "plcred", "pldel", "vcats", "vhide", "vfav", "vmove", "adult", "adultset", "langs", "setlang",
             "sport", "sleagues", "steams", "stfav", "spin", "swatch" -> {
                 val c = appCtx ?: return null
                 RemoteMore.handle(name, q, c, { f -> main.post { f() } }, { f -> onMain(false, f) })
@@ -226,6 +255,37 @@ object RemoteHub {
                 }
             }
             else -> null
+        }
+    }
+
+    /** Name shown for a binding with an argument: the channel's title or the category name ("" for the others). */
+    private fun bindingName(b: ColourKeyLogic.Binding): String = when (b.action) {
+        ColourKeyLogic.Action.CHANNEL -> PlaylistStore.channels.firstOrNull { it.id == b.arg }?.title.orEmpty()
+        ColourKeyLogic.Action.CATEGORY -> ColourKeyLogic.category(b)?.second.orEmpty()
+        else -> ""
+    }
+
+    private fun ckeysJson(): String = RemoteLogic.colourKeys(General.colourKeys.map { it.wire to bindingName(it) })
+
+    private val keyLimit = RemoteKeyLogic.Limiter()
+
+    /**
+     * T-160b: one key from the phone. Only known names; at most about 12 per second. Arrows, OK, Back, Play/Pause and the
+     * channel keys go into the app window like the real remote; the other keys run an action ([RemoteNav.run]).
+     * Nothing happens while the app is not in front (answer "bg").
+     */
+    private fun key(q: Map<String, String>): String? {
+        val k = RemoteKeyLogic.parse(q["k"]) ?: return null
+        if (!keyLimit.allow()) return "{\"ok\":false,\"rate\":true}"
+        val bg = "{\"idle\":true,\"bg\":true}"
+        return onMain(bg) {
+            val a = RemoteNav.current() ?: return@onMain bg
+            when {
+                k.injected -> RemoteNav.press(a, k, RemoteKeyLogic.repeat(q["r"]))
+                k.colour >= 0 -> RemoteNav.run(a, General.colourKeys[ColourKeyLogic.slot(k.colour, q["hold"] == "1")])
+                else -> RemoteKeyLogic.areaAction(k)?.let { RemoteNav.run(a, ColourKeyLogic.Binding(it)) }
+            }
+            "{\"ok\":true}"
         }
     }
 

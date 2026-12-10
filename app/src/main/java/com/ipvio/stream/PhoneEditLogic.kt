@@ -98,7 +98,13 @@ p{color:#c8ccd8}
             "<label>Serial number (optional)</label><input name=\"sn\" value=\"${esc(s.sn)}\">" +
             "<label>Device ID (optional)</label><input name=\"id1\" value=\"${esc(s.id1)}\">" +
             "<label>Device ID 2 (optional)</label><input name=\"id2\" value=\"${esc(s.id2)}\">" +
-            "<input type=\"hidden\" name=\"model\" value=\"${esc(s.model)}\">"
+            "<label>STB model</label><select name=\"model\">${modelOptions(s.model)}</select>"
+    }
+
+    /** The `<option>` list of the box models (#75, T-186); [selected] is cleaned, so an unknown value selects the default. */
+    fun modelOptions(selected: String): String {
+        val sel = StalkerModelLogic.clean(selected)
+        return StalkerModelLogic.MODELS.joinToString("") { m -> "<option value=\"$m\"${if (m == sel) " selected" else ""}>$m</option>" }
     }
 
     /** The playlists with an edit form each. [code] is repeated in every form (checked again on save). */

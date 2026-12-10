@@ -45,6 +45,26 @@ object UpdateLogic {
         if (apk.startsWith("http://") || apk.startsWith("https://")) apk
         else base.substringBeforeLast('/', base) + "/" + apk.trimStart('/')
 
+    /** T-180: how far the hand-over to the system installer got. */
+    enum class InstallResult { STARTED, NEEDS_PERMISSION, LAUNCH_FAILED }
+
+    /** T-180: status text (German key, translated by the caller) for an install attempt. */
+    fun installStatus(r: InstallResult): String = when (r) {
+        InstallResult.STARTED -> "Installation gestartet"
+        InstallResult.NEEDS_PERMISSION -> "Erlaube der App einmal „Apps installieren“ und tippe dann erneut."
+        InstallResult.LAUNCH_FAILED -> "Der Installer konnte nicht geöffnet werden. Installiere das Update von Hand (siehe FAQ auf GitHub)."
+    }
+
+    /**
+     * T-180: result of an install attempt. [settingsOpened] is whether the unknown-sources settings page could be opened when the
+     * permission is missing; if even that fails, the user cannot fix it there, so the text says to install by hand.
+     */
+    fun installResult(canInstall: Boolean, launched: Boolean, settingsOpened: Boolean): InstallResult = when {
+        !canInstall -> if (settingsOpened) InstallResult.NEEDS_PERMISSION else InstallResult.LAUNCH_FAILED
+        launched -> InstallResult.STARTED
+        else -> InstallResult.LAUNCH_FAILED
+    }
+
     // ---- T-015: update.json, hash, version and signer checks (pure, tested in UpdateLogicTest) ----
 
     /** Parsed `update.json`. [sha256] is lower-case hex or null when the file has none. */
@@ -85,9 +105,19 @@ object UpdateLogic {
         return e == normalizeSha(actualHex)
     }
 
-    /** An update the user cannot postpone: flagged `mandatory`, or the installed version is below `minSupportedCode`. */
-    fun isRequired(installedCode: Long, minSupportedCode: Long, mandatory: Boolean): Boolean =
-        mandatory || (minSupportedCode > 0L && installedCode < minSupportedCode)
+    /**
+     * T-175 (#255, topic 1): updates are optional by default. `mandatory` and `minSupportedCode` in update.json are still read
+     * (the format is unchanged for older versions) but not honoured. Set this to true to make a release required again, for
+     * example to replace a broken one.
+     */
+    const val HONOUR_REQUIRED = false
+
+    /** An update the user cannot postpone: flagged `mandatory`, or the installed version is below `minSupportedCode`; only when [honour]. */
+    fun isRequired(installedCode: Long, minSupportedCode: Long, mandatory: Boolean, honour: Boolean = HONOUR_REQUIRED): Boolean =
+        honour && (mandatory || (minSupportedCode > 0L && installedCode < minSupportedCode))
+
+    /** The start dialog "Update available" is shown when an update is known, not postponed, and nothing is playing. */
+    fun promptVisible(available: Boolean, dismissed: Boolean, playing: Boolean): Boolean = available && !dismissed && !playing
 
     enum class VersionProblem { NOT_NEWER, CODE_MISMATCH }
 

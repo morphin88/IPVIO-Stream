@@ -173,4 +173,22 @@ class PhoneImportTest {
         assertTrue(p.contains("/restore?code="))
         assertFalse(p.contains("action=\"/backup\""))   // no download of the backup (it holds the logins)
     }
+
+    // T-219: API keys from the phone remote
+    @Test fun mergeKeys_keepsStoredKeysThePhoneDidNotSend() {
+        val stored = mapOf("tmdb" to "T1", "omdb" to "O1", "os" to "S1", "sd" to "D1")
+        assertEquals(mapOf("tmdb" to "T2", "omdb" to "O1", "os" to "S1", "sd" to "D1"), PhoneImportLogic.mergeKeys(stored, mapOf("tmdb" to "T2")))
+    }
+
+    @Test fun mergeKeys_ignoresBlankAndUnknownFields() {
+        val stored = mapOf("tmdb" to "T1", "omdb" to "", "os" to "", "sd" to "")
+        val m = PhoneImportLogic.mergeKeys(stored, mapOf("tmdb" to "", "omdb" to "O2", "code" to "1234", "x" to "y"))
+        assertEquals(mapOf("tmdb" to "T1", "omdb" to "O2", "os" to "", "sd" to ""), m)
+    }
+
+    @Test fun keysPage_prefillsTheCodeFromThePhoneRemote() {
+        val p = PhoneImportLogic.keysPage(1)
+        assertTrue(p.contains("sessionStorage.getItem('ipvio_code')"))
+        assertTrue(p.contains("action=\"/keys\""))
+    }
 }

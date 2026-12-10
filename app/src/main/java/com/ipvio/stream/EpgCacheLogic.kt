@@ -17,7 +17,8 @@ object EpgCacheLogic {
     /** File name in the cache folder. */
     const val FILE = "xmltv_guide.bin"
     private const val MAGIC = 0x45504731   // "EPG1"
-    const val VERSION = 1
+    /** T-153: version 2 adds the guide's channel logos; a version-1 copy is simply loaded again from the network. */
+    const val VERSION = 2
 
     /** Guide data older than this is loaded again from the network (it holds shows from −1 h to +36 h). */
     const val MAX_AGE_MS = 12 * 3_600_000L
@@ -41,7 +42,9 @@ object EpgCacheLogic {
         val byItem: Map<String, String>,
         val truncated: Boolean,
         /** T-132: this read was ended early by its memory check ([read] with [stop]); never written to the file. */
-        val stopped: Boolean = false
+        val stopped: Boolean = false,
+        /** T-153: guide ID (lower case) → logo address, only for the channels the guide was loaded for. */
+        val icons: Map<String, String> = emptyMap()
     )
 
     /** Key of the guide addresses (order does not matter). */
@@ -75,6 +78,7 @@ object EpgCacheLogic {
         o.writeLong(d.urlsKey); o.writeLong(d.channelSig); o.writeLong(d.savedAt); o.writeBoolean(d.truncated)
         o.writeInt(d.redirect.size); for ((k, v) in d.redirect) { o.writeUTF(k); o.writeUTF(v) }
         o.writeInt(d.byItem.size); for ((k, v) in d.byItem) { o.writeUTF(clip(k)); o.writeUTF(v) }
+        o.writeInt(d.icons.size); for ((k, v) in d.icons) { o.writeUTF(clip(k)); o.writeUTF(clip(v)) }
         o.writeInt(d.progs.size)
         for ((k, list) in d.progs) {
             o.writeUTF(k); o.writeInt(list.size)
@@ -101,6 +105,8 @@ object EpgCacheLogic {
             repeat(i.readInt()) { red[i.readUTF()] = i.readUTF() }
             val bi = HashMap<String, String>()
             repeat(i.readInt()) { bi[i.readUTF()] = i.readUTF() }
+            val icons = HashMap<String, String>()
+            repeat(i.readInt()) { icons[i.readUTF()] = i.readUTF() }
             val pool = HashMap<String, String>()
             val progs = HashMap<String, List<EpgEntry>>()
             val n = i.readInt()
@@ -118,7 +124,7 @@ object EpgCacheLogic {
                 seen += m
                 if (seen >= 2_000) { seen = 0; if (stop()) { trunc = true; stopped = true; break } }
             }
-            Data(uk, cs, at, progs, red, bi, trunc, stopped)
+            Data(uk, cs, at, progs, red, bi, trunc, stopped, icons)
         }
     } catch (e: Exception) { null }
 
@@ -140,6 +146,37 @@ object EpgCacheLogic {
         }
         return if (total > RETRY_TOTAL_MS) null else d
     }
+
+    // ---------------------------------------------------------------------------------------- T-153: channel list
+
+    /** File name of the guide's channel list (all channels of all guide files, for the channel picker). */
+    const val CHANNELS_FILE = "xmltv_channels.bin"
+    private const val MAGIC_CH = 0x45504343   // "EPCC"
+    /** Version of the channel list file: 3 adds the source host (T-188); 2 (no source) is still read. */
+    private const val CH_VERSION = 3
+
+    /** The channel list of the guide files with the addresses key [urlsKey]. */
+    fun writeChannels(out: OutputStream, urlsKey: Long, list: List<EpgOverrideLogic.GuideChannel>) {
+        val o = DataOutputStream(out)
+        o.writeInt(MAGIC_CH); o.writeInt(CH_VERSION); o.writeLong(urlsKey)
+        o.writeInt(list.size)
+        for (c in list) { o.writeUTF(clip(c.id)); o.writeUTF(clip(c.name)); o.writeUTF(clip(c.icon ?: "")); o.writeUTF(clip(c.source)) }
+        o.flush()
+    }
+
+    /** (addresses key, channels) or null when the file is missing, damaged or of another version. */
+    fun readChannels(inp: InputStream): Pair<Long, List<EpgOverrideLogic.GuideChannel>>? = try {
+        val i = DataInputStream(inp)
+        val magic = i.readInt()
+        val ver = i.readInt()
+        if (magic != MAGIC_CH || (ver != CH_VERSION && ver != VERSION)) null else {
+            val uk = i.readLong()
+            val n = i.readInt()
+            val l = ArrayList<EpgOverrideLogic.GuideChannel>(n.coerceIn(0, 200_000))
+            repeat(n) { l.add(EpgOverrideLogic.GuideChannel(i.readUTF(), i.readUTF(), i.readUTF().ifEmpty { null }, if (ver >= CH_VERSION) i.readUTF() else "")) }
+            uk to l
+        }
+    } catch (e: Exception) { null }
 
     /** writeUTF takes at most 65,535 bytes; titles and descriptions are far shorter ([Xmltv] cuts descriptions at 400). */
     private fun clip(s: String): String = if (s.length <= 8_000) s else s.substring(0, 8_000)

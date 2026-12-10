@@ -34,6 +34,7 @@ The tokens live in `object DS` in `Ui.kt` and in `Look.kt`. New UI code uses the
 | Surfaces | White overlays `DS.Overlay1`–`Overlay4`, `DS.Hairline` | same |
 
 - Status colours are the same in every colour theme.
+- Accent marks (T-215): icons, progress lines, stripes, dots and selected borders in the accent, and their faint tints, use `AccentMark`: colour 1 where it reaches 3:1 against the page background, otherwise colour 2 (`ThemeMath.markRgb`). Fills behind text (buttons, checked boxes) stay colour 1 with `OnAccent` text. The IPVIO green always reaches 3:1, so the default look does not change.
 - Existing users keep the background they picked. Only the default for new installs changes (stored choice is user data, CLAUDE.md section 5).
 
 ### 2.2 Type
@@ -73,6 +74,25 @@ Today `DS` has 8, 12, 16, 20 and 24 dp, and the code also uses 2, 4, 5, 6, 10 an
 - Border at rest: 1 dp hairline (`DS.Hairline`).
 - Focus border on pictures: 4 dp white.
 - Icons: line icons, 2 dp stroke, round ends.
+
+### 2.6 Styles
+
+Decided with issue #300 (T-212, plan `docs/design/issue-300-themes-plan.md`). A style is a named set of **existing settings** plus one small treatment (the quick tile tone). It is not a second design system: focus, motion, radius, type, components, status colours and the player are the same in every style.
+
+| Style | Background | Menu | Start page | Banner changes | Trailer on the home screen | Card picture | When highlighted | Quick tiles |
+|---|---|---|---|---|---|---|---|---|
+| IPVIO (default) | Deep blue | left, icons only | Big preview | every 9 s | on | Cover | Info on the poster | own hues (`DS.TileLive` … `DS.TileMyList`) |
+| Minimal | Graphite | left, icons only | Classic | never | off | Cover | Info on the poster | neutral (`DS.TileNeutral`) |
+| Modern dark | OLED black | top | Big preview | every 9 s | on | Still image | Wide scene image | neutral (`DS.TileNeutral`) |
+
+Rules:
+
+- A style never changes the colour theme (accent). The accent stays the user's choice in every style.
+- Picked on Settings > "Design and color" > "Style" (the first tab). Highlighting previews the background and menu position and lists what will change; OK applies it. Every setting can still be changed by hand afterwards.
+- Stored as `look_style` in `ipvio_settings` (per profile). A missing value means IPVIO, so an install that never picks a style keeps its look. Start page, banner, trailer and card settings live in `ipvio_general` and apply to all profiles; the style tab says so when there is more than one profile.
+- New styles are appended at the end of `StyleLogic.STYLES` (the stored value is the position). A new style or a new treatment needs an approved plan.
+- Treatments use existing tokens only: `DS.TileNeutral` is `Tok.Card` to `Look.bg` with the icon in `Look.accent2`. The kicker has no bar in any style (4.3, T-213).
+- In code: `StyleLogic.kt` (the table above), `AppSettings.applyStyle` / `styleValues` (`Store.kt`), `Look.style`, `DS.tileTone` (`Ui.kt`).
 
 ## 3. Focus and motion
 
@@ -125,7 +145,7 @@ These rules apply to every focusable element.
 | Episodes | row with picture, text and progress |
 | Seasons | round numbers only |
 | Cast | round photos, name below |
-| Rating | inside the meta text, with a divider (no badge) |
+| Rating | inside the meta text, with a divider (no badge); IMDb as text "IMDb 7.4" (T-214) |
 | Badges | 6 dp, outline only |
 | Edge of a row with more content | small arrow at the edge |
 
@@ -133,6 +153,7 @@ These rules apply to every focusable element.
 
 | Component | Decided |
 |---|---|
+| Kicker (small label above banner and detail titles: kind, New, quality) | text only, in colour 2 (`Accent2`), no bar in front (T-213) |
 | Meta line under a title | text with dividers ("2019 \| 2 h 4 min \| 16+"), the year in accent |
 | Section header | see 2.2 |
 | Settings groups | heading plus one line of explanation |
@@ -166,7 +187,7 @@ These rules apply to every focusable element.
 | Screen | Decided |
 |---|---|
 | Page background | vignette (edges slightly darker) on the theme colour |
-| Home banner (billboard) | fade from the bottom only, picture free above |
+| Home banner (billboard) | fade from the bottom, plus a reading shade from the left in the theme background behind title, meta line and description (T-220, maintainer 10 Dec 2026: text was hard to read on bright pictures); the right part of the picture stays free |
 | Sidebar | as today (12 dp, white focus) |
 | Settings overview | tile grid, 6 dp tiles with icon |
 | Search | own keyboard on the left, results on the right |
@@ -276,6 +297,16 @@ Chosen mark: **a remote with a round hole and a white play sign**.
 **Stage C, package 9 (T-130, leftovers, not device tested):** `Header.kt`, `Dropdown.kt`, `SportWatch.kt`, `UpdateCard.kt` on the tokens.
 
 **Stage C, package 10 (T-131, open points, not device tested):** simple mode channel numbers (position in the row), grey error code in `ErrorState` (sports). Not done: loading screen counters (playlist core, wait for the database branches), active tab dot (no active tab exists).
+
+**Styles (T-212a to T-212c, issue #300, not device tested):** section 2.6. Style tab first on Design and color (`SettingsHub.kt`), `StyleLogic.kt`, `AppSettings.applyStyle`, preview with the menu position (`DesignPreview.kt`), neutral quick tiles (`DS.TileNeutral`, `HomeScreen.kt`). Register B-209, B-210.
+
+**Kicker without bar (T-213, not device tested):** `Kicker` (`Billboard.kt`) shows its text only, in every style; the row keeps the old bar height, so titles do not move. Register B-211.
+
+**IMDb rating as text (T-214, not device tested):** `ScoreRow` (`HomeParts.kt`, banner meta line, poster info, expanded card) and the episode rows (`DetailScreen.kt`) show "IMDb 7.4" as text; `DS.ImdbYellow` is removed. The TMDB fallback in episode rows stays a badge. Register B-212.
+
+**Accent marks (T-215, not device tested):** `AccentMark` (`Ui.kt`, `Look.accentMark`, `ThemeMath.markRgb`) for marks in 18 screen files (sidebar, settings tiles, header popup, quick menu editor, live list, playlist steps and notices, loading lines, progress lines, season and choice borders, sports, archive). Not changed: protected player and guide files (`PlayerControls.kt`, `PlayerGuide.kt`, `PlayerArchive.kt`) and fills. Register B-213. The "Slate" preset is lighter (#7C8BA1 / #B8C2D0, was #475569 / #E2E8F0), register B-216.
+
+**Detail page hints and genre card (T-216, T-217, not device tested):** the options row of a series page shows only with a choice (`DetailOptionsLogic`); the home header keeps room for the genre detection card (`HeaderRoomLogic`). Register B-214, B-215. All follow-up tasks of the styles critique (T-213 to T-217) are done.
 
 **Open:** Manrope font, posters without title, active tab dot, toggle and select rows, settings screens, dialogs, toasts, empty and error states, status colours, default background, logo, player parts, and the screens changed by the playlist branches (after those are merged into `dev`).
 
