@@ -115,7 +115,7 @@ jobs:
         id: build
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx5g testDebugUnitTest assembleRelease
 
       - name: Report a failed build
         if: failure() && steps.up.outputs.new == 'true' && steps.build.outcome == 'failure'
