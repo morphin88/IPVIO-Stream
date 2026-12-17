@@ -38,7 +38,7 @@ val sharedUi = listOf(
 // Their existing unit tests that need nothing else.
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")
 
-val liveTests = listOf("BgSubLogicTest", "StalkerModelLogicTest", "StalkerLinkTest")
+val liveTests = listOf("BgSubLogicTest", "StalkerLinkTest")
 val liveShared = listOf("StalkerLogic", "StalkerModelLogic", "StalkerApi", "StalkerLink", "SubSearchLogic", "BgSubLogic")
 val pkg = "com/ipvio/stream"
 val syncMain = tasks.register<Sync>("syncSharedMain") {
