@@ -38,16 +38,23 @@ val sharedUi = listOf(
 // Their existing unit tests that need nothing else.
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")
 
+val liveTests = listOf("BgSubLogicTest", "StalkerModelLogicTest", "StalkerLinkTest")
+val liveShared = listOf("StalkerLogic", "StalkerModelLogic", "StalkerApi", "StalkerLink", "SubSearchLogic", "BgSubLogic")
 val pkg = "com/ipvio/stream"
 val syncMain = tasks.register<Sync>("syncSharedMain") {
+    // The files the Windows app shares with the TV app come from a frozen copy (shared-snapshot, taken from the TV app of
+    // 1.5.4), so that new upstream releases cannot break this build. Only the files below follow the live TV app: they are the
+    // Stalker login and the subtitle search, which the Windows app has to keep in step with the TV app.
+    from(rootProject.file("shared-snapshot")) { include("*.kt") }
     from(rootProject.file("../app/src/main/java/$pkg")) {
-        include((sharedMain + sharedUi).map { "$it.kt" })
+        include(liveShared.map { "$it.kt" })
         include("Dict*.kt") // the translation dictionaries are plain Kotlin data
     }
     into(layout.buildDirectory.dir("shared/main/$pkg"))
 }
 val syncTest = tasks.register<Sync>("syncSharedTests") {
-    from(rootProject.file("../app/src/test/java/$pkg")) { include(sharedTests.map { "$it.kt" }) }
+    from(rootProject.file("shared-snapshot-tests")) { include("*.kt") } // tests of the frozen files
+    from(rootProject.file("../app/src/test/java/$pkg")) { include(liveTests.map { "$it.kt" }) }
     into(layout.buildDirectory.dir("shared/test/$pkg"))
 }
 
