@@ -114,7 +114,14 @@ object StalkerApi {
             // The portal is there but limits requests: the other addresses would only make it worse
             if (hs == null && seen == "HTTP 429") break
             val token = hs?.optString("token")?.takeIf { it.isNotBlank() } ?: continue
-            js(src, StalkerLogic.api(ep, "stb", "get_profile", StalkerLogic.profileExtra(src)), token)
+            // Profile as current firmware sends it; a portal that blocks it (status 1) gets the old form once. The portal's own
+            // reason ("Device conflict - device_id mismatch", ...) goes into the diagnostics, never an address or MAC.
+            var prof = js(src, StalkerLogic.api(ep, "stb", "get_profile", StalkerLogic.profileExtra(src, hs?.optString("random").orEmpty())), token) as? JSONObject
+            if (prof?.optInt("status") == 1) {
+                val why = prof.optString("msg")
+                prof = js(src, StalkerLogic.api(ep, "stb", "get_profile", StalkerLogic.profileExtra(src)), token) as? JSONObject
+                if (prof?.optInt("status") == 1) Diag.note("Stalker profile refused: " + prof.optString("msg").ifBlank { why }.take(80))
+            }
             val s = Session(src, ep, token, System.currentTimeMillis())
             synchronized(sessions) { sessions[src.key] = s; knownEndpoint[src.key] = ep }
             return s

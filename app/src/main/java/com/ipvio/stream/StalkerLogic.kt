@@ -133,14 +133,19 @@ object StalkerLogic {
     fun profileExtra(mac: String): String = profileExtra(Source("", mac))
 
     /** Same, but values the user entered (serial number, device ID, device ID 2) take the place of the derived ones. */
-    fun profileExtra(src: Source): String {
+    fun profileExtra(src: Source, random: String = ""): String {
         val sn = src.sn.ifEmpty { hash("MD5", src.mac).take(13) }
         val dev = src.id1.ifEmpty { hash("SHA-256", src.mac) }
         val dev2 = src.id2.ifEmpty { dev }
         // As a MAG250 sends it (TiviMate / STB Emu do the same); some portals only accept the token for playback after this
-        return "&hd=1&ver=${enc(VER)}&num_banks=2&sn=${enc(sn)}&stb_type=${enc(src.model)}&client_type=STB&image_version=218&video_out=hdmi" +
-            "&device_id=${enc(dev)}&device_id2=${enc(dev2)}&auth_second_step=1&hw_version=1.7-BD-00&not_valid_token=0" +
-            "&api_signature=262"
+        val base = "&hd=1&ver=${enc(VER)}&num_banks=2&sn=${enc(sn)}&stb_type=${enc(src.model)}&client_type=STB&image_version=218&video_out=hdmi" +
+            "&device_id=${enc(dev)}&device_id2=${enc(dev2)}&auth_second_step=1&hw_version=1.7-BD-00&not_valid_token=0"
+        if (random.isBlank()) return "$base&api_signature=262"
+        // Current Ministra firmware (5.6): metrics, a hash of the MAC and the hash of the handshake's random value. Portals that
+        // check them answer "Old firmware, missing metrics or hash" without; older portals ignore the extra values.
+        val metrics = """{"mac":"${src.mac}","model":"","type":"STB","uid":"","device":"","random":"$random"}"""
+        return "$base&signature=&metrics=${enc(metrics)}&hw_version_2=${hash("SHA-1", src.mac).lowercase()}" +
+            "&api_signature=263&prehash=${hash("SHA-1", random).lowercase()}"
     }
 
     // ------------------------------------------------------------------ Play addresses in the list

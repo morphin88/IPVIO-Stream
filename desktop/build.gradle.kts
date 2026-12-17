@@ -7,7 +7,7 @@ plugins {
 }
 
 // The version of the app: used for the installer and shown in the app (Settings, Updates)
-val appVersion = "0.9.0"
+val appVersion = "0.9.1"
 val versionRes = tasks.register("writeVersion") {
     val out = layout.buildDirectory.file("gen/res/desktop-version.txt")
     outputs.file(out)
