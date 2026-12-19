@@ -211,6 +211,7 @@ Genres werden erkannt¦Wykrywanie gatunków
 Länder werden ergänzt¦Dodawanie krajów
 Automatische Genres sind für diese Auswahl ausgeschaltet¦Automatyczne gatunki są wyłączone dla tego wyboru
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Twoja biblioteka ma {#0} filmów i seriali – limit dla automatycznych gatunków to {#1}. W Ustawienia > Playlisty > „Języki treści” ukryj niepotrzebne języki. Gatunki zostaną wtedy wykryte w tle.
+Deine Bibliothek hat {#0} Filme und Serien. Bei so großen Bibliotheken erkennt die App Genres zuerst für die neuesten Titel und deine eigenen Titel (rund {#1}). Das läuft im Hintergrund, die Genres erscheinen nach und nach.¦Twoja biblioteka ma {#0} filmów i seriali. W tak dużych bibliotekach aplikacja rozpoznaje gatunki najpierw dla najnowszych tytułów i Twoich własnych tytułów (około {#1}). Dzieje się to w tle, a gatunki pojawiają się stopniowo.
 Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.¦Gatunki są wykrywane w tle. Kategorie będą pojawiać się stopniowo.
 Sprachauswahl wird angewendet …¦Stosowanie wyboru języków …
 Ausgeblendete Sprachen werden gar nicht erst geladen. Das spart viel Arbeitsspeicher und macht große Playlists schneller.¦Ukryte języki w ogóle nie są wczytywane. Oszczędza to dużo pamięci i przyspiesza duże playlisty.

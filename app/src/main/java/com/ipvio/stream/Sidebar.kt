@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -19,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
@@ -148,6 +151,15 @@ fun MenuIcon(id: Int, color: Color, modifier: Modifier = Modifier) {
                 line(.5f, .5f, .64f, .58f)
                 line(.18f, .3f, .24f, .5f); line(.18f, .3f, .38f, .34f)
             }
+            13 -> { // Discover (T-275e): a large and a small four-point sparkle, outline (as AIcon.Sparkle, drawn as a line)
+                fun star(cx: Float, cy: Float, r: Float, k: Float) = Path().apply {
+                    moveTo(cx * s, (cy - r) * s); lineTo((cx + k) * s, (cy - k) * s); lineTo((cx + r) * s, cy * s)
+                    lineTo((cx + k) * s, (cy + k) * s); lineTo(cx * s, (cy + r) * s); lineTo((cx - k) * s, (cy + k) * s)
+                    lineTo((cx - r) * s, cy * s); lineTo((cx - k) * s, (cy - k) * s); close()
+                }
+                drawPath(star(.42f, .44f, .32f, .09f), color, style = sw)
+                drawPath(star(.78f, .78f, .12f, .035f), color, style = sw)
+            }
             else -> {
                 for (y in listOf(.26f, .5f, .74f)) line(.12f, y, .88f, y)
             }
@@ -210,23 +222,37 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
     var focusIn by remember { mutableStateOf(false) }   // = the sidebar has focus
     val pos = SidebarPrefs.pos
     // While the View live preview is open the app is only looked at: the bar does not open by itself (only "always with text" does)
-    val expanded = (focusIn && !ViewLive.active) || SidebarPrefs.labels
+    // T-285g: and not before the first D-pad, OK or Back key since the start: the first focus can land here before the big
+    // picture is there, and the bar opened and closed again by itself (the focused entry is still shown filled white)
+    val opened = focusIn && StartKeys.pressed && !ViewLive.active
+    val expanded = opened || SidebarPrefs.labels
     val fm = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     // Issue #283: the open width follows the longest entry (bold, the widest case), measured with the entries' font size
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val labelStyle = TextStyle(fontSize = spx(19), fontWeight = FontWeight.Bold)
-    val longestLabelDp = remember(textMeasurer, density, Design.k) {
-        val px = (MENU_LABELS + "Handy-Suche").maxOf { textMeasurer.measure(it, labelStyle, maxLines = 1).size.width }
+    // Issue #331: right-to-left languages show translated labels, so their translations are measured (see SidebarWidthLogic)
+    val langCode = Lang.code()
+    val longestLabelDp = remember(textMeasurer, density, Design.k, langCode) {
+        val labels = SidebarWidthLogic.labelsToMeasure(MENU_LABELS + "Handy-Suche", langCode) { Lang.tr(it) }
+        val px = labels.maxOf { textMeasurer.measure(it, labelStyle, maxLines = 1).size.width }
         with(density) { px.toDp().value }
     }
     LaunchedEffect(longestLabelDp, Design.k) {
         SidebarPrefs.updateOpenW(SidebarWidthLogic.openWidthDp(longestLabelDp, Design.k).dp)
     }
     val ctx = LocalContext.current
+    val touch = isTouch()
+    // T-275e: Discover has its own gate on top of menu_hidden (on: shown; off: hidden, or dimmed with "Off" by the user's
+    // choice). Read again when a Discover switch changes, the profile changes or another area opens (e.g. after a key was added).
+    val discover = remember(DiscoverGate.version, Profiles.active, tab) { discoverEntry(ctx) }
     // T-052a: the Downloads entry is shown only when at least one download exists
-    val visible = AppSettings.menuOrder.filter { it !in AppSettings.menuHidden && (it != MenuLogic.DOWNLOADS || DownloadStore.hasAny(ctx)) }
+    val visible = DiscoverMenuLogic.gate(
+        AppSettings.menuOrder.filter { it !in AppSettings.menuHidden && (it != MenuLogic.DOWNLOADS || DownloadStore.hasAny(ctx)) },
+        discover
+    )
+    val dimmedId = if (discover == DiscoverMenuLogic.Entry.DIMMED) MenuLogic.DISCOVER else -1
     val activeVisible = tab in visible
     // Entry that receives the "active" focus requester: the active tab, or the first entry when the active tab is hidden
     // (Search is hidden by default); without it Back from the search results had no sidebar item to go to (T-013)
@@ -236,6 +262,7 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
     val onPick: (Int) -> Unit = { id ->
         AppNav.focusTab = id
         HeaderFocus.returnTo = null
+        SidebarReturn.memory.reset()   // T-228: a new screen or tab has nothing to go back to
         onTab(id)
         scope.launch {
             delay(200)
@@ -255,14 +282,22 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
     }
     val group = Modifier
         .focusProperties { enterTo { if (activeVisible) activeFocus else FocusRequester.Default } }
-        // Back to the last selected element in the content (not to the element next to the menu entry)
+        // Back to the last selected element in the content (not to the element next to the menu entry).
+        // T-228 (A6): first the element the cursor came from (lists, grids, rows, settings pages: SidebarReturn), then the
+        // element remembered by trackFocus(), then the screen's content target; else the key goes on to the default search.
         .onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown && ev.key == outKey) {
-                ContentMemory.restore() || runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false)
+                SidebarReturnLogic.firstThatWorks(
+                    listOf({ SidebarReturn.restore() }, { ContentMemory.restore() }, { runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false) }),
+                    cursorLeftSidebar = { !focusIn }
+                )
             } else false
         }
         .focusGroup()
-        .onFocusChanged { focusIn = it.hasFocus; onFocusIn(it.hasFocus) }
+        .onFocusChanged {
+            if (it.hasFocus && !focusIn) SidebarReturn.memory.sidebarEntered(Calm.keyCount)
+            focusIn = it.hasFocus; onFocusIn(it.hasFocus)
+        }
 
     if (pos == SidebarPrefs.TOP) {
         // Bar at the top: icons with text side by side
@@ -279,21 +314,25 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
             Box(Modifier.size(dpx(40)), contentAlignment = Alignment.Center) { BrandMark(Modifier.fillMaxSize()) }
             Spacer(Modifier.width(dpx(18)))
             visible.forEach { id ->
-                SideItem(id, MENU_LABELS[id], id == tab, true, if (id == anchorId) Modifier.focusRequester(activeFocus) else Modifier, horizontal = true) { onPick(id) }
+                SideItem(id, MENU_LABELS[id], id == tab, true, if (id == anchorId) Modifier.focusRequester(activeFocus) else Modifier, horizontal = true, dimmed = id == dimmedId) { onPick(id) }
             }
-            PhoneSearchItem(true, Modifier, horizontal = true)
+            if (!touch) PhoneSearchItem(true, Modifier, horizontal = true)   // T-224d: no phone-search entry on touch (H2)
         }
         return
     }
 
     val right = pos == SidebarPrefs.RIGHT
+    // T-353: the physical side (Arabic and Hebrew mirror the layout, so the bar at the start edge is on the right)
+    val physRight = SidebarWidthLogic.sideOnRight(right, SidebarWidthLogic.isRtl(Lang.code()))
     val w by animateDpAsState(if (expanded) DS.SidebarOpenW else DS.SidebarCollapsedW, if (Look.motion == 0) snap() else tween(220), label = "sideW")
-    Box(modifier.fillMaxHeight()) {
+    BoxWithConstraints(modifier.fillMaxHeight()) {
+        // T-334: on TV all entries must fit without scrolling: smaller item height and gap when the column is too short
+        val fit = if (touch) SidebarFitLogic.STEPS.first() else SidebarFitLogic.choose(maxHeight.value / Design.k, visible.size)
         // Expanded (only with "icons only"): darken the content behind so the texts are well readable
-        if (focusIn && !SidebarPrefs.labels) Box(
+        if (opened && !SidebarPrefs.labels) Box(
             Modifier.width(w + dpx(260)).fillMaxHeight().align(if (right) Alignment.CenterEnd else Alignment.CenterStart)
                 .background(
-                    if (right) Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.95f))
+                    if (physRight) Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.95f))
                     else Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.95f), 0.55f to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent)
                 )
         )
@@ -301,7 +340,7 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
             Modifier.width(w).fillMaxHeight().align(if (right) Alignment.CenterEnd else Alignment.CenterStart)
                 .background(SidebarBg)
                 .drawBehind {
-                    val x = if (right) 0f else size.width - 1f
+                    val x = if (physRight) 0f else size.width - 1f
                     drawLine(DS.Hairline, Offset(x, 0f), Offset(x, size.height), 1f)
                 }
                 .then(group)
@@ -309,26 +348,35 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
         ) {
             Box(Modifier.padding(start = dpx(6)).size(dpx(48)), contentAlignment = Alignment.Center) { BrandMark(Modifier.fillMaxSize()) }
             Spacer(Modifier.height(dpx(34)))
-            Column(verticalArrangement = Arrangement.spacedBy(dpx(10))) {
+            // T-224d (H2): on touch the entries scroll (all of them are about 830 design px, a phone has about 750) and the
+            // phone-search entry is left out; TV keeps the fixed column with the entry at the very bottom
+            Column(
+                (if (touch) Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(dpx(fit.gap))
+            ) {
                 visible.forEach { id ->
-                    SideItem(id, MENU_LABELS[id], id == tab, expanded, if (id == anchorId) Modifier.focusRequester(activeFocus) else Modifier) { onPick(id) }
+                    SideItem(id, MENU_LABELS[id], id == tab, expanded, if (id == anchorId) Modifier.focusRequester(activeFocus) else Modifier, dimmed = id == dimmedId, itemH = fit.itemH) { onPick(id) }
                 }
+                if (touch) Spacer(Modifier.height(dpx(22)))
             }
-            // At the very bottom: phone search (QR code), so you can type on the phone instead of with the remote
-            Spacer(Modifier.weight(1f))
-            PhoneSearchItem(expanded, Modifier.padding(bottom = dpx(22)))
+            if (!touch) {
+                // At the very bottom: phone search (QR code), so you can type on the phone instead of with the remote
+                Spacer(Modifier.weight(1f))
+                PhoneSearchItem(expanded, Modifier.padding(bottom = dpx(SidebarFitLogic.FOOTER_PAD)), itemH = fit.itemH)
+            }
         }
     }
 }
 
 /** "Phone search" button: opens the card with the QR code (see [RemoteOverlay]). */
 @Composable
-private fun PhoneSearchItem(expanded: Boolean, modifier: Modifier, horizontal: Boolean = false) {
+private fun PhoneSearchItem(expanded: Boolean, modifier: Modifier, horizontal: Boolean = false, itemH: Float = 56f) {
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusField)
     val ink = if (f) DS.FocusInk else if (RemoteHub.active) AccentMark else SidebarInk
     Row(
-        (if (horizontal) modifier.height(dpx(48)) else modifier.fillMaxWidth().height(dpx(56))).clip(shape)
+        // T-224a: 48 real dp on touch (touchHeight is the design height on TV)
+        (if (horizontal) modifier.height(touchHeight(dpx(48))) else modifier.fillMaxWidth().height(touchHeight(dpx(itemH)))).clip(shape)
             .background(if (f) SolidColor(DS.FocusFill) else SolidColor(Color.Transparent))
             .onFocusChanged { f = it.isFocused }
             .clickable { RemoteUi.show = true }
@@ -345,20 +393,24 @@ private fun PhoneSearchItem(expanded: Boolean, modifier: Modifier, horizontal: B
 }
 
 @Composable
-private fun SideItem(id: Int, label: String, active: Boolean, expanded: Boolean, modifier: Modifier, horizontal: Boolean = false, onClick: () -> Unit) {
+private fun SideItem(id: Int, label: String, active: Boolean, expanded: Boolean, modifier: Modifier, horizontal: Boolean = false, dimmed: Boolean = false, itemH: Float = 56f, onClick: () -> Unit) {
     var fRaw by remember { mutableStateOf(false) }
     val f = fRaw && !ViewLive.active
     val shape = RoundedCornerShape(DS.RadiusField)
     // Active: icon in the design color on a tinted surface. Focus: white surface, dark text (clearly "selected").
-    val ink = if (f) DS.FocusInk else if (active) AccentMark else SidebarInk
+    // T-275e: a dimmed entry (Discover off, shown by the user's choice) keeps the focus look; at rest it is faint, with "Off"
+    val ink = if (f) DS.FocusInk else if (active) AccentMark else if (dimmed) Tok.TextLow.copy(alpha = .6f) else SidebarInk
     Row(
-        (if (horizontal) modifier.height(dpx(48)) else modifier.fillMaxWidth().height(dpx(56))).clip(shape)
+        // T-224a: 48 real dp on touch (touchHeight is the design height on TV)
+        (if (horizontal) modifier.height(touchHeight(dpx(48))) else modifier.fillMaxWidth().height(touchHeight(dpx(itemH)))).clip(shape)
             .background(
                 if (f) SolidColor(DS.FocusFill)
                 else if (active) SolidColor(AccentMark.copy(alpha = .16f))
                 else SolidColor(Color.Transparent)
             )
             .onFocusChanged { fRaw = it.isFocused }
+            // T-285g: the closed bar shows only the icon; screen readers still read the entry's name
+            .then(if (expanded) Modifier else Modifier.semantics { contentDescription = Lang.tr(label) })
             .clickable(onClick = onClick)
             .padding(start = dpx(17), end = if (horizontal) dpx(17) else 0.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -366,8 +418,12 @@ private fun SideItem(id: Int, label: String, active: Boolean, expanded: Boolean,
         MenuIcon(id, ink, Modifier.size(dpx(26)))
         if (expanded) {
             Spacer(Modifier.width(dpx(18)))
-            Text(label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(19),
+            Text(label, color = if (f) DS.FocusInk else if (dimmed) Tok.TextLow else Color.White, fontSize = spx(19),
                 fontWeight = if (active || f) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            if (dimmed) {
+                Spacer(Modifier.width(dpx(10)))
+                Text(DiscoverMenuLogic.OFF_MARK, color = if (f) DS.FocusInk else Tok.TextLow, fontSize = spx(15), maxLines = 1)
+            }
         }
     }
 }

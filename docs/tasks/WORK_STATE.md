@@ -1,3 +1,1448 @@
+## UPDATE 2026-12-18 (77) - Release 1.5.8 preparation: version, release notes, translation gaps
+
+- Done: `versionCode` 24 / `versionName` "1.5.8" (1.5.7 was already published from main); CHANGELOG `## 1.5.8`, `docs/release-notes/v1.5.8.md` (highlights 263 of 300 characters, `check-release-notes.sh` OK); FEATURES.md names 1.5.8.
+- Translation gaps fixed (assistant translations, **not reviewed by native speakers**): `DictT343.kt` (4 "Choose content" texts, 14 languages), `DictT222Uk` (10 rows), `DictT262` columns nl/ar/pl/zh/pt/he/uk (4 rows), Turkish "Merkliste", "Auf der Merkliste", "Staffeln zusammenfassen" (`DictT223.kt`), Polish "Menü". `DictT343Test` added (not run).
+- Remaining output of the pre-release translation check: 64 "same word / brand name" notes (e.g. "Sports Hub", "VPN", "Details", "Genres"); read by hand, judged correct. `{0} live · {1} heute` etc. now translated.
+- Not run: Gradle, JVM tests, Android Lint, device tests. Still open for the release: signed build + `apksigner verify`, update test from 1.5.7 on a device (see report), device steps of the behaviour register for changed entries.
+- Open WARNs of the check: no task files for T-344 to T-354 (docs only), TODO lines in test files, workflow changes since main (build.yml, pr-checks.yml, release.yml) need the maintainer's approval.
+## UPDATE 2026-12-18 - T-355, issue #282 (branch fix/282-xtream-reset-fallback)
+
+- Xtream: a get.php that delivers nothing loads through the API (`PlaylistLogic.apiAfterNoData`, `PlaylistStore.kt`). Since T-300 this concerns only logins that still load through get.php. Task file `docs/tasks/T-355-issue-282-xtream-no-answer-fallback.md`, B-406, T225.
+- Next free: T-356, B-407, TESTING T226.
+
+## UPDATE 2026-12-18 (76) - T-354 MDBList key: one save button, field on the phone key page (B-405)
+
+- Done in code, **not compiled, not device tested**: the separate "MDBList-Schlüssel speichern" button is removed; the field is saved by "Speichern und prüfen". `PhoneImport.kt` adds the "mdb" field to the /keys page and to the parsing; `Config.savePhoneKeys` stores it in the MDBList store. `PhoneImportTest` +2 cases (not run: the file depends on MdbListLogic, which needs org.json).
+- Register B-405 and B-206 expected updated, TESTING T224, CHANGELOG.
+- Open: the phone key page sends keys over plain HTTP on the local network (known open item, CLAUDE.md section 10). The MDBList key is now part of that transfer as well.
+- Next free: T-355, B-406, TESTING T225.
+
+## UPDATE 2026-12-18 (75) - T-353 sidebar side in Arabic and Hebrew (B-404)
+
+- Cause (from the code, from the maintainer's screenshot): the open "icons only" sidebar draws its dark shade and edge line by the position alone. In Arabic and Hebrew the bar sits on the right, so the shade lay on the far side and covered the settings text. Fix: `SidebarWidthLogic.sideOnRight` gives the physical side, used in `Sidebar.kt`.
+- Done in code, **not device tested**. `SidebarWidthLogicTest` 8/8 with kotlinc 2.0.21. Sidebar.kt not compiled here. Register B-404, TESTING T223, CHANGELOG.
+- Next free: T-354, B-405, TESTING T224.
+
+## UPDATE 2026-12-18 (74) - T-352 diagnostics log limits (B-403), merge to dev
+
+- Done in code, **not compiled, not device tested**: `DiagLogic.kt` drops entries older than 24 h and merges a message repeated right after itself into "text (×n)". Still 300 lines at most, in memory only. `DiagLogicTest` +5 tests. Register B-403, TESTING T222, CHANGELOG.
+- Not done (decided with the maintainer): a separate "detail" level for timing lines. The frame lines were already limited (T-311); the rest are few per start.
+- Earlier today: Home quick menu T-351 / B-402 committed (`00b12aa`), then merged to dev.
+- Next free: T-353, B-404, TESTING T223.
+
+## UPDATE 2026-12-18 (73) - T-351 Home quick menu on title cards (B-402)
+
+- Done in code, **not compiled, not device tested**: `HomeQuickMenu.kt` (popup: favorite, my list, seen) and `HomeQuickLogic.kt` (labels, seen rule); `RowPosterCard` and `LandscapeCard` take `quick`, `CardRow` (Home rows) sets it. Menu key or long OK; touch long press too.
+- Tests: `HomeQuickLogicTest` added (not run: no Gradle or JVM here). Register B-402, TESTING T221, CHANGELOG.
+- Open: a series marked seen does not drop its resume point (the detail page does). Left as is.
+- Next free: T-352, B-403, TESTING T222.
+
+## UPDATE 2026-12-18 (72) - T-349 trailer only while the cursor is still (B-400)
+
+- Done in code, **not device tested**: `DetailScreen.kt` polls `Calm.isCalm(QUIET_MS)` every 250 ms; `previewActive` needs `cursorStill`. Register B-400, TESTING T219, CHANGELOG.
+- Checks: behaviour-check run. Not run: Gradle, device.
+- Next free: T-350, B-401, TESTING T220.
+
+## UPDATE 2026-12-18 (71) - issue #333: new-episode bell for unopened favorites (T-348, branch claude/beautiful-archimedes-g0x7tq)
+
+- Done in code, **not device tested**: `NewEpisodes.checkLoading` loads favorite series that are placeholders (Xtream, Stalker, database) before the check; Home calls it. Register B-399, TESTING T218, CHANGELOG.
+- Rest of issue #333 planned in `docs/tasks/T-348-issue-333-wishes.md` (sort indicator, favorites tabs, scoped search, version grouping). Not implemented: each needs the maintainer's approval.
+- Checks: behaviour-check run. Not run: Gradle, device.
+- Next: maintainer decides the order of the planned items. Next free: T-349, B-400, TESTING T219.
+
+## UPDATE 2026-12-18 (67) - T-342b steps b1 to b5: timing, one player build, handover, kept player (branch claude/t342b-player-timing, PR #414)
+
+- b1, b2 in PR #414, CI green: `ChannelOpenPerf`/`ChannelOpenPerfLogic` (test builds only, one `channel-open` line per live open), `PlayerBuild.kt` (`buildMainPlayer`), script `tools/device-test/t342b-channel-open.cmd`.
+- b3, b4 done in code (maintainer: "b3, b4, b5 freigegeben"), **not built by CI yet, not device tested**: `PlayerHandover`/`PlayerHandoverLogic`/`PlayerHandoverSwitch`; the Home preview is built like the main player and becomes the player on OK (b3); the main player is kept after Back (b4, not on 1 GB boxes). Each has its own switch (constants `HANDOVER`, `KEEP`; test builds `--ei ph_off 1|2|3`). The timing line has `path=new|handover|kept`; script `-Compare` runs switches off and on. Register B-394, B-395 (B-042 and B-393 touched), TESTING T211, CHANGELOG.
+- First device run (15:57): only 2 of 20 opens wrote a line (key paths wrong; live TS has no completed load). Fixed: `load`/`media` from the first parsed data; test extra `autotest_open=<n>` and a `preview-frame` log line; script parts rewritten (Home walk until a preview plays, direct opens). Not run again.
+- Second device run (16:44, recorded in the task file): handover from Home 101 ms against 2037 ms (one value each); kept player no gain (build 13 to 26 ms; the provider's first answer `load` dominates and grows with every open in a row). Maintainer agreed: `KEEP = false` (b4 off by default, code stays) and the script's Home part restarts the app per open (defaults 20 opens, 20 s wait, 8 s after Back). Not run again.
+- Third device run (19:19, 40 min, first usable): handover from Home median 234 ms (12 of 12, 144 to 390) against 2547 ms with a new player (11 opens, 1755 to 3170). Direct opens equal in both modes (provider noise). Not measured: sound start, spinner, banner after a handover (check by eye, B-394). Recorded in the task file.
+- b5 **not implemented**: needs a running player owned between two screens or a swappable player in `PlayerScreen`; plan with order in the task file.
+- Checks: `PlayerHandoverLogicTest` 10/10, `ChannelOpenPerfLogicTest` 8/8 (kotlinc 2.0.21). Other checks: see the PR. Not run: Gradle, CI for b3/b4, device, the PowerShell script.
+- Next: CI of #414, then the maintainer runs `t342b-channel-open.cmd -Compare` (bench APK of #414, Home preview on) and the steps of B-394/B-395. Next free: T-343, B-396, TESTING T212.
+## UPDATE 2026-12-18 (70) - issues #389 and #387 (branch claude/beautiful-archimedes-g0x7tq)
+
+- #389 (T-346): the detail page's "Sprache" pill replaces the remembered audio track of the title (`TrackMemory.setAudio`, pure `TrackLogic.withAudio`). `PlaybackLogicTest` +3. Register B-393, TESTING T212, CHANGELOG.
+- #387 (T-347): thin progress line on Home during a reload with the list shown (`HomeReloadBar` in `LoadingOverlay.kt`, placed in `HomeScreen.kt`). Register B-394, TESTING T213, CHANGELOG.
+- Checks: `PlaybackLogicTest` not run here (no kotlinc in this container). Behaviour-check see the last run. Not device tested.
+- Next: maintainer device steps in B-393 and B-394. Next free: T-348, B-399, TESTING T218 (dev and this branch together; B-392 to B-395 are dev's T-342b entries).
+
+## UPDATE 2026-12-18 (69) - T-344 subgroup focus on Back, T-345 trailer Back (branch claude/beautiful-archimedes-g0x7tq)
+
+- Done in code, **not compiled, not device tested**: T-344 `CategoriesScreen.kt` (`ListMode`): the focus on the last title waits for its row (`focusSoon`) and retries when the database titles arrive; before it was one try at the start and fell to the sidebar. T-345 `DetailScreen.kt`: Back while the trailer plays sets `trailerPaused` (= "Trailer stoppen"). Register B-002b (expected) and B-392, TESTING T211, CHANGELOG.
+- Not done: the Issue #392 check (401 bursts, probable provider connection limit, see reply) and the player guide favourites (waits for approval).
+- Next: maintainer device test steps in the register. Next free: T-346, B-396, TESTING T214.
+
+## UPDATE 2026-12-18 (68) - T-343 Choose content: TV button row wraps (branch claude/beautiful-archimedes-g0x7tq)
+
+- Done in code, **not compiled, not device tested**: `ChoiceButtonRow` in `ContentChoiceScreen.kt` is a `FlowRow` on TV too, so "Auf dem Handy wählen" no longer breaks letter by letter. Task `docs/tasks/T-343-choose-content-tv-button-wrap.md`, B-229 text, TESTING T210, CHANGELOG.
+- Checks: behaviour-check 1193/0 missing. Not run: Gradle, device.
+- Next: maintainer device test on a TV (steps in the task file). Then the release items: `/pre-release-check` before any merge into main. Next free: T-344, B-392, TESTING T211.
+
+## UPDATE 2026-12-18 (66) - T-342 speed programme: IMD TV and VesperTV compared, T-342a light background (branch claude/zen-cerf-oymdgm)
+
+- Analysis: `docs/tasks/T-342-speed-programme.md` (IMD TV and VesperTV against IPVIO, with the T-318/T-320 stick numbers). Main points: Home moving is slow only because of the full-window billboard background (off: p95 12-20 ms, on: 73-85 ms; nine single fixes did not help); IMD TV draws the picture in a box at the top right; IMD TV moves one running player between preview and full screen (`switchTargetView`), IPVIO starts the stream again; IMD TV has one store (Room), IPVIO keeps the list in memory and in the database.
+- Done in code, **not built, not device tested**: T-342a light background as a test-build switch (`bb_mask2` 16, `LightBackdrop.kt`, `LightBackdropLogic.kt`, one line in `HomeScreen.kt`), sweep `-Preset Light`. Register B-391, TESTING T209, CHANGELOG.
+- Checks: `BillboardPerfLogicTest` 24/24 (kotlinc 2.0.21); behaviour-check 1193/0 missing; ui-check 0 over baseline; english-check clean; protected-check (against `origin/dev`) clean; focus-check 1 existing finding (`SettingsTabs.kt:70`). Not run: Gradle, CI, device, the PowerShell script.
+- Pull request #413 into `dev` (for the CI APKs). T-342b plan written in the task file (one player for preview and full screen, kept player, measurement first; steps b1 to b5, each needs approval; nothing implemented).
+- Next: maintainer runs `t320-gpu-sweep.cmd -Run <id> -Preset Light` with the CI APKs of #413, sends `SUMMARY-gpu.txt` and the two `0-b16` screenshots; decides T-342a2 (default) and T-342b steps b1/b2. Next free: T-343, B-392, TESTING T210.
+
+## UPDATE 2026-12-18 (64) - T-340 main-thread stalls after the start (branch claude/t340-main-thread-stalls)
+
+- Done in code, **not built, not device tested**: `StallPerf`/`StallPerfLogic` (test builds only: main-looper messages of 100 ms or more, frame statistics of the first 30 s, tag `StartPerf`), script `tools/device-test/t340-main-thread-stalls.ps1/.cmd`, howto lines. One fix: `LiveGenre.split`, `LiveBundleLogic.bundle` and `SportWatch.prewarm` in the Home `LaunchedEffect(live)` run on `BgWork.io` (nice 5) instead of normal-priority pools. Task `docs/tasks/T-340-main-thread-stalls-after-start.md` (analysis, plan Q1 to Q4), register B-388, B-389, TESTING T207, CHANGELOG.
+- Checks: `StallPerfLogicTest` 7/7 (kotlinc 2.0.21). Not run: Gradle, device, the PowerShell script.
+- Next: maintainer installs the bench APK of the merge commit, runs `t340-main-thread-stalls.cmd` (3 cold starts, once with `-Keys`), sends `SUMMARY.txt`; then decide Q1/Q2. Follow-up (not in T-340): Sports Hub channel hints after 8 to 11 s. Next free: T-341, B-390, TESTING T208.
+## UPDATE 2026-12-18 (65) - T-341 Sports Hub opens after every restart (branch claude/t341-test-extras-not-on-relaunch)
+
+- Cause (from the code, unverified on device): test-build intent extra `autotest_sport` is handed back by the system on relaunch. Fix `KeyTestLogic.honourOnCreate`. Task `docs/tasks/T-341-test-extras-not-on-relaunch.md`, B-390, T208. `KeyTestHonourLogicTest` 4/4. Not run: Gradle, device.
+- Next: maintainer checks the build type and runs the steps in the task file.
+
+## UPDATE 2026-12-18 (62) - T-338 home snapshot after a playlist load, any tab (branch claude/t-338-home-snapshot-after-load)
+
+- Done in code, **not built, not device tested**: the snapshot effect in `HomeScreen.kt` no longer stops on `tab != 0`; the big picture's candidates come from `HomeSnapshotLogic.heroCandidates` (same function as Home). Task `docs/tasks/T-338-home-snapshot-after-load.md`, register B-385, TESTING T204, CHANGELOG.
+- Checks: `HomeSnapshotLogicTest` 35/35 with kotlinc 2.0.21. Not run: Gradle, device. Other checks: see the PR.
+- Next: maintainer runs B-385 and `perf-run.sh` on the CI APK. Note: remote branch `claude/plan-338-mdblist-logos` also uses the number 338 in its name (no task file on it). Next free: T-339, B-386, TESTING T205 (T-337 takes B-384, T203).
+
+## UPDATE 2026-12-18 (61) - T-337 Sports Hub pool starvation (branch claude/t-337-sports-hub-pool-starvation)
+
+- Done in code, **not built, not device tested**: `SportWatch.hitsShown` starts no blocking job while the channel match is not ready (`matchPending`, `matchTick`, `startFilter`); four off-main waits for the filter moved to `Dispatchers.IO` (`SportTab`, `ChannelPicker`, `SportArchive`, `HomeScreen` prewarm); `LocalMatchPending` hides "No matching channel found" / "No channel" while pending (`SportUi.kt`). Task `docs/tasks/T-337-sports-hub-pool-starvation.md`, register B-384, TESTING T203, CHANGELOG.
+- C (cut guide, 494 of 2,623 channels): analysis only. Cut by the 70% heap check in `Xmltv.parse`, then stored with `truncated=true` and reused for 12 h. Fix would be a visible behaviour change: proposed T-338, needs approval.
+- Checks: `ChannelPendingLogicTest` 4/4 (kotlinc 2.0.21). Not run: Gradle, device.
+- Next: maintainer runs B-384 and `perf-run.sh` with the debug APK of the merge commit. Open: home snapshot only written on the Home tab (separate task). Next free: T-338, B-385, TESTING T204.
+## UPDATE 2026-12-18 (63) - T-339 start timing (bench) and screen awake default (branch claude/t339-start-speed)
+
+- Done in code, **not built, not device tested**: `StartPerf` timing lines (tag `StartPerf`, test builds only) for every init step of `onCreate`, first composition, first frame, stored list read, Home rows shown; script `tools/device-test/t339-start-perf.cmd` (3 cold starts, median); `docs/quality/start-perf-howto.md`. Task `docs/tasks/T-339-start-timing-and-first-frame.md`, register B-386, B-387, TESTING T205, T206, CHANGELOG.
+- No start-time fix made: the code shows no justified waste (prefs preloaded, threads exist). Plan P1 to P6 with expected gain (not measured) and risk is in the task file. Suspected wait: `PlaylistStore.savedUrl` blocks on the preread thread (`ensureOnce`), measured by the new step.
+- Also (maintainer request): "Keep screen awake while browsing" on for everyone once (`KeepAwakeDefaultLogic`, new marker key `keep_awake_browse_on_v1`).
+- Checks: `StartPerfLogicTest` 7/7, `KeepAwakeDefaultLogicTest` 5/5 (kotlinc 2.0.21); behaviour-check 1177/0 missing; ui, english, protected, untranslated clean; focus-check 1 existing finding (`SettingsTabs.kt:70`). Not run: Gradle, device, the PowerShell script.
+- Next: maintainer installs the bench APK of the merge commit, runs `t339-start-perf.cmd`, sends `SUMMARY.txt`; then decide P1 to P6. Next free after this: T-340, B-388, TESTING T207 (B-384, B-385, T203, T204 reserved for T-337, T-338).
+
+## UPDATE 2026-12-18 (60) - T-336 Sports Hub games before channels (branch claude/youthful-wright-o2lvnl)
+
+- Done in code, **not built, not device tested**: quick Overview without channel match while the sports channels or their index are not ready, full build after (featured game kept, variant 1b); "Loading games" instead of "No games found today" while a build is pending; sports channel filter with one regex test per group. Task `docs/tasks/T-336-sports-hub-games-before-channels.md`, register B-383, TESTING T202, CHANGELOG.
+- Checks: `SportOverviewLogicTest` 5/5 and filter equality (80,001 channels) with kotlinc 2.0.21; behaviour-check 1172/0 missing; ui, protected, untranslated checks clean; focus-check 1 existing finding. Not run: Gradle, device.
+- Next: maintainer runs B-383 (best `t322-sport-perf.cmd -HomeSeconds 5`). Open: app start measured with the `bench` build, prewarm earlier (old T-322 step 2). Next free: T-337, B-384, TESTING T203.
+
+## UPDATE 2026-12-17 (59) - maintainer feedback batch: tasks T-327 to T-335 created (branch claude/awesome-rubin-j4q430)
+
+- Created `docs/tasks/T-327` to `T-335` from the maintainer's wish list. No code changed yet. Live preview redesign is a separate plan (not yet written).
+- T-327 (start in Sports Hub): not reproduced on `dev`. Test-build-only code path (`AutoTest`, `testSportSignal`). Waiting for the maintainer to confirm the installed build.
+- T-328 (only Tennis and Cricket): hypothesis in `SportLeagues` seed logic. Needs device data check. Needs approval before change.
+- T-329 and T-330: subgroup memory and category search (decided: match groups and subgroups, placeholder "Search category").
+- T-331, T-332, T-333, T-334: settings hub static, remove colour keys, remove Card width, compact menu.
+- T-335 (Backup): needs plan and approval; Drive status unverified.
+- Next free: T-336, B-no-new-entry-yet (check `docs/BEHAVIOUR-REGISTER.md` before writing one).
+- Checks: none run (no Gradle, no device). Nothing committed.
+- Next: maintainer confirms T-327 build type. Then T-329 plan, T-330 plan.
+
+## UPDATE 2026-12-17 (58) - T-326a phone API keys: code first (branch claude/admiring-noether-ej7dyo)
+
+- Done in code, **not compiled, not device tested**: `GET /keys` shows only the code field; `POST /keys/open` checks the code and serves the keys form. The `sessionStorage` pre-fill is removed. Task `docs/tasks/T-326-phone-remote-feedback.md`, B-218, SECURITY row 18, CHANGELOG.
+- Tests: `PhoneImportTest` updated (4 page tests, 2 socket tests). Not run here (no Gradle, no Kotlin compiler).
+- Checks: behaviour-check run: 2 missing markers in `SettingsTabs.kt`, existing, not from this change.
+- Open: CLAUDE.md section 6 maintainer approval before merge; T-326b to T-326h not started. Next: maintainer device test of B-218 steps 1 to 6.
+
+## UPDATE 2026-12-17 (57) - T-325 smaller subtitle names (issue #223), branch claude/fervent-johnson-v6g8sj
+
+- Done in code, **not device tested**: subtitle search names at 15 sp (`PPanelRow` `nameSize`, default 17 sp unchanged). Task `docs/tasks/T-325-subtitle-name-size.md`, B-380, TESTING T201, CHANGELOG.
+- Checks: behaviour-check run; no Gradle, no device.
+- Next: maintainer device test B-380; merge into dev after approval. Next free: T-326, B-381, TESTING T202.
+
+## UPDATE 2026-12-17 (56) - T-321 UI chain merged into the T-322/T-323 branch (branch claude/gifted-planck-togyk5)
+
+- Merged `claude/t-321j-final-r2` and `claude/t-321b-bars-r2` so one build tests the rebuilt hub UI with T-322 (A, B, C, E, F) and T-323.
+- `SportHub.kt`: r2 UI kept, T-322 hooks and the T-323 Back handler applied on top. Superseded first-chain T-321a/b items dropped (old B-366, B-367, TESTING T185, T186, `LiveRowLogic`).
+- Renumbered (ID clash with the r2 chain): T-322/T-323 register entries now B-375 to B-378, TESTING rows T195 to T199. Older WORK_STATE entries (48) to (54) below keep their old numbers in "Next free" lines.
+- Checks: 197/197 pure sport tests (kotlinc 2.0.21); behaviour-check 1150 markers, 0 missing; ui, focus, untranslated, english and protected checks clean. Not run: Gradle, device.
+- Next: maintainer runs `tools\device-test\t322-sport-perf.cmd -Push` (new CI build, so the test app and playlist are reinstalled) and tests the r2 device list `docs/tasks/T-321-device-test-list.md`. Next free: T-324, B-379, TESTING T200.
+
+## UPDATE 2026-12-17 (55) - T-321j Sports Hub final pass (branch claude/t-321j-final-r2) - END OF THE T-321 CHAIN
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321j-final.md` (critique table, focus path table, docs check, open points). One list of device steps: `docs/tasks/T-321-device-test-list.md` (104 steps, B-366 to B-374 + part J).
+- Changed: `SportTeam.kt` (`TeamTabs`: tab 0 had two focus requesters, now `trackFocus(first)`), `SportBar.kt` (unused value removed), docs (register B-373 status, B-374 step 11, TESTING T194, CHANGELOG, chain file, task file). No new colour, radius, text or dependency.
+- Checks: see the final report of the session. Not run: Gradle, lint, device. `/impeccable` ran as a single review (native platform, no detector).
+- Open: D1 app-wide radius; reminder decided (keep the switch); T-321i button text "Favorite" vs "Follow", five result rows, form strip while "Hide results" is on; native-speaker check of the new texts.
+- Next: the maintainer builds `claude/t-321j-final-r2`, runs the device list and sends screenshots. No further session in this chain.
+
+## UPDATE 2026-12-17 (54) - T-321i Team Center (branch claude/t-321i-team-center-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321i-team-center.md` (13-row difference list against the draft, critique, decisions, risks). No real-app screenshot exists for this page. Register B-374, TESTING T193, CHANGELOG line.
+- Changed: new `SportTeam.kt` (header line, Follow button, underline tabs, facts boxes, form badges, result row), `SportLeague.kt` (`TeamCenterPage` header and Overview), `SportUi.kt` (`HubPageFrame` parameter `heading`), `SportFilterLogic.kt` (+5 functions), `DictT321.kt` (+4 texts, 16 languages), tests `SportFilterLogicTest` +16, `DictT321Test` (19 rows, +1).
+- Checks that ran: JVM `SportFilterLogicTest` + `DictT321Test` 149/149 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 1133 markers 0 missing; ui-check 0 over baseline; protected-check no change; english-check TEXT/COMMENT/MSG 0; focus-check 0; untranslated-check 0. Not run: Gradle, lint, device. `/impeccable` was available as a skill: context loaded, critique written in the task file, no change after it.
+- Open for the maintainer: button text stays "Favorite" (draft "Follow"); five result rows (draft two); "Next games" kept below the results; form strip still shows W / D / L while "Hide results" is on (decide); four new texts not checked by native speakers.
+- Next: T-321j final pass (branch claude/t-321j-final-r2, started from this branch). The chain ends after T-321j.
+
+## UPDATE 2026-12-17 (53) - T-321h Quick settings panel (branch claude/t-321h-quick-settings-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321h-quick-settings.md` (15-row difference list against the draft and the real screenshot, decisions, risks). Register B-373 (B-359 marked as superseded in layout), TESTING T192, CHANGELOG line.
+- Changed: `SportQuick.kt` (panel rebuilt: 352.5 dp, dim 0.62, 22.5 sp heading, hub-local `QuickRow` / `QuickSwitchRow` / `QuickSelectRow`, description lines, NEW badges, focus requester on the first row itself), `SportQuickLogic.kt` (`isNew`, `title`, `description`), `DictT321.kt` (+3 texts, 16 languages), tests `SportQuickLogicTest` +4, `DictT321Test` (15 rows, +1). `ToggleRow`, `SelectRow`, `PillButton`, `FilterPill`, `TopTab`, `DropdownPill`, `FRow`, `TeamName`, the settings and their stored keys untouched.
+- Checks that ran: JVM `SportFilterLogicTest` + `DictT321Test` + `SportQuickLogicTest` 143/143 (Kotlin 2.0.21 compiler jars from /opt/gradle-8.14.3/lib + JUnit 4.13.2, not Gradle); behaviour-check 1127 markers 0 missing; ui-check 0 over baseline (a 3 dp knob radius was replaced by `DS.RadiusHub`); protected-check (base 79191b7) no change; english-check (base 79191b7) TEXT/COMMENT/MSG 0, CODE and KEY lines are German translation keys (same pattern as T-321a to g); focus-check 0; untranslated-check 0. Not run: Gradle, lint, device. `/impeccable` not available as a tool; the task file table is the critique. `/ui-system` followed.
+- Open for the maintainer: D2 reminder choice decided by the maintainer: keep the switch (draft's "15 min before" is not built); NEW badges are static; no "On" / "Off" word and no caret (draft); long reminder description kept (draft has a short one); "Start tab" label kept (draft "Home tab"); dim 0.62 covers the score overlay example; three new texts not checked by native speakers; first-row focus, popup anchor and zoom inside the scrolling column unverified on a device.
+- Next: T-321i Team Match Center (branch claude/t-321i-team-center-r2, started from this branch).
+
+## UPDATE 2026-12-17 (52) - T-321g Favorites and Channels tabs (branch claude/t-321g-favorites-channels-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321g-favorites-channels.md` (15-row difference list against the draft and the real screenshots, decisions, risks). Register B-372 (B-355 marked as superseded in layout), TESTING T191, CHANGELOG line.
+- Changed: `SportUi.kt` (`HubAddTile`, `HubFavNextRow`, `HubChannelTile`, `HubBroadcastRow`; `HubCardFrame`, `HubRowFrame`, `LiveCrest` now `internal`, `HubCardFrame` got `padV` / `gap` / `exact`, `HubRowFrame` got `onMenu`), `SportLeague.kt` (`HubFavorites` list, `FavTeamCard` rebuilt, `FavNextRow` removed), `SportChannels.kt` (list rebuilt, `ChannelTile` removed), `SportFilterLogic` (`favLiveBadge`, `favWhen`, `favSub`, `favCardWidth`), `Epg.kt` (`weekdayShort`, `dayNumLabel`), `DictT321.kt` (+2 texts, 16 languages), tests `SportFilterLogicTest` +9, `DictT321Test`. `FilterPill`, `TopTab`, `DropdownPill`, `FRow`, `TeamName`, `HubCardBox`, `LogoTile`, `MatchRow` untouched; data, filters, reminders, empty state and OK actions untouched.
+- Checks that ran: JVM `SportFilterLogicTest` + `DictT321Test` 131/131 (Kotlin 2.0.21 compiler jars from /opt/gradle-8.14.3/lib + JUnit 4.13.2, not Gradle); behaviour-check 1122 markers 0 missing; ui-check 0 over baseline; protected-check (base 79191b7) no change; english-check (base 79191b7) TEXT/COMMENT/MSG 0, the two CODE lines and the KEY lines are German translation keys passed to `HubHead` / `Text`; focus-check 0; untranslated-check 0. Not run: Gradle, lint, device. `/impeccable` not available as a tool; the task file tables are the critique. `/ui-system` followed.
+- Open for the maintainer: the sub-tabs Competitions, Players, Sports stay (draft shows only "My teams"), as chips at the right of the heading line; the empty state of Favorites is unchanged (the draft has none; the dashed boxes are only the new "Add" tile); fixed 160 dp card height; count line "3 of 5 · Right: more" only with more than three teams; the sport chip row cut by "Favorites only" was already closed in T-321b; two new texts not checked by native speakers; card width, zoom space and focus paths unverified.
+- Next: T-321h Quick settings panel (branch claude/t-321h-quick-settings-r2, started from this branch).
+
+## UPDATE 2026-12-17 (51) - T-321f Leagues and Teams tabs (branch claude/t-321f-leagues-teams-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321f-leagues-teams.md` (11-row difference list against the draft and the real screenshots, decisions, risks). Register B-371 (B-354 marked as superseded in layout), TESTING T190, CHANGELOG line.
+- Changed: `SportUi.kt` (`HubTile`, `hubStandingsItems`; `HubCardFrame` `padH`, `HubRowFrame` `fill`), `SportLeague.kt` (`HubLeagues`, `HubTeams` rebuilt, `TileRow` removed), `SportBar.kt` (`HubDropdown` blank label and `height`, `HubHead` `size` / `raw`), `Ui.kt` (`Field`: optional `leading`, `textSize`, `padStart`, defaults unchanged), `AppIcons.kt` (`AIcon.Search`), `SportFilterLogic` (`standingsColDp`, `standingsFontSp`, `showGroupName`), `DictT321.kt` (+1 text, 16 languages), tests `SportFilterLogicTest` +6, `DictT321Test`. `FilterPill`, `TopTab`, `DropdownPill`, `FRow`, `TeamName`, `LogoTile`, `standingsItems` untouched; data, filters and OK actions untouched.
+- Checks that ran: JVM `SportFilterLogicTest` + `DictT321Test` 121/121 (Kotlin 2.0.21 compiler jars from /opt/gradle-8.14.3/lib + JUnit 4.13.2, not Gradle); behaviour-check 1113 markers 0 missing; ui-check 0 over baseline; protected-check (base 79191b7) no change; english-check (base 79191b7) TEXT/COMMENT/MSG/CODE 0, KEY and UI lines are German translation keys; focus-check 0; untranslated-check 0. Not run: Gradle, lint, device. `/impeccable` not available as a tool; the task file tables are the critique. `/ui-system` followed.
+- Open for the maintainer: no "All leagues" button and heading "Popular leagues" instead of "Top leagues"; the Teams dropdown lists one league (draft: "All"); league name heading on Teams only with "My teams"; table crest 24 dp, last column bold by position; 34 dp columns with five or more columns; the new search hint text is not checked by native speakers; tile text width and the six-column table are unverified on a screen.
+- Next: T-321g Favorites and Channels (branch claude/t-321g-favorites-channels-r2, started from this branch).
+
+## UPDATE 2026-12-17 (50) - T-321e Archive tab (branch claude/t-321e-archive-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321e-archive.md` (11-row difference list against the draft and the real screenshot, decisions, risks). Register B-370 (B-358 marked as superseded in layout), TESTING T189, CHANGELOG line.
+- Changed: `SportBar.kt` (`HubToggle`, `HubHint`), `SportUi.kt` (`HubArchiveRow`), `SportArchive.kt` (day row with `HubChip` + `HubToggle`, search spinner, `HubHint`, private `ArchiveRow` removed), `SportFilterLogic` (`archiveScore`, `archiveScoreBelow`, `archiveBadge`), `DictT321.kt` (+2 texts, 16 languages, split from the old combined hint), tests `SportFilterLogicTest` +8, `DictT321Test`. `FilterPill`, `TopTab`, `DropdownPill`, `FRow`, `TeamName`, `Badge` untouched; Archive data, matching and the OK action untouched.
+- Checks that ran: JVM `SportFilterLogicTest` + `DictT321Test` 114/114 (Kotlin 2.0.21 compiler jars from /opt/gradle-8.14.3/lib + JUnit 4.13.2, not Gradle); behaviour-check 1107 markers 0 missing; ui-check 0 over baseline (a 3 dp knob radius was replaced by `DS.RadiusHub`); protected-check (base 79191b7) no change; english-check (base 79191b7) TEXT/COMMENT/MSG/CODE 0, KEY and UI lines are German translation keys; focus-check 0; untranslated-check 0. Not run: Gradle, lint, device. `/impeccable` not available as a tool; the task file table is the critique. `/ui-system` followed.
+- Open for the maintainer: competition column 150 dp (draft 120 dp); teams symmetric around the score (draft left-aligned block); the empty area under a short list is not filled (the draft pins the hint to the foot too); a long cricket score is never put under the names while "Hide results" is on (it would reveal the result); two new texts not checked by native speakers; channel column 195 dp and the day row without sideways scroll are unverified on a real screen.
+- Next: T-321f Leagues and Teams (branch claude/t-321f-leagues-teams-r2, started from this branch).
+
+## UPDATE 2026-12-17 (49) - T-321d Overview (branch claude/t-321d-overview-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321d-overview.md` (12-row difference list against the draft and the real screenshot, decisions, risks). Register B-369 (B-351 marked as superseded in layout), TESTING T188, CHANGELOG line.
+- Changed: `SportUi.kt` (`HubHero`, `HubLiveCard`, `HubResultCard`, `HubLeagueTile`, `HubTodayRow`, `HubUpcomingRow`, `HubGrid`; `LiveCrest` hides its abbreviation once the logo has loaded, which also affects Live and Schedule), `SportBar.kt` (`HubHead`, `HubMore`, `HubButton`), `SportHub.kt` (`HubOverviewBody`, `YourGamesPanel`, model `chanCount` / `liveTotal`), `SportLeague.kt` (news heading), `SportFilterLogic` (`cardScore`, `leagueAbbr`, `splitLeagueLine`), `DictT321.kt` (+2 texts, 16 languages), tests `SportFilterLogicTest` +10, `DictT321Test`. `FilterPill`, `TopTab`, `DropdownPill`, `FRow`, `TeamName`, `HubCardBox`, `LogoTile`, `HubSectionTitle` untouched. `MatchCard(compact)` / `CompactMatchCard` have no caller now (left in place).
+- Checks that ran: JVM `SportFilterLogicTest` + `DictT321Test` 105/105 (Kotlin 2.0.21 compiler jars from /opt/gradle-8.14.3/lib + JUnit 4.13.2, not Gradle); behaviour-check 1100 markers 0 missing; ui-check 0 over baseline; protected-check (base 79191b7) no change; english-check (base 79191b7) TEXT/COMMENT/MSG/CODE 0, the KEY and UI lines are German translation keys in `Lang.tr(...)` / `Text(...)` (same pattern as `LiveRow`); focus-check 0; untranslated-check 0. Not run: Gradle, lint, device. `/impeccable` not available as a tool; the task file table is the critique. `/ui-system` followed.
+- Open for the maintainer: up to 8 league tiles (draft: one row of 4); no tail on upcoming rows of "Your games today"; score separator stays " – " (draft " : "); "Watch live" green when not focused; fixed 189 dp hero row; new focus stops at the section buttons (unverified); two new texts not checked by native speakers.
+- Next: T-321e Archive (branch claude/t-321e-archive-r2, started from this branch).
+
+## UPDATE 2026-12-17 (48) - T-321c Schedule tab (branch claude/t-321c-schedule-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321c-schedule.md` (difference list against the draft and the real screenshot, decisions, risks). Register B-368 (B-353 marked as superseded in layout and OK action), TESTING T187, CHANGELOG line.
+- Changed: `SportBar.kt` (`HubDayChip`, `HubDayBar`), `SportUi.kt` (`ScheduleRow` rebuilt on the `LiveRow` pattern), `SportHub.kt` (`HubSchedule`), `SportFilterLogic` (`scheduleLead`, `dayHeading`), `Epg.kt` (three date labels), `DictT321.kt` (+2 texts, 16 languages), tests `SportFilterLogicTest` +9, `DictT321Test`. `FilterPill`, `TopTab`, `DropdownPill`, `FRow`, `TeamName` untouched. `DateSelector` now has no caller (left in place).
+- Open for the maintainer: OK on every Schedule row now opens the Match Center (a running game with a channel no longer starts it there); the draft's third hint part (Left / Right changes the day) is not built because Left / Right only moves the cursor; teams are centred around the score like on Live (draft left-aligns them); first column 78 dp; focus path of the day row (unverified).
+- Next: T-321d Overview (branch claude/t-321d-overview-r2, started from this branch).
+
+## UPDATE 2026-12-17 (47) - T-321a Live tab (branch claude/t-321a-live-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321a-live.md` (difference list against the draft and the real screenshot, decisions, risks). Register B-367 (B-352 marked as superseded in layout), TESTING T186, CHANGELOG line.
+- Changed: `SportUi.kt` (`LiveRow` rebuilt, `LiveTeam`, `LiveCrest`), `SportHub.kt` (`HubLive`: heading, dropdown right, hint line), `SportBar.kt` (`HubChip` + `caret`/`height`, `HubDropdown`), `SportFilterLogic` (`longScore`, `liveBadge`, `liveNote`), `DictT321.kt` + `Lang.kt` (3 texts, 16 languages), tests `SportFilterLogicTest` +9, `DictT321Test` 7. `FilterPill`, `DropdownPill`, `FRow`, `TeamName` untouched.
+- Open for the maintainer: hint line has no "Menu: Remind me, Favorite" (nothing to remind on a running game, no per-game favourite); long OK now opens the Match Center; focus path to the moved dropdown (unverified); competition column 150 dp.
+- Next: T-321c Schedule (branch claude/t-321c-schedule-r2, started from this branch).
+
+## UPDATE 2026-12-17 (46) - T-321b shared tab bar and sport bar (branch claude/t-321b-bars-r2)
+
+- Done in code, **not built, not device tested**. Task file `docs/tasks/T-321b-bars.md` (difference list, decisions, risks). Register B-366, TESTING T185, CHANGELOG line, `DS.RadiusHub` (4.5 dp) in `Ui.kt` and `docs/DESIGN.md`.
+- Changed: `SportBar.kt` (`HubTab`, `HubChip`, `HubIconButton`, fade; `HubSportBar` rebuilt), `SportHub.kt` (tab row: quick settings button outside the scrolling row), `SportFilterLogic.chipCount`, `SportFilterLogicTest` +3. `FilterPill` and `TopTab` untouched. The old B-133 marker in the register now points at `HubTab(`.
+- Checks that ran: JVM `SportFilterLogicTest` 68/68 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 1081 markers 0 missing; ui-check 0 over baseline; protected-check and english-check (base 79191b7) clean; focus-check 0. Not run: Gradle, lint, device. `/ui-system` read and followed except one point: sizes are plain dp/sp from the draft (not `dpx`), see the task file. `/impeccable` not run as a tool; the draft comparison table in the task file is the critique.
+- Open for the maintainer: active chip text is white as in the draft PNG (brief said green text); bars are larger than before (draft sizes).
+- Next: T-321a Live (branch claude/t-321a-live-r2, started from this branch).
+
+## UPDATE 2026-12-17 (55) - T-322 step F: guide word index (branch claude/gifted-planck-togyk5)
+
+- E/C run 19:00 (English-only playlist): cold 3.9 s, warm 1 12.5 s = first full guide match after the scan; warm 2 0.3 s.
+- Done in code, **not device tested**: `GuideWordIndex` (`SportChannelIndexLogic.kt`), index built in `SportWatch.guideScan`, gate in `resolve`, `SportData.gameKeys`/`matchesKeys`. Register B-377 extended, TESTING T199, CHANGELOG.
+- Checks: 116/116 pure sport tests + `SportSlotsTest` 4/4 (kotlinc 2.0.21); behaviour-check 0 missing; ui/focus/english/protected clean. Not run: Gradle, device.
+- Next: maintainer runs `t322-sport-perf.cmd -Push`. Open: CI debug key (needs approval). Next free: T-324, B-372, TESTING T192.
+
+## UPDATE 2026-12-17 (54) - T-323 Sports Hub Back to the tab row (branch claude/gifted-planck-togyk5)
+
+- Maintainer request during T-322: Back in the hub content went straight into the sidebar. Now: content -> chosen tab -> sidebar; "All Sports channels" -> "Channels" tab first. Task file `docs/tasks/T-323-sports-hub-back-to-tab.md`, register B-378, TESTING T198, CHANGELOG.
+- Changed: `SportHubLogic.kt` (`back`), `SportHub.kt` (focus tracking and `BackHandler` above the tab row; overlaps with T-321 UI work only there), `SportHubLogicTest.kt`.
+- Checks: `SportHubLogicTest` 17/17 (kotlinc 2.0.21); behaviour-check, ui-check, focus-check clean. Not run: Gradle, device.
+- Next free: T-324, B-372, TESTING T199.
+
+## UPDATE 2026-12-17 (53) - T-322 steps E and C: guide matching without garbage, stale builds stop (branch claude/gifted-planck-togyk5)
+
+- Done in code, **not device tested**. Register B-377 (B-040 and Overview markers updated), TESTING T197, CHANGELOG.
+- Changed: `SportMatchLogic.kt` (`has`), `SportLogic.kt` (`Slot.folded`), `SportData.kt` (`matchesFolded`), `SportWatch.kt` (`slotMatches`, folding in `guideScan`), `SportHub.kt` (`buildOverview(alive)`, cancellation in `HubOverview`), `SportPerf.kt`, tests.
+- Checks: 96/96 pure sport tests + `SportSlotsTest` 4/4 (kotlinc 2.0.21); behaviour-check 0 missing; ui/focus/english/protected clean. Not run: Gradle, device.
+- Next: maintainer runs `t322-sport-perf.cmd -Push`. Open: CI debug key (needs approval). Next free: T-323, B-378, TESTING T198.
+
+## UPDATE 2026-12-17 (52) - T-322 A/B measured: cold 3.0 s (was 25.4 s); warm 1 slow by guide text matching (branch claude/gifted-planck-togyk5)
+
+- Stick run `docs/quality/t322-sport-perf-20261217-1806/`. Cause of the 13 to 18 s builds (code reading, not proven): guide part of `resolve` after the scan sets `version` (string garbage in `SportMatchLogic.has`), plus a build of the cold opening that kept running.
+- Proposed: step E (allocation-free `has`, guide texts folded once in the scan), narrowed step C (cancel stale builds), CI debug key (needs approval). Details in the task file.
+- Next free: T-323, B-377, TESTING T197.
+
+## UPDATE 2026-12-17 (51) - T-322 steps A and B: channel word index, guide scan reused (branch claude/gifted-planck-togyk5)
+
+- Done in code, **not device tested**, no Gradle here. Register B-376, TESTING T196, CHANGELOG. Details in the task file.
+- Changed: new `SportChannelIndexLogic.kt`, `SportChannelIndexLogicTest.kt`; `SportData.kt` (`prepareIndex`, `channelsFor`), `SportWatch.kt` (index after the filter, `guideScan`, `setSlots` early return), `SportWatchLogic.kt` (`GuideScanLogic`), `SportHub.kt` (guide `LaunchedEffect`, outside the Overview composables), `SportPerf.kt` (`chan-index` line), tests.
+- Checks: 94/94 pure sport tests (kotlinc 2.0.21), behaviour-check 0 missing, ui/focus/english/protected clean. Not run: Gradle, device.
+- Next: maintainer runs `tools\device-test\t322-sport-perf.cmd -Push`; then step C after T-321d. Next free: T-323, B-377, TESTING T197.
+
+## UPDATE 2026-12-17 (50) - T-322 step 0 measured on the stick, plan revised (branch claude/gifted-planck-togyk5)
+
+- Stick run `docs/quality/t322-sport-perf-20261217-1656/`: cold Overview with all 48 games after 25.4 s, almost all of it in the first per-game channel name match (`channelsFor`, chMs up to 17.2 s, builds running in parallel); warm 0.3 to 0.4 s. Sports channel filter and network are not the cause. The TV guide sports scan runs at every opening (7.7 to 11.8 s) and resets the stored hits.
+- Revised plan in the task file: A word index for `channelsFor` (same result), B guide scan once, C one build at a time (after T-321d), D only if needed. Old steps 2, 4, 5 postponed or dropped.
+- Script: reads until quiet, new columns `full`, `games`, `guide`. Parsed and dry-run here.
+- Next: maintainer decides E1 to E3. Next free: T-323, B-376, TESTING T196.
+
+## UPDATE 2026-12-17 (49) - T-322 step 0: Sports Hub timing lines (branch claude/gifted-planck-togyk5)
+
+- Done in code, **not device tested**, no Gradle here. Test builds only; nothing changes for users. Register B-375, TESTING T195, CHANGELOG.
+- Changed: new `SportPerfLogic.kt`, `SportPerf.kt`, `SportPerfLogicTest.kt`; hooks in `SportHub.kt` and `SportWatch.kt`.
+- Checks that ran: `SportPerfLogicTest` 5/5 (kotlinc 2.0.21), behaviour-check 1091/0, ui-check, focus-check, untranslated-check, english-check, protected-check clean. Not run: Gradle, device.
+- Device script `tools/device-test/t322-sport-perf.cmd` (CI build, install, cold and warm opening, summary) with the test-build extra `autotest_sport`; parsed and dry-run here, not run on Windows.
+- Next: maintainer runs `t322-sport-perf.cmd -Push` (or the B-375 steps by hand) and sends `SUMMARY-sport.txt`; then steps 2 and 4. Steps 1 and 3 wait for T-321d in `dev` (the maintainer works on the hub UI in parallel).
+- Next free: T-323, B-376, TESTING T196.
+
+## UPDATE 2026-12-17 (48) - T-322 plan: Sports Hub overview appears faster (branch claude/gifted-planck-togyk5)
+
+- Plan only, awaiting approval: `docs/tasks/T-322-sports-hub-faster-overview-PLAN.md` (causes C1 to C6 read from the code, steps 0 to 5, decisions D1 to D4). Base `claude/t-321b-bars`.
+- Main suspect (not measured): `buildOverview` waits for the full sports channel filter and channel matching before anything shows.
+- Checks: none (no code changed). Next free: T-323, B-375, TESTING T195.
+
+## UPDATE 2026-12-17 (47) - T-321b Sports Hub tab bar and sport bar (branch claude/t-321b-bars)
+
+- Done in code, **not device tested**, no Gradle here. Task file `docs/tasks/T-321b-bars.md` (gap list, deviations, critique, checks). Register B-367 (B-133 marker moved to `HubTab`), TESTING T186, CHANGELOG line.
+- Changed: `SportBar.kt` (new hub-local `HubTab`, `HubChip`, `HubIconButton`, `HubSportBar` rebuilt), `SportHub.kt` (tab row: quick settings button fixed at the right edge). No new texts, shared `TopTab` and `FilterPill` unchanged.
+- Checks that ran: behaviour-check 1087/0 missing, ui-check 0 over baseline, focus-check 0, untranslated-check 0, protected-check and english-check (HEAD) clean. Not run: Gradle, JVM tests (no logic added), device.
+- Open: "More" chip of the draft not built; focus path from the last tab to the quick button unverified; maintainer screenshot wanted.
+- Next: T-321c (Schedule). Next free: B-368, TESTING T187.
+
+## UPDATE 2026-12-17 (46) - T-321a Sports Hub Live screen (branch claude/t-321a-live)
+
+- Done in code, **not device tested**, no Gradle here. Task file `docs/tasks/T-321a-live.md` (gap list, deviations, checks). Register B-366, TESTING T185, CHANGELOG line.
+- Changed: `SportHub.kt` (HubLive), `SportUi.kt` (LiveRow, LiveCrest, LiveTeam, HubDropdown, HubKeyHints), new `LiveRowLogic.kt`, `DictT321.kt`, `Lang.kt`, tests `LiveRowLogicTest`, `DictT321Test`.
+- Checks that ran: JUnit 13/13 (kotlinc 2.0.21), behaviour-check 0 missing, ui-check/focus-check/untranslated-check clean, protected-check and english-check (base HEAD) clean. Not run: Gradle, device.
+- Open: hint line omits "Menu: Remind me, Favorite" (see task file); maintainer screenshot wanted.
+- Next: T-321b (shared tab bar and sport bar). Next free: B-367, TESTING T186.
+
+## UPDATE 2026-12-17 (45) - T-320c step 1: bake candidate switches and `-Preset Bake` (branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested, script not run**. Test builds and the device script only; the app for users is unchanged (mask 0, mask2 0). Task file `docs/tasks/T-320-home-gpu-cost.md` (section T-320c: mask design, bit table, decisions, risks).
+- Mask design: a **second mask** `bb_mask2` / property `debug.ipvio.bb2` (not a `Long`): the old mask is an `Int` with only bit 30 free, so no old value, type or command line changes and the T-320a/b presets run as before (the script sends `bb_mask2` only when not 0; an intent with `bb_mask` and without `bb_mask2` resets mask2 to 0). Log line `BBMASK2 <n>`; `describe` names both.
+- Bits of mask2: `BAKE_HALF` 1, `SETTLE_LONG` 2 (700 ms), `SHADE_LIVE` 4 (reading shade drawn live over the baked picture(s), group buffer instead of paint alpha while fading), `BAKE_IDLE` 8 (kept: not the same as SETTLE_LONG, see decision 3). All four = 15.
+- `t320-gpu-sweep.ps1 -Preset Bake` (10 runs, mask:mask2): 0:0, 16384:0, 2:0, 64:0, 0:1, 0:2, 0:4, 0:8, 0:15, 64:15. `-Masks "64:15"` is accepted too. Default list, `-Preset Backdrop`, `-Masks` as before.
+- Commit `6d3b694`, CI `build.yml` run **50052885389 green**. Checks that ran: JVM 66/66 (kotlinc 2.0.21 + JUnit, not Gradle), behaviour-check 1077 markers 0 missing (two old signature markers updated), english-check and protected-check (base HEAD) clean, ui-check 0 over baseline, focus-check 0, untranslated-check 0. Not run: PowerShell (script parse), device.
+- Register B-365, TESTING T184, CHANGELOG line. Next free: T-321, B-366, TESTING T185.
+- Orchestrator check: `t320-gpu-sweep.ps1` parses (PowerShell 7.4 parser, 0 errors); a dry run of `-Preset Bake` with stand-in adb and
+  gh went through all 10 runs and sent `--ei bb_mask2 <n>` only for the runs with a second mask. Not run: Windows PowerShell 5.1, the stick.
+- Next: the maintainer runs `tools\device-test\t320-gpu-sweep.cmd -Run <CI run> -SkipAdd -Preset Bake` (about 30 minutes); then T-320c step 2 (default change) from the numbers.
+
+## UPDATE 2026-12-17 (44) - T-320b sweep evaluated (branch claude/pensive-feynman-4k6z11)
+
+- The maintainer ran `t320-gpu-sweep.cmd -Run 50041582520 -Preset Backdrop` on the stick (merged build with Discover and Sports Hub;
+  the run ended on Home, no Discover step). Files in `docs/quality/fire-tv-gpu-sweep-2026-12-17/backdrop-run-1238/`; the morning run
+  is in `t320a-run-0944/`. Evaluation table in `docs/tasks/T-320-home-gpu-cost.md` (section "Result of the T-320b sweep").
+- Result: only the whole backdrop off (16384: top p95 19 ms, rows 12 ms) and the reading shade off (67108864: 44 / 57 ms) help. Live
+  preview, trailer, drawing the picture and the cross-fade are not the cost. Suspect (not proven): the per-title work (decode, software
+  bake, hardware copy), started by every key because the test rests 400 ms and the billboard follows after 300 ms.
+- Privacy fix: four copied `run.log` files held the Windows user path (copied by hand after a failed push, past the script's scrubbing);
+  replaced with `<repo>`. Older commits still hold it (no force push). The sweep script now names its folder with the time
+  (`fire-tv-gpu-sweep-<date>-<HHmm>`), so a second sweep on the same day no longer overwrites the first. PowerShell 7.4 parse: 0 errors.
+- Next: T-320c (bake candidates, then the default change). Next free: T-321, B-365, TESTING T184.
+
+## UPDATE 2026-12-17 (43) - Discover and Sports Hub merged into the optimisation branch (branch claude/pensive-feynman-4k6z11)
+
+- Merged `origin/claude/test-discover-sports` (Discover T-275a-h, Sports Hub T-262a-h, T-263 compile review, the merge fix
+  of `SportArchive`) and the last docs commit of `origin/claude/t-275-discover` into this branch. Their sections follow below
+  this branch's own sections, unchanged except for the renumbering note here.
+- Kept from this branch (the optimisation work must not be undone): T-310 looping animations (`LoopAnimLogic`,
+  `rememberLoopPhase`, stepped on weak devices). Dropped from the Discover branch: its own T-298 "endless loading animations
+  read while drawing" (`IdleMotionLogic`, `loopValue`, `shimmerAlpha()`), because T-310 replaces it with the same effect plus
+  steps on weak devices; its register entry B-307 (T-298) and TESTING T134 (T-298) are removed. Its task file
+  `docs/tasks/T-298-idle-loading-animations.md` stays for the record and is marked superseded.
+- ID clashes renumbered (Discover side): B-335 -> B-363 (Settings > Discover, T-275d), B-336 -> B-364 (Discover menu entry and
+  screen, T-275e), TESTING T162 -> T182 (T-275c), T163 -> T183 (T-275d). The older sections below still use the old numbers.
+  The T-298 ID is used twice in the history (weak-device import analysis here, idle animations there).
+- Merge fixes after the first CI run (run 50040869976 failed at `compileDebugKotlin`): an automatically merged hunk in
+  `DetailScreen.kt` called the dropped T-298 `shimmerAlpha()`; it uses this branch's `shimmerColor()` again (T-310).
+- Discover first-run step skipped during the automatic device test: `DiscoverIntroLogic.askInSetup(..., autoTest)` returns false
+  while `AutoTest.running`, so the test's playlist add on a fresh install ends on Home as the T-318/T-320 measurements need.
+  Test `DiscoverIntroLogicTest.noSetupStepWhileTheAutomaticDeviceTestRuns` (6/6 locally with kotlinc + JUnit, not Gradle).
+- Result: commit `8cdc490e`, CI `build.yml` run **50041582520 green** (unit tests, debug and bench artifacts). Checks that ran:
+  behaviour-check 1070 markers 0 missing, english-check (only the existing Sports Hub dictionary keys), protected-check (only the
+  approved new pref `ipvio_discover`), ui-check 0 over baseline, focus-check 0, untranslated-check 0. The optimisation files
+  (`LoopAnimLogic`, `BillboardPerfLogic`, `AutoTest`, `AutoLogLogic`, `LivePreview`, `Ui`, `LoadingOverlay`, `BrowseScreen`,
+  `DetailScreen`, `tools/device-test/`) are byte-identical to before the merge; `HomeKeepLogic.homeIsBase` only gained a
+  `discover` parameter with default false. Menu indices 0-12 are unchanged (Discover is 13), so `autotest_tab` still works.
+  **Not device tested.** Next for the maintainer: `tools\device-test\t320-gpu-sweep.cmd -Run 50041582520 -Preset Backdrop`.
+- Next free after the merge: T-321, B-365, TESTING T184.
+
+## UPDATE 2026-12-17 (42) - T-320b backdrop split and candidate bits (branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested, script not run**, commit `0d24536`, CI `build.yml` run **50036626665 green**. Test builds and the device script only; the app for users is unchanged (mask 0). Task file `docs/tasks/T-320-home-gpu-cost.md` (section T-320b: code reading with line references, bit table, decisions, risks).
+- 8 new bits in `bb_mask` from 4194304: off `NO_LIVE_PREVIEW`, `NO_TRAILER`, `NO_BB_PIC`, `NO_BB_FADE` (also a candidate), `NO_READ_SHADE`; candidates `LIVE_LATE` (3 s rest), `LIVE_KEYS` (a key stops the preview), `LIVE_SURFACE` (SurfaceView instead of TextureView, no shade over the video). `BACKDROP_CANDIDATES` = 973078528 (LIVE_LATE + LIVE_KEYS + LIVE_SURFACE + NO_BB_FADE). Old bits unchanged.
+- Code finding: the live preview (`LivePreview.kt`) uses an own ExoPlayer and a `TextureView` (a window redraw for every video frame, so a cost that does not depend on keys). Starts only after 1.5 s of rest, so a key every 400 ms may not reach it. Not proven; the masks decide. The trailer is a WebView under the Compose view and is not on the Live-first-row path.
+- Script: `t320-gpu-sweep.ps1 -Preset Backdrop` (12 masks: 0, 16384, the 8 bits, 16 own layer, 973078528); default list and `-Masks` unchanged. **Not parsed by PowerShell** (none here; bracket counts balanced, PowerShell 5.1 syntax): the orchestrator parses it.
+- Checks that ran: `BillboardPerfLogicTest` + `HeroSlideLogicTest` 24/24 (kotlinc 2.0.21 + JUnit 4.13.2, not Gradle); behaviour-check 1007 markers 0 missing (the marker of the reading shade line in B-index was updated); english-check, protected-check clean; ui-check 0 over baseline; CI green. Register B-336, TESTING T163, CHANGELOG line.
+- Command for the maintainer: `tools\device-test\t320-gpu-sweep.cmd -Run 50036626665 -Preset Backdrop` (about 35 minutes; add `-SkipAdd` only when the test app of that run already holds the playlist; `-StickIp <ip>` if needed). Send `docs/quality/fire-tv-gpu-sweep-<date>/SUMMARY-gpu.txt`. Then T-320c (default change from the numbers).
+- Orchestrator check: `t320-gpu-sweep.ps1` with `-Preset Backdrop` parses (PowerShell 7.4 parser) and a dry run with stand-in adb and gh went through all 12 masks, the summary table and the scrubbed copy. Not run: Windows PowerShell 5.1, the stick.
+- Next free: T-321, B-337, TESTING T164.
+
+## UPDATE 2026-12-17 (41) - T-320a test-build switches and GPU sweep script (branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested, script not run**, commit `6703a51`, CI `build.yml` run **50005316174 green** (debug and bench artifacts). Test builds and the device script only; the app for users is unchanged (mask 0). Task file `docs/tasks/T-320-home-gpu-cost.md` (list of 10 drawing steps with code references, bit table, decisions, risks).
+- 14 new bits in `bb_mask` (256 to 2097152): off switches `NO_HERO_PIC`, `NO_HERO_TEXT`, `NO_CARD_ZOOM`, `NO_LIST_LAYER`, `NO_LIST_CLIP`, `NO_BB_INFO`, `NO_BB_BACKDROP`; candidate fixes `HERO_LOW_RES` (half-size bake), `HERO_CUT`, `HERO_CALM_KEYS` (no slide change within 5 s of a key), `NO_WIDE_ZOOM`, `NO_PARALLAX`, `NO_HERO_LAYER`, `SCROLL_CUT`. Old bits unchanged. `BBMASK <n>` line in logcat when a mask arrives. Register B-335, TESTING T162, CHANGELOG line.
+- Script `tools/device-test/t320-gpu-sweep.cmd` (+ `.ps1`): playlist add with the debug APK of the run, bench APK install and compile, 16 masks x parts "top" and "rows" (30 s each), `SUMMARY-gpu.txt`, scrubbed copy to `docs/quality/fire-tv-gpu-sweep-<date>/`, commit and push (`-NoPush`, `-SkipAdd`, `-Masks "0,32768"`, `-StickIp`).
+- Checks that ran: `BillboardPerfLogicTest` + `HeroSlideLogicTest` 21/21 (kotlinc 2.0.21 + JUnit 4.13.2, not Gradle); behaviour-check 1001 markers 0 missing; english-check, protected-check (base HEAD) clean; ui-check 0 over baseline; CI green; bracket count of the script balanced. PowerShell 7.4.6 parser: `t320-gpu-sweep.ps1` parses without errors (run later, after the first session was refused). No dry run with stand-in adb. Not run: Windows PowerShell 5.1, adb, the stick, Gradle tests on device.
+- Command for the maintainer: `tools\device-test\t320-gpu-sweep.cmd -Run 50005316174` (about 45 minutes; TV on, stick connected, `-StickIp <ip>` if needed). Send `docs/quality/fire-tv-gpu-sweep-<date>/SUMMARY-gpu.txt` (it is pushed by the script). Then T-320b (the fix).
+- Orchestrator check: `t320-gpu-sweep.ps1` parses (PowerShell 7.4 parser) and a dry run with stand-in adb and gh (masks 0, 256, 4161536, 512; `-SkipAdd -NoPush`) went through install, compile, both key parts, the mask check, the summary table and the scrubbed copy. Not run: Windows PowerShell 5.1, the stick.
+- Next free: T-321, B-336, TESTING T163.
+
+## UPDATE 2026-12-17 (40) - T-318 comparison on the Fire TV stick evaluated (branch claude/pensive-feynman-4k6z11)
+
+- Maintainer's runs of 17 Dec (commit `38e0bfc`, `t318-compare.ps1`): evaluated in `docs/quality/fire-tv-t318-compare-2026-12-17.md`.
+  The German notes file of the run folder was replaced by it (CLAUDE.md section 4). The provider's host name in four copied
+  log lines was replaced by `<provider>`; the script now does that itself and also copies `logcat-problems.txt` and `exit-info.txt`.
+- New build (CI 49930126124): cold start 589-889 ms, U1 1.1-1.2 s, whole window 4.8-4.9 s after the start: start targets met.
+  Arrow keys on Home p95 73-89 ms, frames of 200 ms or more in every key test: missed. GPU p95 about 70 ms, main thread fine.
+  Baseline vs new keys not comparable (the baseline APK ignores the T-319 Home extra and stayed in the rows: GPU p95 19.5 ms;
+  the new build returned to the Hero at the top every 15 s: 67-68 ms). Points at the top of Home; not proven.
+- T-319 works on the stick (logcat copy, key tests end on Home, phase b PASS). The baseline "hang" was the old APK's missing
+  result files, not an app hang.
+- Next: T-320 (GPU cost at the top of Home: test-build switches, one sweep run, then the fix). Next free: T-320, B-335, TESTING T162.
+
+## UPDATE 2026-12-17 (39) - T-318 measurements handed to the maintainer's PC session (branch claude/pensive-feynman-4k6z11)
+
+- T-319 checked by the orchestrator: CI run 49930126124 green (debug and bench artifacts). The T-319 script parses (PowerShell
+  7.4 parser) and its logcat reassembly matched `AutoLogLogic.reassemble` on a generated capture, including an incremental
+  read that stops mid-line. Not run: Windows PowerShell 5.1, adb, the stick.
+- The cloud session cannot reach the PC (no Remote Control folder offered). The device runs go to the Claude Code session on
+  the maintainer's PC: `docs/tasks/HANDOFF-T318-measure-on-pc.md` (baseline 49888224342 against new 49930126124, each
+  playlist add with the debug APK of the same run, then `start-test.cmd -Bench -Run <id> -Restarts 3`, plus one
+  `-RefreshDue` run for the new build; results to `docs/quality/fire-tv-t318-compare-<date>.md`).
+- One-step script for the maintainer: `tools/device-test/t318-compare.cmd` (+ `.ps1`): runs steps 1 to 6 of the handoff,
+  copies the readable result files (scrubbed) to `docs/quality/fire-tv-runs-<date>/` and pushes them. Checked in the cloud:
+  parses (PowerShell 7.4) and a dry run with stand-in adb and test script (renaming, retry, copy, scrubbing). Not run on Windows.
+- Next: the maintainer runs the script (or the PC session the handoff) and pushes the results; then evaluation and, for missed targets, further T-318 fix
+  rows. Next free: T-320, B-335, TESTING T162.
+
+## UPDATE 2026-12-17 (38) - T-319 measurement fix (branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested, script not run**, commit `faf0014`, CI `build.yml` run 49930126124 green. Test builds (debug, bench) and the device script only; the app for users is unchanged. (1) The automatic test also writes every result file, live dump and progress line to logcat (tag `IPVIO-AUTO`, `AUTO1|...` chunks of at most 3,000 characters, web addresses replaced, empty `.done` message at phase start); `weak1-autotest.ps1` reads the app folder first and rebuilds the files from `logcat.txt` otherwise, logs the source once and saves `files-ls.txt`. (2) Intent extras `autotest_home` (Home tab 0, focus on the content via `AppNav.homeSignal`) and `autotest_tab` (log line with the shown tab); the key test sends them before it and every 15 s, saves `key-<name>.png`, and the summary says "NOT ON HOME" for another tab. Decisions in `docs/tasks/T-319-measurement-fix.md`.
+- Files: `AutoLogLogic.kt`, `AutoLogLogicTest.kt` (new), `AutoTest.kt`, `MainActivity.kt`, `Nav.kt`, `tools/device-test/weak1-autotest.ps1`, task file, register B-334, TESTING T161, CHANGELOG line.
+- Checks that ran: `AutoLogLogicTest` 19/19 (kotlinc 2.0.21 + JUnit 4.13.2, not Gradle); behaviour-check 995 markers 0 missing; english-check and protected-check (base HEAD~1) clean; ui-check 0 over baseline; CI green. Not run: device, the PowerShell script (no PowerShell here; only the brace count was compared).
+- Device steps for the maintainer: 1. Add the playlist with the debug APK of CI run 49930126124 (`weak1-autotest.cmd -Run 49930126124 -NoEmulatorStart -KeepAvdConfig -Quick`, once). 2. `tools\device-test\start-test.cmd -Bench -Run 49930126124 -Restarts 3`. 3. Check `run.log` ("result files are read from: ..."), `files-ls.txt`, `key-early-1.png` / `key-settled.png` and the lines "ended on Home" in `SUMMARY.txt`. 4. For the comparison repeat 1 and 2 with the baseline run 49888224342 only if its debug key still matches (otherwise the playlist must be added again with that run's debug APK; the order is always: debug APK of run N adds the playlist, then `-Bench -Run N`). Send both `SUMMARY.txt`. B-334 steps 1-5.
+- Next free: T-320, B-335, TESTING T162.
+
+## UPDATE 2026-12-17 (37) - first T-318 device runs evaluated (branch claude/pensive-feynman-4k6z11)
+
+- Maintainer's Fire TV runs of 16 Dec (commit `8c79ff3`, baseline build CI 49888224342) evaluated in
+  `docs/quality/fire-tv-t318-2026-12-16.md`. The German notes file was translated (`ANALYSIS-fire-tv-2026-12-16.txt`,
+  CLAUDE.md section 4) and the Windows user name removed from the run logs (public repository).
+- Results: bench cold start 991 ms (debug 7.1-7.5 s: cause A1 confirmed); main thread is not the bottleneck (p95 7.5 ms);
+  the GPU is (p95 65 ms early on Home at the baseline). U1, window time and idle check of the bench build missing: bench phase
+  b timed out because the result files on shared storage were not read; the key test can leave Home (screenshot showed
+  Settings). weak1 run not usable (emulator ended). Rows T-318b to f not measured yet.
+- Next: T-319 measurement fix (logcat fallback for the result files, key test returns to Home), then the comparison run
+  baseline vs CI 49904538128 on the stick. Waits for the maintainer. Next free: T-319, B-334, TESTING T161.
+
+## UPDATE 2026-12-16 (36) - T-318g database-first start, design only (chain 3 row 7; branch claude/pensive-feynman-4k6z11)
+
+- Done (commit `4f4e22b`, CI `build.yml` run 49904538128 green): design file `docs/tasks/T-318g-database-first-start.md`. No app code, nothing stored, nothing measured. Recommendation: option A (keep the start) until the numbers of rows 1 to 6 show the whole-window target missed; then option B (two stages: essential window first, rest read from the database in the start queue and applied once, three subtasks g1 to g3, each needs approval; touches the protected IPTV core). C (all from the database) and D (faster reader, new format) rejected.
+- Files: `docs/tasks/T-318g-database-first-start.md` (new), `docs/tasks/CHAIN-fast-start.md` (row 7 done), `CHANGELOG.md` (one docs line).
+- Checks that ran: behaviour-check, english-check, protected-check (see commit). Not run: anything on a device (no app code).
+- Chain 3 finished (rows 1 to 7). Device runs for the maintainer: baseline = CI run 49888224342 (row 1), newest = run of row 6 (49901992236): `weak1-autotest.cmd -StartOnly -Bench -Run <id> -NoEmulatorStart -KeepAvdConfig` and the stick (`start-test.cmd` style), send `SUMMARY.txt`. Row steps: B-328 to B-333 in the register.
+- Next free: T-319, B-334, TESTING T161.
+
+## UPDATE 2026-12-16 (35) - T-318f lighter first frame (chain 3 row 6; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested, nothing measured**, commit `a73a5c8`, CI `build.yml` run 49901992236 green. `Reminders.init/schedule`, `AudioLevel.init` and `LiveSync.start` moved out of the first composition into one effect that runs after the first frame (when Home showed its rows, at the latest 4 s; live sync only while the app is in front). Stay in front, with reasons: `PlayerSync` (player from a reminder), `DeadLinks` (badges and list filter), wish-box texts, the stores Home reads, the `onCreate` inits. Decisions in `docs/tasks/T-318f-lighter-first-frame.md`.
+- Files: `LateInitLogic.kt`, `LateInitLogicTest.kt` (new), `MainActivity.kt`. Register B-333, TESTING T160, CHANGELOG line.
+- Checks that ran: `LateInitLogicTest` 5/5 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 988 markers 0 missing; english-check and protected-check (base HEAD) clean; ui-check 0 over baseline; CI green. Not run: device.
+- Device steps: B-333 steps 1-6 (reminder card and notification, restart keeps reminders, audio level mode kept, live sync); bench: compare "Start: onCreate ... first frame ..." with run 49899927997, and read the new line "Start: late init after N ms, took N ms".
+- Note: the local branch of the cloud session was an unrelated old history; work was done on `chain3-work` (tracks the remote branch) and pushed to `claude/pensive-feynman-4k6z11`.
+- Next: row 7 (T-318g, design file only). Next free: T-319, B-334, TESTING T161.
+
+## UPDATE 2026-12-16 (34) - T-318e cheaper Home frame (chain 3 row 5; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested, nothing measured**, commit `0624b62`, CI `build.yml` run 49899927997 green (first run 49899578323 failed on a wrong reference, fixed). The Hero at the top of Home is one baked picture with its two gradients (radial vignette gone), baked pictures (Hero and billboard) are copied to hardware bitmaps on API 26+, poster cards drop gradient and placeholder once the poster has loaded. Decisions in `docs/tasks/T-318e-cheaper-home-frame.md`.
+- Files: `HomeFrameLogic.kt`, `HeroBaked.kt` (new), `BillboardBake.kt`, `HomeScreen.kt`, `Components.kt`, `DemoMode.kt`, `BillboardPerfLogic.kt`, tests `HomeFrameLogicTest.kt` (new), `BillboardPerfLogicTest.kt`. Register B-332, TESTING T159, CHANGELOG line.
+- Checks that ran: `HomeFrameLogicTest`, `BillboardPerfLogicTest`, `BillboardBakeLogicTest` 40/40 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 984 markers 0 missing; english-check and protected-check (base HEAD) clean; ui-check 0 over baseline; CI green. Not run: device.
+- Device steps: B-332 steps 1-7; bench: compare `--ei bb_mask 0` with `224` (32 + 64 + 128 = old Hero layers, software bitmaps, fills under posters): `DrawFrame` median and frames over 16.7 ms on Home idle and moving between rows, `weak1-autotest.cmd -StartOnly -Bench -Run 49899927997`. Check that no strip or black flash shows at a Hero slide change or while scrolling.
+- Note: the local branch of the cloud session was an unrelated old history; work was done on `chain-work` (tracks the remote branch) and pushed to `claude/pensive-feynman-4k6z11`.
+- Next: row 6 (T-318f). Next free: T-319, B-333, TESTING T160.
+
+## UPDATE 2026-12-16 (33) - T-318d daily refresh in a calm moment (chain 3 row 4; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `6e89123`, CI `build.yml` run 49896822145 green. The silent start refresh (stored list on screen, playlist due) waits for 60 s after Home's first rows and 20 s without keys (at most 10 minutes; never while something plays), then pauses at the parser guards and between download chunks while keys are pressed (one pause at most 10 s, all together 3 minutes). While it waits the list does not count as loading; a viewer's reload, add, switch or remove ends the wait and runs at once. Decisions in `docs/tasks/T-318d-calm-refresh.md`.
+- Files: `RefreshCalmLogic.kt`, `RefreshTestHook.kt` (new), `PlaylistStore.kt`, `MainActivity.kt`, `StartupLogic.kt` (4 s delay removed), `weak1-autotest.ps1` (`-RefreshDue`, not run), `RefreshCalmLogicTest.kt` (new), `StartupLogicTest.kt`. Register B-331 (new), TESTING T158, CHANGELOG line.
+- Checks that ran: `RefreshCalmLogicTest` 9/9 and `StartupLogicTest` (32 tests together; kotlinc 2.0.21 jars + JUnit, not Gradle); behaviour-check 976 markers 0 missing; english-check and protected-check (base HEAD) clean; ui-check 0 over baseline; CI green. Not run: device, PowerShell script.
+- Device steps: B-331 steps 1-8; bench script `weak1-autotest.cmd -StartOnly -Bench -Run 49896822145 -RefreshDue ...` (Diagnostics "Refresh: silent update started after N s", N at least 60; frames in the first 60 s after U1 and during key bursts in the refresh).
+- Note: the local branch of the cloud session was an unrelated old history; work was done on `chain3-work` (tracks the remote branch) and pushed to `claude/pensive-feynman-4k6z11`.
+- Next: row 5 (T-318e). Next free: T-319, B-332, TESTING T159.
+
+## UPDATE 2026-12-16 (32) - T-318c one start queue for every device (chain 3 row 3; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `a7bbfb0`, CI `build.yml` run 49894085927 green. Background work runs one job at a time in a fixed order on every device: source index, search index, genre detection, language versions, migration, shrink, WorkManager setup, sports, Trakt/MDBList, update check, other playlists. Each waits for U1 (cap 3 min, 10 on weak), its turn and 3 s without keys; a hanging job frees its place after its hold time (45 s, 2 min for migration/shrink, 5 s for jobs that only start their own work). Not queued: start-up load, stored guide copy, private categories, cover index, counts/top lists, daily refresh (row 4). Decisions in `docs/tasks/T-318c-one-start-queue.md`.
+- Files: `StartQueueLogic.kt`, `StartQueue.kt` (new), `MainActivity.kt`, `PlaylistStore.kt`, `StartupLogic.kt`, `Calm.kt` (weak-only rules removed), `StartQueueLogicTest.kt` (new), `StartupLogicTest.kt`. Register B-330 (new), B-317 and B-324 updated, TESTING T157, CHANGELOG line.
+- Checks that ran: `StartQueueLogicTest` 11/11, `StartupLogicTest` 26/26 (kotlinc 2.0.21 jars + JUnit, not Gradle); behaviour-check 970 markers 0 missing; english-check and protected-check (base HEAD) clean; ui-check 0 over baseline; CI green. Not run: device.
+- Device steps: B-330 steps 1-7; bench script `weak1-autotest.cmd -StartOnly -Bench -Run 49894085927 ...` (Diagnostics start lines in order, frames in the first 60 s after U1, no job while keys are pressed).
+- Next: row 4 (T-318d). Next free: T-319, B-331, TESTING T158.
+
+## UPDATE 2026-12-16 (31) - T-318b calm Home slideshow (chain 3 row 2; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `2ed93e3`, CI `build.yml` run 49890917192 green. The Home slideshow bar is gone (plain dots); the slideshow starts 20 s after U1, stops 2 min after the last key (picture stays), a key runs it again; picture cut below memory tier 2 and with Motion off, fade at most 300 ms on tier 2; text changes with the picture. `hero_sec` unchanged. Decisions in `docs/tasks/T-318b-calm-home.md`.
+- Files: `HeroSlideLogic.kt` (new), `HomeScreen.kt`, `StartupLogic.kt` (`StartGate.homeShownAtMs`), `Calm.kt`, `HeroSlideLogicTest.kt` (new). Register B-329 (B-321 bar text and two markers removed), TESTING T156, CHANGELOG line.
+- Checks that ran: `HeroSlideLogicTest` 7/7 (Kotlin 2.0.21 compiler jar from Gradle's lib folder + JUnit, not Gradle; `kotlinc` is not on the path here); behaviour-check 961 markers 0 missing; english-check and protected-check (base HEAD) clean; ui-check 0 over baseline; CI green. Not run: device.
+- Device steps: B-329 steps 1-6; bench script idle check (60 s after the start settled and 3 minutes later; target at most 20 frames per minute in the first 2 minutes, at most 2 afterwards), `weak1-autotest.cmd -StartOnly -Bench -Run 49890917192 ...` as in update (30).
+- Next: row 3 (T-318c). Next free: T-319, B-330, TESTING T157.
+
+## UPDATE 2026-12-16 (30) - T-318a honest measurement (chain 3 row 1; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `253060f`, CI `build.yml` run 49888224342 green (debug and `ipvio-stream-bench` artifacts). New build type `bench` and its CI step; `TestBuildLogic` is the one rule for test hooks (AutoTest, LoadProfile, billboard mask); one Diagnostics line per start (`Start: onCreate ... first frame ...`); the test builds write autotest result files to the app folder on shared storage; `weak1-autotest.ps1` has `-Bench` (needs `-StartOnly`), `-Run <id>`, a compile step with a separate "not compiled" start, the main/render/GPU frame split, frames of 200 ms or more and thread CPU at 5/15/30 s. Decisions in `docs/tasks/T-318a-honest-measurement.md`.
+- Files: `app/build.gradle.kts`, `.github/workflows/build.yml`, `TestBuildLogic.kt` (new), `AutoTest.kt`, `LoadProfile.kt`, `BillboardPerfLogic.kt`, `MainActivity.kt`, `tools/device-test/weak1-autotest.ps1`, `TestBuildLogicTest.kt` (new). Register B-328, TESTING T155, CHANGELOG line.
+- Checks that ran: `TestBuildLogicTest` 6/6 and `BillboardPerfLogicTest` 7/7 (kotlinc 2.0.21 + JUnit); behaviour-check 958 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline; CI green. Not run: device, the PowerShell script (first run may need small fixes).
+- Device steps for the maintainer (baseline = run 49888224342): 1. `weak1-autotest.cmd -Run 49888224342 -NoEmulatorStart -KeepAvdConfig -Quick` with the debug APK once, to add the playlist (same key as the bench APK of that run). 2. `weak1-autotest.cmd -StartOnly -Bench -Run 49888224342 -NoEmulatorStart -KeepAvdConfig` on the stick; same with `start-test.cmd` style arguments and on weak1. 3. Send `SUMMARY.txt` (cold start not compiled / compiled, frame split, frames over 200 ms, `threads-*.txt`). A later run has another debug key: add the playlist again with that run's debug APK.
+- Next: row 2 (T-318b). Next free: T-319, B-329, TESTING T156.
+
+## UPDATE 2026-12-16 (29) - T-318 approved; chain 3 started (branch claude/pensive-feynman-4k6z11)
+
+- The maintainer approved every subtask of T-318 and asked for a chain with one Sonnet session (effort medium) per row:
+  `docs/tasks/CHAIN-fast-start.md` (rows T-318a to T-318g, plans, prompt, orchestrator `session_01TqbddjBa1S7j1tE9E4UCiY`).
+- Found while writing the chain (row 1 brief): `run-as` does not work in a non-debuggable build (the device script uses it),
+  and the CI debug key may differ between runs (the script then uninstalls the test app and its stored playlist).
+- No app code changed. Next: row 1 (T-318a). Next free: T-319, B-328, TESTING T155.
+
+## UPDATE 2026-12-16 (28) - T-318 plan: fast, smooth start (branch claude/pensive-feynman-4k6z11)
+
+- **Plan only**, no app code changed: `docs/tasks/T-318-fast-smooth-start.md` (analysis with code references, options, subtasks
+  T-318a to T-318g, targets, storage impact, device test steps). Waits for the maintainer's approval.
+- Main findings: every number so far (6.7 s cold start, about 60 ms per Home frame) comes from the **debuggable test build**
+  (no R8, never precompiled), so T-318a first adds a non-debuggable `bench` build and a frame-time split (needs approval:
+  build type and CI step). The Hero slideshow at the top of Home is not baked (picture plus three full-size gradients, radial
+  vignette, 1.1 s cross-fade every 9 s) and still redraws without end; the daily playlist refresh starts 4 s after the stored
+  list without waiting for calm (stick: about 100 s download, 92 s parse, 146 s database while Home is used); on non-weak
+  devices all start jobs run at once.
+- Recommended order: T-318a measurement → b calm slideshow → c one start queue for every device → d daily refresh in a calm
+  moment → e cheaper Home frame / f lighter first frame (only if the split shows it) → g database-first start (design only,
+  if needed).
+- Checks that ran: behaviour-check (docs only). Not run: Gradle, device.
+- Next: maintainer approval of T-318 (which subtasks, the visible slideshow change, the `bench` build type and CI step).
+  Next free: T-319, B-328, TESTING T155.
+
+## UPDATE 2026-12-16 (27) - weak-device follow-up and handoff for a fast, smooth start (branch claude/pensive-feynman-4k6z11)
+
+- Since (26): autotest quick phases a/b, answers the content question, live file, guide start lines; device test script for
+  emulator and real devices (`start-test.cmd`, cold start, arrow-key frame times, idle frames, time limits on adb); the Home
+  slideshow bar moves in one-second steps below memory tier 2 (B-321, `LoopAnimLogic.barStepped`/`barFill`), the main cause of
+  the endless redraw (weak1 12/s, Fire TV 30/s). `LoopAnimLogicTest` 10/10 (kotlinc + JUnit). Results in
+  `docs/quality/weak1-autotest-2026-12-16.md`. Bar fix not yet measured on the Fire TV stick.
+- Next: new session, Opus high: analyse and write the plan **T-318 fast, smooth start** from `docs/tasks/HANDOFF-fast-start.md`;
+  no app code before approval. Next free: T-318, B-328, TESTING T155.
+
+## UPDATE 2026-12-16 (26) - T-317 port of PR #378: one crash handler per process (chain 2 row 9, last row; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `8d3a560`, CI `build.yml` run 49806925156 green. `CrashLog.install` runs its installer once per process (`InstallOnce`, synchronized, flag set after success); the handler body, the original-handler delegation and the `ipvio_crash` record are unchanged. PR docs left out (ID clash). The pull request itself is untouched. Chain 2 is finished.
+- Files: `CrashHandlerLogic.kt` (new), `Mem.kt`, `CrashHandlerLogicTest.kt` (new); task file `docs/tasks/T-317-port-pr-378.md`. Register B-327, TESTING T154, CHANGELOG line.
+- Checks that ran: `CrashHandlerLogicTest` 3/3 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 950 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline; CI debug build and unit tests green. Not run: device.
+- Note: the local clone had an unrelated old history; it was reset to the remote branch (old one kept as local branch `backup-local-old`, not pushed).
+- Device steps: B-327 (recreate the main screen several times, one controlled crash in a test build gives one record and the usual system behaviour).
+- Next free: T-318, B-328, TESTING T155.
+
+## UPDATE 2026-12-16 (25) - T-316 port of PR #374: additional playlists follow their own refresh plan (chain 2 row 8; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `08750e1`, CI `build.yml` run 49805681722 green. Each additional playlist is judged by its own plan (or the general plan when shown next to the main list) at the start and in the background job; "Manual only" is never downloaded automatically; both automatic `loadExtras(network = true)` calls are now `!startup && !scheduled`; explicit Reload, adding and missing-copy recovery still download. Per-playlist time `t_<key>` written for every downloaded additional list (new value, existing key pattern). Side effect: the background job no longer starts an "At every start" main plan. Left out: worker `refreshError` check, PR docs (ID clash). The pull request itself is untouched.
+- Files: `PlaylistRefreshLogic.kt`, `PlaylistRefresh.kt`, `PlaylistStore.kt`, `MainActivity.kt`, `Updater.kt`, `PlaylistRefreshLogicTest.kt`; task file `docs/tasks/T-316-port-pr-374.md`. Register B-326, TESTING T153, CHANGELOG line.
+- Checks that ran: `PlaylistRefreshLogicTest` 14/14 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 948 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline; CI debug build and unit tests green. Not run: device.
+- Device steps: B-326 (main "At every start" + second list "Manual only": restart downloads only main; reload by hand downloads the second; hourly shown list only after an hour; deleted copy is recovered).
+- Next: chain 2 row 9 (PR #378). Next free: T-317, B-327, TESTING T154.
+
+## UPDATE 2026-12-16 (24) - T-315 port of PR #376: guide prepared on the worker (chain 2 row 7; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `80fef86`, CI `build.yml` run 49804228983 green. Channel list and wanted ids are built on the guide worker; `EpgMatchLogic.match` builds its normalised-id and name indexes only when a channel needs them; programme text that is not stored is not read. Left out of the PR: moving `job?.cancel()` before the "no address" return (behaviour change), its docs lines (ID clash). A cheap `none { LIVE }` check stays on the caller so the old status behaviour holds. The pull request itself is untouched. Gain **not measured**.
+- Files: `Epg.kt`, `EpgMatchLogic.kt`, `EpgMatchLogicTest.kt`; task file `docs/tasks/T-315-port-pr-376.md`. Register B-325, TESTING T152, CHANGELOG line. No storage, key or string change.
+- Checks that ran: `EpgMatchLogicTest` 12/12 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 945 markers 0 missing; protected-check against HEAD clean; ui-check 0 over baseline; english-check against HEAD reports only the existing German status string (moved line, a translation key); CI debug build and unit tests green. Not run: device.
+- Device steps: B-325 (large list: guide reload keeps menus responsive; same programmes for exact, near and no-id channels; stored guide opens after restart; movies-only list shows the no-ids status).
+- Next: chain 2 row 8 (PR #374). Next free: T-316, B-326, TESTING T153.
+
+## UPDATE 2026-12-16 (23) - T-313 weak start: background jobs after Home (chain 2 row 6; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `5ae4ddc`, CI `build.yml` run 49802952728 green. On a weak device (small start window rule) genre detection, language versions, movie source index, database migration and shrink wait until Home shows its first rows (`StartGate.homeShown` at U1), at most 10 minutes. Private categories are not delayed (privacy). Not done, with reasons in `docs/tasks/T-313-weak-start-background-reads.md`: database check in parallel to the list read (risk for every user); guide needs no change (already starts when the list is shown; the weak1 miss was the late list). Gain **not measured**.
+- Files: `StartupLogic.kt`, `Calm.kt`, `MainActivity.kt`, `HomeScreen.kt`, `PlaylistStore.kt`, `StartupLogicTest.kt`. Register B-324, TESTING T151, CHANGELOG line. No storage, key or string change.
+- Checks that ran: `StartupLogicTest` 31/31 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 943 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: device.
+- Device steps: B-324 (weak device restart with a large list: S1/U1 times not longer; detail page language versions and movie sources appear after Home).
+- Next: chain 2 row 7 (PR #376). Next free: T-315, B-325, TESTING T152.
+
+## UPDATE 2026-12-16 (22) - T-309 plan / file T-314: parser fast paths (chain 2 row 5; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `9093dca`, CI `build.yml` run 49801692011 green. The chain row "T-309" is filed as **T-314** (T-309 is an older task). Per line, the parser no longer runs three case-folding `contains` for catch-up, four for quality tags, the ICU regular expressions for the language prefix and the dash tag, or two trims with copies. Each fast path answers only for plain ASCII (or the en dash), anything else runs the old code, so results are the same. Gain **not measured** (unverified until the next weak-device run).
+- Files: `ParseFastLogic.kt` (`prefixEnd`, `dashTag`, `containsFold`), `CatchupLogic.kt`, `LangTagLogic.kt` (`CODES` internal), `Models.kt`, `ParseFastLogicTest.kt`. Task file `docs/tasks/T-314-m3u-parser-fewer-allocations.md`. Register B-323, TESTING T150, CHANGELOG line. No storage, key or string change.
+- Checks that ran: `ParseFastLogicTest` 15/15 and 48/48 with the related parser tests (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 939 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: device.
+- Device steps: B-323 (M3U list and Xtream login load with the same counts and names; catch-up channel still works; accented names unchanged; weak device parse time in the Diagnostics timing lines not longer).
+- Next: chain 2 row 6 (T-313). Next free: T-315, B-324, TESTING T151.
+
+## UPDATE 2026-12-16 (21) - T-308 Xtream API fields (chain 2 row 4; branch claude/pensive-feynman-4k6z11)
+
+- **Part 1 done** in code, **not device tested**, commit `8994af1`, CI `build.yml` run 49799868141 green. `XtreamApi.flat` keeps only the 21 keys `XtreamLogic` reads (`XtreamFieldsLogic.wanted`) and skips all other values (plot, cast, backdrops ...) without making texts of them. The list text and the `.m3u.gz` copy are unchanged. **Part 2 (items straight from the API fields, no M3U text) not done**: the text is the single interface of the streamed pipe, raw file, `.m3u.gz` copy and `Stats` sizes; a second path cannot be compiled or run here and could change ids and counts of every Xtream user. Reasons and a stepwise follow-up plan: `docs/tasks/T-308-xtream-api-fields.md`. The share of the allocation that came from the JSON side is **unverified**; the next weak-device run decides whether the follow-up is needed.
+- Files: `XtreamFieldsLogic.kt`, `XtreamApi.kt`, `XtreamFieldsLogicTest.kt`. Register B-322, TESTING T149, CHANGELOG line. No storage, key or string change.
+- Checks that ran: `XtreamFieldsLogicTest` 6/6 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 934 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: device.
+- Device steps: B-322 (Xtream login on the API path: same counts of channels, movies, series as before; a series with episodes, a movie with a year, a channel with catch-up open as before; weak device: send the Diagnostics Memory and timing lines).
+- Next: chain 2 row 5 (T-309). Next free: T-314, B-323, TESTING T150.
+
+## UPDATE 2026-12-16 (20) - T-310 Endless animations (chain 2 row 3; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `95c0658`, CI `build.yml` run 49798110966 green. New `LoopAnimLogic` (OFF / STEPPED / SMOOTH): with "Motion: off" no endless transition runs (before, circle, pulse, loading screen and Home skeleton kept looping with the value unused); on a weak device (`smallImages`) loops move in steps (4 per second, emblem and bars once per second); placeholder cards of unread database pages (one loop per card before) stand still unless the device is strong. `Frames:` lines end with `loops=N`. Files: `LoopAnimLogic.kt`, `Ui.kt`, `LoadingOverlay.kt`, `HomeScreen.kt`, `BrowseScreen.kt`, `MainActivity.kt`, `LoopAnimLogicTest.kt`. Decisions: `docs/tasks/T-310-endless-animation.md`. Register B-321, TESTING T148, CHANGELOG line. No storage, key or string change. The cause of idle frames on the weak1 run stays **unverified** (live preview is the other candidate).
+- Checks that ran: `LoopAnimLogicTest` 8/8 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 932 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline (baseline lowered by 2); CI debug build and unit tests green. Not run: device.
+- Device steps: B-321 (weak device large reload: emblem and bar move once per second, no `Frames:` in the load; Motion off: all still; strong device unchanged; idle Home: `loops=` absent or 0 in the next `Frames:` line).
+- Next: chain 2 row 4 (T-308). Next free: T-314, B-322, TESTING T149.
+
+## UPDATE 2026-12-16 (19) - T-312 Honest numbers in the automatic test (chain 2 row 2; branch claude/pensive-feynman-4k6z11)
+
+- Done in code (test build only), **not device tested**, commit `42be968`, CI `build.yml` run 49796423954 green (first run 49796125234 failed: nullable `Thread?`, fixed). While an automatic test phase runs (`AutoTest.running`) the load profile takes no stack samples (counters only) and the "Database read test", "Database live test" and "Search keys test" wait for the end of the phase (cap 120 min; no comparison with the in-memory list after a wait). Files: `AutoTestLogic.kt`, `AutoTest.kt`, `LoadProfile.kt`, `Catalog.kt`, `AutoTestLogicTest.kt`. Decisions: `docs/tasks/T-312-autotest-honest-numbers.md`. Register B-320 (B-108d marker text updated), TESTING T147, CHANGELOG line. No storage, key or string change.
+- Checks that ran: `AutoTestLogicTest` 9/9 (kotlinc 2.0.21 embeddable + JUnit, not Gradle); behaviour-check 929 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline; CI debug build and unit tests green. Not run: device.
+- Device steps: B-320 (weak1 autotest: "stack samples off" line, no "Profile ... loading thread" lines, read-test lines only after "phase N done").
+- Next: chain 2 row 3 (T-310). Next free: T-314, B-321, TESTING T148.
+
+## UPDATE 2026-12-16 (18) - T-311 `Frames:` lines limited (chain 2 row 1; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `5796bee`, CI `build.yml` run 49794606666 green. New `FrameLogGate` (`FrameStatsLogic.kt`): at most one `Frames:` line per minute (janky windows summed, `windows=N` added), none while `PlaylistStore.loading`, the sum follows after the load. Files: `FrameStatsLogic.kt`, `MainActivity.kt`, `FrameStatsLogicTest.kt`. No storage or string change. Decisions: `docs/tasks/T-311-frames-lines.md`. Register B-319 (B-273 marker updated), TESTING T146, CHANGELOG line.
+- Checks that ran: `FrameStatsLogicTest` + `FrameLogGateTest` 12/12 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 927 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-319 (large reload: start lines stay in the log, no `Frames:` inside the load, one summed line after; menus on a weak device: at most one line per minute).
+- Next: chain 2 row 2 (T-312). Next free: T-314, B-320, TESTING T147.
+
+## UPDATE 2026-12-16 (17) - weak1 autotest analysed (no code change; branch claude/pensive-feynman-4k6z11)
+
+- Results and analysis: `docs/quality/weak1-autotest-2026-12-16.md`. T-300 works (API: 297,008 entries, 75 MB). Load still slow on weak1 (add 1,503 s, reload 2,799 s): 71 % of the reload parse is blocking garbage collection (3,987 MB allocated for 75 MB). Phase 1 FAIL "list slimmed once" very likely a log artefact (`Frames:` lines push the reload start out of the 300-line log). Phase 2: first titles after 384 s, guide not there within 300 s.
+- Proposed, not started: T-308 to T-313 (table in the analysis file). Missing for the analysis: `SUMMARY.txt` and `run.log` of the run (AVD RAM, commit).
+- Next free: T-308, B-319, TESTING T146.
+
+## UPDATE 2026-12-16 (16) - T-306 ADR and plan, chain finished (chain row 13; branch claude/pensive-feynman-4k6z11)
+
+- Done as documentation only, no code: `docs/adr/0010-xtream-categories-in-background.md` (Proposed), `docs/tasks/T-306-xtream-background-categories.md`, ADR README row, CHANGELOG line. Decision: per-category background fill not recommended; a two-step load (live first) only after a weak-device measurement (download, parse, "database written", live request time) shows it pays off. Chain row 13 set to `done` (`50cee96`, CI run 49760112329 green). **All 13 rows are finished; no next session.**
+- Checks that ran: english-check and protected-check against HEAD clean. Not needed: tests, behaviour-check (no behaviour change). Device steps: none. Please send the Diagnostics timing lines from the weak device after T-300 to T-303; they decide T-304 and T-306 B.
+- Next free: T-308, B-319, TESTING T146.
+
+## UPDATE 2026-12-16 (15) - T-304 Multi-row INSERT skipped (chain row 12; branch claude/pensive-feynman-4k6z11)
+
+- Commit `8da444d`, CI run 49759179712 green. **Skipped, no code change.** The plan asks to measure the insert share first; no measurement exists, multi-row INSERT does not reduce the 26 bind calls per row, and the change touches the database write path. Reasons and reopen condition: `docs/tasks/T-304-multi-row-insert.md`. Chain row 12 set to `skipped`.
+- Checks: none needed (documentation only). Device steps: none. If you have a "database written" line from the weak device after T-300, send it; it decides whether T-304 is reopened.
+- Next: chain row 13 (T-306, ADR and plan only, no code). Next free: T-308, B-319, TESTING T146.
+
+## UPDATE 2026-12-16 (14) - T-307g Live preview on Home off by default on weak devices (chain row 11; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `85a2bc7`, CI `build.yml` run 49758299448 green. "Live preview on the home screen" defaults to off with "Weak device" and "Automatic" on tier 0 while the key `home_preview` is not stored (`SharedPreferences.contains`, no new key); a stored value wins; the player reset writes the device default. Files: `DevicePerfLogic.kt`, `Playback.kt`, `SettingsReset.kt`, `DevicePerfLogicTest.kt`. Decisions: `docs/tasks/T-307g-home-preview-default.md`. Register B-318, TESTING T145, CHANGELOG line.
+- Checks that ran: `DevicePerfLogicTest` 8/8 (kotlinc + JUnit, not Gradle); behaviour-check 925 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-318 (1 GB device, fresh data: switch off, no playing preview; switch on survives restart; player reset gives off; normal device on).
+- Next: chain row 12 (T-304). Next free: T-308, B-319, TESTING T146.
+
+## UPDATE 2026-12-16 (13) - T-307f Start work one after the other on weak devices (chain row 10; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `24b4829`, CI `build.yml` run 49757277072 green. On a weak device (tier 0 or heap up to 256 MB) the TMDB cover index waits for the stored list read (at most 6 s) and `updater-apply` starts 8 s after the first frame. `Lang.prewarm` and `Trending.loadStored` not moved (reasons in the task file). Files: `StartupLogic.kt` (+ `StartGate`), `MainActivity.kt`, `StartupLogicTest.kt`. No storage or string change. Decisions: `docs/tasks/T-307f-start-in-order.md`. Register B-317, TESTING T144, CHANGELOG line.
+- Checks that ran: `StartupLogicTest` 27/27 (kotlinc + JUnit, not Gradle); behaviour-check 923 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-317 (weak device cold start: first rows appear, covers a moment later, update check and backup still run after about 10 s; normal device unchanged).
+- Next: chain row 11 (T-307g). Next free: T-308, B-318, TESTING T145.
+
+## UPDATE 2026-12-16 (12) - T-307d Smaller billboard bake on weak devices (chain row 9; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `ed3b3f1`, CI `build.yml` run 49756308593 green. With `DevicePerf.profile.smallImages` ("Weak device", "Automatic" on tier 0) the baked billboard picture is at most 960 x 540 and the cache holds 2 pictures (about 4 MB instead of about 15 MB). Files: `BillboardBakeLogic.kt`, `BillboardBake.kt`, test. RGB_565 source decode not done (banding). No storage or string change. Decisions: `docs/tasks/T-307d-small-billboard-bake.md`. Register B-316, TESTING T143, CHANGELOG line.
+- Checks that ran: `BillboardBakeLogicTest` 24/24 (kotlinc + JUnit, not Gradle); behaviour-check 921 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-316 (1 GB device in "Automatic": billboard shows, a little softer; "Memory after Home" shows the bake cache at about 4 MB; "Strong device" sharp again).
+- Next: chain row 10 (T-307f). Next free: T-308, B-317, TESTING T144.
+- Chain: `create_session` from the parent session may hit the lineage depth limit again; if the next session does not start, start it by hand with the prompt from `docs/tasks/CHAIN-weak-devices.md`.
+
+## UPDATE 2026-12-16 (11) - T-307c Small images and no kept Home in "Automatic" on 1 GB devices (chain row 8; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `873a7ae`, CI `build.yml` run 49753902240 green. `DevicePerfLogic.profile`, "Automatic" on tier 0: `smallImages = true`, `keepHome = false`. Other tiers, "Strong device" and "Weak device" unchanged. No storage change, no UI string. Decisions: `docs/tasks/T-307c-auto-small-images.md`. Register B-315, TESTING T142, CHANGELOG line.
+- Checks that ran: `DevicePerfLogicTest` 6/6 (kotlinc + JUnit, not Gradle); behaviour-check 919 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-315 (1 GB device in "Automatic": cards at smaller size, Home built again after a detail page; "Strong device" sharp as before; compare "Memory after Home").
+- Next: chain row 9 (T-307d). Next free: T-308, B-316, TESTING T143.
+- **Chain paused:** `create_session` failed ("lineage depth 8, limit 8"). The maintainer must start the next session by hand with the prompt from `docs/tasks/CHAIN-weak-devices.md` (row 9, T-307d).
+
+## UPDATE 2026-12-16 (10) - T-307b TMDB cover index read lean (chain row 7; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `34bb6c5`, CI `build.yml` run 49753070102 green. New `SlimIndexLogic.kt` (own flat line reader, shared strings) used by `MetaRepo.loadIndexLocked` instead of one `JSONObject` per title. File, format and writer unchanged. Decisions: `docs/tasks/T-307b-slim-index-lean.md` (keeping only the shown playlist's entries was **not** done: `saveIndex` writes the whole map back and would delete other playlists' entries). Register B-314, TESTING T141, CHANGELOG line.
+- Checks that ran: `SlimIndexLogicTest` 8/8 (kotlinc + JUnit, not Gradle); behaviour-check 917 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-314 (start with the old index: covers, ratings, genre sorting as before; Diagnostics "stored covers read" same count, shorter time; not-found titles not asked again; restart loads the new file).
+- Next: chain row 8 (T-307c). Next free: T-308, B-315, TESTING T142.
+
+## UPDATE 2026-12-16 (9) - T-307a Diagnostics line "Memory after Home" (chain row 6; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `62476b2`, CI `build.yml` run 49752124896 green. New `HomeMemoryLogic.kt` (line text) and `HomeMemory.kt` (reads heap, native, PSS, window size, slim index count, Coil cache, baked pictures, live preview setting); one call after the U1 milestone in `HomeScreen.kt`, 3 s later, once per process, background thread; read-only accessors in `Meta.kt` and `BillboardBake.kt`. No storage change, no UI string. Decisions: `docs/tasks/T-307a-memory-after-home.md`. Register B-313, TESTING T140, CHANGELOG line.
+- Checks that ran: `HomeMemoryLogicTest` 3/3 (kotlinc + JUnit, not Gradle); behaviour-check 915 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-313 (cold start, wait on Home, Diagnostics shows one "Memory after Home" line; no second line after returning to Home; optional `adb shell dumpsys meminfo` to compare PSS). Send the numbers from the weak device and the Fire TV Stick 4K: they decide which of T-307b to g pay off.
+- Next: chain row 7 (T-307b). Next free: T-308, B-314, TESTING T141.
+
+## UPDATE 2026-12-16 (8) - T-303 Skip an unchanged refresh (chain row 5; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `459215d`, CI `build.yml` run 49750970744 green. New `ListSignatureLogic.kt`; `PlaylistStore.sameListAsStored` and one early exit in `loadInner`: a downloaded list with the same CRC32 and length as the stored `pl_<key>.m3u.gz` (read from its gzip trailer) and the same language selection is neither parsed nor written again. **No new stored value** (the plan expected one). Not for the streamed Xtream path and not for the background refresh (reasons in the task file). Decisions: `docs/tasks/T-303-skip-unchanged-refresh.md`. Register B-312, TESTING T139, CHANGELOG line.
+- Checks that ran: `ListSignatureLogicTest` 7/7 (kotlinc embeddable + JUnit, not Gradle); behaviour-check 913 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: Gradle, device.
+- Device steps: B-312 (reload the same M3U address twice: second time Diagnostics "list unchanged ... skipped"; change the list or the language selection: full load; end the app during a reload: old list intact).
+- Next: chain row 6 (T-307a). Next free: T-308, B-313, TESTING T140.
+
+## UPDATE 2026-12-16 (7) - T-302 + T-307e Lean start window on weak devices (chain row 4; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `ef5d88c`, CI `build.yml` run 49749778294 green. A weak device (tier 0 or heap up to 256 MB) always uses the small start window (`CatalogModeLogic.smallStart(vodTotal, weak)`, `weakWindow`; `PlaylistStore.weakWindow()`), also for small lists and a first load. Other devices unchanged. VesperTV's 300-per-category cap not ported (reason in the task file). No storage change. Decisions: `docs/tasks/T-302-lean-window.md`. Register B-311, TESTING T138, CHANGELOG line.
+- Checks that ran: the three new rules as a copy with JUnit 2/2 (kotlinc, not Gradle, not the real test class); behaviour-check 911 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: whole `CatalogModeLogicTest`, Gradle, device.
+- Device steps: B-311 (weak device: small and large list, Home, Movies, Series, Search, own titles show; Diagnostics "Start: window of N titles"; a normal device with a small list still shows the whole list).
+- Next: chain row 5 (T-303). Next free: T-308, B-312, TESTING T139.
+
+## UPDATE 2026-12-16 (6) - T-305 No endless reload loop (chain row 3; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `6bcf61b`, CI `build.yml` run 49748501313 green. A load continued automatically (attempt 2 or later, `LoadLogic.leanResume`) runs lean at once (`leanLoad(resumedAfterEnd)`, only shown languages) and the genre detection, search index and movie source index wait up to 15 min (`BgWorkLogic.keepWaiting(resumedLoad)`). `MAX_AUTO` and `autoResume` unchanged (a new stop message would need a new UI string). Memory-only flag `PlaylistStore.leanResume`; no storage change. Decisions: `docs/tasks/T-305-no-reload-loop.md`. Register B-310, TESTING T137, CHANGELOG line.
+- Checks that ran: `BgWorkLogicTest` and the `leanResume` rule 4/4 (kotlinc + JUnit with stubs, not Gradle); behaviour-check 909 markers 0 missing; english-check and protected-check against HEAD clean; ui-check 0 over baseline. Not run: the new `CatalogModeLogicTest` assertion, whole `LoadLogicTest`, Gradle, device.
+- Device steps: B-310 (force-stop the app while a large list loads, restart: Diagnostics shows "continued load (attempt 2), lean mode"; list finishes; a load by hand shows no such line).
+- Next: chain row 4 (T-302 + T-307e). Next free: T-308, B-311, TESTING T138.
+
+## UPDATE 2026-12-16 (5) - T-301 One parse per load (chain row 2; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `4e1af1b`, CI `build.yml` run 49747247407 green. `CatalogModeLogic.Window.dropVod` / `leanLoad`; `PlaylistStore.dbGuard` drops movies and series from memory before `ParseStop`; a weak device (tier 0 or heap up to 256 MB) writes only the shown languages from the start. No storage change. Decisions: `docs/tasks/T-301-one-parse-per-load.md`. Register B-309, TESTING T136, CHANGELOG line. The chain prompt now has a 90 % usage-limit rule (finish the running task, then stop).
+- Checks that ran: `CatalogModeLogicTest` 27/28 (kotlinc + JUnit with stubs; the one failure comes from the stub of `CatalogLogic.mb`, not the change); behaviour-check 907 markers 0 missing; english-check and protected-check clean; ui-check 0 over baseline.
+- Device steps: B-309 (large list on the weak device: one "list read and parsed" line, Home/Movies/Series open, own titles show, language change needs a new load). Unverified: all screens with a window without movies.
+- Next: chain row 3 (T-305). Next free: T-308, B-310, TESTING T137.
+
+## UPDATE 2026-12-16 (4) - T-300 Xtream logins load through the API first (chain row 1; branch claude/pensive-feynman-4k6z11)
+
+- Done in code, **not device tested**, commit `f6087dfe`, CI `build.yml` run 49745627164 green. New `XtreamFirstLogic.kt` + test; `PlaylistStore.download` split into `apiFirst` / `downloadViaList` / old API path. Storage: existing key `xt_api_<key>` gets the new value `false` (API incomplete, stay on get.php); a missing key now means API first. Decisions: `docs/tasks/T-300-xtream-api-first.md`. Register B-308, TESTING T135, CHANGELOG line.
+- Checks that ran: `XtreamFirstLogicTest` 8/8 (kotlinc + JUnit, not Gradle); behaviour-check 905 markers 0 missing; protected-check clean; english-check shows only pre-existing German UI keys; ui-check 0 over baseline.
+- Device steps: B-308 (add an Xtream login, open a series, play/download an episode, Newly added, a login with failing API, an address with `&category=`). Unverified: Search for episode titles, Sports Hub, catch-up of series with the API list.
+- Next: chain row 2 (T-301). Next free: T-308, B-309, TESTING T136.
+
+## UPDATE 2026-12-16 (3) - T-307 plan: memory and time at the start and on Home (branch claude/pensive-feynman-4k6z11)
+
+- Plan only, no code change: `docs/tasks/T-307-home-start-memory.md`. Finding: T-292 to T-297 lower GPU time per frame, not memory (the bake cache adds about 15 MB); memory after opening was never measured. Holders found in the code: stored window (every title up to 60,000), TMDB slim index read whole at every start, full-size images and kept Home in "Automatic" on 1 GB devices, live preview, start threads at the same time.
+- Next: T-307a (Diagnostics line "Memory after Home", no approval needed), then the approved subtasks.
+- Next free: T-308, B-308, TESTING T135.
+
+## UPDATE 2026-12-16 (2) - T-298 weak devices: playlist import analysis, T-299 diagnostics (branch claude/pensive-feynman-4k6z11)
+
+- Analysis IPVIO vs VesperTV, why a large list does not load on weak devices: `docs/tasks/T-298-weak-device-playlist-import.md`. Main finding: Xtream logins load through `get.php` with every episode (test list 1.83 M entries, 78 % episodes); VesperTV uses the API with episodes on opening. Also: up to three parses after a memory stop, automatic resume repeats a load the system ended, window sized by the heap, every refresh rewrites the database.
+- Done in code, **not device tested**: T-299 Diagnostics lines (device memory, last process ends on Android 11+, unfinished load, memory at a memory stop). New `ExitInfoLogic.kt`, `ExitInfo.kt`; one call in `MainActivity.kt`, two lines in `PlaylistStore.loadInner`. Register B-307, TESTING T134. `ExitInfoLogicTest` 8/8 (kotlinc + JUnit, not Gradle).
+- Waiting for approval: T-300 (Xtream through the API first), T-301 (one parse per load), T-302 (lean window), T-303 (skip unchanged refresh), T-304 (multi-row insert, measure first), T-305 (no reload loop after a low-memory end), T-306 (later, categories in the background).
+- Next step: the maintainer adds the large playlist on the weak device with this build and sends the Diagnostics report; then T-300.
+- Next free: T-307, B-308, TESTING T135 (T-307 then used for the Home memory plan).
+
+## Sections from the Discover and Sports Hub branches (merged 17 Dec 2026, old numbers)
+
+## UPDATE 2026-12-17 (7) - T-275h Discover in the backup, docs, release notes draft (branch claude/t-275-discover) - Discover complete in code
+
+- Done in code, **not device tested**: `ipvio_discover` appended to `Backup.NAMES` (decision D5, approved; protected list, nothing renamed). Every backup path uses this one list: "Create backup", "Save to ...", transfer over Wi-Fi, Google Drive (manual and daily), safety copies. Restored with "Settings, profiles and hidden items"; restoring only favorites or history leaves it; older backups leave Discover untouched; an older app skips the unknown name (`known()`). Pool cache (`files/discover/`) not backed up; Google Drive live sync unchanged (fixed channels, no Discover). Docs: FEATURES (section "Discover"), ARCHITECTURE (block, runtime, storage), DIAGRAMS, GOOGLE_DRIVE, ADR 0011 (0010 is taken on `claude/pensive-feynman-4k6z11`). Register B-362 (new), B-335 one sentence. TESTING T181. Release notes draft `docs/release-notes/DRAFT-discover.md` (no version change; merge into `vX.Y.md` and delete when the release is prepared). Details: `docs/tasks/T-275h-discover-backup-and-docs.md`.
+- Checks: JVM 89/89 (`DiscoverBackupTest` 6/6 reads `NAMES` from the source text, plus all Discover tests; kotlinc 2.0.21 + JUnit 4.13.2, scratch `Kind`/`Item` stub); behaviour-check 925 markers, 0 missing; english-check 0 findings; protected-check "no change" (the name existed since T-275b; the list change is approved D5, pre-release-check flags "backup file changed"); ui-check 0 over baseline; pre-release-check section 2 (translations) PASS; check-release-notes on the draft: highlights 251/300, only the expected "no CHANGELOG section" error for a draft. Gradle not run. CI `build.yml` run 50038520161 on a1b9d6b5 (unit tests, debug build): green.
+- Open (for the maintainer, not decided here): D3 reading; place of "Discover" in the menu (in front of "Settings"); `autoUpdate` not wired; "Start genre detection" from the coverage note (own task, Classifier); native-speaker review of the Discover texts; Discover data restored with settings (not history).
+- Confirmed (maintainer, 17 Dec 2026, relayed by the T-275g session and confirmed again directly in the T-275h session): T-275g "Skip for now" = off (also for existing users in the screen), "Customize" = on and opens Settings > Discover, "new user" = `firstInstallTime == lastUpdateTime`. No longer open.
+- Next: device test of Discover (list below), then a pull request of `claude/t-275-discover` into `dev` when the maintainer asks. No further Discover subtask.
+- Next free (all origin branches, 17 Dec 2026): T-321, B-363, TESTING T182, ADR 0012 (T-275x reserved).
+
+### Discover device test list (Fire TV, maintainer; all **not device tested**)
+
+Steps in full in `docs/BEHAVIOUR-REGISTER.md`. Suggested order on one device with the large playlist and a TMDB key:
+
+1. **B-336 update path** (step 1): update over the current install with a changed menu order: "Discover" in front of "Settings", hidden entries stay hidden.
+2. **B-361 intro (existing user)** (steps 1 to 4, 10 to 13): intro on first open, no "Discover pool" line in Diagnostics yet; "Turn on Discover" / "Skip for now" / "Customize" in three profiles.
+3. **B-335 Settings > Discover** (steps 1 to 8): tile in "Account", eight switches stay after leaving and after a restart, per profile, reset and clear with confirm, hint without key, no German text, settings search.
+4. **B-336 menu and screen** (steps 2 to 11): Settings pill, off = hidden or dimmed with "Off", "Turn on", no-key state, Settings > Menu, bar positions, English and Arabic, second profile.
+5. **B-360 picker and results** (steps 1 to 16): three OK presses to five cards, Play (movie plays, series opens detail), Next, Not interested (with and without learning), More like this, My list, last choice kept, time and type filters with "Show any length", MoodPicker off, explanations off, private categories and parental control never shown, English and Arabic, nothing computed when off or without key.
+6. **B-362 backup** (steps 1 to 10): create backup, change values, restore (values back, app restarts), undo, Drive with only "Favorites and lists" (Discover unchanged) and with "Settings, profiles and hidden items" (Discover restored), backup from a version before Discover, Wi-Fi transfer, no pool data in the JSON, profile delete clears Discover.
+7. **B-361 setup step (fresh install)** (steps 5 to 9): uninstall, install fresh, first playlist: intro full screen; "Turn on Discover", "Skip for now", Back, "Customize"; no step without key.
+
+Measurements (Fire TV stick, large playlist in the database mode, bench or release build, median of 3 if possible):
+
+- **M1 pool build time**: first open of Discover after a cold start with no cache file: Diagnostics line "Discover pool: N titles from M titles with metadata (database) in X ms". Note N, M, X. Repeat with the cache file present (second open after a restart): time to the cards should drop (cache read).
+- **M2 heap**: heap shown in Diagnostics before opening Discover, right after the pool line, and after leaving Discover (pool released). Note whether the line "Discover pool: stopped, memory tight" appears (70 % heap guard, no pool, no file).
+- **M3 time from the third OK to the cards**: stopwatch or screen recording from the third OK press to the five cards, with the pool already in memory and right after a cold start (pool not built yet). Large list only.
+- **M4 no cost when off**: Discover off: cold start, use Home, Live TV, Search, play a channel: no "Discover pool" line, start and navigation feel unchanged (plan criterion 8).
+
+## UPDATE 2026-12-17 (6) - T-275g Discover first-run intro and setup step (branch claude/t-275-discover)
+
+- Done in code, **not device tested**: intro ("Not sure what to watch?", three lines, pills "Turn on Discover", "Customize", "Skip for now") in the Discover screen while the profile has no stored choice and a key works (existing users after the update, D3); the same intro full screen as setup step after the first playlist for new users only (fresh install by `firstInstallTime == lastUpdateTime`, started without a playlist, add screen closed with one, no stored choice, key works). Answers write the existing key `on` (Turn on / Customize = on, Skip and Back = off); no new key. "Customize" opens Settings > Discover. Setup screens (`AddPlaylistScreen.kt`, `ContentChoiceScreen.kt`) not changed; the step is a branch in `MainActivity`. 7 new rows in `DictT275.kt` (15 languages). Register B-361 (new), B-360 marker and step 1, B-336 step 2; TESTING T180. Details: `docs/tasks/T-275g-discover-intro-and-setup.md`.
+- To confirm: "Skip for now" = Discover off (also for existing users in the screen), "Customize" = on, the fresh-install rule.
+- Checks: JVM 83/83 (`DiscoverIntroLogicTest` 5/5 and all Discover tests; kotlinc 2.0.21 + JUnit 4.13.2, scratch `Kind`/`Item` stub); behaviour-check 922 markers, 0 missing; english-check only German dictionary keys (CODE 4); protected-check no change; ui-check 0 over baseline; focus-check 0 findings; pre-release translation check PASS (7/7). Compose files not compiled here. CI `build.yml` run 50036148965 on a017d4a7 (unit tests, debug build): green.
+- Open: device test B-361 (fresh install needed for the setup step); native-speaker review of 7 texts. Carried over: D3 reading, place of "Discover" in the menu, `autoUpdate` not wired, "Start genre detection" (own task).
+- Next: T-275h (backup/Drive of `ipvio_discover` via `Backup.NAMES`, D5 = yes; docs FEATURES/ARCHITECTURE/ADR "Discover storage"; release notes preparation without version bump) on this branch.
+- Next free (all origin branches, 17 Dec 2026): T-321, B-362, TESTING T181 (T-275x reserved).
+
+## UPDATE 2026-12-17 (5) - T-275f Discover picker and results (branch claude/t-275-discover)
+
+- Done in code, **not device tested**: the ready state of the Discover screen is the picker (steps 1 — 2 — 3: "Mood" 10, "Time" 6, "Type" 3 pills; last choice preselected; OK moves to the next row, Up back, Back leaves; accent spinner while computing, picker stays usable) and the results (billboard backdrop and info of the focused card, explanation as a Notice, pills "Play" (focused), "More like this", "Not interested", "My list", "Next", up to five poster cards; widen pill with fewer than five; "No suggestions yet", "Nothing found", low TMDB coverage note). Play = existing `start(item, …)` through the `MainActivity` callback (series open their detail page, as Home); More like this = `CreditsRepo.credits(...).similar` + `DbMatch`/`LibMatch` (Home's "Because you watched" unchanged). Switches `picker`, `personal`, `learn`, `explain`, `useHistory` act; `autoUpdate` not wired (open). New key `last` in `ipvio_discover` (written only with learning on). `DiscoverPool.coverage`, `DiscoverPool.items`. `ModeTab`/`Step` of `AddPlaylistScreen.kt` internal. Leaving the Discover tab clears `DiscoverSession` and calls `DiscoverPool.release()`. 26 new rows in `DictT275.kt` (15 languages). Register B-360 (new; B-336 wording, B-099 marker), TESTING T179. Details: `docs/tasks/T-275f-discover-picker-and-results.md`.
+- Checks: JVM 78/78 (`DiscoverScreenLogicTest` 15/15 and all Discover tests; kotlinc 2.0.21 + JUnit 4.13.2, scratch `Kind`/`Item` stub); behaviour-check 918 markers, 0 missing; english-check only German dictionary keys (CODE 12); protected-check no change; ui-check 0 over baseline; focus-check 0 findings; pre-release translation check: no ERROR, 3 WARN ("30–60 min" etc. equal to English in bs/hr/sr/es/fr/it, correct there). Compose files not compiled here. CI `build.yml` run 50007282249 on bf93bf5b (unit tests, debug build): green.
+- Open: device test B-360 (and B-336 steps 2 and 6); `autoUpdate`; "Start genre detection" from the low-coverage note (touches the Classifier, own task); native-speaker review of 26 texts; timing on a large list. Carried over: D3 reading, place of "Discover" in the menu.
+- Next: T-275g (first-run intro + setup step for new users) on this branch.
+- Next free (all origin branches, 17 Dec 2026; `claude/test-discover-sports` uses B-350 to B-359 and T170 to T178, `claude/pensive-feynman-4k6z11` T-320): T-321, B-361, TESTING T180 (T-275x reserved).
+## UPDATE 2026-12-17 (5) - Test branch claude/test-discover-sports (Discover + Sports Hub rebuild, for one device test)
+
+- Maintainer's wish (17 Dec 2026): test Discover and the Sports Hub rebuild together. `claude/test-discover-sports` = `claude/t-275-discover` (35563cb6, T-275a to e) merged with `claude/t-262h-quick-settings` (b65ae1ed, T-262a to h + T-263 compile review). Test branch only: no pull request; `claude/t-275-discover` and the Sports Hub branches are unchanged. Discover f to h are still being made on `claude/t-275-discover` and must be merged in again for the full test.
+- Conflicts resolved: `HomeScreen.kt` (Vesper's Live TV/Sport routes with `snapOpen`, plus the hub's new `onSettings`), `SportHub.kt` and `SportLeague.kt` (hub rebuild taken; T-279 rule kept: four rows that resolved channels while drawing now use `hub.chansShown(g)`: Live rows, Schedule rows, Favorites live and next rows), CHANGELOG, TESTING, register, WORK_STATE (both sides kept).
+- **ID collision found:** the Sports Hub branches used B-273 to B-282 and TESTING T91 to T99, which the Vesper line already uses for other entries. In this test branch the Sports Hub ones are renumbered: B-273..B-282 → B-350..B-359, T91..T99 → T170..T178 (register, TESTING, CHANGELOG, WORK_STATE part and the T-262a..h task files). The same renumbering is needed when the Sports Hub goes into `dev`. Task IDs T-262 and T-263 also exist twice (Vesper: frame-time logging, root recomposition; Sports Hub: T-262a..h, compile review); not renamed here, decision for the maintainer.
+- Checks: behaviour-check 957 markers, 0 missing. No CI run existed for `claude/t-262h-quick-settings`. CI run 50005491305 on the merge failed to compile: both lines had a private `ArchiveMemory` object in the same package (`ArchivePage.kt`, `SportArchive.kt`); the Sports Hub one is renamed `SportArchiveMemory` (f313252b, in memory only; the same fix is needed when both reach `dev`). CI run 50005739107 on f313252b: green, artifact `ipvio-stream-debug`.
+
+## UPDATE 2026-12-17 (4) - T-275e Discover menu entry and screen shell (branch claude/t-275-discover)
+
+- Done in code, **not device tested**: menu area 13 "Discover" (`MenuLogic.COUNT` 14, in front of Settings in the default and in stored orders), `DiscoverScreen.kt` shell (header "Discover" / "Suggestions by mood and time", "Settings" pill → Settings > Discover; "No TMDB key" + "Add a TMDB key" → Settings > API keys; "Discover is off" + "Turn on"; ready state = placeholder for T-275f). Visibility: own gate `DiscoverMenuLogic.entry(effectiveOn, menuOff)` on top of `menu_hidden` (shown / dimmed with "Off" / hidden); `DEFAULT_HIDDEN`, `menu_hidden`, `menu_ver` untouched (a `menu_ver` step would write stored data and contradict D3). `DiscoverGate.changed()` after each switch. 5 new rows in `DictT275.kt` (15 languages). Register B-336 (B-213 marker moved to the extended sidebar line), TESTING T164. Details: `docs/tasks/T-275e-discover-menu-and-screen.md`.
+- To confirm: Discover's place in the menu (in front of Settings for everyone); D3 reading (unchanged).
+- Checks: JVM 75/75 (`DiscoverMenuLogicTest` 9/9, `HomeKeepLogicTest` 3/3, menu tests of `CoreLogicTest`/`Round17Test` extracted 8/8, other Discover tests; kotlinc 2.0.21 + JUnit 4.13.2); behaviour-check 914 markers, 0 missing; english-check only German dictionary keys (CODE 6); protected-check no change; ui-check 0 over baseline; pre-release translation check PASS (5/5). Compose files not compiled here. CI `build.yml` run 50004158283 on b171ec9e (unit tests, debug build): green.
+- Open: device test B-336; native-speaker review of 5 texts; T-275f calls `DiscoverPool.release()` when the screen closes.
+- Next: T-275f (picker and results, actions) on this branch.
+- Next free (all origin branches, 17 Dec 2026): T-320, B-337, TESTING T165 (T-275x reserved).
+
+## UPDATE 2026-12-17 (3) - T-275d Settings > Discover (branch claude/t-275-discover)
+
+- Done in code, **not device tested**: new settings page "Discover" (page 22, tile in the group "Account", the only group with room in the 5 x 4 grid; confirmed by the maintainer on 17 Dec 2026) with "Use Discover", "Show the menu entry when Discover is off", "Mood choice (MoodPicker)", "Personal suggestions", "Learn from my reactions", "Show explanations", "Update automatically", "Use history and progress", and "Reset recommendation profile" / "Clear recommendation history" (danger `ConfirmPill`). Main switch on → off calls `DiscoverPool.off()`. `DiscoverSettingsLogic.reasonText` maps `discover.reason.*` to German dictionary keys. `DictT275.kt` (30 rows, 15 languages) registered in `Lang.kt`. Register B-335, TESTING T163. Details: `docs/tasks/T-275d-discover-settings.md`.
+- D3 in code: no stored choice + working key = on (`existingUser = true`, new users get a stored choice from T-275g). Still to be confirmed.
+- Checks: `DiscoverSettingsLogicTest` 9/9 (all Discover tests 55/55, kotlinc 2.0.21 + JUnit 4.13.2); page type-checked against stubs; behaviour-check 909 markers, 0 missing; english-check only German dictionary keys (CODE 14, KEY 1); protected-check no change; ui-check 0 over baseline; pre-release translation check PASS (30/30). CI `build.yml` run 50002044524 on f1f4ab98 green.
+- Open: device test B-335; native-speaker review; `autoUpdate` not wired (T-275f).
+- Next: T-275e (menu area 13 "Discover", screen shell, no-key and off states) on this branch.
+- Next free (all origin branches, 17 Dec 2026): T-320, B-336, TESTING T164 (T-275x reserved).
+
+## UPDATE 2026-12-17 (2) - T-275c IPVIO Discover candidate pool (branch claude/t-275-discover)
+
+- Branch `claude/t-275-discover` made from `claude/vesper-refactor` d42e2f12 (maintainer, 17 Dec 2026: finish Discover today, do not wait for Vesper in `dev`); `claude/t-275ab-discover-logic` (aa06de52) merged in (no rebase), conflicts in CHANGELOG, TESTING, WORK_STATE resolved by keeping both sides. All Discover subtasks c to h go onto this branch as own commits; no pull request.
+- Done in code, not visible, not called yet: `DiscoverPoolLogic.kt` (pure rules, file format) and `DiscoverPool.kt` (`get`, `off`, `release`, `topUp`). Pool = shown playlist titles with TMDB metadata, read from the playlist database in steps of 400 (`Catalog.byMks`, as Home's Top lists) or from the in-memory list, one per TMDB title, at most 12,000; cache `files/discover/pool_<playlist key>.tsv` (new, database mode only). Nothing at app start, nothing with Discover off. `Profiles.SCOPED` now includes `ipvio_discover`. Details: `docs/tasks/T-275c-discover-pool.md`.
+- Checks: `DiscoverPoolLogicTest` 15/15 (with T-275a/b tests 46/46; kotlinc 2.0.21 + JUnit 4.13.2); `DiscoverPool.kt` type-checked against stubs; behaviour-check 905 markers, 0 missing; english-check, protected-check (only `ipvio_discover` from T-275b), ui-check clean. CI `build.yml` run 49999131567 on d1bc8070 green.
+- Open: build time and heap on the Fire TV not measured (Diagnostics line "Discover pool: ..."); auto update after a playlist update not wired (T-275f if needed); T-275d must call `DiscoverPool.off()`.
+- Next: T-275d (Settings group "Discover" + dictionary rows) on this branch.
+- Next free (all origin branches, 17 Dec 2026): T-320, B-335, TESTING T163 (T-275x reserved).
+
+## UPDATE 2026-12-17 - T-298 endless loading animations (branch claude/vesper-refactor)
+
+- Done in code, **not device tested**: spinner, grey placeholders, turning emblem and progress sweep read their animated value only while drawing (before: the loading screen and every placeholder were composed again on every frame), and start no animation with "Animations: off". Register B-307 (new), B-089 markers updated, TESTING T134. Details: `docs/tasks/T-298-idle-loading-animations.md`.
+- Checks: `IdleMotionLogicTest` 5/5 (kotlinc + JUnit); behaviour-check 905 markers, 0 missing; english-check, protected-check clean; ui-check clean (baseline lowered: HomeScreen, PlayerControls). CI: see the report.
+- Open: device test B-307; whether this changes idle_live is not measured.
+- Next free: T-299, B-308, TESTING T135.
+
+## UPDATE 2026-12-16 - Device trace comparison recorded (no code change; branch claude/vesper-refactor)
+
+- The maintainer's trace results (old → new) are in `docs/quality/perf-trace-2026-12-16.md`: S2 main thread much faster (`doFrame` > 16.7 ms 178 → 18, average 16.6 → 9.6 ms) but render thread worse (`DrawFrame` > 16.7 ms 61 → 161); S4 and nav still 33–38 ms per `DrawFrame`; S5 unchanged; idle_live 223 `doFrame` calls while idle (old: almost none). No frame timeline in the traces.
+- Unknown: which commits "old" and "new" are, and the scenario definitions. idle_live analysed in the code (same file): two candidates (live preview on a `TextureView`, an endless animation that stays composed), no cause confirmed, no change; two Perfetto queries in the file decide it.
+- Next free: unchanged (T-298, B-307, TESTING T134).
+
+## UPDATE 2026-12-15 - Billboard GPU load, stages 0 to 4 (T-292 to T-296; branch claude/vesper-refactor)
+
+Order of the maintainer: Home navigation is GPU-bound (`DrawFrame` median 41.7 ms, fill rate), target median at most 5 ms. Task files: T-292 (switches, trace), T-293 (focus rest), T-294 (baked picture), T-295 (cheap fades), T-296 (covered backgrounds), T-297 (own layer, experiment behind bit 16, off by default). Hero stays as it is (maintainer, 15 Dec 2026).
+
+- Done in code, **not device tested, nothing measured**: stages 0 to 4, one commit each (`78f690bd`, `3f3f231a`, `a92aa1ba`, `007c295c`, stage 4 see the report). CI `build.yml` green on the heads of stages 1 (run 49592311967), 2 (49593893822) and 3 (49594809627); stage 0 has no run of its own (its commit was followed by stage 1 before a run was started).
+- Measurement switch: bit mask by `--ei bb_mask <n>` or `setprop debug.ipvio.bb <n>`, debug and bench builds only (`BillboardPerfLogic`, `BbSwitch`): 1 focus rest off, 2 baking off, 4 cheap fades off, 8 covered backgrounds painted, 16 own layer (not built). "All old" = 15 (31 behaves the same until T-297 exists). Plan: `docs/tasks/T-297-billboard-own-layer.md`.
+- Finding that differs from the order: a 280 ms focus rest existed already (`bbItemState`); T-293 only moved it into tested logic (300 ms). The static overdraw per frame is the lever (T-294 to T-296).
+- Open: `Hero` (slideshow) not baked (parallax and other gradients: decision), native screenshots before and after (1080p, 4K), device tests B-302 to B-305, measurement per mask.
+- Next free: T-298, B-307, TESTING T134.
+
+## UPDATE 2026-12-14 (19) - List for the maintainer: device tests and measurements (T-291d, T-289, T-290; branch claude/vesper-refactor)
+
+CI `build.yml` green for every commit: T-291d `41f79250` (run 49404384008), T-289 `720160b3` (run 49405746937) and its follow-up `54a9f83b` (run 49406609829), T-290 `df1c4c8a` (run 49407375836). Nothing below is device tested.
+
+**Register entries that need a device test** (steps in `docs/BEHAVIOUR-REGISTER.md`):
+
+| Entry | Subject |
+|---|---|
+| B-261, B-262 | genres / earlier start entries named by the maintainer (T-243, T-272 line; steps in the register) |
+| B-282 | start window (T-272 / T-288 line) |
+| B-295 | Home clicks, "Show all" and categories from the database (T-287) |
+| B-296 | small start window above 60,000 titles (T-288) |
+| B-297 | genre detection target (T-291b); read the Diagnostics lines "Genre detection target" and "Genre detection end" |
+| B-298 | genre groups from the database (T-291c) |
+| B-299 (new) | text of the "Auto genres" page above 60,000 (T-291d); also read the 15 translations (native speakers) |
+| B-300 (new) | Live TV from the database over the home snapshot (T-289) |
+| B-301 (new) | Search right after the start (T-290) |
+
+**Measurements** (median of 5 cold starts, bench build, same playlist; protocol in T-284):
+
+- U1: first Home rows (Diagnostics line "U1"). U2: first detail page ("U2", and "U2a" for the database lookup of a click). U3: first Live TV channels ("U3"; new line "U3a" = time of the database read of the live channels). U4: first search hits ("U4", with "S4 search"). S1: start to first titles ("S1").
+- Also: "Home (database): Top lists from ..." time (T-291c: lists and genres in one read), time from Home to the first genre row, heap after the genre rows, "Genre detection target" / "end" lines (TMDB requests and seconds, the request rate and daily limit are unverified).
+- Open questions the numbers answer: does `Catalog.live` read 56,600 channels in under 2 s (U3a)? Does the Live TV hand-over to the stored list keep the focus? Does the first Search open still take seconds, and where (S6 trace, if needed)?
+
+## UPDATE 2026-12-14 (18) - T-290 Search usable right after the start (branch claude/vesper-refactor)
+
+- Done in code, not device tested: the Search tab opens as soon as the playlist database is readable (before: after the stored list), movie and series hits come from the database without waiting for the live index (live hits follow), the list without private categories is made in the background. Register B-301, TESTING T127. Also in this stretch: the T-289 follow-up (wait for `dbKey`). The S6 trace was not available, the cause of 10.5 s stays unverified. Live channels in the database search were not done (keys file holds movies and series only; a change would be a storage change). Details: `docs/tasks/T-290-search-from-db.md`.
+- Checks: `SearchStartLogicTest` 5/5 (kotlinc + JUnit); behaviour-check, protected-check, english-check, ui-check: see the report.
+- Open: device test of B-301; U4 measurement.
+- Next free: T-292, B-302, TESTING T128.
+
+## UPDATE 2026-12-14 (17) - T-289 Live TV from the database over the home snapshot (branch claude/vesper-refactor)
+
+- Done in code, not device tested: on the Live TV tab over the home snapshot the channels are read once from the playlist database (`PlaylistStore.earlyLive` = `Catalog.live`, T-108d), grouped by the in-memory code and given to the unchanged `LiveTab`; no skeleton for that tab (`HomeSnapshotLogic.computing(..., liveEarly)`); the stored list replaces them with the same order. Fallback = the old skeleton when no database / tight heap. Register B-300, TESTING T126, Diagnostics line `U3a`. No change to `PlayerScreen.kt` or `LiveTab.kt`. Details and limits: `docs/tasks/T-289-live-tv-from-db.md`.
+- Checks: `HomeSnapshotLogicTest` 29/29 (kotlinc + JUnit); behaviour-check 882 markers, 0 missing; protected-check, english-check, ui-check clean. CI: see below.
+- Open: device test of B-300; measure U3 and `U3a` (time of the database read for 56,600 channels, unverified); focus on hand-over unverified; guide/Sports Hub arrive with the stored list.
+- Next free: T-292, B-301, TESTING T127.
+
+## UPDATE 2026-12-14 (16) - T-291d text of the Auto genres page above 60,000 (branch claude/vesper-refactor)
+
+- Done in code, not device tested: for a database list above 60,000 movies and series the "Auto genres" page says "Detecting genres" and that genres come first for the newest titles and the user's titles (about 6,000), not "limit 60,000". One new German key, translated in all 15 columns (8 dictionary files). Register B-299, TESTING T125.
+- Checks: translation check of pre-release-check (section 2) passes; behaviour-check, protected-check, ui-check clean; english-check shows only German UI keys.
+- Open: device test of B-299; native-speaker review of the new translations.
+- Next free: T-292, B-300, TESTING T126.
+
+## UPDATE 2026-12-14 (15) - T-291c genre groups from the database above 60,000 (branch claude/vesper-refactor)
+
+- Done in code, not device tested: for a database list with more than 60,000 movies and series the genre rows of Home / Movies / Series and the "Auto genres" page are built in the background from `MetaRepo.knownKeys()` -> `Catalog.byMks` -> the Top lists' filters -> `GenreLogic.groupsOfDetected` (`HomeDb.lists` with `genres`, `HomeDb.genres`, `HomeData.genresDb`); titles without a genre are left out; lists up to 60,000 unchanged. Register B-298, TESTING T124. The text of `AutoGenresOff` still names the old limit for these lists: left for T-291d (noted in the task file).
+- Checks: `HomeDbLogicTest` 3 new run 3/3 (kotlinc + JUnit, scratch `Item` stub). CI `build.yml` run 49402054316 on c05c3156 green; behaviour-check, protected-check, english-check, ui-check clean.
+- Open: device test of B-298; G1 measurement; T-291d (texts, translations).
+- Next free: T-292, B-299, TESTING T125.
+
+## UPDATE 2026-12-14 (14) - T-291b genre detection target above 60,000 (branch claude/vesper-refactor)
+
+- Done in code, not device tested: `ClassifierLogic.target` / `GENRE_TARGET = 6,000` (proposal, constant used before gate G1 on the maintainer's request); `Classifier.restart` works above 60,000 on the user's titles plus the newest others instead of returning; Diagnostics line "Genre detection target". Genres are detected but not shown (T-291c). Register B-297, TESTING T123.
+- Checks: `ClassifierLogicTest` 13/13 (kotlinc + JUnit). CI `build.yml` run 49400259701 on 6fb6238c green.
+- Open: G1 measurement (target line, "end" line: requests, seconds), then T-291c and T-291d.
+- Next free: T-292, B-298, TESTING T124.
+
+## UPDATE 2026-12-14 (13) - T-291a genre grouping in GenreLogic (branch claude/vesper-refactor)
+
+- Done (CI run 49398693517 on e514ddc6 green): `GenreLogic.kt` (`groups`, `groupsOfDetected`), `ipvioGroups` calls it, `GenreLogicTest` 6/6 (kotlinc + JUnit, includes the memory-equals-database test). No visible change. Maintainer's answers recorded in `docs/tasks/T-291-genres-from-database.md`.
+- Open: T-291b to T-291d after gate G1 (maintainer's go).
+- Next free: T-292, B-297, TESTING T123.
+
+## UPDATE 2026-12-14 (12) - T-291 plan: automatic genres for lists above 60,000 (branch claude/vesper-refactor)
+
+- Plan only, no code change: the genres are not in the playlist database but come from TMDB metadata per title, so reading them "from the database" means reusing `MetaRepo.knownKeys` + `Catalog.byMks` (as the Top lists do) and a bounded detection target above 60,000; shared pure `GenreLogic` with an equality test; subtasks T-291a to T-291d; no storage change planned. Four decisions for the maintainer in `docs/tasks/T-291-genres-from-database.md`.
+- Checks: docs only (behaviour-check, english-check). Unverified: TMDB request rate and daily limit.
+- Next free: T-292, B-297, TESTING T122.
+
+## UPDATE 2026-12-14 (11) - T-288 small start window for lists of more than 60,000 movies and series (branch claude/vesper-refactor)
+
+- Done in code, not device tested: the small start window only for lists with more than 60,000 movies and series (`CatalogModeLogic.smallStart`, window `min(windowBudget, 6 MB)`: newest 3,000 movies and 2,000 series plus live channels and references); lists up to 60,000 keep the whole window (holdsAll). `PlaylistStore.shrinkStoredLater` rewrites the stored window once, 45 s after a start (shrinks a larger one, and gives a list up to 60,000 its whole window back after the earlier build 87e272c9). It replaces the version of commit 87e272c9 (one small window for every list) on the maintainer's instruction. Register B-296 (B-282 updated), TESTING T121, ADR 0009, ARCHITECTURE. Follow-up plan T-291 (genres from the database). Details: `docs/tasks/T-288-small-start-window.md`.
+- Checks that ran: 8 pure rules with kotlinc + JUnit against a stub (see the task file); behaviour-check, protected-check, english-check; CI `build.yml` run 49397059628 on `0bd9f389` green. Not run: device tests.
+- Open: mandatory before `dev`: device tests of B-261, B-262, B-282, B-296 and the gates G0 (U1 to U4, S1) and G1 (maintainer's Fire TV session); T-289 and T-290 are re-planned after G1; T-291 needs a plan.
+- Next free: T-292, B-297, TESTING T122.
+
+## UPDATE 2026-12-14 (10) - T-288 step 1 analysis, stopped for the maintainer's decision (branch claude/vesper-refactor)
+
+- Analysis only, no code change: per-screen table (most screens already read the database since T-108 E13 to E29), three visible differences for lists that fit memory (genre rows up to 60,000 titles, provider rows of the Movies and Series tabs, the T-243 duplicate rule without device test), recommended path for existing users (small window written in the background after the first start, next start fast). Details and the five decisions: `docs/tasks/T-288-small-start-window.md`.
+- Checks: none needed (docs only). Backup and the Movies/Series tab rows are marked unverified in the table.
+- Open: the maintainer's answers to decisions 1 to 5; then step 2.
+- Next free: T-291, B-296, TESTING T121.
+
+## UPDATE 2026-12-14 (9) - T-287 Home clicks, "Show all" and categories from the database (branch claude/vesper-refactor)
+
+- Done in code, not device tested: the database is readable before the stored list is shown (`PlaylistStore.enterEarlyDb`, taken back by `leaveEarlyDb` when no list comes), a click on a snapshot row looks the title up by id in the database (parental control, language choice, private categories applied; held as before when not found), "Show all" on database lists and the categories page open over the snapshot, the detail page reads language versions when the database key arrives. Register B-295, TESTING T120, timing line `U2a`. Gate G0 skipped by the maintainer's decision. Details and risks: `docs/tasks/T-287-home-clicks-from-db.md`.
+- Checks that ran: `HomeSnapshotLogicTest` 25/25 (kotlinc + JUnit, not Gradle); behaviour-check, protected-check, english-check, ui-check. CI `build.yml` run 49393136766 on `d994f897` green. Not run: device tests.
+- Open: device test of B-295; U2 measurement by the maintainer; then T-288 (decision on the database merge rules, T-243).
+- Next free: T-291, B-296, TESTING T121.
+
+## UPDATE 2026-12-14 (8) - T-286 timing lines U1 to U4, category counts after Home (branch claude/vesper-refactor)
+
+- Done in code, not device tested: Diagnostics lines U1 (first Home rows), U2 (detail page), U3 (Live TV channels), U4 (search hits), once per process; category counts start after Home's database lists (`CatCounts.homeDone`, upper wait 20 s; the categories page still starts them at once); line "Speed D1" for a slow screen read while a background read runs. Register B-294, TESTING T119. No second connection added: the queue question is unverified (reasons in `docs/tasks/T-286-start-timing-and-db-queue.md`).
+- Checks that ran: `SpeedMilestoneTest` 5/5 and `SpeedLogicTest` 4/4 (kotlinc + JUnit, not Gradle). CI `build.yml` run 49389654338 green. Not run: device tests.
+- Open: gate G0 (the maintainer measures U1 to U4 and S1, reads the D1 lines), then T-287.
+- Next free: T-291, B-295, TESTING T120.
+
+## UPDATE 2026-12-14 (7) - T-285 pull request #385 taken over, renumbered (branch claude/vesper-refactor)
+
+- Done in code, not device tested: merge commit of the PR head `1c7e8ce0` (home snapshot `pl_<key>.home`, `trending_v1.txt`, calm start, held click, skeleton rule) with conflict fixes in `HomeScreen.kt` and four docs, then a renumbering commit: T-275 to T-281 are T-285a to T-285g, B-281 to B-287 are B-287 to B-293, TESTING T99 to T105 are T112 to T118. Details, the `HomeScreen.kt` resolution and the read-through of `PlaylistStore.homeSnap`: `docs/tasks/T-285-port-home-snapshot.md`.
+- Checks that ran: 54 JVM tests of the four PR test classes (kotlinc 2.0.21, JUnit 4.13.2, not Gradle); behaviour-check 849 markers, 0 missing; protected-check no change; english-check 0 new German terms; ui-check 0 over baseline. CI `build.yml` run 49388153229 green. Not run: device tests.
+- Open: device test of B-287 to B-293 (steps in the register), PR #385 stays open (maintainer decides), next task T-286.
+- Next free: T-291, B-294, TESTING T119.
+
+## UPDATE 2026-12-14 (6) - T-284 plan: database-first start, usable within 2 s (branch claude/vesper-refactor)
+
+- Source: maintainer's Fire TV measurement of 14 Dec 2026 (start to first titles 17.9 s old / 18.3 s new, Home visible 34.6 / 38.0 s, Search first open 10.5 / 10.6 s) and the goal "usable within 2 s".
+- Cause found in the code: the database mode keeps every title of a list that fits memory in its window (`CatalogModeLogic.holdsAll`, `WHOLE_FACTOR`), so the start still reads all 220,394 titles from `pl_<key>.bin` (16.5 s). Category counts and Home database lists share one read-only connection (queueing **unverified**).
+- Plan only, no code change: ADR 0009 (Proposed), `docs/tasks/T-284-plan-database-first-start.md`, task files T-285 to T-290, each with a handoff for its own session (Sonnet, effort medium). Order: T-285 port PR #385 (renumbered), T-286 timing lines U1 to U4 and counts after Home, gate G0 (measurement), T-287 Home clicks from the database, T-288 small start window (decision needed), gate G1, T-289 Live TV and T-290 Search from the database.
+- Checks: behaviour-check, english-check, protected-check (docs only). Not run: Gradle, device.
+- The 14 Dec measurement report (`docs/quality/perf-fire-tv-<date>.md`) is not in the repository yet: it is on the maintainer's computer.
+- Next: maintainer's go on ADR 0009 and T-285; next free: T-291, B-294, TESTING T119 (after T-285 takes B-287 to B-293 and T112 to T118).
+
+## UPDATE 2026-12-14 (5) - ANR fixes T-277 to T-283 for very large playlists (branch claude/vesper-refactor)
+
+- Source: maintainer's Fire TV test of 14 Dec 2026 (56,632 channels, 10 ANRs). One commit per task, each with a green `build.yml` run before the next.
+- T-277 Live TV genre rows and quality bundles in the background (ANR 01, 08, 10), CI run 49319133220 green. T-278 sports channel filter in the background (Sports tab, channel picker; `SigOnce` one volatile entry), run 49320155803 green. T-279 "Watch live", game rows, featured panel and Match Center resolve channels once in the background (`SportWatch.hitsShown`, `HubCtx.chansShown`; sports filter off the UI thread one pass at a time), run 49320961833 green. T-280 parental and list filters in the background; empty list right after parental control is switched on (safe way, reason in the task file), run 49322190110 green. T-281 search index built outside the look-up lock (ANR 09 cause confirmed in the code), run 49323054197 green. T-282 ANR 07 investigated: nothing list-size dependent in `ChannelNowCard` / `CastUi`, left open (needs the deobfuscated trace). T-283 tests with 60,000 generated channels, register B-286, TECH-DEBT row 32 (flags in the database, needs approval).
+- Checks that ran: JVM tests `LiveGenreBackgroundTest`, `SportBackgroundTest`, `ParentalInterimTest`, `SearchCacheLockTest`, `SportWatchLogicTest`, `ScreenCacheLogicTest` 27/27 with kotlinc 2.0.21 and JUnit 4.13.2 (`Item` stubbed locally); CI `build.yml` (all unit tests + `assembleDebug`) green per code commit; behaviour-check (819 markers, 0 missing), english-check, protected-check (no change), ui-check (0 over baseline) per commit. Not run: device tests, no new ANR measurement.
+- Not covered by a JVM test: `SportWatch` (Android), the Compose wiring, the `PlaylistStore.channels` getter (model test only).
+- Open: device test of B-286 (steps in the register), ANR 07 and 03, `SportAlerts.jumpTarget` still resolves in `remember` (T-232 guard), no pull request.
+- Next free: T-284, B-287, TESTING T112 (T-275 Discover uses B-286+ only after a re-check; T106 is on `claude/t-275ab-discover-logic`).
+
+## UPDATE 2026-12-14 (4) - review findings R-01 to R-26 worked through (branch claude/vesper-refactor)
+
+- Source: `docs/tasks/REVIEW-vesper-refactor.md` (each finding has a status line). One commit per finding, one `build.yml` run per code commit, each green before the next (R-02 needed a second commit: `cancelAndJoin` was not imported).
+- Fixed, not device tested: R-01 (on-demand "started" per stream, B-274), R-02 (user action stops the migration, B-282), R-03 (no memory re-parse after a failed migration, B-282), R-05 (error of the queued live copy = live end, B-276), R-07 (migration waits for the player, keeps caches, B-282), R-08 (no quarter window stored, B-282), R-09 (probed frame rate set again on a new surface, B-275), R-11 (category grid back to the first row, new B-285), R-12 (fast double press, B-280), R-13 (edge wrap only for a single press, B-280), R-14 (provider error not loaded twice, B-284), R-15 (category requests take a permit, B-283), R-16 (favourite categories once), R-17 (refused category not asked again, B-283), R-18 (limit of timestamp-jump log lines, B-278), R-20 (probe only at 1x, B-275).
+- Skipped with reason: R-04 (needs the TsResend port = R-21), R-06 (new stored key), R-10 (risk unclear, no measurement), R-19 (visible scroll change), R-21, R-22, R-23, R-24, R-25 (maintainer decision), R-26 (no device data).
+- New: `MigrationLogic.kt`, `PreviewGridLogic.kt`, tests `MigrationLogicTest`, `PreviewGridLogicTest`, `XtreamProviderErrorTest`; TESTING T103 to T105, register B-285, TECH-DEBT row 31. `PlaylistError` has an optional `status`.
+- Checks that ran: JVM tests of every changed logic file with kotlinc 2.0.21 and JUnit 4.13.2 (not Gradle); behaviour-check (812 markers, 0 missing), english-check, protected-check, ui-check; CI `build.yml` (unit tests + `assembleDebug`) green per commit. Not run: device tests.
+- Open: device tests (steps in the register entries named above), the skipped findings, no pull request.
+
+## UPDATE 2026-12-14 (3) - T-274 second attempt, Xtream list streamed into the parse (branch claude/vesper-refactor)
+
+- Done in code, not device tested: `XtreamPipeLogic.kt` (pipe, switch `XtreamPipe.ENABLED`), `PlaylistStore.buildStreamed` + `buildOnce` pipe parameters, helpers `apiProgress`/`chosenCut`/`rawReusable`/`readThrough`. Any streaming error falls back to the file path. Register B-284, TESTING T102, TECH-DEBT row 30, IPTV.md, CHANGELOG. `XtreamPipeTest` 15/15 (kotlinc + JUnit, not Gradle). Details and device steps: `docs/tasks/T-274-xtream-direct-db-write.md`.
+- Open: CI result (task file), device test and load-time comparison (gain unmeasured).
+
+## UPDATE 2026-12-14 (2) - T-274 not implemented, abort rule (branch claude/vesper-refactor)
+
+- Xtream direct database write (T-271 P4) was analysed and left open: the text list is the interface of the whole load (question passes, stored `.m3u.gz`, byte estimates, fallback) and the gain is unmeasured. No code change; old path unchanged. Reasons and a smaller design: `docs/tasks/T-274-xtream-direct-db-write.md`, TECH-DEBT row 30.
+- Open: device baseline (T-271 P8), device tests of T-272 and T-273.
+
+## UPDATE 2026-12-14 - T-272 playlist database as the default (branch claude/vesper-refactor)
+
+- Done in code, not device tested: P1 mode switch (`CatalogSwitch.everyPlaylist`), P2 whole-list window for lists that fit memory plus a timed database check at the start, P3 one-time background migration from the stored list (`PlaylistStore.migrateLater`). ADR 0008 Accepted. Register B-282, TESTING T100, TECH-DEBT rows 27 and 28. Details and device steps: `docs/tasks/T-272-database-default.md`.
+- Open: CI result (see task file), device test, T-273, T-274.
+
+## UPDATE 2026-12-13 (5) - smoothness and live player series T-262 to T-271 (branch claude/vesper-refactor, from dev)
+
+- Done, CI green (build.yml, unit tests + assembleDebug), not device tested: T-262 frame time "Frames:" line in Diag (B-273), T-263 calm root composition (B-277), T-267 seamless live reconnect with a queued copy (B-276), T-268 continuous live TS sample times, partial: no resend drop, no PID follow (B-278), T-269 buffer reserve after seek for on-demand (B-274), T-270 frame rate from the first frames (B-275), T-271 plan only for the playlist database (ADR 0008, Proposed).
+- In progress / open: T-264 Live group index (worker session running), T-265 held-key helper, T-266 stable lazy keys. Each in its own worker session (Sonnet, medium effort), one commit each, CI build per task.
+- Follow-ups in TECH-DEBT (rows 19 to 23). No PR; the maintainer decides after the device test.
+- Next: finish T-264 to T-266, final CI run on the branch head, report the artifact link `ipvio-stream-debug`.
+## UPDATE 2026-12-14 - T-275a and T-275b IPVIO Discover engine and settings store (branch claude/t-275ab-discover-logic, from dev 4fdd07d)
+
+- Done, not visible, not wired in: `DiscoverLogic.kt` (mood table, filters, weighted score, variety, explanation keys, item ids only), `DiscoverPrefsLogic.kt` and `DiscoverStore.kt` (per-profile `ipvio_discover`, switches, liked / disliked / moods / history of 50, reset and clear). Tests `DiscoverLogicTest`, `DiscoverPrefsLogicTest`. TESTING T106, CHANGELOG, task file `docs/tasks/T-275ab-discover-logic-and-store.md` (the plan file is still only on `claude/upbeat-darwin-bldxit`).
+- Checks: 31/31 JVM tests with kotlinc 2.0.21 and JUnit 4.13.2; `DiscoverStore.kt` type-checked against stubs; behaviour-check 759 markers, 0 missing; protected-check origin/dev: only the new name `ipvio_discover` added; english-check origin/dev clean. Not run: Gradle, device.
+- Open: strict "two per main genre" can give fewer than five results; `ipvio_discover` not yet in `Profiles.SCOPED` (profile delete); D3 reading still to be confirmed. See the task file.
+- Next: T-275c only after `claude/vesper-refactor` is in `dev`. No pull request yet (on request).
+- Next free: T-277 (T-276 is on `claude/serene-lamport-jxs5wk`), B-286, TESTING T107.
+
+## UPDATE 2026-12-16 (10) - T-263 Sports Hub compile review (branch claude/t-262h-quick-settings)
+
+- Task: review of all T-262a to T-262h code for compile and obvious runtime errors before the first Android Studio build. Task file `docs/tasks/T-263-sports-hub-compile-review.md`. Maintainer approved all fixes in the task text; recorded here, no questions asked.
+- Method: line-by-line review of the diff against `1d22c54f` (22 files in `app/src/main`) against the real definitions; pure files and tests compiled with kotlinc 2.0.21 and run (138 tests, all passed); Compose files syntax-checked with kotlinc (no syntax error; unresolved-symbol noise ignored, Compose and Android jars are not reachable here).
+- Fixed (commit 7636c27): `SportBar.kt` local `mod()` calls a composable, now `@Composable`; `SportLeague.kt` `if (c) { t -> } else null` is a syntax error, now parenthesised lambda; `SportHub.kt` `focusProperties down = sportReq` only while the bar is composed, and Live games de-duplicated by key (LazyColumn key crash); `SportChannels.kt` upcoming broadcasts de-duplicated by key.
+- Checks run: kotlinc 2.0.21 + JUnit (138 tests passed), behaviour-check 802 markers 0 missing, ui-check 0 over baseline, protected-check no change. **Not run:** Gradle, Compose compile, device.
+- Still unverified: type inference and smart casts that only the Compose compiler checks, focus behaviour, real data. CHANGELOG not changed (no user-visible change beyond crash prevention).
+- Next free: T-264, B-283, TESTING T100.
+
+## UPDATE 2026-12-16 (9) - T-262h Sports Hub step 8: quick settings panel, END OF THE T-262 CHAIN (branch claude/t-262h-quick-settings, from claude/t-262g-archive)
+
+- Maintainer approvals (as in the earlier steps, no questions asked): all plan decisions as recommended; D5 approved including the new rows of the panel. Decision recorded: the reminder is a **switch** (`remindersOn`, new additive key in `ipvio_sportalerts`, default on, missing = on), not the "15 min before" selection of the draft.
+- Done: `SportQuickLogic.kt` (row order, default, score overlay mapping), `SportReminderLogic.dueIf`, `SportAlerts` (`remindersOn`, `setRemindersOn`, `run` honours it), `SportQuick.kt` (`SportQuickSettings`, dialog on the right edge, rows reuse `ToggleRow` and `SelectRow`), `SportHub.kt` (button opens the panel, "All Sports Hub settings" opens Settings), `SportSettings.kt` (switch also in the alerts tab, `SPORT_AREA_NAMES`), `DictT262h.kt` (5 rows, 16 languages) + `DictT262hTest`, `Lang.kt`. Register B-359 (B-350 text updated), TESTING T178, CHANGELOG, TRANSLATION-QUEUE, task file `docs/tasks/T-262h-quick-settings.md`.
+- Checks run: JVM tests 28/28 (`SportQuickLogicTest`, `SportReminderLogicTest`, `DictT262hTest`) with kotlinc 2.0.21 and JUnit 4.13.2; behaviour-check 802 markers 0 missing; ui-check 0 over baseline; protected-check no change; english-check only German translation keys and the existing area name list; focus-check 0; untranslated-check only the old `Datum`. **Not run:** Gradle, Compose compile of `SportQuick.kt`, any device.
+
+### Summary of the T-262 chain (Sports Hub new layout)
+
+Branches (each starts from the one before; no pull requests, nothing pushed to `main` or `dev`):
+
+| Step | Branch | Content | Register | TESTING | Task file |
+|---|---|---|---|---|---|
+| a | `claude/relaxed-fermi-dslro4` | tab bar, sport bar, quick settings button | B-350 | T170 | T-262a-tab-bar-and-sport-bar.md |
+| b | `claude/t-262b-overview` | Overview | B-351 | T171 | T-262b-overview.md |
+| c | `claude/t-262c-live` | Live | B-352 | T172 | T-262c-live.md |
+| d | `claude/t-262d-schedule` | Schedule | B-353 | T173 | T-262d-schedule.md |
+| e | `claude/t-262e-leagues-teams` | Leagues and Teams | B-354 | T174 | T-262e-leagues-teams.md |
+| f | `claude/t-262f-favorites-channels` | Favorites, Channels, reminder, Hide results | B-355, B-356, B-357 | T175 | T-262f-favorites-channels.md |
+| g | `claude/t-262g-archive` | Archive | B-358 | T177 | T-262g-archive.md |
+| h | `claude/t-262h-quick-settings` | quick settings panel, reminder switch | B-359 | T178 | T-262h-quick-settings.md |
+
+Open device tests: B-350 to B-359 (steps in the register; **none** device tested, none built with Gradle, none compiled for Compose). Most important: focus path tab bar > sport bar > content (B-350), widths of cards and grids on Fire TV Stick and phone (B-351, B-354, B-355), the Archive with a real catch-up playlist and its guide cost (B-358), the reminder alert and "Hide results" (B-356, B-357), the quick settings panel focus on open and close and Back (B-359). Because no step was compiled, expect a first Gradle build to show type errors in `SportBar.kt`, `SportLeague.kt`, `SportChannels.kt`, `SportArchive.kt`, `SportQuick.kt` and the changed parts of `SportHub.kt` and `SportUi.kt`.
+
+Follow-ups and gaps to the draft (details in the task files): D1 corner radius of the draft (6 px, no pills) not applied app-wide (follow-up decision); day chips one-line instead of two-line (d, g); channel count in green and heading "Today – Saturday, 19 April" (d); the draft's key hints line only partly built (c, d, g); OK on a Schedule row keeps `hub.select` instead of opening the Match Center (d); Stalker has no archive (g, documented); "Hide results" pill instead of toggle and no capitals in the badge (g); reminder is a switch with a fixed ten minutes, no "NEW" badges, no description lines under the select rows, panel is 380 dp with a lighter dim (h); score overlay row in the panel turns the overlay on when a corner is chosen (h); first-row focus through a wrapper `FocusRequester` and focus after closing the panel unverified (h).
+
+- Next free: T-263, B-283, TESTING T100.
+
+## UPDATE 2026-12-16 (8) - T-262g Sports Hub step 7: Archive (branch claude/t-262g-archive, from claude/t-262f-favorites-channels)
+
+- Maintainer approvals (given in the task text, apply to T-262g and T-262h, do not ask again): all open decisions of the T-262 plan as recommended. D1 hub uses the draft's look through the shared components, no app-wide radius change (follow-up). D2 session only. D3 as recommended. D4 flat Live list. D5 approved: per-game reminder, "Hide results", the Archive tab, new rows in the quick settings panel; the minimal catch-up start in the player for the Archive is approved (keep existing Live TV archive behaviour). Section 6 approvals of CLAUDE.md for these items given. Never break stored data, no pull requests, no pushes to main or dev.
+- Analysis (task file `docs/tasks/T-262g-archive.md`): Xtream (`tv_archive`) **yes**; M3U with catch-up attributes **yes** where the playlist has a guide with past shows; M3U without catch-up **nothing to show**; Stalker **no** (no archive data or address code in the app, nothing is listed, documented). Catch-up start today: `Catchup.urlFor`, `AppNav.archiveShow`, `PlayerScreen.playArchive` (used by `ArchivePage.kt`).
+- Done: Archive tab (stored index 7, shown after Schedule): `SportArchiveLogic.kt` (pure), `SportArchive.kt` (day chips, sport bar, "Hide results" pill, rows with outline badge "Archive", OK plays from the start through the existing `AppNav.archiveShow` hand-over, so **PlayerScreen.kt is not changed**), `ARCHIVE_READY = true`, `BAR_TABS` 0..7, name "Archiv" at index 7 in `SportSettings.kt`, `DictT262g.kt` (4 rows, 16 languages) + `DictT262gTest`, `Lang.kt`. Register B-358 (B-350 marker updated), TESTING T177, CHANGELOG, TRANSLATION-QUEUE.
+- Checks run: JVM tests 111/111 (`SportArchiveLogicTest` 19 new, `SportHubLogicTest`, `SportFilterLogicTest`, `SportReminderLogicTest`) and `DictT262gTest` + `DictT262fTest` 13/13 with kotlinc 2.0.21 from `/opt/gradle-8.14.3/lib`; behaviour-check 797 markers 0 missing; ui-check 0 over baseline; protected-check no change; english-check only German translation keys; focus-check 0; untranslated-check only the old `Datum`. **Not run:** Gradle, Compose compile of `SportArchive.kt` (type errors and smart casts possible), device.
+- Visible change: new tab "Archive" appears for every install (can be hidden in Settings > Sports Hub). Open risks: guide reading cost on a big playlist (up to 120 channels per day, four at a time) unmeasured; matching needs team names in the guide.
+- Next: T-262h (quick settings panel with rows "Reminder for games you marked", "Hide results" plus alert, delay, score overlay position, start tab). Next free: T-263, B-359, TESTING T178.
+
+## UPDATE 2026-12-16 (7) - T-262f Sports Hub step 6: Favorites and Channels (branch claude/t-262f-favorites-channels, from claude/t-262e-leagues-teams)
+
+- Maintainer approvals (given in the task text, apply to T-262f to T-262h, do not ask again): all open decisions of the T-262 plan as recommended. D1 hub uses the draft's look through the shared components, no app-wide radius change (follow-up). D2 session only. D3 as recommended. D4 flat Live list. D5 approved: per-game reminder ("Remind me" and bell marker, additive new storage key only), "Hide results" switch, the Archive tab, new rows in the quick settings panel; the minimal catch-up start in the player for the Archive is approved (keep existing Live TV archive behaviour). CLAUDE.md section 6 approvals for these items are given. Still: never break stored data, no pull requests, no pushes to main or dev.
+- Done (commit 1): Favorites with large team cards (position, form, live or next), "Add" card, sub-tabs kept, "Next games of your teams and leagues" rows; Channels with "Sports channels now" tiles and "Upcoming broadcasts" rows built from `SportWatch.slots`; "All sports channels" opens the unchanged `SportTab` (B-040 matching, assign by hand kept). Tabs 5 and 6 in `BAR_TABS`. Files: `SportFilterLogic.kt`, `SportLeague.kt`, `SportChannels.kt` (new), `SportHub.kt`, `DictT262f.kt` (new, 16 languages), `Lang.kt`; tests `SportFilterLogicTest` 62/62, `DictT262fTest` 6/6 (kotlinc 2.0.21 + JUnit from `/opt/gradle-8.14.3/lib`); register B-355 (B-350 and B-249 markers updated), TESTING T175, CHANGELOG, TRANSLATION-QUEUE, `docs/tasks/T-262f-favorites-channels.md`.
+- Checks run: behaviour-check 783 markers 0 missing; ui-check 0 over baseline; protected-check clean; english-check only translation keys; focus-check 0 findings; untranslated-check only the old `Datum` finding. **Not run:** Gradle, Compose compile (type errors possible), device.
+- D5 commit (second commit): reminder (B-356) and "Hide results" (B-357) on the screens built so far, see `docs/tasks/T-262f-favorites-channels.md` section D5. JVM tests 79/79 (`SportFilterLogicTest`, `SportReminderLogicTest`), `DictT262fTest` 6/6; behaviour-check 791 markers 0 missing, ui-check 0 over baseline, protected-check clean, focus-check 0. Not run: Gradle, Compose compile, device.
+- Next: T-262g (Archive), T-262h (quick settings, add the rows "Reminder for games you marked" and "Hide results"). Next free: T-263, B-358, TESTING T177.
+
+## UPDATE 2026-12-16 (6) - T-262e Sports Hub step 5: Leagues and Teams (branch claude/t-262e-leagues-teams, from claude/t-262d-schedule)
+
+- Done: Leagues (tab 3): grid of top leagues of the chosen sport (4 per row, star on favourites), other competitions as chips, standings of the chosen league on the right with a league dropdown; OK on tile or chip opens the League Center, OK on a table row the Team Center. Teams (tab 4): search field, league dropdown, crest grid 6 per row, favourites first, "My teams" row kept above while nothing is searched. Both added to `SportFilterLogic.BAR_TABS` (indices 3 and 4 checked against `HUB_TABS`). D5 not built. Files: `SportFilterLogic.kt`, `SportLeague.kt`, `SportHub.kt`, `DictT262.kt` (1 row "Other competitions", TRANSLATION-QUEUE entry); test `SportFilterLogicTest` (15 new); register B-354 (B-350 marker updated), TESTING T174, CHANGELOG, `docs/tasks/T-262e-leagues-teams.md`.
+- Checks run: JVM tests `SportFilterLogicTest` 42/42 (including the 8 T-262d tests that were unrun) and `SportHubLogicTest` 13/13, with the kotlinc 2.0.21 jar from `/opt/gradle-8.14.3/lib` (`K2JVMCompiler` via `java -cp`, no download). behaviour-check 777 markers 0 missing; ui-check 0 over baseline; protected-check clean; english-check only translation keys. **Not run:** Gradle, Compose compile (`SportLeague.kt` and `SportHub.kt` are unverified for type errors), device.
+- Visible changes: Leagues no longer lists every league as a tile per sport (top leagues tiles, rest chips); Teams league pills became a dropdown, 6 per row (was 7); bar numbers on both tabs are leagues per sport.
+- Next: T-262f Favorites and Channels (keep the sub-tabs reachable). Next free: T-263, B-355, TESTING T175.
+
+## UPDATE 2026-12-16 (5) - T-262d Sports Hub step 4: Schedule (branch claude/t-262d-schedule, from claude/t-262c-live)
+
+- Done: Schedule has day chips (Yesterday, Today, Tomorrow, 4 more days; the chosen day gets its own chip) and a calendar button for -7..14 via `DateSelector` (new `chips` parameter, row scrolls sideways), heading with the full date and game count, flat list by kick-off time with `ScheduleRow` (time, league logo and name, crests, score, channel count or "No channel"). `HubMemory.day` kept; sport bar kept; B-017 marker untouched. No bell marker, no "Remind me" (D5 not approved). No new text, so no TRANSLATION-QUEUE entry. Files: `SportFilterLogic.kt`, `SportUi.kt`, `SportHub.kt`, `Epg.kt` (`fullDayLabel`); test `SportFilterLogicTest` (8 new); register B-353, TESTING T173, CHANGELOG, `docs/tasks/T-262d-schedule.md`. Unused `groupedGames` removed.
+- Checks run: behaviour-check 773 markers 0 missing; ui-check 0 over baseline; protected-check clean; english-check only translation keys (as in earlier steps). **Not run: the JVM tests** (the auto mode classifier denied running the downloaded kotlinc 2.0.21 in this session; the 8 new tests are written but unrun, the 33 earlier tests were not re-run), Gradle, Compose compile, device. Please run `SportFilterLogicTest` and `SportHubLogicTest` (CI or Android Studio).
+- Visible change: the Schedule list is no longer grouped by competition (D4).
+- Follow-up T-262d (checked against `docs/design/sports-hub/schedule.png` after the step was done): gaps to the draft, none blocking: day chips are two-line in the draft (weekday name above, "Sat 19 Apr" below) and ours are one line; the channel count reads "2 channels" in green in the draft (ours: play mark and number); the heading reads "Today – Saturday, 19 April" (ours: "Today · Saturday 19.10.2026 · N"); the draft shows the hint line "OK: Match Center | Menu: Remind me | Left / Right in the day row: change day" (we only could add the OK part; Remind me is D5). Draft OK opens the Match Center; ours keeps `hub.select` (plays a live channel, else Match Center). Not changed, needs a decision.
+- Next: T-262e Leagues and Teams. Add each wired tab to `SportFilterLogic.BAR_TABS`. Next free: T-263, B-354, TESTING T174.
+
+## UPDATE 2026-12-16 (4) - T-262c Sports Hub step 3: Live (branch claude/t-262c-live, from claude/t-262b-overview)
+
+- Done: Live is a flat list (D4), league logo and name in each row, same order as before (favourites, popularity, competition, start), competition dropdown kept with "Live now · N", sport bar from step 1 kept. D5 not built; the key hints line is left out (no long-OK or Menu action exists). Files: `SportFilterLogic.kt` (`liveOrder`, `competitions`), `SportUi.kt` (`LiveRow`), `SportHub.kt`, `DictT262.kt` ("No channel"); test `SportFilterLogicTest`; register B-352, TESTING T172, CHANGELOG, TRANSLATION-QUEUE, `docs/tasks/T-262c-live.md`.
+- Checks: JVM tests 33/33 (kotlinc 2.0.21); behaviour-check 770 markers 0 missing; ui-check 0 over baseline; protected-check clean; english-check no new findings (KEY entries are translation keys). Not run: Gradle, Compose compile, device (focus path, widths unverified).
+- Next: T-262d Schedule (day chips via `DateSelector`, keep `HubMemory.day`, no bell or Remind me). Next free: T-263, B-353, TESTING T173.
+
+## UPDATE 2026-12-16 (3) - T-262b Sports Hub step 2: Overview (branch from claude/relaxed-fermi-dslro4)
+
+- Done: Overview with sport bar (tab 0 in `SportFilterLogic.BAR_TABS`), featured game plus "Today for you", compact live and result cards (4 per row), "Your leagues" (favourites, else popular), "Coming up" as 3 rows, news row kept, "Sports" row removed (D3). Decisions D1 to D4 as recommended; D5 not built. Files: `SportFilterLogic.kt`, `SportUi.kt` (`MatchCard` parameter `compact`), `SportHub.kt`, `DictT262.kt` (new) and `Lang.kt`; test `SportFilterLogicTest` (30/30 with `SportHubLogicTest`); register B-351 (B-350 marker updated), TESTING T171, CHANGELOG, TRANSLATION-QUEUE, `docs/tasks/T-262b-overview.md`.
+- Checks: JVM tests 30/30 (kotlinc 2.0.21); behaviour-check 767 markers 0 missing; ui-check 0 over baseline; protected-check clean; english-check no new findings. Not run: Gradle, Compose compile, device (focus path and widths unverified).
+- Next: T-262c Live. Add each wired tab to `SportFilterLogic.BAR_TABS`. Next free: T-263, B-352, TESTING T172.
+
+## UPDATE 2026-12-16 (2) - T-262a Sports Hub step 1: tab bar and sport bar (branch claude/relaxed-fermi-dslro4)
+
+- Done: sport bar with "Favorites only" on Live and Schedule (session only, D2), tab order with the reserved Archive index 7 (hidden until step 7), quick settings button opening Settings > Sports Hub. Files: `SportHubLogic.kt`, `SportFilterLogic.kt` (new), `SportBar.kt` (new), `SportHub.kt`, `HomeScreen.kt`; tests `SportHubLogicTest`, `SportFilterLogicTest`; register B-350, TESTING T170, CHANGELOG, `docs/tasks/T-262a-tab-bar-and-sport-bar.md`.
+- Checks: JVM tests 23/23 (kotlinc 2.0.21); behaviour-check 763 markers 0 missing; protected-check clean; ui-check 0 over baseline. Not run: Gradle, Compose compile, device (focus path Tab bar > sport bar > content is unverified).
+- Next: T-262b (Overview, new session). Add each wired tab to `SportFilterLogic.BAR_TABS`. In step 7 set `ARCHIVE_READY` and add the Archive name in `SportSettings.kt`. Decisions D3 to D5 still open for steps 2, 4, 7, 8. Next free: T-263, B-351, TESTING T171.
+
+## UPDATE 2026-12-16 - T-262 Sports Hub new layout, plan only (branch claude/festive-feynman-kw9sms)
+
+- Maintainer approved the layout of a clickable draft (design canvas "Sports Hub layout draft" on claude.ai, owned by the maintainer). Colours, fonts and focus stay as in `docs/DESIGN.md`; only the layout changes.
+- Plan for a contributor: `docs/tasks/T-262-sports-hub-layout-PLAN.md` (8 steps, one pull request each; decisions D1 to D5 open: corner radius app-wide, session-only sport filter, Overview sections, flat Live list, new features Archive / reminder / hide results).
+- Key risk recorded: stored tab indices in `ipvio_sportset`; the new Archive tab must get index 7 with a separate display order.
+- Checks: english-check clean. No code changed; no Gradle, no device.
+- Next free: T-263 (subtasks of T-262 are named T-262a to T-262h).
+
+## UPDATE 2026-12-13 - T-324 choose content on the phone (branch claude/t-262-phone-content-choice, no PR)
+
+- Done: steps 1 to 5. `/choose` route and `PhoneChoiceBridge` (`PhoneImport.kt`), page `PhoneContentPage.kt`, TV card and buttons (`ContentChoiceScreen.kt`), 44 px touch targets on `/r` (`RemoteLogic.kt`), tests `PhoneContentPageTest`, `RemoteLogicTest`, register B-379, TESTING T200, CHANGELOG, `DictPhone.kt` rows, task file.
+- Checks run: page script under Node (filters, select/clear), behaviour-check 764 markers 0 missing, ui-check no new values, brace balance. Not run: Gradle, JVM tests (no Kotlin compiler here), device.
+- Open: device test B-379; redesign of `/r` beyond touch targets needs its own plan; search covers group names and language codes only.
+- Next free at the time of this entry: T-325, B-380, TESTING T201 (the IDs of this branch are T-324, B-379, TESTING T200).
+
+## UPDATE 2026-12-13 - T-259, issue #309 (branch claude/issue-309-stalker-live-headers)
+
+- Cookie on live streams of a Stalker portal host (`StalkerStreamLogic.kt`, `PlayerUaHttp.kt`). Hypothesis, not confirmed. Not device tested; JVM test not run here.
+- Next free: T-259, B-268, TESTING T90.
+
+## UPDATE 2026-12-13 (4) - CI tasks T-248 to T-257 implemented where possible (branch claude/focused-brahmagupta-mifi73)
+
+- Done in code: T-257 fast test build removed (`app/build.gradle.kts`, `build.yml`, CHANGELOG). T-249 `pr-checks.yml` job `rule-checks` (behaviour and protected identifiers block, German-word check reports). T-250 release notes gate in `release.yml`. T-252 mobsfscan report job (pinned semgrep 1.172.0, mobsfscan 1.2.0, not blocking). T-256 `.github/dependabot.yml` (`build.yml` was already SHA-pinned).
+- Not done: T-248 (no branch protection on `dev` or `main`, confirmed via API; needs your go, required checks `Build APK / build` and `PR checks / rule-checks`), T-251 (lint baseline needs Gradle), T-253 (no lock file, decision needed), T-254 (Gradle plugins cannot be compiled here), T-255 (gitleaks action SHA not verifiable from this session).
+- Checks run locally: behaviour-check 732 markers, 0 missing; protected-check no change; check-release-notes 1.5.7 OK (293 of 300 characters); all workflow YAML parses; Gradle brace balance OK. Not run: Gradle build, unit tests, GitHub Actions runs.
+- Finding (not fixed, outside these tasks): German term "Handy-Suche" in `Sidebar.kt` (`MENU_LABELS`), reported by english-check.
+- Next free task ID: T-258.
+
+## UPDATE 2026-12-13 (3) - CI review: planned tasks T-248 to T-257 (no code change)
+
+- Done: review of the three workflows (`build.yml`, `pr-checks.yml`, `release.yml`). Ten planned task files created in `docs/tasks/`, one per proposed check or decision. Nothing implemented, no workflow changed: each needs maintainer approval (CLAUDE.md section 6).
+- Tasks: T-248 required checks on `dev` and `main` (repository setting), T-249 behaviour and language scripts in PR checks, T-250 release-notes gate, T-251 lint baseline, T-252 mobsfscan, T-253 OSV-Scanner, T-254 ktlint and detekt, T-255 gitleaks, T-256 Dependabot and SHA pins in `build.yml`, T-257 decision on when the fast test APK is built.
+- Fast test APK: still in use (device load-time measurement, T-135; `LoadProfile.kt` turns on for `fasttest`; T-233 device test 11 Dec 2026). Not removed. Recommended option B in T-257: build only on manual start and on `dev`.
+- Checks: none run (no Gradle, no CI run). Branch protection on `dev` and `main` is **unverified**.
+- Next free task ID: T-258.
+## UPDATE 2026-12-13 - T-244 trailer button always asks (issue #339), branch `claude/issue-339-trailer-choice`
+
+- Done: maintainer decision option A (the Trailer button always asks; "Play trailers automatically" controls only the header preview). Based on `dev`. Files: `DetailTouchLogic.kt`, `DetailScreen.kt`, `DetailTouchLogicTest.kt`, `BEHAVIOUR-REGISTER.md` (B-233 updated, B-262 new), `TESTING.md` (T81), `CHANGELOG.md`, `docs/tasks/T-244-trailer-button-always-asks.md`.
+- Checks: JVM test `DetailTouchLogicTest` 6/6 with local kotlinc 2.0.21 and JUnit 4.13.2. Not run: Gradle, device. Behaviour check: see the T-244 task file.
+- Open: device test of B-262 (TV and Fire TV: menu fits, focus, Back). No pull request yet.
+## UPDATE 2026-12-13 (2) - T-240 implemented (branch claude/t-240-mdblist-row, from dev)
+
+- MDBList ratings in the IMDb and Rotten Tomatoes row on the detail page, text only, no logos (B-258, TESTING T81, CHANGELOG, DESIGN 4.2). B-207 marker moved. Task file `docs/tasks/T-240-mdblist-logos.md`.
+- Checks: `MdbListLogicTest` 28/28 (kotlinc 2.0.21 + JUnit, not Gradle); behaviour-check 729 markers, 0 missing; english-check, ui-check, protected-check clean. Not run: Gradle, device.
+- Open: device check of B-258 (narrow phone, row length). No wrap yet.
+- Next free: T-241, B-259, TESTING T82.
+
+## UPDATE 2026-12-12 - issue #217, task T-241 (branch claude/issue-217-playlist-cache)
+
+- Option B (diagnostics only) approved and implemented: `CacheStartLogic.kt`, log lines in `PlaylistStore.fromLocal`/`writeCache`/`readCache`/`readHeader`, test `CacheStartLogicTest`, register B-259, TESTING T82, CHANGELOG. Not compiled, not device tested. Next: maintainer's device log decides option C.
+- Earlier analysis: all fix candidates touch the protected cache area (`PlaylistStore.fromLocal`, header `hidden`). Task file `docs/tasks/T-241-issue-217-playlist-cache.md` (supersedes T-166 on `claude/issue-217`). Plan, refresh mark and cache use read correctly; unconfirmed causes: mode 0 by design, cache/header mismatch (`hidden` from `withMode` vs stored), silent cache write/read failures, database mode.
+- Waiting for: the reporter's Diagnostics log; it decides option C (a real fix).
+- Checks: behaviour-check, protected-check, english-check ran. kotlinc, JVM test, Gradle, device not run. No PR, no GitHub comment.
+- Next free: B-260, TESTING T83 (T-242 is the Plex task, not this one).
+
+## UPDATE 2026-12-12 - T-243 follow-up: one title per name and year, steps 1 and 2 (branch claude/issue-220-4k-count, no PR)
+
+- Maintainer decision: a title is the same title when its normalized name and its year are equal; a year-less entry joins the only known year of its title; remakes with two known, different years stay separate. At most once per list, including "All movies" and provider categories.
+- Done (in memory only): `TitleYearLogic.kt` (pure key function), `TitleYearLogicTest` 14/14 (kotlinc 2.0.21, JUnit 4.13.2). `HomeScreen.kt` uses the key for `moviesAll`, `movieP` (per category) and the movie merge; `LangVersions.mergeByTitle` added. Register B-262 (B-038 marker moved), TESTING T85, CHANGELOG line, task file "Follow-up 12 Dec: result".
+- Not changed (needs approval): database mode (`merge_key`, `BrowseDbLogic`, `Catalog`), search, `LangVersions` index.
+- Open decision: detail page language list (`LangVersions.others` / `inLang`) finds other languages by `Item.mk`; a year-less copy and a copy with a year share a card but the other language may not be offered. Choose: extend the `LangVersions` index to the title key, or accept the gap.
+- Checks: `TitleYearLogicTest` 14/14; parse-level check of `HomeScreen.kt` and `LangVersions.kt` (type errors only, no Android classpath); behaviour-check: see the report. Not run: Gradle, device.
+- Next free: T-241, B-260, TESTING T83.
+
+## UPDATE 2026-12-12 - T-243 4K category count, issue #220 (branch claude/issue-220-4k-count, from dev 1ff60c7)
+
+- Maintainer (12 Dec): the same title must appear at most once per list. Implemented in memory (option A): `movieP` in `HomeScreen.kt` uses `CategoryTitlesLogic.firstPerKeyInGroup`, home rows keep the old rule (`movieGlobalP`). B-261 added. Task file `docs/tasks/T-243-4k-category-count.md`.
+- Option B done (maintainer approval, Q3 and Q4 as recommended): database mode uses the rule per category too (`BrowseDbLogic.select(categoryOnly)`, `cardCounts`, `BrowseDb.preview`), no storage change. Tests: `CategoryTitlesLogicTest` 10/10 (kotlinc 2.0.21, JUnit 4.13.2); `BrowseDbLogicTest` not run here. Device steps in T-243.
+- Still open: "All movies" must also show each title once (title + year rule, see T-243 follow-up), separate step.
+- Cause: the movie list keeps one entry per title and language over the whole playlist (`PlaylistLogic.firstPerKey` in `HomeScreen.kt`, also the `dup` flag of the database in `BrowseDbLogic.kt`). A title that is in an earlier category is counted only there, so "4K" shows 65 where Settings counts 619 raw entries. The 619 is the number the reporter expects.
+- Done: `CategoryTitlesLogic.kt` (pure, not used yet) and `CategoryTitlesLogicTest` 6/6 (kotlinc 2.0.21, JUnit 4.13.2). TESTING T84, CHANGELOG line. Register B-261 with the change.
+- Checks: `CategoryTitlesLogicTest` 6/6 (kotlinc 2.0.21, JUnit 4.13.2); `HomeScreen.kt` syntax read with kotlinc (no parse error; Android classes not on the classpath, so no type check); behaviour-check 729 markers, 0 missing; english-check and protected-check against origin/dev clean. Not run: Gradle, device.
+- Next free: T-241, B-259, TESTING T82. Note: the "Next free" line above, T-238 / B-256 / T79, was already stale on `dev`: T-238 and T-239 exist.
+
+## UPDATE 2026-12-12 - PR triage: merged, taken over, on hold
+
+- Merged into `dev`: #353 (T-235), #352 (T-236), #348 (renumbered to T-237, B-255, TESTING T78 because T-232 and B-252 were taken).
+- #351 (T-234, fork `browanoncoder`) taken over on branch `claude/vibrant-cerf-qkkdba`: commit cherry-picked with its author, CHANGELOG conflict resolved (both lines kept). Code unchanged. Fork branches cannot be pushed from here.
+- On hold at the maintainer's request: #316 (EuroLeague / EuroCup) until the maintainer has an answer on the feed permission; #257 (performance off the main thread) until the user answers. #257 conflicts with the T-232 and T-225 changes in `SportWatch.kt`.
+- #310 (T-221, subtitle languages, fork `kallle4420`): to be taken over next; T-221 is taken on `dev`, so it needs new IDs.
+- Checks: behaviour-check 722 markers, 0 missing; english-check clean. Not run: Gradle, device.
+- Next free: T-238, B-256, TESTING T79.
+
+## UPDATE 2026-12-12 - T-237 decorated channel names (Sports Hub), branch claude/tender-euler-40qzo5
+
+- Renumbered twice (T-221, then T-232 taken on `dev`): now T-237, register B-255, TESTING T78. `dev` merged in.
+- Done: `EpgMatchLogic.normName` folds superscript and fullwidth letters and drops a trailing country tag; `EpgMatchLogic.RULES` in `EpgCacheLogic.channelSig`; six tests; register B-255; TESTING T78; CHANGELOG. iptv-org data left out (maintainer decision), see the task file.
+- Checks: kotlinc 2.0.21: `EpgMatchLogicTest` 11/11, `EpgCacheLogicTest` 14/14, `EpgOverrideLogicTest` 14/14. Not run: Gradle, device (B-255).
+- Next free: T-238, B-256, TESTING T79.
+
+## UPDATE 2026-12-12 - T-235 Playback: stalled movies reconnect, streams use the playlist identifier (branch fix/T-235-playback-stall-ua)
+
+- Branch from `dev` `06b5d43`. Approved by the maintainer (player core). Both causes behind #104/#108 reproduced first on the Android TV emulator with the mock provider (T-236, PR #352): a throttled movie stayed frozen after "Connection stalled – trying again" (no-op `prepare()` while BUFFERING), and the player sent `Dalvik/…` instead of the playlist's `VLC/3.0.21`, so VLC-only providers answered 403.
+- Fix: `StallReconnectLogic` + `reconnectStalled` in `PlayerScreen.kt` (stop, seek to position, prepare); `PlayerUaLogic` + `PlayerUaHttp` add the playlist's identifier to every Media3 request (player, DualView, LivePreview, MediaProbe, DownloadStore) and to `LiveTaps.open` (was a fixed `IPVIOStream/1.0`). Task file, B-254, PLAYER.md, CHANGELOG.
+- Checks: Gradle `testDebugUnitTest` 1,717 tests, 0 failures; `assembleDebug` OK; lint totals unchanged; behaviour-check 719 markers, 0 missing; english-check, protected-check, ui-check clean. Emulator: all acceptance criteria 1–4 passed; catch-up, next episode, PiP/split not run. Real device: not tested.
+- Also open: PR #351 (T-234 density translation), PR #352 (T-236 mock server). Follow-up candidates (not started): `PlaylistStore` line ~1576 calls `XtreamApi` with the Chrome value instead of `uaFor`.
+- Next free: T-237, B-255, TESTING T78.
+
+## UPDATE 2026-12-12 - T-233 Genre detection finishes, taken over from PR #329 (branch claude/t-233-genre-detection-finishes)
+
+- PR #329 (fork `frod73`, "T-225", B-232, TESTING T51) taken over on a branch from `dev` at the maintainer's request: both commits cherry-picked with their author, doc conflicts resolved (both sides kept), IDs renumbered because `dev` already uses T-225, T-226, B-232 and T51: now T-233, B-253, TESTING T77; the planned follow-up "expiry by release year" has no ID yet. Code unchanged apart from the ID in comments. Task file `docs/tasks/T-233-genre-detection-finishes.md`.
+- Checks: `ClassifierLogicTest` 7/7 (kotlin-compiler-embeddable 2.0.21); syntax check of `Meta.kt`, `Store.kt`, `MetaBadge.kt`, `ClassifierLogic.kt` 0 syntax errors; behaviour-check 714 markers, 0 missing; english-check only the translation key "Genres werden erkannt"; protected-check no change; ui-check 0 over baseline. Contributor reports a local Gradle run (1533 tests) and a device run on the original branch. Not run here: Gradle, device.
+- PR #316 (EuroLeague / EuroCup feed, fork `kallle4420`) stays open: the maintainer has asked InCrowdSports for permission to use the feed. When it goes ahead it needs new IDs (T-222, B-221, T50 and `DictT222.kt` are taken in `dev`), leagues off by default and the Sports Hub consent text naming the new source.
+- Next free: T-234, B-254, TESTING T78.
+
+## UPDATE 2026-12-12 - T-232 Sports Hub ANR with a 220k playlist (branch claude/t-232-sport-anr)
+
+- Branch from `dev`. Root cause confirmed: `SportWatch.sportChannels()` filtered all 56,590 live channels (two regexes each) inside `synchronized(this)` on the UI thread (hub game rows, Watch live, alert OK key), or waited for `prewarm()` holding the same lock. Fix: new `SigOnce` (`SportWatchLogic.kt`), filter once per list on `Dispatchers.Default`, UI gets null until ready, `resolve()` then skips channel-name hits without caching and reads `sportReady`; `ChannelPicker` uses the ready list; `SportAlertHost` remember key. Matching rules untouched. Home `ChannelNowCard` ANR: no heavy work found in code, most likely GC pressure (unverified, not changed).
+- Docs: task file `docs/tasks/T-232-sport-hub-anr.md`, register B-252, TESTING T76, CHANGELOG.
+- Checks: `SportWatchLogicTest` 7/7 (kotlin-compiler-embeddable 2.0.21); syntax check of the 3 changed Kotlin files 0 syntax errors; behaviour-check 709 markers, 0 missing; english-check, protected-check, ui-check: see commit. Not run: Gradle, device (B-252 steps, B-040).
+- Open: device test with the 220k and the 30k list; ANR trace of the home page still wanted; memory pressure (275 of 299 MB heap) is a separate task.
+- Next free: T-233, B-253, TESTING T77.
+## UPDATE 2026-12-12 - T-245 Sidebar width in Arabic and Hebrew (issue #331, branch `claude/issue-331-rtl-sidebar` from `dev`, no pull request)
+
+- Cause: the open width is measured from the German keys in `MENU_LABELS` (plus "Handy-Suche"), but `Text` shows the translated labels. Arabic labels are shorter, so the bar stays as wide as the German ones (open risk of T-209). Maintainer decision (12 Dec 2026): measure the translated labels for right-to-left languages only; other languages unchanged.
+- Changed: `SidebarWidthLogic.kt` (`isRtl`, `labelsToMeasure`), `Sidebar.kt` (measures through it, key includes the language), `SidebarWidthLogicTest.kt` (+3 tests), CHANGELOG, `docs/BEHAVIOUR-REGISTER.md` B-263, `docs/TESTING.md` T86, `docs/tasks/T-245-sidebar-width-rtl.md`.
+- Checks: `SidebarWidthLogicTest` 7/7 (kotlinc 2.0.21 from the Gradle distribution, JUnit 4.13.2); behaviour-check 705 markers, 0 missing; ui-check 0 over baseline; english-check origin/dev: 1 CODE finding, the existing key "Handy-Suche" (translation key, not new); protected-check origin/dev no change. Not run: Gradle, Compose compile of `Sidebar.kt`, device.
+- Open: device test of B-263 in Arabic and Hebrew (steps in the register); font used by the measurer differs from the drawn text (**unverified**).
+- IDs of this task: T-245, B-263, TESTING T86. Check origin branches before reserving the next free ones.
+
+## UPDATE 2026-12-12 - T-247 UI texts without an English row, and a check (issue #284, branch claude/issue-284-untranslated)
+
+- From `dev` (72576b3). The two labels of the issue already had rows (T-181). New `untranslated-check.py` (+ allow-list) found 35 candidates, 21 need a row: added in `DictT247.kt` (English first; translated into the other languages on 13 Dec 2026), registered in `Lang.kt`. 14 allow-listed (proper names, character lists, code strings). Register B-265, TESTING T76, CHANGELOG, task file `docs/tasks/T-247-untranslated-texts.md` (findings table).
+- Checks: `DictT247Test` 5/5 (kotlinc 2.0.21); check script 0 findings; behaviour-check 705 markers, 0 missing; protected-check no change; ui-check 0 over baseline; english-check clean. Not run: Gradle, device.
+- Q1 to Q3 done on 13 Dec 2026 (maintainer: logs English too): Stalker notes and resume log lines English at the source, rows for the portal error with a reason and for the subtitle error. Translations into the 14 other languages added on 13 Dec 2026 (`DictT247Test` 7/7; not checked by native speakers). Open: CI step for the check (needs approval); device test of B-265.
+
+## UPDATE 2026-12-12 - T-246 issue #219 "Recently added" row (branch `claude/issue-219-recently-added` from `dev`, no PR)
+
+- Analysis first (CLAUDE.md section 6). Approved in the chat on 13 Dec 2026: option B plus round robin for undated lists. Implemented: `RecentSortLogic.homeRowN` / `roundRobin`, `HomeDb.newest`, `HomeScreen.kt` row and browse actions, 5 new JVM tests (11/11), B-264, TESTING T83, CHANGELOG. Not built (no Android SDK), not device tested. Task file `docs/tasks/T-246-issue-219-recently-added-row.md`.
+- Findings (from the code, not reproduced): (3) `RecentSortLogic.newestN` without any `added` date returns the last 40 playlist entries, i.e. the last provider category, always the same; (5) in database mode the row reads the in-memory window, while the header tab "Neu hinzugefügt" reads the database (`db = vodDb`). Which one the reporter has is unknown.
+- Options A (undated order, visible), B (database source for the row, small), C (get the facts first). Recommendation: C, then B or A. Questions for the maintainer are in the task file.
+- Stale reference fixed in this file's notes: T-167 was named for #219 in an old table, but T-167 is another task now.
+- Next free: T-241, B-259, TESTING T82.
+
+## UPDATE 2026-12-11 - T-231 Player buttons zoom inside their focus node (branch claude/wonderful-tesla-y5i03c, PR #341)
+
+- Maintainer approved the protected-area change (player). `PRoundButton` and `PSkipPill` in `PlayerControls.kt` use `focusZoom` instead of a `graphicsLayer` zoom before `clickable`; `PlayerScreen.kt` untouched. `focus-check.py` lost its two `KNOWN_OPEN` entries.
+- Checks: kotlinc syntax check of `PlayerControls.kt` 0 syntax errors; focus-check 0 findings, 0 known open; behaviour-check (see commit); JVM tests unchanged. Gradle and the device not run.
+- Docs: task file `docs/tasks/T-231-player-focus-zoom.md`, register B-251, TESTING T75, CHANGELOG, audit B5, T-229 task file.
+- Open: device test of B-251 (with B-180, B-243 to B-250); trailer in the cinema view is a separate task.
+- Next free: T-232, B-252, TESTING T76.
+
+## UPDATE 2026-12-11 - Focus work T-225 to T-230 integrated (branch claude/wonderful-tesla-y5i03c)
+
+- Merged T-227, T-228, T-229 and T-230 into this branch (after T-225 and T-226), then `origin/dev` (f4ec1c5, T-224l and T-224m). One pull request into `dev` for all six tasks.
+- IDs: `dev` took B-238, B-239 and TESTING T62, T63, so the focus entries moved by two: B-243 to B-250, TESTING T67 to T74. B-229 sits again after B-239, as in `dev`.
+- Code conflicts resolved: `DownloadUi.kt` (T-227 row focus + T-230 park: Back and the last-episode delete park the focus first, which closes the T-227 open item of a one-frame sidebar flash); `BrowseScreen.kt` pill row keeps `enterRemembered` (T-230) and `returnLevel` (T-228). From `dev`: the touch-only Downloads Back handler of T-224l was dropped because the T-226 handler closes an open series on every device; the B-238 marker points at it. `RestTouchLogic.downloadsBackClosesSeries` is no longer called (kept with its test; can be removed later).
+- Checks: JVM tests `FocusReturnLogicTest`, `FocusRemoveLogicTest`, `SidebarReturnLogicTest`, `FocusZoomLogicTest`, `FocusSwapLogicTest`, `RestTouchLogicTest` 38/38 (kotlinc 2.0.21); kotlinc syntax check of the files changed on both sides 0 syntax errors; behaviour-check 694 markers, 0 missing; focus-check 0 findings (2 known open player zooms); ui-check 0 over baseline; protected-check no change; english-check only existing translation keys. Gradle and the device not run.
+- Open: device test of B-180 and B-243 to B-250 (all **not device tested**); player zooms (`PRoundButton`, `PSkipPill`) need their own approved plan; trailer in the cinema view is a separate task.
+- Next free: T-231, B-251, TESTING T75.
+
+## UPDATE 2026-12-11 - T-227 Cursor moves before a row removes itself, audit A5 + B4 (branch claude/t-227-focus-before-remove)
+
+- Branch from the T-226 branch (`claude/wonderful-tesla-y5i03c`, 9f25c95): **merge after T-226**. T-228, T-229, T-230 run in parallel on other branches; expect trivial conflicts in CHANGELOG, register, TESTING, audit and this file.
+- Done: shared helper `FocusRemove.kt` + pure `FocusRemoveLogic.kt` (next row, else previous, else fallback; lists without keys keep the slot except for the last card). Applied to Downloads "Delete" (both lists, episodes, last episode of a series back to the overview), profile "Delete", MDBList "Remove list", "Delete VPN configuration", "Remove from favorites" (last card, new `FavFocus.request`), long OK on the last "Continue watching" card. Download and profile rows now have keys. `ConfirmPill` has an optional `modifier`. None of the six places already kept the focus, none skipped. Register B-245 (markers of B-227 and B-244 moved with the code), TESTING T70, CHANGELOG, audit A5/B4 marked, task file `docs/tasks/T-227-focus-before-remove.md`.
+- Checks: `FocusRemoveLogicTest` 6/6, `FocusReturnLogicTest` 5/5 (kotlinc 2.0.21); kotlinc syntax check of the 7 changed Kotlin files 0 syntax errors; behaviour-check 638 markers, 0 missing; focus-check 0; ui-check 0 over baseline; protected-check no change; english-check only German UI keys. Not run: Gradle, device (B-245 and B-244 steps).
+- Open: one-frame sidebar flash after deleting the last episode of a series (needs T-230's park helper; done in the integration, see the entry above); `FavFocus.request` from the open menu popup is unverified on a device (the delayed `FavFocus.follow` is the backup).
+- Next free after the reserved ones: T-231, B-251, TESTING T75.
+
+## UPDATE 2026-12-11 - T-228 Sidebar Right returns to the element the cursor came from (branch claude/t-228-sidebar-return)
+
+- From `claude/wonderful-tesla-y5i03c` (T-225, T-226). Audit A6, approved 11 Dec 2026. Merge after that branch; T-227, T-229, T-230 run in parallel (expect trivial doc conflicts in CHANGELOG, register, TESTING, this file).
+- Compose 1.12.1 sources checked: `focusRestorer` stores only one level (every scroll container is its own focus target), cannot restore a disposed lazy item, and redirects every programmatic `requestFocus` into its container through `onEnter`; a new content focus group would change Left. So no `focusRestorer`: new `Modifier.returnLevel()` (`Nav.kt`) stores the focused child on exit only (`saveFocusedChild`), `ReturnMemory` (`SidebarReturnLogic.kt`) keeps the level only when the same key press entered the sidebar (`Calm.keyCount`), `Sidebar.kt` tries level, `ContentMemory`, `ContentFocus` in that order. Levels on Home main list, settings tab bar, Browse (filters, chips, grid, cinema row), categories (list, grid, tiles), Search (result list, rows, people row), Downloads tab. Details and limits: `docs/tasks/T-228-sidebar-return.md`.
+- Register B-246, TESTING T71, CHANGELOG, audit A6 marked.
+- Checks: `SidebarReturnLogicTest` 7/7 (kotlinc 2.0.21); kotlinc syntax check of the changed files 0 syntax errors; behaviour-check 0 missing; focus-check 0; ui-check 0 over baseline; protected-check origin/dev no change; english-check origin/dev only German UI keys of T-225/T-226. Not run: Gradle, device (B-246 steps).
+- Open: search panel, header buttons and category pills keep the old fallback (no level); device check.
+- Next free (unchanged by this task): T-231, B-251, TESTING T75.
+
+## UPDATE 2026-12-11 - T-229 Zoom inside the focus node (branch claude/t-229-focus-zoom)
+
+- Branch from `claude/wonderful-tesla-y5i03c` (T-225, T-226). Audit B5 done: new `Modifier.focusZoom { s }` (`FocusZoom.kt`) draws the focus zoom without moving the layout and keeps the bring-into-view room (`BringIntoViewModifierNode`, `FocusZoomLogic.zoomedRect`); it replaces the `graphicsLayer` zoom line in 38 components (all 37 script findings plus `BoomerTile`; the two person cards of T-225 / T-226 now use it too). `focus-check.py` second check "ZOOM BEFORE FOCUS NODE" (37 before, 0 after; 2 known open in the player). Register B-247 (markers of B-243, B-244 moved to `focusZoom`), TESTING T72, DESIGN.md section 3 rule, CHANGELOG, audit marked, task file `docs/tasks/T-229-focus-zoom.md`.
+- Checks: `FocusZoomLogicTest` 5/5 (kotlinc 2.0.21); `FocusZoom.kt` compiled against the Compose 1.12.1 class jars (0 errors); syntax check of 20 Kotlin files 0 syntax errors; behaviour-check 634 markers, 0 missing; focus-check 0 findings; ui-check 0 over baseline; protected-check origin/dev no change; english-check no new finding. Not run: Gradle, device (B-247 steps).
+- Open: player buttons `PRoundButton`, `PSkipPill` (protected area, own plan). Merge after T-227, T-228 (doc conflicts expected).
+- Next free after the reserved ones: T-231, B-251, TESTING T75 (unchanged).
+
+## UPDATE 2026-12-11 - T-230 Focus swaps and row memory (branch claude/t-230-focus-swaps-memory)
+
+- From `claude/wonderful-tesla-y5i03c` (T-225, T-226). Subtasks committed one by one: T-230a park the focus during content swaps (B1-B3: settings pages, category folders, content choice folders, Add playlist steps, Downloads episodes, ViewLive bar; new `FocusPark.kt`, `FocusSwapLogic.kt`), T-230b `focusRestorer` on cast / similar rows (B6), T-230c `enterRemembered` on person tabs, Sports Hub tabs, filter pills, header tabs (B7), T-230d own channel lists keyed by channel id (C1), T-230e `focusSoon` in the C2 dialogs, T-230f docs. Register B-244 marker updated, B-248 to B-250, TESTING T73, T74, CHANGELOG, audit marked, task file `docs/tasks/T-230-focus-swaps-memory.md`.
+- Checks: `FocusSwapLogicTest` 8/8 (kotlinc 2.0.21); kotlinc syntax check of every changed file 0 syntax errors; behaviour-check 645/0 missing; focus-check 0; ui-check 0 over baseline; protected-check (origin/dev) no change; english-check only German UI keys. Not run: Gradle, device (B-248 to B-250 steps).
+- Open: player files not touched (protected; player lists and delays not reviewed); "Continue watching" / home rows left unkeyed on purpose (scroll follows the first key); LiveTab keyboard `delay(300)` not in C2. Merge after T-227, T-228, T-229 (doc conflicts expected, trivial).
+- Next free: T-231, B-251, TESTING T75.
+
+## UPDATE 2026-12-11 - T-226 Focus quick fixes A1-A4, B8 (branch claude/wonderful-tesla-y5i03c)
+
+- On top of T-225 (same branch). Done: search people row zoom (A1), Downloads episodes close back to the series button and first episode at once (A2, A3), Back key closes the episodes (B8), "Remove from Recently watched" moves the cursor first (A4). Register B-244, TESTING T69, CHANGELOG, task file `docs/tasks/T-226-focus-quick-fixes.md`, audit marked.
+- Checks: `FocusReturnLogicTest` 5/5 (kotlinc 2.0.21); syntax check 0 errors; behaviour-check 629/0 missing; focus-check 0; ui-check 0 over baseline; protected-check no change; english-check only German UI keys. Not run: Gradle, device.
+- Bigger steps of the audit handed to their own sessions (maintainer request 11 Dec 2026), each branched from this branch, numbers reserved: T-227 (A5, B4: move focus before removing; B-245, T70), T-228 (A6: sidebar Right returns to the last content element; B-246, T71), T-229 (B5: shared zoom helper; B-247, T72), T-230 (B1-B3, B6, B7, C1, C2: no focus gap on content swaps, row and tab memory; B-248 to B-250, T73, T74). Merge order: this branch, then T-227, T-228, T-229, T-230 (expect trivial doc conflicts).
+- Next free after the reserved ones: T-231, B-251, TESTING T75.
+
+## UPDATE 2026-12-11 - T-225 Cursor goes back to the right place (branch claude/wonderful-tesla-y5i03c)
+
+- Branch from `dev` (d87dddd, contains #318 to #328). Maintainer report: cursor lands on the nearest element instead of the chosen one.
+- Done: settings tab bar is a focus group, so its `onEnter` finally runs (B-180 never worked; Settings > View "Cards", Settings > Player "Extra picture"); director chips are remembered ("d:") and restored, the cinema view opens the detail for it (`onRestoreOpen`); `PersonCard` zoom drawn inside the focusable node, so Down no longer jumps to a taller neighbour; cinema view focuses the title card before closing the detail (no sidebar flash). New `FocusReturnLogic.kt` + test, `.claude/scripts/focus-check.py` (dead enter/exit rules), register B-180 updated and B-243, TESTING T67, T68, CHANGELOG, task file `docs/tasks/T-225-focus-return.md`.
+- Checks: `FocusReturnLogicTest` 4/4 (kotlinc 2.0.21); focus-check 0 findings (1 before); kotlinc syntax check of the changed files 0 syntax errors; behaviour-check, ui-check, english-check, protected-check: see commit message. Not run: Gradle, device (B-180, B-243 steps).
+- Whole-app focus review (read only): `docs/quality/focus-audit-2026-12.md`, findings A1-A6 (confirmed in code), B1-B8 (device check), C1-C3.
+- Open (step 2, needs approval): the audit's suggested order (A1-A4 + B8 first). Trailer in the cinema view: separate task (maintainer).
+- Next free: T-226, B-244, TESTING T69.
+## UPDATE 2026-12-11 - T-227d Series TMDB id from Xtream (branch claude/t-227d-series-tmdb-id)
+
+- Branch from the T-227 plan branch. Protected area (IPTV core), minimal change: no series id, `Models.clean`, `Item.mk`, cache version, database or episode change.
+- Done: `XtreamLogic.tmdbOf`, `Series.tmdb`, the series placeholder line carries `tmdb="…"`, `Models.kt` takes the first non-zero value of a series' entries into `Item.tmdb`. Cache (`PlaylistCacheIO` v7) and database (`CatalogWriter`) already store the field; `LazySeries`/`MultiLogic` copy the item. Register B-241, TESTING T65, CHANGELOG, T-227 task file.
+- Checks: `XtreamLogicTest` + new `SeriesTmdbParseTest` + `SeasonMergeParseTest` + `SeriesModLogicTest` 33/33 (kotlinc 2.0.21, pure files, stub for `IdAlias`); behaviour-check, ui-check, protected-check, english-check: see the report. Not run: Gradle, `Round21Test` (needs `LazySeries`), device (B-241 steps).
+- Open: unverified whether every panel sends `tmdb` in `get_series`; the id has no effect until T-227a. Expect trivial doc conflicts with T-227a (B-240/T64) and T-227e (B-242/T66).
+- Next free: B-243, TESTING T67 (unchanged by this task).
+## UPDATE 2026-12-11 - T-227e bare end code removed for the TMDB search (branch claude/t-227e-end-code-search)
+
+- Done: `MatchLogic.searchTitle` (so also `sameTitle` and `pick`) removes a bare upper case language code at the end ("The Godfather DE" -> "The Godfather") when the code is known (`LangTagLogic.isCode`, new accessor, `CODES` unchanged), the title has more than one word and the rest is not all upper case. Word-like codes IT/US/AT/UK/DE/ES: allowed, upper case only. `Models.clean`, `Item.mk`, `detectTagged`, ids, cache format, `MATCH_V` and `Meta.kt` untouched. Register B-242, TESTING T66, CHANGELOG, T-227 task file.
+- Checks: `MatchLogicTest` 12/12 (kotlinc 2.0.21 embedded compiler, stubs for `Kind`); behaviour-check, ui-check, protected-check, english-check: see commit message. Not run: Gradle, device (B-242 steps).
+- Open: titles matched before keep their old result (T-227g / T-226); "Stephen King's IT" is searched without "IT" (known cost). Expect trivial doc conflicts with T-227a (B-240/T64) and T-227d (B-241/T65).
+- Next free: T-228, B-243, TESTING T67.
+## UPDATE 2026-12-11 - T-227a merge by TMDB identity key, memory mode (branch claude/t-227a-merge-by-tmdb-id)
+
+- Branch from the T-227 plan branch. Done: new `TitleKeyLogic.kt` (provider TMDB key, `trustedCachedId` returns 0 until T-227g), `LangMergeLogic` (`grouper`, optional `idKey` in `merge` and `versions`), `LangVersions` (identity key for merge, others, inLang, langsOf; title-key aliases for id-less versions). `Meta.kt`, `Models.clean`, `Item.mk`, ids, cache and database untouched. Register B-240 (B-012 and B-038 pointers extended), TESTING T64, CHANGELOG, T-227 task file.
+- Checks: `TitleKeyLogicTest` + `LangMergeLogicTest` 26/26 (kotlinc 2.0.21, with a one-line `LangTagLogic` stub); `LangVersions.kt` could not be compiled alone (needs `Item`), read only. behaviour-check, ui-check, protected-check, english-check: see commit message. Not run: Gradle, device (B-240 steps).
+- Speed: normKey without regex, group computed once per call; **not measured on a device**.
+- Open: detail page shows other names only with T-227b; database mode T-227f; cached ids T-227g. Other parallel sessions use B-241/T65 (T-227d) and B-242/T66 (T-227e): expect trivial doc conflicts.
+- Next free: B-243, TESTING T67 (after the parallel sessions).
+
+## UPDATE 2026-12-11 - T-227 merge titles under different names: analysis and plan (branch claude/vibrant-ride-7je3ep)
+
+- Request: "Der Pate" and "The Godfather DE" (and series under two names) still show as two cards. Docs only, nothing implemented.
+- Renumbered from T-225 to T-227: T-225 is PR #329 (genre detection finishes), T-226 is PR #332 (rolling cache refresh, plan). Both are dependencies (section 4a of the task file); #329 also uses B-232, which `dev` already has.
+- Done: `docs/tasks/T-227-merge-titles-across-names.md` (what T-099 and T-076 already merge, six causes, merge by TMDB identity key, subtasks T-227a to T-227f, wrong-match options A/B, limits, tests, device steps, questions Q1 to Q5).
+- Key facts: the TMDB merge (T-076) only runs in the category preview and "Top rated"; series get no provider TMDB id; a bare end code ("… DE") is not removed for the TMDB search; `Models.clean` must not change (series ids `s_` + cleaned title).
+- Checks: none (docs only). Not run: Gradle, device.
+- Decided (maintainer delegated, section 7 of the task file): option B (`exact` flag, T-227g after #329), no re-match wave, database mode later. T-227c folded into T-227g.
+- Started in own sessions (Sonnet, medium): T-227a (B-240, T64), T-227d (B-241, T65), T-227e (B-242, T66). Waiting: T-227b (after a), T-227g (after #329 and a), T-227f (after device test).
+- Next free: T-228, B-243, TESTING T67.
+
+## UPDATE 2026-12-11 - T-224m Player V8 and V11 on touch (branch claude/t-224m-player-v8-v11)
+
+- Branch from `origin/dev` (all T-224 PRs #318 to #328 and #330 merged). Protected area (player), scope of the approved T-224h plan (audit V1 to V11). `PlayerScreen.kt` not changed.
+- Done: V8 long press in the player channel list (category favourite, channel favourite / menu, remove a recent chip) via `tapOrHold` with the long OK action (`PlayerLive.kt`); V11 guide on touch without picture hole and preview, header height from `PlayerTouchLogic.guideHeaderDp` (at least five rows where the screen allows, never below the title row), show details only with room (`PlayerGuide.kt`). Register B-239, TESTING T63, CHANGELOG, PLAYER.md, audit V8/V11 marked, T-224h and T-224l task files updated, task file `docs/tasks/T-224m-player-v8-v11.md`.
+- Checks: `PlayerTouchLogicTest` 13/13 (kotlinc 2.0.21); kotlinc parse of the two Compose files: no syntax error; behaviour-check 642 markers, 0 missing (B-234 marker moved to the new `tapOrHold` line); ui-check 0 over baseline; protected-check no change; english-check no German word. Not run: Gradle, device (B-239 steps).
+- Open: the 110 dp estimate for the guide's fixed parts (device check); V12, V14, V16, V18 to V21 and the other items in `docs/tasks/T-224l-rest.md`.
+- Next free: B-243, TESTING T67.
+
+## UPDATE 2026-12-11 - T-224l The rest on touch, T-224 complete (branch claude/t-224l-rest, PR #330)
+
+- Branch from `claude/t-224k-sports` (PR #328): **merge only after #328** (and with it #327 to #322, #319). Expect trivial conflicts in CHANGELOG, register, TESTING, audit file, WORK_STATE and `Lang.kt` with the other open T-224 PRs (this task uses B-238 and T62).
+- Done: archive page tap selects the channel, long press shows a show's description (M22); simple mode PIN overlay takes taps, no preview on touch (B2, B3); Downloads Back closes an opened series on touch (B4); update notes scroll (P9); What's new key hint hidden on touch (P10); Donate links open in the browser on tap, QR text without "scan with the camera" (P11, D8); menu and Home layout editors: touch hint, no miniature (P14); diagnostics box 300 dp (P15). New `RestTouchLogic.kt`, `DictT224l.kt` (4 texts, 16 languages), register B-238, TESTING T62, CHANGELOG, audit marked, task file `docs/tasks/T-224l-rest.md` (with the list "open after T-224a to l" and the merge order).
+- Checks: `RestTouchLogicTest` + `DictT224lTest` 11/11 (kotlinc 2.0.21); syntax read of the changed Kotlin files; behaviour-check 603 markers, 0 missing; ui-check 0 over baseline (2 entries below baseline, not lowered here); protected-check no change; english-check only German UI keys. Not run: Gradle, device (B-238 steps).
+- Open: see `docs/tasks/T-224l-rest.md` (V8, V11 and other player minors, L3, L5, L10, P4 update card, S5, G2 dialogs, G7/P8 keyboard, T6 to T9); native review of `DictT224l.kt`; nothing compiled with Gradle.
+- **T-224 subtasks and PRs:** a #319, b #318, c #320, d #321, e #322, f #323, g #324, h #325, i #326, j #327, k #328, l #330. Merge order: #319, #318, #320, #321, #322, #323, #324, #325, #326, #327, #328, #330 (details in the task file).
+- **Device check due now (D3):** the main flow of `docs/quality/mobile-audit-2026-12.md` section 15, plus the B-227 to B-238 test steps; then repeat steps 2 to 4 on a TV or Fire TV. Nothing was compiled with Gradle, so the first build of the merged result may show compile errors in the Compose files (only syntax was read).
+- Next free: B-239, TESTING T63.
+
+## UPDATE 2026-12-11 - T-224k Sports hub on touch (branch claude/t-224k-sports)
+
+- Branch from `claude/t-224j-settings` (PR #327; #318 to #327 all open, `origin/dev` already contained): **merge only after #327 (and with it #326 to #319)**. Expect trivial conflicts in CHANGELOG, register, TESTING and `Lang.kt` with the other open T-224 PRs (this task uses B-237 and T61).
+- Done: tap on the goal / kick-off alert jumps to the game, touch hint "Tap: to the game" (T1, `DictT224k.kt`, 16 languages); match action row scrolls sideways (T3); news dialog scrolls with "Close" below (T4); `FRow`, "Fix channel" row, hub sport row and table "Close" at least 48 real dp (T5). T2 was already done by T-224a. New `SportTouchLogic.kt`, register B-237, TESTING T61, CHANGELOG, audit marked, task file `docs/tasks/T-224k-sports.md`.
+- Checks: `SportTouchLogicTest` + `DictT224kTest` 7/7 (kotlinc 2.0.21); parse check of the changed Compose files: no syntax error. behaviour-check, ui-check: see commit message. Not run: Gradle, device (B-237 steps).
+- Open: T6 to T9 (minor); native review of `DictT224k.kt`; nothing compiled with Gradle.
+- Next free: B-238, TESTING T62. Next subtask T-224l not started.
+
+## UPDATE 2026-12-11 - T-224j Settings on touch (branch claude/t-224j-settings)
+
+- Branch from `claude/t-224i-search` (PR #326; #318 to #326 all open, `origin/dev` already contained): **merge only after #326 (and with it #325, #324, #323, #322, #319)**. Expect trivial conflicts in CHANGELOG, register, TESTING and `Lang.kt` with the other open T-224 PRs (this task uses B-236 and T60).
+- Done: "Adjust screen" and "Colour keys" hidden on touch (P1, P13; values kept), `PillRow` wraps the long pill rows on touch (P4), download title fills the row (P4), Live view panel controls touch sized (P6), phone search card scrolls (P2), five long-OK / Menu hints with touch wording (P3, `DictT224j.kt`, 16 languages). New `SettingsTouchLogic.kt`, register B-236, TESTING T60, CHANGELOG, audit marked, task file `docs/tasks/T-224j-settings.md`.
+- Checks: `SettingsTouchLogicTest` + `DictT224jTest` 10/10 (kotlinc 2.0.21); syntax read of the changed Compose files: no parse error. behaviour-check, ui-check, english-check, protected-check: see commit message. Not run: Gradle, device (B-236 steps).
+- Open: update card row (P4, `UpdateCard.kt`), sidebar entry of the phone search (H2), native review of `DictT224j.kt`; nothing compiled with Gradle.
+- Next free: B-237, TESTING T61. Next subtasks T-224k, T-224l not started.
+
+## UPDATE 2026-12-11 - T-224i Search on touch (branch claude/t-224i-search)
+
+- Branch from `claude/t-224h-player` (PR #325; #318 to #325 all open, `origin/dev` already contained): **merge only after #325 (and with it #324, #323, #322, #319)**. Expect trivial conflicts in CHANGELOG, register and TESTING with the other open T-224 PRs (this task uses B-235 and T59).
+- Done: device keyboard on touch (D9, setting and key unchanged), scrolling left panel, touch sizes (suggestions, chips, links, clear X, hero buttons), long press removes a last search (M18), Back leaves at once (M20), guide search dialog fits the screen with a "Close" pill, "Show all" last-searches dialog fits. New `SearchTouchLogic.kt`, `SearchTouchLogicTest.kt`; no new text. Register B-235, TESTING T59, CHANGELOG, audit marked, task file `docs/tasks/T-224i-search.md`.
+- Checks: `SearchTouchLogicTest` 4/4 (kotlinc 2.0.21); syntax read of the two Compose files: no syntax error. behaviour-check, ui-check: see commit message. Not run: Gradle, device (B-235 steps).
+- Open: guide search hit list may be covered by the device keyboard (unverified); nothing compiled with Gradle.
+- Next free: B-236, TESTING T60. T-224a to T-224i are the main flow; device check by the maintainer follows (D3). Next subtasks T-224j to T-224l not started.
+
+## UPDATE 2026-12-11 - T-224h Player on touch (branch claude/t-224h-player)
+
+- Branch from `claude/t-224g-detail` (PR #324; #318 to #324 all open, `origin/dev` already contained): **merge only after #324 (and with it #323, #322, #319)**. Expect trivial conflicts in CHANGELOG, register and TESTING with the other open T-224 PRs (this task uses B-234 and T58).
+- Protected area (`PlayerScreen.kt`): plan in `docs/tasks/T-224h-player.md`, scope as approved on 11 Dec 2026. Done: live bar buttons "Channel list", "TV guide", "Pause" (V1, V2, V15); gesture key (V3); touch activity keeps bars open (V4); tap on the picture closes panel / list, panels swallow taps, guide close button (V5); panel height in app dp and scrolling panels (V6); "Categories" pill and category tap (V7); guide category tap and window drag (V9, V10); archive tap selection (V13); touch sizes (V17). New `PlayerTouchLogic.kt`, `PlayerTouch.kt`, `PlayerTouchLogicTest.kt`; no new text. Register B-234, TESTING T58, CHANGELOG, PLAYER.md, audit marked.
+- Checks: `PlayerTouchLogicTest` 9/9 (kotlinc 2.0.21); behaviour-check 578 markers, 0 missing; ui-check 0 over baseline; protected-check no change; syntax read of the changed Kotlin files: no parse error. Not run: Gradle, device (B-234 steps).
+- Open: V8, V11, V12, V14, V16, V18 to V21 (reasons in the task file); guide header may be crowded on a phone (close button added); nothing compiled with Gradle.
+- Next free: B-235, TESTING T59. Next subtask: T-224i (search). Not started.
+
+## UPDATE 2026-12-11 - T-224g Detail page and person page on touch (branch claude/t-224g-detail)
+
+- Branch from `claude/t-224f-lists` (PR #323; #318 to #323 all open, `origin/dev` already contained): **merge only after #323 (and with it #322, #319)**. Expect trivial conflicts in CHANGELOG, register, TESTING and `Lang.kt` with the other open T-224 PRs (B-228 to B-232 and T52 to T56 are theirs; this task uses B-233 and T57).
+- Done: no trailer autoplay on touch, the "Trailer" button asks first (M9, D6); button and option rows wrap (`ActionRow`, M10); long press on an episode opens a menu (watched, download) with a touch hint on the first episode (M11); the person page profile column scrolls (M23). New `DetailTouchLogic.kt`, `DictT224g.kt` (1 text, 16 languages), register B-233, TESTING T57, CHANGELOG, audit marked, task file `docs/tasks/T-224g-detail.md`.
+- Checks: `DetailTouchLogicTest` + `DictT224gTest` 10/10 (kotlinc 2.0.21); behaviour-check 562 markers, 0 missing; ui-check 0 over baseline; protected-check no change; english-check lists German UI keys only. Syntax read of the two Compose files: no syntax error. Not run: Gradle, device (B-233 steps).
+- Open: native review of `DictT224g.kt`; the `FlowRow` option rows do not centre the trailing text vertically (cosmetic); M12 to M15 left as in the audit.
+- Next free: B-234, TESTING T58. Next subtask: T-224h (player, own plan and approval first) or T-224i (search). Not started.
+
+## UPDATE 2026-12-11 - T-224f Movies / Series lists on touch (branch claude/t-224f-lists)
+
+- Branch from `claude/t-224e-live-tv` (PR #322; #318 to #322 all still open, `origin/dev` already contained): **merge only after #322 (and with it #319)**. Expect trivial conflicts in CHANGELOG, register, TESTING and `Lang.kt` with the other open T-224 PRs (B-228 to B-231 and T52 to T55 are theirs; this task uses B-232 and T56).
+- Done: pages of the database list and the Stalker "load more" follow the visible range on touch (M1: `BrowseDbLogic.readRange`, `nearEnd`, `pagesFor(..., lastFocus)`, `BrowsePaged.want(focus, lastVisible)`), year popup grid and scroll (M3), tappable cinema hint with touch wording (M2), category menu by long press without the key-only move, rows 48 real dp (M6), pill row scrolls (M8), Back leaves at once in both screens (M5). New `BrowseTouchLogic.kt`, `DictT224f.kt` (2 texts, 16 languages), register B-232, TESTING T56, CHANGELOG, audit marked, task file `docs/tasks/T-224f-lists.md`.
+- Checks: `BrowseTouchLogicTest` + `DictT224fTest` + `LiveTouchLogicTest` 21/21 (kotlinc 2.0.21; paging functions compiled from a scratch copy of `BrowseDbLogic`). Syntax read of the changed Compose files: no syntax error. Not run: Gradle, device (B-232 steps).
+- Open: M4/M13 sizes (T-224a), M7 accepted; native review of `DictT224f.kt`; the existing `BrowseDbLogicTest` was not compiled here (needs Android classes), CI runs it.
+- Next free: B-233, TESTING T57. Next subtask: T-224g (detail). Not started.
+
+## UPDATE 2026-12-11 - T-224e Live TV on touch (branch claude/t-224e-live-tv)
+
+- Branch from `claude/t-224a-touch-foundation` (PR #319 not merged yet; #318, #320, #321 open): **merge only after #319**. `origin/dev` was already contained. Expect trivial conflicts in CHANGELOG, register, TESTING and `Lang.kt` with the other open T-224 PRs (B-228 to B-230, T52 to T54 are theirs; this task uses B-231 and T55).
+- Done: long press on channel and category rows (L1, L2, L11, G3), no key-only move on touch, own-list header scrolls (L4), device keyboard in the Live search (L6), scrim tap closes the name dialog and the guide picker plus a "Close" button (L7), Back leaves at once (L8); L9 was already done by T-224a. New texts `DictT224e.kt` (3 texts, 16 languages). `LiveTouchLogic.kt`, register B-231, TESTING T55, CHANGELOG, audit marked, task file `docs/tasks/T-224e-live-tv.md`.
+- Checks: `LiveTouchLogicTest` + `DictT224eTest` 12/12 (kotlinc 2.0.21). Not run: Gradle, device (B-231 steps).
+- Open: L3 (kept as D7), L5, L10 (minor); native review of `DictT224e.kt`.
+- Next free: B-232, TESTING T56. Next subtask: T-224f (lists).
+
+## UPDATE 2026-12-11 - T-224d Home, sidebar, header, Back (branch from T-224a)
+
+- Done: calm trailer off on touch (H1, D5), sidebar scrolls and has no phone-search entry on touch (H2), header left group scrolls sideways (M24), "Show all" touch target (M13), row arrow hidden on touch (M14), touch Back path through `HomeTouchLogic.backStep` (G5, H7); H3 to H5 closed by T-224a. Register B-230, TESTING T54, CHANGELOG, audit marked.
+- Branch `claude/t-224d-home-sidebar`, based on `claude/t-224a-touch-foundation` (PR #319): **merge only after #319**. At the time of writing #318, #319, #320 were all still open. #318 and #320 touch the same doc lines (CHANGELOG, register, TESTING): expect a trivial merge conflict there; B-228, B-229, T52, T53 are theirs, this task uses B-230 and T54.
+- Checks: `HomeTouchLogicTest` + `BillboardLogicTest` 27/27 (kotlinc 2.0.21), behaviour-check 0 missing, ui-check 0 over baseline, protected-check and english-check run. Not run: Gradle, device (B-230 steps).
+- Open: sidebar open width still counts the "Phone search" label on touch (harmless, only matters when labels show).
+- Next: T-224e Live TV (L1, L2, L4, L6-L9, L11). Next free: B-231, TESTING T55.
+
+## UPDATE 2026-12-11 - T-224c first start on touch done (branch claude/t-224c-first-start)
+
+- Branch from `claude/t-224a-touch-foundation` (PR #319, not yet in `dev`); the PR into `dev` must be merged after #319 (then merge `origin/dev` into the branch).
+- Done: audit A1-A3, S1-S6 (S5 partly): no extra density on Add playlist, `FlowRow` button rows, Cancel / Back buttons on loading, language step and content choice, scrolling loading column, content-choice header as first grid item on touch, long press on folder tiles. New `FirstStartTouchLogic.kt` (+ test), register B-229 (pointers in B-099, B-100), TESTING T53, CHANGELOG, task file `docs/tasks/T-224c-first-start.md`.
+- Checks: `FirstStartTouchLogicTest` 4/4 (kotlinc 2.0.21); behaviour-check 543/0 missing; ui-check 0 over baseline; protected-check clean; english-check only German UI keys. Not run: Gradle, device (all entries not device tested, D3).
+- Open: S5 touch wording of the folder help text (needs a new Dict file); device check of the header-in-grid search field.
+- Numbers: B-228 / T52 stay with T-224b (PR #318). Next free: T-225, B-230, TESTING T54.
+
+## UPDATE 2026-12-11 - T-224b system bars (audit G2), branch claude/t-224b-system-bars
+
+- Done: `SystemBarsLogic.kt` (pure), `MobilePrefs.applySystemBars` (hide status and navigation bars, transient by swipe, cut-out mode SHORT_EDGES from API 28, decor not fitting system windows), `MainActivity`: called in `onCreate`, `onResume`, `onWindowFocusChanged`; `setContent` wrapped in a box with `windowInsetsPadding(WindowInsets.displayCutout)` on touch only (`App()` untouched, for T-224a). Register B-228, TESTING T52, CHANGELOG, audit G2 marked. B-227 and T51 are T-224a.
+- Checks: `SystemBarsLogicTest` 3/3 (kotlinc 2.0.21). Not run: Gradle compile, device.
+- Open: dialogs (own window) may show the bars while open (unverified); the player's bottom controls were not changed. Device steps in B-228.
+- Next free: T-225, B-229, TESTING T53.
+
+## UPDATE 2026-12-11 - T-224a touch foundation done (branch claude/t-224a-touch-foundation)
+
+- Branch `claude/t-224a-touch-foundation` from `dev` (22866bb) with the T-224 audit branch merged in (no PR for the audit existed).
+- Done: `SizeClassLogic.touchMinAppDp`; `LocalUiFactor`, `isTouch`, `touchMin`, `touchHeight`, `touchTarget` (`Ui.kt`); `tapOrHold` (`Keys.kt`); `App()` provides the factor and the touch target size; shared controls and header/sidebar/tabs sized; long press on Home/Live cards and "Continue watching". API in `docs/DESIGN.md` 4.8. Task file `docs/tasks/T-224a-touch-foundation.md`, register B-227, TESTING T51.
+- Checks: `SizeClassLogicTest` 9/9 (kotlinc 2.0.21); behaviour-check 538 markers, 0 missing; ui-check 0 over baseline; english-check and protected-check clean. Not run: Gradle, device.
+- Numbering: `dev` already used B-220 to B-226 and T50 (T-222), so T-224a took B-227 and T51. Next free: T-225, B-228, TESTING T52.
+- Next: PR into `dev`, then T-224c to T-224l on top. Known side effect until T-224d: taller sidebar entries overflow sooner on a phone (no scroll yet, H2).
+
+## UPDATE 2026-12-11 - T-224 phase 1 done (mobile audit), waiting for approval
+
+- Branch `claude/awesome-heisenberg-ch9w3w`. D3 decided: device check once after the main-flow subtasks.
+- Done: `docs/quality/mobile-audit-2026-12.md` (every screen; global G1-G7, sections per screen group, priority list, subtasks T-224a to T-224l, decisions D4 to D9, device checklist). Read only; five search sweeps, findings checked by the main agent.
+- Key facts: phone draws at uiFactor 0.72, so "48 dp" is about 35 real dp; no inset handling with targetSdk 37; long OK / Menu have no touch path; blockers H1 (Home calm trailer), M1 (database paging follows focus), V1/V2 (player: no channel list / guide by touch), V9 (guide category tap).
+- Checks: none (docs only). Not run: Gradle, device.
+- Maintainer approved the plan, D4 to D9 (as recommended, D8 = tap opens the link) and the player subtask. One session per subtask (Sonnet or Opus, effort at most medium). Order: T-224a first (shared helpers), T-224b in parallel; T-224c to T-224l start after T-224a is merged into `dev`.
+- Next free: T-225, B-220, TESTING T50.
+
+## HANDOFF 2026-12-11 - T-224 phone usability audit (planned, not started)
+
+**Branch:** `claude/awesome-heisenberg-ch9w3w`, from `dev` at 04bf414 (after PR #317). Only docs changed.
+**Maintainer decision:** the phone version is now a target (replaces the T-146 "best effort" rule): the main features must work and every element must be visible and usable by touch. Thorough audit of every screen, TV behaviour unchanged.
+**Next step (new chat):** read `docs/tasks/T-224-phone-usability-audit.md`, D1 (landscape only) and D2 (tablet too) are decided, ask D3, then phase 1 (read-only audit) into `docs/quality/mobile-audit-2026-12.md` with subtasks T-224a ff. Fixes only after approval.
+**Checks:** none run (docs only).
+**Next free:** T-225, B-221, TESTING T50.
+
+
+## UPDATE 2026-12-10 - T-222 review follow-ups (PR #311)
+
+- Done on `claude/player-optimisation`: hint of "Live TV: other quality on stutter" says the better quality returns after a channel switch (15 languages, D14); PiP and split on tier 0 fill their 4-second minimum before the 6 MB limit (`PreviewBufferLogic.secondStreamTimeFirst`, D15); CHANGELOG says "built and unit-tested in CI". Register B-222 and B-226, `docs/PLAYER.md`, translation queue updated.
+- Checks: `PlayerTuningLogicTest` + `PlaybackTuningLogicTest` 16/16 and `DictT222Test` 7/7 with kotlinc 2.0.21; behaviour, protected, ui and english checks see the commit message. Not run: Gradle, device.
+- Next: CI on PR #311, device test (B-222 step 2 on the low-RAM box, B-226), then merge #311 before #312.
+
+## HANDOFF 2026-12-10 - T-222 phase 3 (split `PlayerScreen.kt`) done, pull request into `dev`
+
+- Branch `claude/player-split` from `claude/player-optimisation`; pull request https://github.com/Emrodev/IPVIO-Stream/pull/312 into `dev`, stacked on #311 (merge #311 first).
+- Done: 3.1 `PlayerScreenTypes.kt`, 3.2 `PlayerViewSetup.kt`, 3.3 `PlayerOverlays.kt` (without `ScrubCard`), 3.4 `PlayerStream.kt`, 3.5 `PlayerSettingsPanels.kt` (six panels). Left in place: `ScrubCard` (raw colours, ui-check), 3.6 SPEED/SLEEP/ASPECT (write local state). Details and per-step verification in `docs/tasks/T-222-player-optimisation.md` ("Phase 3 result").
+- Docs: PLAYER.md (file structure), ARCHITECTURE.md, TECH-DEBT.md (line numbers), REFACTORING-PROGRESS.md (U-4 e), CHANGELOG.
+- Checks: per step grep and normalised diff, kotlinc 2.0.21 diagnostics without the Android classpath compared with the base, string literals identical; behaviour-check 533/0 missing; protected-check no change; ui-check 0 over baseline; english-check only moved German UI keys. Not run: Gradle, unit tests in Gradle, device. The split was not compiled.
+- Next: maintainer builds in Android Studio, then the smoke test in the pull request. Next free: T-223, B-227, TESTING T51.
+
+## UPDATE 2026-12-10 - T-222 phase 2 done
+
+- Done: settings "Automatic retries" (`retry_level`), "Live preview on the home screen" (`home_preview`), "Live TV: other quality on stutter" (`live_fallback`) in `ipvio_playback`; retry limits and live source switch in `PlayerScreen.kt`; `DictT222.kt` (10 texts, 15 languages, native review open); reset; register B-224 to B-226; TESTING T50; `docs/PLAYER.md` (new), SETTINGS.md, TRANSLATION-QUEUE, CHANGELOG.
+- Checks: 22 JVM tests with kotlinc 2.0.21; behaviour-check 533/0 missing; protected and ui checks without new findings; english-check lists the new German keys only. Not run: Gradle, device.
+- Next: pull request into `dev`, then phase 3 (split `PlayerScreen.kt`) in a new session. Next free: T-223, B-227, TESTING T51.
+
+## UPDATE 2026-12-10 - T-222 phase 1 done
+
+- Done: F5 retry guard, F2 live chip scope, F1 progress tick, F3 preview buffers per RAM tier (`PlayerTuningLogic.kt`, `PlayerScreen.kt`, `LivePreview.kt`, `DualView.kt`); register B-220 to B-223; TESTING T49; CHANGELOG.
+- Checks: `PlayerTuningLogicTest` 9/9 with kotlinc 2.0.21; behaviour-check 523/0 missing; protected, ui and english checks without new findings. Not run: Gradle, device.
+- Next: phase 2 (settings). Next free: T-223, B-224, TESTING T50.
+
+## UPDATE 2026-12-10 - T-222 player optimisation: plan
+
+- Task file `docs/tasks/T-222-player-optimisation.md` (analysis, findings F1 to F9, phases 1 to 3, settings, decisions D1 to D10). Branch `claude/player-optimisation` from `dev`. Approved in advance by the maintainer (scheduled run).
+- Next: phase 1 (retry guard, live chip scope, progress tick, preview buffers), then phase 2 (settings). Next free: T-223, B-220, TESTING T49.
+
+## UPDATE 2026-12-11 - T-223 translation gaps (14 languages, branch claude/youthful-ritchie-n8uewk)
+
+- Done: `DictT223.kt` (14 column blocks, about 4,500 rows for the gap languages only), `loadT223Texts()` called last in `Lang.kt`, `DictT223Test` (5/5 run with the Gradle-bundled Kotlin 2.0.21 against a compile-only stub of `I18nCore`), CHANGELOG entry, `docs/tasks/T-223-translation-gaps.md`.
+- Checks: behaviour-check 514 markers, 0 missing; protected-check no change. Not run: Gradle, Lang.kt compile, device.
+- Open: native review of the drafts (ar, he, zh, uk first); homographs such as "Film", "Serie", "Trailer", "Sport" left as they are; the device test steps are in the task file.
+- Next free: T-224, B-221, TESTING T50 (T-221 and T-222 are used by open PRs #310 and #316).
+
 ## UPDATE 2026-12-10 - T-218 to T-220 (settings tabs, phone API keys, banner shade)
 
 - Done: T-218 settings tab row scrolls at once (B-217); T-219 API keys on the phone remote under Setup (B-218, SECURITY item 18); T-220 reading shade behind the banner text (B-219, DESIGN.md 4.6). Branch `claude/laughing-cori-nz4cc2` from `dev` after PR #303.
@@ -99,6 +1544,7 @@ Branch `claude/awesome-curie-fy6z4q`. Implemented: own end-time overlay (switch,
 ## UPDATE 2026-12-10 - issue #250 follow-up, task T-183
 
 Branch `claude/fix-250-series-continue-watching` (from `dev`), no PR. T-153 fixed the player path; this fixes marking the resume episode as watched by hand, which removed the entry. Files: `ManualWatchedLogic.kt`, `ManualWatchedLogicTest.kt` (7 tests, not run), `Store.kt` (`WatchStore.advance`), `DetailScreen.kt`, B-184, CHANGELOG, `docs/tasks/T-183-manual-watched-offers-next-episode.md`. Not run: Gradle, tests, device. Open: device test of B-146 and B-184.
+
 ## UPDATE 2026-12-10 - T-180 issue #204 analysed (Mi Box update does not complete)
 
 - Done: read-only analysis, task file `docs/tasks/T-180-issue-204-update-does-not-complete-mi-box.md`. No code changed, nothing committed, no PR, issue untouched.
@@ -108,6 +1554,7 @@ Branch `claude/fix-250-series-continue-watching` (from `dev`), no PR. T-153 fixe
 ## UPDATE 2026-12-09 (6) - T-168 live preview removed, picked-up row stays in view
 
 - Done: `HomeLive.kt` and its hook removed (maintainer request), B-162 removed from the register; `BlockRow` scrolls the page with a picked-up row. Branch `claude/remove-home-live-follow`. Not run: Gradle, JUnit, device.
+
 ## UPDATE 2026-12-09 (7) - T-178 Archive page
 
 - Done: archive page, menu id 12 (hidden), player entry, tests, docs (register B-175, CHANGELOG, translation queue). Branch `claude/archive-page`. Not run: Gradle, JUnit, device.
@@ -115,6 +1562,7 @@ Branch `claude/fix-250-series-continue-watching` (from `dev`), no PR. T-153 fixe
 ## UPDATE 2026-12-09 - T-161 translations done (see `docs/tasks/HANDOFF-TRANSLATION.md`)
 
 T-153 texts translated into 13 languages, T-151 registration moved to `Lang.kt`, `DictT153Test` added. pre-release-check section 2 has no ERROR. Not compiled, tests not run, not device tested. Native review of ar, he, zh open. Details: `docs/tasks/T-161-translations-t151-t153.md`.
+
 ## UPDATE 2026-12-09 (5) - T-164 Customize home live preview
 
 - Done: `HomeLive.kt` (bar with the real home screen behind), entry button on the page, MainActivity hook, register B-162, CHANGELOG, translation queue (1 key), task file. Branch `claude/settings-editors-tabs-grid` (PR 270).
@@ -161,12 +1609,15 @@ Branch `claude/issue-231-archive-day-focus` (from `dev`), no PR. `PlayerArchive.
 **Open:** translations of the 4 new texts are in `DictT151.kt` for all 15 languages; native speaker review open (queue D3). `DictT151Test` added. Maintainer: build, run `SportAlertMuteLogicTest`, device test steps in B-144. T-057 stays as it was. Next issue: #250 (Sonnet, medium) per the maintainer; not verified here.
 
 ---
+
 ## UPDATE 2026-12-08 (3) - T-160 phone remote (issue #245) implemented
 
 Branch `claude/issue-245-phone-remote-tabs` (from `dev`). Plan approved by the maintainer, then implemented in one go: three tabs and new look of `/r` (B-150), D-pad and key route `key` (B-151), browsing with posters `browse`/`info` (B-152), colour keys on press and hold, empty at first, set on the phone (Setup > Color keys, with quick channel and category bindings) or in Settings > General > "Color keys" (B-153). Details, file list and checks: `docs/tasks/T-160-phone-remote-tabs-dpad-colour-keys.md`. Not compiled, JVM tests not run, not device tested; the page was rendered in Chromium with test data. Next free IDs: T-161 (T-159 is PR #256), B-154. Next: CI build and the device tests of B-150 to B-153; then a PR into `dev` when the maintainer asks.
+
 ## UPDATE 2026-12-08 (5) - issue #209 analysed (branch `claude/issue-209-black-screen-ion-oom`)
 
 T-157 (`docs/tasks/T-157-issue-209-black-screen-after-background.md`): plan approved and implemented (decoder released after 8 s in the background, `BackgroundReleaseLogic.kt`, observer in `PlayerScreen.kt`, B-147, CHANGELOG). JVM tests 7/7; not built, not device tested. Reporter's answers still open. Next free task ID: T-158.
+
 ## UPDATE 2026-12-08 (3) – issue #250, task T-153
 
 Branch `claude/issue-250-hidden-tv-show` (from `dev`), no PR. Cause found in the code (unverified on a device): in the database mode a series that is not in the in-memory window gets no episode list in the player, so a finished episode deletes the Continue watching entry instead of offering the next one. Fix: `MainActivity.kt` reads the series from `DbMatch.byId` when `SeriesLookupLogic.needsDatabaseLookup` says so. Files: `SeriesLookupLogic.kt`, `SeriesLookupLogicTest.kt` (7 tests, not run), `MainActivity.kt`, B-146, CHANGELOG, `docs/tasks/T-153-series-missing-after-episode.md`. Checks run: behaviour-check (315 markers, 0 missing), protected-check, english-check. Not run: Gradle, unit tests, device. Open: marking an episode watched by hand drops the entry without a next one (not changed). Next free: T-154, B-147. Next issue: #231 (Fire TV, Sonnet, medium).
@@ -260,6 +1711,7 @@ Update 2026-12-07 (release 1.5.6 prepared on `claude/gracious-goldberg-l3yqsi`):
 - Loop done in this run: E2, A1, A3, A12, B4, C26 plus checks B1, B3, B10, C10, D5, E8 (see `docs/ui-loop/REPORT.md`). About 60 queue items still `open`, 5 `deferred` (D1, D4, B12, C37 and one more).
 - `run-loop.ps1` changed: no branch switch, no commit; log to `docs/ui-loop/RUN-LOG.md`.
 - Next: continue the open groups in `docs/ui-loop/QUEUE.md`, then the maintainer tests on device (steps in REPORT.md).
+
 ## UPDATE 2026-12-07 (evening) – dev state, PR cleanup, T-140 split (branch `claude/t140-ui-add-playlist`)
 
 **On `dev` (head `9e9376b`, pushed with the maintainer's OK, not compiled, CI result not checked by me):** T-108, T-109a to e, T-139 and the redesign (from `b5598b8`), the Impeccable skill, `PRODUCT.md`, `docs/UI-WORKFLOW.md`, the design review and critique files, and Hebrew as 15th language (PR 229, renumbered T-142 / B-101, with extra Hebrew columns `DictT109He`, `DictHe9`, machine-translated, not reviewed by a native speaker; tests not run). Not on `dev`: the MDBList key (`719be17`) and everything of T-140.
@@ -1343,6 +2795,7 @@ Rules kept: no push to `dev` or `main`, no PR, no comments or closing on GitHub.
 | #221 | plan, decided: option B, default off, no code before player plan approval | `claude/issue-221` | T-168 |
 
 Next IDs: T-169, B-158. Still open from the list: #226, #227, #232, #233, #239, #243, #246, #248, #255 (in this order). #241 and #242 wait for the maintainer's device test. Overlap check before the big test branch: `CHANGELOG.md` and `docs/BEHAVIOUR-REGISTER.md` are touched by every issue branch (conflicts expected there, not in code).
+
 ## UPDATE - issue #241, task T-161 (branch `claude/issue-241` from `dev`)
 
 Option A implemented: `DetailScreen.kt` sets `FocusScrollMode.off` for the embedded detail too. CHANGELOG line, B-139 updated, `docs/tasks/T-161-issue-241-embedded-detail-jitter.md`. Checks: behaviour-check 359 markers, 0 missing; protected-check no change; ui-check no new deviation. Not compiled, not device tested. Next: maintainer device test of B-139 steps; issue stays open until the maintainer confirms.
@@ -1350,3 +2803,10 @@ Option A implemented: `DetailScreen.kt` sets `FocusScrollMode.off` for the embed
 ## HANDOFF 2026-12-10 - issue pass on `claude/issue-68-release-provenance`
 
 Everything is in `docs/tasks/RECAP-2026-12-10.md` (code changes, decisions, release blockers, reply drafts). Branch from `dev` at `470c8d6`, 33 commits, T-184 to T-207, B-186 to B-200. Not compiled, no tests run, no device test. No PR, no comment, nothing closed. Next step: Gradle build and tests, device tests of B-186 to B-200, translations, merge into `dev` (resolve CHANGELOG and register conflicts), then the replies to the reporters.
+
+## UPDATE - T-275i Discover redesign (working tree, not committed)
+- Maintainer approved: no genre detection button, fixed TMDB genre ids, full layout critique and redesign.
+- Done in code (see `docs/tasks/T-275i-discover-redesign.md`): genre row in the picker, "More like this" keeps cards and uses a genre fallback,
+  actions hint and suggestions heading, DictT275 rows, tests, CHANGELOG, B-360.
+- Checks: behaviour-check 2 missing markers in SettingsTabs.kt (pre-existing, not touched); ui-check 0 over baseline; JVM tests not run here.
+- Open: device test; not committed (commit only on request).

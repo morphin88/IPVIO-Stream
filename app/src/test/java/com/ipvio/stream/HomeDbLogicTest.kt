@@ -103,4 +103,43 @@ class HomeDbLogicTest {
         assertEquals(a.marks, b.marks)
         assertTrue(a.watchedIds.isNotEmpty())
     }
+
+    // T-291c: the genre groups of a list above 60,000 titles are built from the complete groups of the titles that have metadata
+    private fun genresOf(detected: Map<String, List<String>>): (Item) -> List<String> = { detected[it.mk].orEmpty() }
+
+    @Test
+    fun genresComeFromTheDatabaseOnlyAboveTheLimit() {
+        assertFalse(HomeDbLogic.genresFromDatabase(null, 60_000))
+        assertFalse(HomeDbLogic.genresFromDatabase(60_000, 60_000))
+        assertTrue(HomeDbLogic.genresFromDatabase(60_001, 60_000))
+        assertTrue(HomeDbLogic.genresFromDatabase(220_000, 60_000))
+    }
+
+    @Test
+    fun databaseGenreGroupsEqualTheMemoryGroupsOfTheDetectedTitles() {
+        val genres = listOf("Drama", "Animation", "Anime", "Krimi", "Horror")
+        for (seed in 1..8) {
+            val all = gen(seed, 700)
+            val rnd = Random(seed * 17)
+            val detected = HashMap<String, List<String>>()
+            for (mk in all.map { it.mk }.distinct()) if (rnd.nextInt(3) == 0) detected[mk] = genres.shuffled(rnd).take(1 + rnd.nextInt(2))
+            val part = all.filter { it.mk in detected }   // what Catalog.byMks gives: complete groups, playlist order
+            for (noAdult in listOf(false, true)) for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
+                val whole = HomeDbLogic.rows(all.filter { it.kind == kind }, kind == Kind.MOVIE, priv, listOf("en"), noAdult, adult)
+                val memory = GenreLogic.groups(whole, genresOf(detected)).filterKeys { it != GenreLogic.OTHER }
+                    .mapValues { e -> e.value.map { it.id } }
+                val db = HomeDbLogic.genreGroups(part, kind, priv, listOf("en"), noAdult, adult, genresOf(detected))
+                assertEquals("$seed $noAdult $kind", memory, db.mapValues { e -> e.value.map { it.id } })
+                assertEquals("$seed $kind order", memory.keys.toList(), db.keys.toList())
+                assertFalse(db.containsKey(GenreLogic.OTHER))
+            }
+        }
+    }
+
+    @Test
+    fun databaseGenreGroupsAreEmptyWithoutDetectedTitles() {
+        val all = gen(3, 300)
+        assertTrue(HomeDbLogic.genreGroups(emptyList(), Kind.MOVIE, priv, listOf("en"), false, adult) { listOf("Drama") }.isEmpty())
+        assertTrue(HomeDbLogic.genreGroups(all, Kind.MOVIE, priv, listOf("en"), false, adult) { emptyList() }.isEmpty())
+    }
 }

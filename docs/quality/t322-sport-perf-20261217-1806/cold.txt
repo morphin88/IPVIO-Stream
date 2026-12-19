@@ -1,0 +1,11 @@
+SportPerf chan-index +?ms ms=5722 channels=23377 words=6074
+SportPerf feed +0ms leagues=21 peeked=0 games=0 sportCh=true
+SportPerf build#1 +9ms ms=4 games=0 checked=0 chMs=0 sportCh=true
+SportPerf shown +458ms games=0 builds=1
+SportPerf first-league +819ms league=soccer/ita.1 fetch=800 games=0
+SportPerf build#2 +1183ms ms=156 games=1 checked=1 chMs=150 sportCh=true
+SportPerf build#3 +2492ms ms=709 games=11 checked=6 chMs=679 sportCh=true
+SportPerf build#4 +2822ms ms=1005 games=19 checked=14 chMs=925 sportCh=true
+SportPerf build#5 +2972ms ms=302 games=48 checked=36 chMs=242 sportCh=true
+SportPerf all-leagues +3748ms n=21 slowest=golf/pga ms=3692 ok=true
+SportPerf guide-slots +10416ms ms=10412 slots=34280

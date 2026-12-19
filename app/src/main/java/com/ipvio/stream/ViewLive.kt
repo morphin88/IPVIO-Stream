@@ -56,6 +56,7 @@ object ViewLive {
     var demoId by mutableStateOf<String?>(null)
 }
 
+// T-224j (P6): chips, segments and "Done" use touchHeight (48 real dp on touch, 32 dp on TV)
 private val LIVE_TABS = listOf("Karten", "Seitenleiste", "Raster", "Startseite", "Kategorien")
 
 /** Small choice chip: the chosen one is filled and has a check mark, the highlighted one is white. */
@@ -65,7 +66,7 @@ internal fun LChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
     // T-114: glass with a 1 dp line at rest, white when focused (DESIGN.md 4.1)
     Row(
-        Modifier.height(32.dp).clip(shape)
+        Modifier.height(touchHeight(SettingsTouchLogic.LIVE_CONTROL_DP.dp)).clip(shape)
             .background(if (f) DS.FocusFill else if (selected) Accent1 else DS.Overlay3)
             .border(DS.Line, if (f) DS.FocusFill else if (selected) AccentMark else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
@@ -98,7 +99,7 @@ private fun LRow(label: String, choices: List<String>, selected: Int, onPick: (I
 private fun LSegment(label: String, selected: Boolean, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     Box(
-        Modifier.height(32.dp).clip(RoundedCornerShape(DS.RadiusField))
+        Modifier.height(touchHeight(SettingsTouchLogic.LIVE_CONTROL_DP.dp)).clip(RoundedCornerShape(DS.RadiusField))
             .background(if (f) DS.FocusFill else if (selected) DS.Overlay4 else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
@@ -115,7 +116,7 @@ private fun LSegment(label: String, selected: Boolean, onClick: () -> Unit) {
 internal fun LDone(onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     Row(
-        Modifier.height(32.dp).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(if (f) Accent1 else Color.White)
+        Modifier.height(touchHeight(SettingsTouchLogic.LIVE_CONTROL_DP.dp)).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(if (f) Accent1 else Color.White)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -197,7 +198,6 @@ private fun LiveControls(ctx: Context) {
             3 -> {
                 val opts = listOf(0, 6, 9, 15)
                 LRow("Banner wechselt", opts.map { if (it == 0) "nie" else "alle $it s" }, opts.indexOf(General.heroSec).coerceAtLeast(0)) { General.setHeroSec(ctx, opts[it]) }
-                LStep("Kartenbreite", AppSettings.cardW.toString(), { AppSettings.setCardW(ctx, AppSettings.cardW - 10) }, { AppSettings.setCardW(ctx, AppSettings.cardW + 10) })
             }
             else -> LRow("Ansicht", listOf("Liste mit Vorschau", "Kacheln"), if (CatPrefs.listView) 0 else 1) { CatPrefs.set(ctx, it == 0) }
         }
@@ -220,7 +220,7 @@ fun ViewLivePanel(ctx: Context, goTab: (Int) -> Unit, closeCats: () -> Unit, onD
             2 -> { goTab(1); delay(500); AppNav.openBrowseSignal++ }   // "All movies" in the chosen view
             4 -> { goTab(1); delay(500); AppNav.openCatsSignal++ }      // the real categories screen
             0 -> { goTab(0); delay(400); AppNav.homeScrollKey = "newm|topm|because|wl|trend|hist" } // a row of movie cards
-            3 -> { goTab(0); delay(400); AppNav.homeScrollKey = "resume|favch|trend|wl|because|newm" }   // rows where the card width shows
+            3 -> { goTab(0); delay(400); AppNav.homeScrollKey = "resume|favch|trend|wl|because|newm" }   // home rows below the banner
             else -> { goTab(0); delay(400); AppNav.homeScrollKey = "top" }
         }
     }
@@ -232,7 +232,8 @@ fun ViewLivePanel(ctx: Context, goTab: (Int) -> Unit, closeCats: () -> Unit, onD
         // No dimming: the app behind must look exactly as it will
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
         val fm = LocalFocusManager.current
-        LaunchedEffect(Unit) { delay(250); runCatching { fm.moveFocus(FocusDirection.Next) } }
+        // T-230 (audit B3): the first control of the bar as soon as it is laid out (before: after a fixed 250 ms)
+        LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(250)) { runCatching { fm.moveFocus(FocusDirection.Next) }.getOrDefault(false) } }
         Box(Modifier.fillMaxSize(), contentAlignment = if (ViewLive.atTop) Alignment.TopCenter else Alignment.BottomCenter) {
             Column(
                 Modifier.fillMaxWidth().background(Tok.GlassStrong).padding(horizontal = 24.dp, vertical = 8.dp),

@@ -47,6 +47,24 @@ fun hhmm(sec: Long): String = fmt(SettingsLogic.timePattern(General.timeFmt, Gen
 /** Day "Mo 19.10." in the chosen time zone and language. */
 fun dayLabel(sec: Long): String = fmt("EE dd.MM.").format(Date(sec * 1000))
 
+/** Full date "Monday 19.10.2026" in the chosen time zone and language (T-262d, Schedule heading). */
+fun fullDayLabel(sec: Long): String = fmt("EEEE dd.MM.yyyy").format(Date(sec * 1000))
+
+/** Weekday name "Monday" (T-321c, first line of a Schedule day chip). */
+fun weekdayLabel(sec: Long): String = fmt("EEEE").format(Date(sec * 1000))
+
+/** Short date "Mon 21 Apr" (T-321c, second line of a Schedule day chip). */
+fun shortDateLabel(sec: Long): String = fmt("EEE d MMM").format(Date(sec * 1000))
+
+/** Short weekday "Tue" (T-321g, favourite team card). */
+fun weekdayShort(sec: Long): String = fmt("EEE").format(Date(sec * 1000))
+
+/** Weekday and day of the month "Tue 22" (T-321g, favourite games and broadcasts). */
+fun dayNumLabel(sec: Long): String = fmt("EEE d").format(Date(sec * 1000))
+
+/** Date of the Schedule heading "Saturday, 19 April" (T-321c). */
+fun headingDayLabel(sec: Long): String = fmt("EEEE, d MMMM").format(Date(sec * 1000))
+
 /** Shared network access for program info: one client (connections are reused) and at most 6 requests at the same time. */
 object EpgNet {
     val client = Net.withTimeouts(8, 12)
@@ -183,17 +201,24 @@ object Xmltv {
         // T-153: several own addresses, and their place before or after the playlist's guide
         val all = EpgOverrideLogic.orderUrls(urls, EpgOverrideLogic.splitUrls(customUrl(c)), ownFirst)
         if (all.isEmpty()) { status = "Keine EPG-Adresse gefunden"; return }
-        val liveItems = items.filter { it.kind == Kind.LIVE }
-        val wanted = liveItems.mapNotNull { it.tvgId?.lowercase() }.toHashSet()
+        // T-067: channels without tvg-id are matched by name, so a list without IDs can still get the program
+        // T-315 (PR #376): a short scan only; the full channel list is prepared on the guide worker below
+        if (items.none { it.kind == Kind.LIVE }) { status = "Playlist enthält keine Sender-IDs (tvg-id)"; return }
         // T-153: guide channels chosen by hand are loaded too
         val man = manual
-        for (it in liveItems) man[it.id]?.takeIf { v -> v != EpgOverrideLogic.NONE }?.let { v -> wanted.add(v) }
-        // T-067: channels without tvg-id are matched by name, so a list without IDs can still get the program
-        if (liveItems.isEmpty()) { status = "Playlist enthält keine Sender-IDs (tvg-id)"; return }
-        val chans = liveItems.map { EpgMatchLogic.Channel(it.id, it.title, it.tvgId, it.lang) }
         val app = c.applicationContext
         job?.cancel()
         job = scope.launch {
+            // T-315 (PR #376): preparing a large playlist (56,000 live channels) runs here, not on the caller
+            val chans = ArrayList<EpgMatchLogic.Channel>()
+            val wanted = HashSet<String>()
+            for (item in items) {
+                if (item.kind != Kind.LIVE) continue
+                chans.add(EpgMatchLogic.Channel(item.id, item.title, item.tvgId, item.lang))
+                item.tvgId?.let { wanted.add(it.lowercase()) }
+                man[item.id]?.takeIf { it != EpgOverrideLogic.NONE }?.let { wanted.add(it) }
+            }
+            if (!isActive) return@launch
             val uk = EpgCacheLogic.urlsKey(all)
             val sig = EpgCacheLogic.channelSig(chans) * 31 + EpgOverrideLogic.sig(man)
             val file = java.io.File(app.cacheDir, EpgCacheLogic.FILE)
@@ -207,6 +232,8 @@ object Xmltv {
             if (use != EpgCacheLogic.Use.NETWORK && !inMemory) {
                 // Short pause: the first frame of the home screen comes first
                 if (delayMs > 0) kotlinx.coroutines.delay(minOf(delayMs, 1_500L))
+                // weak1 restart: the guide stayed empty for 8 min with no line at all; this line shows the read began
+                Diag.note("Guide: reading the stored copy (${file.length() / 1_000_000} MB, $use)")
                 val t0 = System.currentTimeMillis()
                 val g = memGate()
                 val d = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { g.tight(0.70) } } }.getOrNull()
@@ -244,6 +271,7 @@ object Xmltv {
                     return@launch
                 }
             } else if (use == EpgCacheLogic.Use.ONLY_CACHE) return@launch
+            if (!inMemory && use == EpgCacheLogic.Use.NETWORK) Diag.note("Guide: no usable stored copy, loading from the network")
             if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
             // T-096: with a stored guide on screen the download waits for a moment without keys (the XML parse is the
             // heaviest CPU work after the start). Without a guide, or with "Reload", it starts at once.
@@ -437,25 +465,26 @@ object Xmltv {
                     guide.clear()
                 }
                 if (ev == XmlPullParser.START_TAG && p.name == "programme") {
-                    val ch = p.getAttributeValue(null, "channel")?.lowercase()
-                    val s = parseTime(p.getAttributeValue(null, "start"))
-                    val e = parseTime(p.getAttributeValue(null, "stop"))
+                    val ch = p.getAttributeValue(null, "channel")?.lowercase()?.takeIf { it in wanted }
+                    val pd = if (ch != null) past[ch] ?: 0 else 0
+                    val s = if (ch != null) parseTime(p.getAttributeValue(null, "start")) else null
+                    val e = if (ch != null) parseTime(p.getAttributeValue(null, "stop")) else null
+                    // T-315 (PR #376): no text for channels, time ranges or programmes over the limit that are not stored
+                    val keep = ch != null && s != null && e != null &&
+                        e > now - (if (pd > 0) pd * 86400L else 3600L) && s < now + 129600 && epgSane(s, e) &&
+                        (out[ch]?.size ?: 0) < MAX_PER_CHANNEL + pd * 48
                     var title = ""
                     var desc = ""
                     var inner = p.next()
                     while (!(inner == XmlPullParser.END_TAG && p.name == "programme") && inner != XmlPullParser.END_DOCUMENT) {
-                        if (inner == XmlPullParser.START_TAG) {
+                        if (keep && inner == XmlPullParser.START_TAG) {
                             if (p.name == "title" && title.isEmpty()) title = p.nextText()
                             else if (p.name == "desc" && desc.isEmpty()) desc = p.nextText()
                         }
                         inner = p.next()
                     }
-                    val pd = if (ch != null) past[ch] ?: 0 else 0
-                    if (ch != null && ch in wanted && s != null && e != null &&
-                        e > now - (if (pd > 0) pd * 86400L else 3600L) && s < now + 129600 && epgSane(s, e)
-                    ) {
-                        val l = out.getOrPut(ch) { ArrayList() }
-                        if (l.size < MAX_PER_CHANNEL + pd * 48) l.add(EpgEntry(pool.of(title), shortDesc(desc), s, e))
+                    if (keep && ch != null && s != null && e != null) {
+                        out.getOrPut(ch) { ArrayList() }.add(EpgEntry(pool.of(title), shortDesc(desc), s, e))
                     }
                     // Memory is getting tight: stop and keep what has been read so far (better gaps in the program than a crash)
                     // T-108 (F39): decided after a real collection (GcGate, as the playlist guards since F26): garbage counted as

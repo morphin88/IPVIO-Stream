@@ -123,12 +123,14 @@ fun BoxScope.ArchivePanel(
         }
     }
 
-    val maxH = (LocalConfiguration.current.screenHeightDp - 64).coerceAtLeast(260).dp
+    val touch = isTouch()
+    // T-224h (V6): on touch the screen height is converted to app dp (TV: as before)
+    val maxH = PlayerTouchLogic.panelMaxDp(touch, LocalConfiguration.current.screenHeightDp, LocalUiFactor.current, 64, 260).dp
     val w = (LocalConfiguration.current.screenWidthDp - 64).coerceIn(600, 1120).dp
     val shape = RoundedCornerShape(PT.PanelRadius)
     Column(
         Modifier.align(Alignment.TopEnd).padding(top = PT.MarginY, end = PT.MarginY).width(w).heightIn(max = maxH)
-            .clip(shape).background(PT.PanelBg).border(1.dp, PT.PanelBorder, shape).padding(22.dp)
+            .clip(shape).background(PT.PanelBg).border(1.dp, PT.PanelBorder, shape).touchSwallow().padding(22.dp)   // T-224h (V5)
     ) {
         // Header: which channel, which day
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -168,7 +170,8 @@ fun BoxScope.ArchivePanel(
                                     }
                                 },
                             onFocus = { pendingDay = false; if (selCh?.id != c.id) { selCh = c; autoDone = true } },
-                            onClick = { moveFocus(daySel, dayState, dayIdx) }
+                            // T-224h (V13): on touch a tap selects the channel (before, only the focus did)
+                            onClick = { if (touch) { pendingDay = false; selCh = c; autoDone = true } else moveFocus(daySel, dayState, dayIdx) }
                         ) {
                             Box(Modifier.size(34.dp).clip(RoundedCornerShape(DS.RadiusXs)).background(DS.Overlay1), contentAlignment = Alignment.Center) {
                                 val glogo = Xmltv.logoFor(c)   // T-153: guide logo as fallback
@@ -201,7 +204,8 @@ fun BoxScope.ArchivePanel(
                                 }
                             },
                             onFocus = { selDay = d },
-                            onClick = { moveFocus(progFirst, progState, progTarget) }
+                            // T-224h (V13): on touch a tap selects the day
+                            onClick = { if (touch) selDay = d else moveFocus(progFirst, progState, progTarget) }
                         ) {
                             Text(raw = true, text = dayName(d), color = Color.White, fontSize = 15.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                         }

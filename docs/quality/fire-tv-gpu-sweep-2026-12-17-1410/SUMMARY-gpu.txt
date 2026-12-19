@@ -1,0 +1,36 @@
+T-320a GPU sweep, CI run 50052885389, 2026-12-17 13:38
+device: AFTKM, Android 11
+key part top: Down and Up between the Hero and the first row; key part rows: Right and Left inside the rows; 30 s each, one key every 400 ms, wait 30 s after the start
+playlist step skipped (-SkipAdd)
+build: CI run 50052885389, commit 6d3b694d3ca3b6cbede7381478f9b7b42ebe5399, bench (optimized, not debuggable)
+ERROR: the installed test app has another signing key, so its playlist cannot be kept. Run again without -SkipAdd (the debug APK of this run replaces the test app and adds the playlist)
+T-320a GPU sweep, CI run 50052885389, 2026-12-17 13:38
+device: AFTKM, Android 11
+key part top: Down and Up between the Hero and the first row; key part rows: Right and Left inside the rows; 30 s each, one key every 400 ms, wait 30 s after the start
+playlist added with the debug APK of run 50052885389 (exit code 1)
+build: CI run 50052885389, commit 6d3b694d3ca3b6cbede7381478f9b7b42ebe5399, bench (optimized, not debuggable)
+
+mask       name                       part   keys frames   p50   p95   p99 >=200ms mainP95 renderP95  gpuMed  gpuP95
+0          all on (default)           top      18    435    19    73   150      1     7,4       17    42,8    55,8
+0          all on (default)           rows     21   1063    10    85   113      0     3,9     10,7    18,5    72,7
+16384      billboard picture off      top      21    294     9    20    30      0     5,9      8,7     4,9    12,5
+16384      billboard picture off      rows     21    982     8    12    16      0     3,7      6,8    16,9    18,4
+2          old live drawing (no bake) top      18    461    21    73   150      0     6,5     16,2    44,1    53,9
+2          old live drawing (no bake) rows     21    507    77   105   117      0       8     21,9    72,7    93,1
+64         no hardware copy           top      19    478    20    73   105      0       6     15,4    45,3    53,6
+64         no hardware copy           rows     21   1054    10    85   113      0     3,8     11,3    18,4    73,3
+0-b1       bake half size             top      19    487    20    69    97      0     5,6     13,5      43    56,3
+0-b1       bake half size             rows     21   1047    10    85   113      0     4,2     11,4    18,4    73,2
+0-b2       settle 700 ms              top      19    479    20    77   105      1     5,8       12    45,2    53,2
+0-b2       settle 700 ms              rows     20   1075    10    85   109      0     3,8      9,4    17,9    70,3
+0-b4       reading shade drawn live   top      20    496    20    69    97      1     6,1     15,3    44,8    53,5
+0-b4       reading shade drawn live   rows     21    729    48   101   121      0     4,7     21,5    41,3    74,2
+0-b8       bake waits for key rest    top      19    704    22    73   109      0     4,6     17,6    49,9    62,3
+0-b8       bake waits for key rest    rows     21   1208    10    81   109      0     3,8     10,8    18,1    72,5
+0-b15      all bake candidates        top      19    492    21    69   101      2     6,2     17,1    44,5    57,7
+0-b15      all bake candidates        rows     20    782    48    97   117      0       5     21,1    40,7    92,2
+64-b15     no hardware copy + all bake candidates top      19    476    20    73   105      1       6     15,4    43,7    53,9
+64-b15     no hardware copy + all bake candidates rows     20    763    48    97   121      0     4,7     21,4    40,7    74,7
+
+times in ms; p50/p95/p99 from gfxinfo of the whole part, main/render/GPU from framestats (the last 120 frames read every 8 s); GPU is empty before Android 8
+screenshots: shot-m<mask>-<part>.png (a switch that removes a drawing step may look wrong on purpose)

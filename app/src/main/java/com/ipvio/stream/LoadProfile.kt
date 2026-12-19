@@ -5,7 +5,7 @@ import android.os.Process
 import android.os.SystemClock
 
 /**
- * T-135: profile of a long load step, in the test builds only (debug and `fasttest`; the build for users never starts it).
+ * T-135: profile of a long load step, in the test builds only (debug and `bench`; the build for users never starts it).
  * Every [EVERY_MS] a helper thread takes the stack of the loading thread and of the playlist reader thread ([LinePump]);
  * at the end the step writes to Settings > Diagnostics > Log where the time went ([LoadProfileLogic]): the most frequent
  * frames, the processor time of the app and of the loading thread, the runtime's garbage collection and the heap.
@@ -20,7 +20,9 @@ class LoadProfile private constructor(private val phase: String) {
     @Volatile private var stop = false
     /** Time spent taking and counting the samples (the sampled threads pause for part of it). */
     @Volatile private var costNs = 0L
-    private val sampler = Thread({ run() }, "load-profile").apply { isDaemon = true; start() }
+    /** T-312: no stack samples during the automatic test (sampling made the parse about a quarter slower); counters only. */
+    private val sampling = AutoTestLogic.sampleStacks(AutoTest.running)
+    private val sampler: Thread? = if (sampling) Thread({ run() }, "load-profile").apply { isDaemon = true; start() } else null
 
     private fun run() {
         while (!stop) {
@@ -40,19 +42,21 @@ class LoadProfile private constructor(private val phase: String) {
     /** Ends the profile and writes its lines; [top] = number of frames per list. Call it on the thread that started it. */
     fun finish(top: Int = 12) {
         stop = true
-        sampler.interrupt()
-        runCatching { sampler.join(2_000) }
+        val s = sampler
+        s?.interrupt()
+        if (s != null) runCatching { s.join(2_000) }
         val end = snap()
         val lines = ArrayList<String>()
         lines += LoadProfileLogic.statsLines(phase, begin, end, Thread.currentThread() === main)
-        lines += LoadProfileLogic.costLine(phase, costNs / 1_000_000)
+        if (sampling) lines += LoadProfileLogic.costLine(phase, costNs / 1_000_000)
+        else lines += "Profile $phase: stack samples off (automatic test), counters only"
         if (readerTally.samples > 0) {
             LinePump.last?.let { p ->
                 val tail = if (p.endNs > 0) (System.nanoTime() - p.endNs) / 1_000_000 else -1L
                 lines += LoadProfileLogic.pumpLine(phase, p.readerCpuMs, p.readerWaitNs / 1_000_000, p.parserWaitNs / 1_000_000, tail)
             }
         }
-        lines += LoadProfileLogic.lines(phase, "loading thread", mainTally, EVERY_MS, top, top, top)
+        if (sampling) lines += LoadProfileLogic.lines(phase, "loading thread", mainTally, EVERY_MS, top, top, top)
         if (readerTally.samples > 0) lines += LoadProfileLogic.lines(phase, "reader thread", readerTally, EVERY_MS, top / 2, 0, 0)
         for (l in lines) Diag.note(l)
     }
@@ -60,8 +64,8 @@ class LoadProfile private constructor(private val phase: String) {
     companion object {
         const val EVERY_MS = 50L
 
-        /** Test builds only: the debug build and the fast test build (`fasttest`). */
-        val on: Boolean get() = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "fasttest"
+        /** Test builds only: the debug build and the local bench build (T-318a, see [TestBuildLogic]). */
+        val on: Boolean get() = TestBuildLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE)
 
         /** A profile of the step [phase] started on the calling thread, or null in the build for users. */
         fun start(phase: String): LoadProfile? {

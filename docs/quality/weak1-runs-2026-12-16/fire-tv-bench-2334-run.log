@@ -1,0 +1,20 @@
+23:34:08  device ready
+23:34:09  CI run 49888224342 (commit 253060f65ee2d405f5808922c8be9175b24daa12)
+23:34:14  APK: <repo>\weak1-report-20261216-2334\apk\app-bench.apk
+23:34:24  start test only: the stored playlist of the test app is kept
+23:34:24  phase a: skipped
+23:34:24  bench: first start without compiled code (no keys), thread CPU at 5, 15 and 30 s
+23:34:31    cold start, not compiled: 1775 ms (am start -W)
+23:35:02  bench: compiling the app (cmd package compile -m speed-profile -f)
+23:35:25    compile: Success
+23:35:25  restart 1 of 3, phase b
+23:35:31  cold start to the first frame: 991 ms (am start -W)
+23:35:34  key test 'early-1': arrow keys for 60 s
+23:36:36    39 keys, 2022 frames, janky 24.78 %, frame time p50 9 / p90 28 / p95 65 / p99 89 ms
+23:36:36    split over 839 frames (ms, median / p95): main thread 1,2 / 7,5, render thread 5,7 / 18, GPU 18,2 / 65; frames of 200 ms or more: 2
+23:57:02  timeout after 20 min
+23:57:02  phase b hangs: saving screen, threads, CPU, memory and the app's live log to <repo>\weak1-report-20261216-2334\hang-phaseb
+23:57:14  phase b (restart 1): TIMEOUT
+23:57:18  key test 'settled': arrow keys for 60 s
+23:58:19    42 keys, 133 frames, janky 0.00 %, frame time p50 9 / p90 10 / p95 11 / p99 11 ms
+23:58:19    split over 133 frames (ms, median / p95): main thread 2,2 / 3,4, render thread 4,5 / 6, GPU 6 / 6,3; frames of 200 ms or more: 0

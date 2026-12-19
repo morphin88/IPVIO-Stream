@@ -27,8 +27,16 @@ object PlaylistRefresh {
     fun lastFor(c: Context, url: String): Long =
         if (PlaylistRefreshLogic.hasOwnPlan(get(c, url))) prefs(c).getLong("t_" + key(url), 0L) else General.lastRefresh
 
+    /** Additional playlists keep their own time of the last download, also when they follow the general plan (T-316). */
+    fun lastForExtra(c: Context, url: String, fallback: Long): Long =
+        prefs(c).getLong("t_" + key(url), fallback)
+
+    fun markForExtra(c: Context, url: String) {
+        prefs(c).edit().putLong("t_" + key(url), System.currentTimeMillis()).apply()
+    }
+
     fun markFor(c: Context, url: String) {
-        if (PlaylistRefreshLogic.hasOwnPlan(get(c, url))) prefs(c).edit().putLong("t_" + key(url), System.currentTimeMillis()).apply()
+        if (PlaylistRefreshLogic.hasOwnPlan(get(c, url))) markForExtra(c, url)
         else General.markRefreshed(c)
     }
 

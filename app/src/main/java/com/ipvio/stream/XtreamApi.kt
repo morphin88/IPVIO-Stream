@@ -20,6 +20,22 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
         const val PER_CATEGORY_MAX = 60
     }
 
+    /**
+     * T-273: `max_connections` of the login from the `user_info` that [verify] reads; 0 = unknown. A number only, never logged
+     * together with login data.
+     */
+    @Volatile var maxConnections = 0
+        private set
+
+    /** Requests that failed or were refused and were asked again (category retry, part asked again alone); for Diagnostics. */
+    private val refused = java.util.concurrent.atomic.AtomicInteger()
+    /** Parallel requests of the running [write] (1 to 3, see [XtreamWorkersLogic.workers]). */
+    @Volatile private var workers = XtreamWorkersLogic.MAX_WORKERS
+    /** Holds one permit per allowed connection while [write] runs; null outside [write] (no limit). */
+    @Volatile private var gate: java.util.concurrent.Semaphore? = null
+    /** Threads for the extra categories of a round (workers - 1); null when only one request may run. */
+    @Volatile private var helpers: java.util.concurrent.ExecutorService? = null
+
     /** Progress: text for the loading screen. */
     var onPhase: (String) -> Unit = {}
     /** Called regularly and throws on abort. */
@@ -38,9 +54,12 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
         .header("Connection", "keep-alive")
         .build()
 
-    private fun text(url: String): String {
+    /** R-15: a text request (login check, category list) also takes a permit of the load's gate, like [stream]. */
+    private fun text(url: String): String = XtreamWorkersLogic.withPermit(gate) { textNow(url) }
+
+    private fun textNow(url: String): String {
         client.newCall(req(url)).execute().use { r ->
-            if (!r.isSuccessful) throw PlaylistError(PlaylistLogic.httpError(r.code))
+            if (!r.isSuccessful) throw PlaylistError(PlaylistLogic.httpError(r.code), status = r.code)
             return r.body?.string() ?: ""
         }
     }
@@ -52,6 +71,7 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
         val ui = o.optJSONObject("user_info")
         val ok = XtreamLogic.authOk(ui?.opt("auth")?.toString(), ui?.optString("status"))
         if (ok == false) throw PlaylistError("Zugang abgelehnt. Benutzername, Passwort oder Abo prüfen.")
+        maxConnections = XtreamWorkersLogic.parseMaxConnections(ui?.opt("max_connections"))
     }
 
     /** #286: the subscription end of the login (one small request); null = the provider gave no user_info or did not answer. */
@@ -101,12 +121,16 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
         return out
     }
 
-    /** Reads a flat JSON object (texts and numbers; for lists only the first value, e.g. "category_ids"). */
+    /**
+     * Reads a flat JSON object (texts and numbers; for lists only the first value, e.g. "category_ids").
+     * T-308: only the keys [XtreamFieldsLogic.wanted] are kept; every other value is skipped without making a text of it.
+     */
     private fun flat(r: JsonReader): Map<String, String> {
-        val f = HashMap<String, String>(24)
+        val f = HashMap<String, String>(XtreamFieldsLogic.TABLE)
         r.beginObject()
         while (r.hasNext()) {
             val n = r.nextName()
+            if (!XtreamFieldsLogic.wanted(n)) { r.skipValue(); continue }
             when (r.peek()) {
                 JsonToken.STRING, JsonToken.NUMBER -> f[n] = r.nextString()
                 JsonToken.BOOLEAN -> f[n] = r.nextBoolean().toString()
@@ -133,8 +157,13 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
      * (error object, empty body, …) – the caller decides whether that is an error (see [write]).
      */
     private fun stream(url: String, each: (Map<String, String>) -> Unit): Boolean {
+        // T-273: never more requests at the same time than the account allows
+        return XtreamWorkersLogic.withPermit(gate) { streamNow(url, each) }
+    }
+
+    private fun streamNow(url: String, each: (Map<String, String>) -> Unit): Boolean {
         client.newCall(req(url)).execute().use { r ->
-            if (!r.isSuccessful) throw PlaylistError(PlaylistLogic.httpError(r.code))
+            if (!r.isSuccessful) throw PlaylistError(PlaylistLogic.httpError(r.code), status = r.code)
             val body = r.body ?: return false
             JsonReader(body.charStream()).use { jr ->
                 jr.isLenient = true
@@ -259,12 +288,63 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
             if (id == null || id !in drop) each(f)
         }
         if (keep.size > PER_CATEGORY_MAX) return stream(XtreamLogic.api(a, action), filtered)
+        // T-273: in rounds of up to [workers] categories. The first of a round is read on this thread straight into [each];
+        // the others are read into buffers on helper threads and handed over afterwards in the same order as before.
+        val ids = keep.toList()
+        val pool = helpers
         var any = false
-        for (id in keep) {
+        var i = 0
+        while (i < ids.size) {
             check()
-            if (stream(XtreamLogic.api(a, action, "&category_id=$id"), filtered)) any = true
+            val k = if (pool == null) 1 else XtreamWorkersLogic.round(workers, ids.size - i)
+            val round = ids.subList(i, i + k)
+            i += k
+            val rest = round.drop(1).map { id ->
+                pool!!.submit<ArrayList<Map<String, String>>?> {
+                    val buf = ArrayList<Map<String, String>>()
+                    if (ask(XtreamLogic.api(a, action, "&category_id=$id")) { buf.add(it) }) buf else null
+                }
+            }
+            try {
+                if (ask(XtreamLogic.api(a, action, "&category_id=${round[0]}"), filtered)) any = true
+                for (f in rest) {
+                    val buf = try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+                    if (buf != null) { any = true; for (m in buf) filtered(m) }
+                }
+            } finally {
+                for (f in rest) f.cancel(true)
+            }
         }
         return any
+    }
+
+    /**
+     * T-273: one category request. A failed request (network error, error code, answer without a list) is asked again at most
+     * [XtreamWorkersLogic.MAX_RETRIES] times, after a short pause, and only while no entry of it has been delivered yet. R-17: not
+     * after an answer that will not change (401, 403, 404, 410, 451: login, subscription or address are wrong).
+     * Returns false when the last answer was no list; throws when the last attempt failed.
+     */
+    private fun ask(url: String, each: (Map<String, String>) -> Unit): Boolean {
+        var failures = 0
+        while (true) {
+            var delivered = 0
+            try {
+                if (stream(url) { delivered++; each(it) }) return true
+                failures++
+                refused.incrementAndGet()
+                if (!XtreamWorkersLogic.retry(failures, delivered)) return false
+            } catch (e: IOException) {
+                failures++
+                refused.incrementAndGet()
+                if (!XtreamWorkersLogic.retry(failures, delivered)) throw e
+            } catch (e: PlaylistError) {
+                failures++
+                refused.incrementAndGet()
+                if (!XtreamWorkersLogic.retry(failures, delivered, e.status)) throw e
+            }
+            Thread.sleep(XtreamWorkersLogic.backoffMs(failures))
+            check()
+        }
     }
 
     /** Answer without a list where the provider does have categories: the list is incomplete (keep the previous one). */
@@ -327,7 +407,14 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
 
         val vodFile = java.io.File.createTempFile("ipvio_vod", ".part")
         val serFile = java.io.File.createTempFile("ipvio_ser", ".part")
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        // T-273: parallel requests follow the account limit (1 to 3, 3 when unknown). The channels run on this thread, movies and
+        // series on the pool: with one connection nothing runs in parallel, with two one of them runs next to the channels.
+        val w = XtreamWorkersLogic.workers(maxConnections)
+        workers = w
+        refused.set(0)
+        gate = java.util.concurrent.Semaphore(w, true)
+        helpers = if (w > 1) java.util.concurrent.Executors.newFixedThreadPool(w - 1) else null
+        val pool = if (w > 1) java.util.concurrent.Executors.newFixedThreadPool(w - 1) else null
         val vodCount = java.util.concurrent.atomic.AtomicLong()
         val serCount = java.util.concurrent.atomic.AtomicLong()
         try {
@@ -341,9 +428,11 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
                 }
             }
             fun job(file: java.io.File, count: java.util.concurrent.atomic.AtomicLong, work: (Writer) -> Int) =
-                pool.submit<Int> { fill(file, count, work) }
-            val vodJob = job(vodFile, vodCount) { writeMovies(a, it, cut) }
-            val serJob = job(serFile, serCount) { writeSeries(a, it, cut) }
+                pool!!.submit<Int> { fill(file, count, work) }
+            fun jobOrNull(file: java.io.File, count: java.util.concurrent.atomic.AtomicLong, work: (Writer) -> Int) =
+                if (pool == null) null else job(file, count, work)
+            val vodJob = jobOrNull(vodFile, vodCount) { writeMovies(a, it, cut) }
+            val serJob = jobOrNull(serFile, serCount) { writeSeries(a, it, cut) }
 
             onPhase("Sender werden geladen …")
             val liveCats = categories(a, "get_live_categories")
@@ -354,13 +443,15 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
             if (live == 0 && (liveCats.isNotEmpty() || !liveList) && (cut == null || liveCats.keys.any { it !in dropIds(liveCats, cut) })) throw incomplete("Der Anbieter hat die Senderliste nicht geliefert. Die bisherige Liste bleibt erhalten – bitte später erneut versuchen.")
             check()
 
-            fun take(f: java.util.concurrent.Future<Int>, file: java.io.File, tmp: java.util.concurrent.atomic.AtomicLong, again: (Writer) -> Int): Int {
-                val count = try { f.get() } catch (e: java.util.concurrent.ExecutionException) {
+            fun take(f: java.util.concurrent.Future<Int>?, file: java.io.File, tmp: java.util.concurrent.atomic.AtomicLong, again: (Writer) -> Int): Int {
+                // No job (one connection): the part is fetched here, after the channels, on its own
+                val count = if (f == null) fill(file, tmp, again) else try { f.get() } catch (e: java.util.concurrent.ExecutionException) {
                     val c = e.cause
                     // Cancelled by the user: pass on. Anything else (network, refused parallel request, error object
                     // instead of the list) is tried once more on its own; if that fails too, its error passes on.
                     if (c is java.util.concurrent.CancellationException) throw c
                     check()
+                    refused.incrementAndGet()
                     fill(file, tmp, again)
                 }
                 // From here the same characters are counted as part of the list: no longer count them as temporary
@@ -374,9 +465,12 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
             onPhase("Serien werden geladen …")
             n += take(serJob, serFile, serCount) { writeSeries(a, it, cut) }
             out.flush()
+            Diag.note(XtreamWorkersLogic.note(w, maxConnections, refused.get()))
             return n
         } finally {
-            pool.shutdownNow()
+            gate = null
+            helpers?.shutdownNow(); helpers = null
+            pool?.shutdownNow()
             runCatching { vodFile.delete() }
             runCatching { serFile.delete() }
         }

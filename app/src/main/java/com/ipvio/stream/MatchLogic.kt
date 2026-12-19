@@ -63,7 +63,30 @@ object MatchLogic {
             val rest = t.substring(m.range.last + 1).trim()
             if (rest.isNotEmpty()) t = rest
         }
-        return t
+        return stripEndCode(t)
+    }
+
+    private val END_CODE = Regex("""^(.*\S)\s+([A-Z]{2,4})$""")
+    private val END_SEPARATORS = charArrayOf('-', '–', '|', ':', ' ')
+
+    /**
+     * T-227e: "The Godfather DE" is searched as "The Godfather" (and so can meet "Der Pate"). Only a bare, upper case,
+     * known language code (`LangTagLogic.isCode`) at the end is removed, and only when
+     *  - the title has more than one word (a title that is only "DE" stays),
+     *  - the rest is not all upper case ("AMONG US" stays, "KILL BILL IT" too: no way to tell a tag from a word),
+     *  - something is left after the removal.
+     * Word-like codes (IT, US, AT, UK, DE, ES) are treated like the others, but only in upper case, so "Among Us" and
+     * "Stranger Things It" are never cut. Known cost: a real title that ends in an upper case code word ("Stephen King's IT")
+     * loses it for the search only; the title shown and `Models.clean` are not touched.
+     */
+    private fun stripEndCode(t: String): String {
+        val m = END_CODE.matchEntire(t) ?: return t
+        if (!LangTagLogic.isCode(m.groupValues[2])) return t
+        val rest = m.groupValues[1].trimEnd(*END_SEPARATORS)
+        if (rest.isEmpty()) return t
+        val letters = rest.filter { it.isLetter() }
+        if (letters.isEmpty() || letters == letters.uppercase()) return t
+        return rest
     }
 
     /**

@@ -11,6 +11,13 @@ object BgWorkLogic {
      */
     const val LIST_WAIT_MAX_MS = 120_000L
 
-    /** True while the background job should keep waiting for the playlist load ([loading]) after [waitedMs]. */
-    fun keepWaiting(loading: Boolean, waitedMs: Long): Boolean = loading && waitedMs < LIST_WAIT_MAX_MS
+    /** T-305: the same wait while a load continues after the system ended the app (a weak device needs minutes for it). */
+    const val LIST_WAIT_RESUMED_MAX_MS = 15L * 60 * 1000
+
+    /**
+     * True while the background job should keep waiting for the playlist load ([loading]) after [waitedMs].
+     * [resumedLoad] = the load continues after the app was ended (T-305): the other work waits up to [LIST_WAIT_RESUMED_MAX_MS].
+     */
+    fun keepWaiting(loading: Boolean, waitedMs: Long, resumedLoad: Boolean = false): Boolean =
+        loading && waitedMs < (if (resumedLoad) LIST_WAIT_RESUMED_MAX_MS else LIST_WAIT_MAX_MS)
 }

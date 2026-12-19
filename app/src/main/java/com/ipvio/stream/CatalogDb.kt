@@ -6,8 +6,8 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.io.File
 
 /**
- * T-108: switches of the playlist database (ADR 0007). Release builds write and read it only for a playlist in the database
- * mode (one that does not fit into memory, T-108f); every other playlist loads exactly as before. The test build (debug build,
+ * T-108: switches of the playlist database (ADR 0007). Since T-272 (ADR 0008) every playlist is kept in it ([everyPlaylist]);
+ * before, release builds used it only for a playlist that does not fit into memory (T-108f). The test build (debug build,
  * own app id and own data, see `app/build.gradle.kts`) writes it on every load and uses the database mode for every playlist.
  */
 object CatalogSwitch {
@@ -37,6 +37,16 @@ object CatalogSwitch {
     private const val FORCE_DB_IN_TEST_BUILD = true
 
     val forced: Boolean get() = DB_MODE && BuildConfig.DEBUG && FORCE_DB_IN_TEST_BUILD
+
+    /**
+     * T-272 (ADR 0008): the database is the storage of every playlist's titles in every build, not only of one that does not fit
+     * the memory budget. Rollback switch: set to false and release builds go back to the memory mode for lists that fit (the
+     * old files `pl_<key>.bin` and `pl_<key>.m3u.gz` are never removed, so nothing has to be downloaded again). A playlist whose
+     * database cannot be written (storage, writer) stays on the memory path ([CatalogModeLogic.lowStorageFallsBack]).
+     */
+    private const val EVERY_PLAYLIST = true
+
+    val everyPlaylist: Boolean get() = DB_MODE && (EVERY_PLAYLIST || forced)
 
     /**
      * T-108e (E1): in the memory mode the test build's Browse also pages from the database and compares the result with the

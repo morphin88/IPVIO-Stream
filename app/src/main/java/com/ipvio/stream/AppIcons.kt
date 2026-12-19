@@ -34,7 +34,9 @@ enum class AIcon {
     Sparkle, Music, Tag, Live, Download, Person, Lock, Storage, Pulse, Backspace, History,
     Tomato, Rewind, FastForward, Catchup, Eye, EyeOff, Globe,
     // Round 14
-    Edit, Heart, HeartFilled, Sliders, Layers
+    Edit, Heart, HeartFilled, Sliders, Layers,
+    // T-321f: magnifier of the Sports Hub Teams search field
+    Search
 }
 
 @Composable
@@ -294,6 +296,11 @@ private fun DrawScope.drawAIcon(icon: AIcon, c: Color) {
         AIcon.Sliders -> {
             l(c, u, 4f, 7f, 20f, 7f); l(c, u, 4f, 17f, 20f, 17f)
             drawCircle(c, 2.6f * u, Offset(9f * u, 7f * u)); drawCircle(c, 2.6f * u, Offset(15f * u, 17f * u))
+        }
+        // Magnifier (search field)
+        AIcon.Search -> {
+            drawCircle(c, 6.5f * u, Offset(11f * u, 11f * u), style = Stroke(width = 2f * u))
+            l(c, u, 16f, 16f, 21f, 21f)
         }
         // Stacked layers (several sources)
         AIcon.Layers -> {

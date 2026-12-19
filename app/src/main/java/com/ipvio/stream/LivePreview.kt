@@ -73,28 +73,46 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
         onDispose { lifecycle?.removeObserver(obs) }
     }
     val run = active && resumed && !DevicePerf.reduceVisuals && !DemoMode.active && item.kind == Kind.LIVE
-    var started by remember(item.id, run) { mutableStateOf(false) }
-    LaunchedEffect(item.id, run) {
+    // T-320b (test builds): LIVE_KEYS = a key press resets the preview (it is disposed and waits again); LIVE_LATE = a longer rest first
+    val keyEpoch = LivePreviewLogic.keyEpoch(Billboard.keyTick, BbSwitch.off(BillboardPerfLogic.LIVE_KEYS))
+    val delayMs = LivePreviewLogic.startDelayMs(startDelayMs, BbSwitch.off(BillboardPerfLogic.LIVE_LATE))
+    var started by remember(item.id, run, keyEpoch) { mutableStateOf(false) }
+    LaunchedEffect(item.id, run, keyEpoch) {
         if (!run) return@LaunchedEffect
-        delay(startDelayMs)
+        delay(delayMs)
         started = true
     }
     if (!started) return
     var shown by remember(item.id) { mutableStateOf(false) }
     var failed by remember(item.id) { mutableStateOf(false) }
+    // T-342b (b3): with the switch on the preview is built like the main player, so the player screen can take it over on OK
+    val handEntry = remember(item.id) { if (PlayerHandoverSwitch.handover) runCatching { PlayerHandover.newPreview(ctx, item.id) }.getOrNull() else null }
     val player = remember(item.id) {
+        if (handEntry != null) return@remember handEntry.built.player.also { p ->
+            p.addListener(object : Player.Listener {
+                override fun onRenderedFirstFrame() { handEntry.hasFrame = true; shown = true; ChannelOpenPerf.previewFrame(item.id) }
+                override fun onPlayerError(error: PlaybackException) {
+                    handEntry.failed = true
+                    // after the player screen took the player an error is its business, not the preview's
+                    if (!PlayerHandover.isTaken(p)) { failed = true; runCatching { p.stop() } }
+                }
+            })
+        }
+        PlayerHandover.releaseKept("legacy preview")   // T-342b (b4): no other player while one is kept
         runCatching {
             val http = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(8_000)
                 .setReadTimeoutMs(12_000)
+            // T-222: a smaller byte limit on low-RAM boxes (PreviewBufferLogic), the same values as before elsewhere
+            val bp = PreviewBufferLogic.homePreview(Mem.tier(ctx))
             val lc = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(2_500, 8_000, 1_000, 1_500)
-                .setTargetBufferBytes(6 * 1024 * 1024)
+                .setBufferDurationsMs(bp[0], bp[1], bp[2], bp[3])
+                .setTargetBufferBytes(bp[4])
                 .build()
             ExoPlayer.Builder(ctx, SoftAudio.factory(ctx))
                 .setLoadControl(lc)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http))))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http)))))
                 .build()
                 .also { p ->
                     p.volume = 0f
@@ -104,7 +122,7 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
                         .setMaxVideoBitrate(BillboardLogic.LIVE_PREVIEW_MAX_BITRATE)
                         .build()
                     p.addListener(object : Player.Listener {
-                        override fun onRenderedFirstFrame() { shown = true }
+                        override fun onRenderedFirstFrame() { shown = true; ChannelOpenPerf.previewFrame(item.id) }
                         override fun onPlayerError(error: PlaybackException) { failed = true; runCatching { p.stop() } }
                     })
                 }
@@ -113,6 +131,9 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
     DisposableEffect(player) {
         LivePreviewHub.player = player
         onDispose {
+            // T-342b (b3): a player the player screen took over runs on; it is not the preview's any more
+            if (handEntry != null && PlayerHandover.isTaken(player)) return@onDispose
+            handEntry?.let { PlayerHandover.previewEnded(it) }
             runCatching { player.stop() }
             runCatching { player.release() }
             if (LivePreviewHub.player === player) LivePreviewHub.player = null
@@ -121,18 +142,29 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
     LaunchedEffect(player) {
         // Stalker portal: the real address comes from the portal only now (as in the player)
         val url = runCatching { if (StalkerLogic.isItem(item.url)) StalkerApi.resolve(ctx, item.url) else item.url }.getOrNull()
+        handEntry?.url = url   // T-342b (b3): the address the preview plays; a portal channel is never taken over (see PlayerHandoverLogic.canTake)
         if (url == null || !openStream(player, url, C.TIME_UNSET)) failed = true
     }
     val a by animateFloatAsState(if (shown && !failed) 1f else 0f, tween(if (Look.motion == 0) 0 else 500), label = "livePreview")
     // T-105: a still picture of the channel for its card, a moment after the preview shows a picture
     val texture = remember(item.id) { arrayOfNulls<TextureView>(1) }
+    // T-320b (test builds, LIVE_SURFACE): a SurfaceView has its own surface, the window is not redrawn for every video frame; no still then
+    val useSurface = BbSwitch.off(BillboardPerfLogic.LIVE_SURFACE)
     LaunchedEffect(item.id, shown) {
-        if (!shown) return@LaunchedEffect
+        if (!shown || useSurface) return@LaunchedEffect
         delay(3_000)
         texture[0]?.let { tv -> runCatching { LiveStills.captureTexture(ctx, tv, item.id) } }
     }
+    if (useSurface) {
+        AndroidView(
+            factory = { c -> android.view.SurfaceView(c).also { sv -> if (!PlayerHandover.isTaken(player)) player.setVideoSurfaceView(sv) } },
+            modifier = modifier,
+            update = { v -> v.visibility = if (a > 0.01f) android.view.View.VISIBLE else android.view.View.INVISIBLE }
+        )
+        return
+    }
     AndroidView(
-        factory = { c -> TextureView(c).also { tv -> texture[0] = tv; player.setVideoTextureView(tv) } },
+        factory = { c -> TextureView(c).also { tv -> texture[0] = tv; if (!PlayerHandover.isTaken(player)) player.setVideoTextureView(tv) } },
         modifier = modifier.graphicsLayer { alpha = a }
     )
 }

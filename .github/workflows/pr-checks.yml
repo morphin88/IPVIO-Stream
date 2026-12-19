@@ -1,6 +1,9 @@
 name: PR checks
 
-# Warns (does not block) when app code changes without a test change. See CLAUDE.md section 17.
+# Checks on pull requests into dev and main.
+# - test-change-warning: warns (does not block) when app code changes without a test change (CLAUDE.md section 17).
+# - rule-checks: blocks on the behaviour register (7a) and protected identifiers (5). The German-word check only reports (4).
+# - mobsfscan: security report only; it does not block yet, because the current code has findings (T-252).
 
 on:
   pull_request:
@@ -27,3 +30,41 @@ jobs:
           else
             echo "Test check: OK"
           fi
+
+  rule-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Behaviour register - every marker still in the code (blocking, CLAUDE.md 7a)
+        run: .claude/scripts/behaviour-check.sh
+      - name: Protected identifiers not removed or renamed (blocking, CLAUDE.md 5)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .claude/scripts/protected-check.sh "$BASE_SHA"
+      - name: German words in added lines (report only, CLAUDE.md 4)
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .claude/scripts/english-check.sh "$BASE_SHA"
+
+  mobsfscan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Versions pinned: semgrep 1.172.0 and mobsfscan 1.2.0 were run locally with this result (T-252).
+      - name: Install mobsfscan
+        run: python3 -m pip install --user semgrep==1.172.0 mobsfscan==1.2.0
+      - name: Scan app sources (report only, does not block yet)
+        continue-on-error: true
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          mobsfscan --json -o mobsfscan-report.json app/src/main || true
+          python3 -c "import json; d=json.load(open('mobsfscan-report.json')); r=d.get('results',{}); print('mobsfscan rule groups with findings:', sum(1 for v in r.values() if v.get('files'))); print('scan errors:', len(d.get('errors',[])))"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mobsfscan-report
+          path: mobsfscan-report.json
+          if-no-files-found: ignore

@@ -68,4 +68,8 @@ Zwischenspeicher beschädigt¦Cache damaged
 WireGuard-Konfiguration (VPN)¦WireGuard configuration (VPN)
 Import & Trakt (Letterboxd, MyAnimeList, Trakt)¦Import & Trakt (Letterboxd, MyAnimeList, Trakt)
 Exportdatei wählen: Letterboxd ZIP oder CSV, MyAnimeList XML. Titel, die in deiner Playlist vorkommen, kommen in Merkliste bzw. Verlauf.¦Choose the export file: Letterboxd ZIP or CSV, MyAnimeList XML. Titles found in your playlist go to the watchlist or history.
+Auf dem Handy wählen¦Choose on the phone
+Auf dem Fernseher wählen¦Choose on the TV
+Dein Handy wählt gerade. Tippe dort auf „Fertig“, dann lädt die Playlist.¦Your phone is choosing now. Tap "Done" there and the playlist loads.
+Handy und Fernseher müssen im selben WLAN sein. Der Fernseher wartet auf dein Handy.¦Phone and TV must be on the same Wi-Fi. The TV waits for your phone.
 """

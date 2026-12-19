@@ -173,4 +173,81 @@ object ParseFastLogic {
         }
         return false
     }
+
+    /**
+     * T-309: `^\s*[A-Za-z]{2,3}\s*[|:]\s*` (the language prefix `M3uParser.clean` removes). YES: [out] = end of the match
+     * (exclusive). The text after the prefix is only looked at as far as the `\s*` runs: a character outside ASCII there
+     * could be a space on Android (ICU), so the answer is [UNSURE].
+     */
+    fun prefixEnd(s: String, out: IntArray): Int {
+        val a = skipSpaces(s, 0)
+        if (a < 0) return UNSURE
+        val l = letters(s, a)
+        if (l < 2 || l > 3) return NO
+        val i = skipSpaces(s, a + l)
+        if (i < 0) return UNSURE
+        if (i >= s.length || (s[i] != '|' && s[i] != ':')) return NO
+        val e = skipSpaces(s, i + 1)
+        if (e < 0) return UNSURE
+        out[0] = e
+        return YES
+    }
+
+    /**
+     * T-309: `^\s*([A-Za-z]{2,4})\s*[-–]\s+` (language tag with a dash, [LangTagLogic.stripDashTag]). YES: [out] = group 1
+     * start, end, match end (exclusive). The en dash is the one character outside ASCII that is part of the pattern; any
+     * other character outside ASCII where `\s` could decide gives [UNSURE].
+     */
+    fun dashTag(s: String, out: IntArray): Int {
+        val n = s.length
+        val a = skipSpaces(s, 0)
+        if (a < 0) return UNSURE
+        val l = letters(s, a)
+        if (l < 2 || l > 4) return NO
+        var i = a + l
+        while (i < n && space(s[i])) i++
+        if (i >= n) return NO
+        if (s[i] != '-' && s[i] != '\u2013') return if (ascii(s[i])) NO else UNSURE
+        val j = i + 1
+        if (j >= n) return NO
+        if (!ascii(s[j])) return UNSURE
+        if (!space(s[j])) return NO
+        val e = skipSpaces(s, j)
+        if (e < 0) return UNSURE
+        out[0] = a; out[1] = a + l; out[2] = e
+        return YES
+    }
+
+    /** A character outside ASCII that is equal to an ASCII letter when the case is ignored (U+0130, U+0131, U+017F, U+212A). */
+    private fun foldsToAscii(c: Char): Boolean =
+        c.code >= 0x80 && (Character.toUpperCase(c).code < 0x80 || Character.toLowerCase(c).code < 0x80)
+
+    /**
+     * T-309: does [s] contain one of [needles] with the case ignored (what `String.contains(x, true)` answers for each)?
+     * [needles] are lower case ASCII. YES and NO are exact; a character outside ASCII that folds to an ASCII letter and no
+     * needle found gives [UNSURE] (the caller asks `contains` as before).
+     */
+    fun containsFold(s: String, needles: Array<String>): Int {
+        val n = s.length
+        var unsure = false
+        for (i in 0 until n) {
+            val c = s[i]
+            if (c.code >= 0x80) { if (foldsToAscii(c)) unsure = true; continue }
+            val lc = if (c in 'A'..'Z') (c.code or 0x20).toChar() else c
+            for (w in needles) {
+                if (w[0] != lc) continue
+                val e = i + w.length
+                if (e > n) continue
+                var k = 1
+                while (k < w.length) {
+                    val d = s[i + k]
+                    val ld = if (d in 'A'..'Z') (d.code or 0x20).toChar() else d
+                    if (ld != w[k]) break
+                    k++
+                }
+                if (k == w.length) return YES
+            }
+        }
+        return if (unsure) UNSURE else NO
+    }
 }

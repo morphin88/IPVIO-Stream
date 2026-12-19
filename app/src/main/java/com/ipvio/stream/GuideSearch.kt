@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -67,10 +69,13 @@ object GuideSearchLogic {
 @Composable
 fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () -> Unit) {
     var q by remember { mutableStateOf("") }
+    // T-224i (D9, M21): on touch the device keyboard is always used and the dialog fits the screen; TV keeps today's dialog
+    val touch = isTouch()
+    val sysKb = SearchTouchLogic.deviceKeyboard(AppSettings.systemKeyboard, touch)
     val fr = remember { FocusRequester() }
     val kbFirst = remember { FocusRequester() }
     // With the device keyboard setting the text field gets the focus (OK opens Gboard & co.), otherwise the app keyboard
-    LaunchedEffect(Unit) { delay(150); runCatching { (if (AppSettings.systemKeyboard) fr else kbFirst).requestFocus() } }
+    LaunchedEffect(Unit) { delay(150); runCatching { (if (sysKb) fr else kbFirst).requestFocus() } }
     val hits by produceState(emptyList<GuideSearchLogic.Hit>(), q) {
         if (q.isBlank()) { value = emptyList(); return@produceState }
         delay(250)
@@ -78,12 +83,15 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(1180.dp).heightIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(20.dp),
+            (if (SearchTouchLogic.guideDialogFillsScreen(touch)) Modifier.fillMaxSize().padding(12.dp) else Modifier.width(1180.dp).heightIn(max = 640.dp)).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Im TV-Guide suchen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            if (touch) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Im TV-Guide suchen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                PillButton("Schließen") { onClose() }   // T-224i (M21): no Back key needed on touch
+            } else Text("Im TV-Guide suchen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (!AppSettings.systemKeyboard) SearchKeyboard(
+            if (!sysKb) SearchKeyboard(
                 Modifier.width(430.dp),
                 onKey = { q = (q + it).take(40) },
                 onSpace = { if (q.isNotEmpty() && !q.endsWith(" ")) q += " " },
@@ -110,6 +118,7 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
                             .background(rowBg)
                             .onFocusChanged { f = it.isFocused }
                             .clickable { onPick(h.channel) }
+                            .touchTarget()   // T-224i
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Text(raw = true, text = e?.title ?: h.channel.title, color = if (f) DS.FocusInk else Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,

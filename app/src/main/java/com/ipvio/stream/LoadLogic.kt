@@ -225,6 +225,13 @@ object LoadLogic {
         }
     }
 
+    /**
+     * T-305: an automatically continued load (attempt 2 or later) means the app was ended while loading before. It then
+     * runs lean at once (weak-device mode of T-301, other background work waits longer) instead of repeating the same load.
+     * Works without the exit reasons of Android 11, so also on Fire OS 7.
+     */
+    fun leanResume(attempts: Int): Boolean = attempts > 1
+
     /** New attempt: started by hand counts anew from 1, continued automatically keeps counting. */
     fun started(prev: Pending?, url: String, resumed: Boolean): Pending =
         Pending(url, RUNNING, if (resumed && prev?.url == url) prev.attempts + 1 else 1, null)

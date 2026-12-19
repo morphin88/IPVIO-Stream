@@ -52,4 +52,82 @@ class LangMergeLogicTest {
     @Test fun versionsOfAnEmptyListAreEmpty() {
         assertTrue(LangMergeLogic.versions(emptyList<V>(), { it.key }, { it.lang }).isEmpty())
     }
+
+    // T-227a: identity key (TMDB id) merges titles under different names
+
+    private data class W(val id: String, val mk: String, val lang: String, val tmdb: Int)
+
+    private fun mergeW(list: List<W>, pref: String) =
+        LangMergeLogic.merge(list, { it.mk }, { it.lang }, listOf(pref), { TitleKeyLogic.tmdbKeyOf(false, it.tmdb) })
+
+    @Test fun sameProviderIdUnderTwoNamesIsOneCardInTheAppLanguage() {
+        val list = listOf(W("1", "godfather", "en", 238), W("2", "pate", "de", 238), W("3", "other", "de", 0))
+        assertEquals(listOf("2", "3"), mergeW(list, "de").map { it.id })
+        assertEquals(listOf("1", "3"), mergeW(list, "en").map { it.id })
+    }
+
+    @Test fun sameProviderIdInTheSameLanguageIsOneCardTheFirstInListOrder() {
+        val list = listOf(W("1", "pate", "de", 238), W("2", "der pate", "de", 238))
+        assertEquals(listOf("1"), mergeW(list, "de").map { it.id })
+    }
+
+    @Test fun sameNameSameLanguageWithoutIdStayApart() {
+        val list = listOf(W("1", "the office", "en", 0), W("2", "the office", "en", 0))
+        assertEquals(listOf("1", "2"), mergeW(list, "en").map { it.id })
+    }
+
+    @Test fun differentIdsWithTheSameNameStayApart() {
+        val list = listOf(W("1", "dune", "en", 1), W("2", "dune", "en", 2))
+        assertEquals(listOf("1", "2"), mergeW(list, "en").map { it.id })
+    }
+
+    @Test fun listWithoutIdsBehavesAsBefore() {
+        val list = listOf(W("1", "a", "en", 0), W("2", "a", "de", 0), W("3", "b", "de", 0))
+        assertEquals(listOf("2", "3"), mergeW(list, "de").map { it.id })
+    }
+
+    @Test fun titleWithoutIdJoinsTheLanguageVersionThatHasOne() {
+        val list = listOf(W("1", "godfather", "en", 238), W("2", "godfather", "de", 0), W("3", "pate", "tr", 238))
+        assertEquals(listOf("2"), mergeW(list, "de").map { it.id })
+    }
+
+    @Test fun listWithDistinctIdsIsReturnedUnchanged() {
+        val list = listOf(W("1", "a", "de", 1), W("2", "b", "en", 2))
+        assertSame(list, mergeW(list, "de"))
+    }
+
+    @Test fun versionsFindOtherNamesByIdentityKey() {
+        val list = listOf(W("1", "godfather", "en", 238), W("2", "pate", "de", 238), W("3", "x", "de", 0))
+        val v = LangMergeLogic.versions(list, { it.mk }, { it.lang }, { TitleKeyLogic.tmdbKeyOf(false, it.tmdb) })
+        assertEquals(setOf("movie:238"), v.keys)
+        assertEquals(listOf("1", "2"), v.getValue("movie:238").map { it.id })
+    }
+
+    @Test fun dashVariantsInTheTitleKeyAreTheSameTitle() {
+        val list = listOf(W("1", "SERIES|avatar - der herr|2005", "en", 0), W("2", "SERIES|avatar \u2013  der herr|2005", "de", 0))
+        assertEquals(listOf("2"), mergeW(list, "de").map { it.id })
+        assertEquals("a - b", LangMergeLogic.normKey("a \u2014 b"))
+    }
+
+    @Test fun otherNameVariantsAreNotMergedWithoutId() {
+        val list = listOf(W("1", "MOVIE|smile|2021", "en", 0), W("2", "MOVIE|smile - siehst du es auch?|2022", "en", 0),
+            W("3", "SERIES|dexter|2006", "de", 0), W("4", "SERIES|dexter: new blood|2021", "de", 0))
+        assertSame(list, mergeW(list, "de"))
+    }
+
+    @Test fun sameTitleAndLanguageWithSameIdIsOneCardWithoutIdBothStay() {
+        // two groups (HD / UHD) of the same series
+        val ids = listOf(W("1", "SERIES|x|2020", "de", 77), W("2", "SERIES|x|2020", "de", 77))
+        assertEquals(listOf("1"), mergeW(ids, "de").map { it.id })
+        val none = listOf(W("1", "SERIES|x|2020", "de", 0), W("2", "SERIES|x|2020", "de", 0))
+        assertSame(none, mergeW(none, "de"))
+    }
+
+    @Test fun normKeyReturnsTheSameInstanceForAPlainKey() {
+        val k = "MOVIE|the godfather|1972"
+        assertSame(k, LangMergeLogic.normKey(k))
+        assertEquals("a b", LangMergeLogic.normKey("a   b"))
+        assertEquals("a b", LangMergeLogic.normKey("a\tb"))
+        assertEquals("a-b", LangMergeLogic.normKey("a\u2013b"))
+    }
 }

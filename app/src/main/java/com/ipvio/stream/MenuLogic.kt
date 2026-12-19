@@ -5,7 +5,7 @@ package com.ipvio.stream
  * Guarantees: every area occurs exactly once, "Start" (0) and "Settings" (5) can never be hidden.
  */
 object MenuLogic {
-    const val COUNT = 13
+    const val COUNT = 14
     const val HOME = 0
     const val SEARCH = 4
     const val SETTINGS = 5
@@ -21,8 +21,14 @@ object MenuLogic {
     const val DOWNLOADS = 11
     /** T-178: Archive (catch-up): past shows of the channels that offer an archive. Hidden by default. */
     const val ARCHIVE = 12
+    /**
+     * T-275e: IPVIO Discover (suggestions by mood and time). Not in [DEFAULT_HIDDEN]: its own gate decides whether the
+     * entry is shown, dimmed or hidden ([DiscoverMenuLogic.entry], from the Discover main switch and `menuOff`), so
+     * `menu_hidden` stays the user's own choice. Stored orders from before get it in front of "Settings" ([parseOrder]).
+     */
+    const val DISCOVER = 13
     /** As in the draft: Home, Live TV, movies, series, EPG, favorites, "Meine Liste", (search), settings. */
-    val DEFAULT_ORDER = listOf(0, 3, 1, 2, SPORT, EPG, FAVS, MYLIST, VERLAUF, SEARCH, DOWNLOADS, ARCHIVE, 5)
+    val DEFAULT_ORDER = listOf(0, 3, 1, 2, SPORT, EPG, FAVS, MYLIST, VERLAUF, SEARCH, DOWNLOADS, ARCHIVE, DISCOVER, 5)
     /**
      * Search sits at the top in the header, not in the sidebar: hidden by default.
      * EPG (round 14, user's wish): also hidden – the TV guide is reachable via Live TV.

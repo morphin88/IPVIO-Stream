@@ -186,9 +186,66 @@ class PhoneImportTest {
         assertEquals(mapOf("tmdb" to "T1", "omdb" to "O2", "os" to "", "sd" to ""), m)
     }
 
-    @Test fun keysPage_prefillsTheCodeFromThePhoneRemote() {
-        val p = PhoneImportLogic.keysPage(1)
-        assertTrue(p.contains("sessionStorage.getItem('ipvio_code')"))
+    // T-354: the MDBList key comes with the other keys from the phone (letters and digits only)
+    @Test fun toKeys_takesTheMdbListKeyTrimmedAndCleaned() {
+        val k = PhoneImportLogic.toKeys(mapOf("tmdb" to " T1 ", "mdb" to " ab-12 ", "code" to "1234"))
+        assertEquals(mapOf("tmdb" to "T1", "mdb" to "ab12"), k)
+    }
+
+    @Test fun mergeKeys_keepsStoredMdbListKeyWhenPhoneSendsNone() {
+        val m = PhoneImportLogic.mergeKeys(mapOf("tmdb" to "T1", "mdb" to "M1"), mapOf("tmdb" to "T2"))
+        assertEquals(mapOf("tmdb" to "T2", "mdb" to "M1"), m)
+    }
+
+    // T-326a: the keys form is served only after the code was typed on the phone
+    @Test fun keysLoginPage_showsOnlyTheCodeField() {
+        val p = PhoneImportLogic.keysLoginPage(1)
+        assertTrue(p.contains("action=\"/keys/open\""))
+        assertTrue(p.contains("name=\"code\""))
+        assertFalse(p.contains("name=\"tmdb\""))
+        assertFalse(p.contains("sessionStorage"))
+    }
+
+    @Test fun keysPage_hasNoPrefillAndCarriesTheVerifiedCode() {
+        val p = PhoneImportLogic.keysPage(1, "1234")
+        assertTrue(p.contains("<input type=\"hidden\" name=\"code\" value=\"1234\">"))
+        assertTrue(p.contains("name=\"tmdb\""))
         assertTrue(p.contains("action=\"/keys\""))
+        assertFalse(p.contains("sessionStorage"))
+    }
+
+    @Test fun keysPage_hiddenCodeKeepsOnlyDigits() {
+        val p = PhoneImportLogic.keysPage(1, "1<b>2")
+        assertTrue(p.contains("value=\"12\""))
+        assertFalse(p.contains("<b>"))
+    }
+
+    @Test fun keysRoute_needsTheCodeBeforeTheForm() {
+        val got = mutableListOf<Map<String, String>>()
+        val pi = PhoneImport { }
+        pi.onKeys = { got.add(it) }
+        assertTrue(pi.start())
+        try {
+            val first = rawRequest(pi.port, "GET /keys", ByteArray(0))
+            assertTrue(first.startsWith("HTTP/1.1 200"))
+            assertFalse(first.contains("name=\"tmdb\""))
+            assertTrue(rawRequest(pi.port, "POST /keys/open", "code=x".toByteArray()).startsWith("HTTP/1.1 403"))
+            val good = rawRequest(pi.port, "POST /keys/open", "code=${pi.code}".toByteArray())
+            assertTrue(good.startsWith("HTTP/1.1 200"))
+            assertTrue(good.contains("name=\"tmdb\""))
+            assertTrue(good.contains("value=\"${pi.code}\""))
+            assertTrue(rawRequest(pi.port, "POST /keys", "code=${pi.code}&tmdb=T9".toByteArray()).startsWith("HTTP/1.1 200"))
+            assertEquals("T9", got.single()["tmdb"])
+        } finally { pi.stop() }
+    }
+
+    @Test fun keysOpenRoute_locksAfterFiveWrongCodes() {
+        val pi = PhoneImport { }
+        pi.onKeys = { }
+        assertTrue(pi.start())
+        try {
+            repeat(5) { rawRequest(pi.port, "POST /keys/open", "code=x".toByteArray()) }
+            assertTrue(rawRequest(pi.port, "POST /keys/open", "code=${pi.code}".toByteArray()).startsWith("HTTP/1.1 429"))
+        } finally { pi.stop() }
     }
 }

@@ -1,0 +1,31 @@
+IPVIO Stream automatic device test, phase b
+RESULT: PASS (3 checks)
+  ok    restart: list shown — 61632 titles after 7 s
+  ok    restart: no new download
+  ok    restart: guide there, not cut — 2794 channels, cut=false
+Version: 1.5.7 (23)
+Titles shown: 61632; guide: 2794 channels, cut=false
+Heap: 402 MB max
+
+Log since the phase started:
+23:29:39  Speed S1: trending titles received (since app start) 6634 ms, 0 titles
+23:29:39  Start: refreshMode=2 skipDownload=true dbMode=true listMode=0 contentChoice=false mergeSeasons=true hidden=[~merge]
+23:29:39  Download engine started: 0 known downloads, folder downloads
+23:29:39  Opened Tab 0: 1797 ms
+23:29:40  Start: database checked in 679 ms (valid)
+23:29:40  Start: database readable before the stored list (home clicks, Show all)
+23:29:40  cache: live=56632 movies=3000 series=2000 liveCategories=927 first="4K| 24/7 ᵁᴴᴰ ³⁸⁴⁰ᴾ" last="WT| WORLD CRICKET" hidden=[~merge]
+23:29:42  Speed S1: first big picture found (since app start) 9618 ms
+23:29:43  Speed U1: home rows shown (since app start) 10587 ms, 158 titles (snapshot)
+23:29:45  Memory after Home: heap 47.9 MB of 384.0 MB, native 41.8 MB, total PSS 274.4 MB, window 61,632 titles, slim index 0 entries, image cache 8.0 MB of 49.9 MB, bake
+23:29:45  Home (database): Top lists from 6 titles with metadata (6 entries), 0 trending titles in 134 ms
+23:29:46  Start: stored list 61632 items read in 0 ms, shown in 6530 ms, translations 105 ms registered, 0 ms parsed in the background
+23:29:46  Start: window of 61632 titles read in 0 ms
+23:29:47  Speed S1: app start to first titles 14412 ms, 61632 titles
+23:29:49  Guide: reading the stored copy (21 MB, ONLY_CACHE)
+23:29:49  Frames: n=60 >16ms=59 >50ms=58 max=3492ms
+23:29:52  Guide: stored copy used, 2794 channels, read in 2522 ms, 5 min old
+23:29:59  Category counts (database): started after Home, waited 4523 ms
+23:30:07  Category counts (database): 447 categories of movie counted in 8207 ms
+23:30:09  Category counts (database): 382 categories of series counted in 1592 ms
+23:30:53  Speed S7: home snapshot written 210 ms, 164 titles

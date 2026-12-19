@@ -8,9 +8,35 @@ import org.json.JSONObject
 object TechText {
     fun kbps(bps: Int): String = if (bps <= 0) "?" else if (bps >= 1_000_000) "%.1f Mbit/s".format(bps / 1_000_000.0) else "${bps / 1000} kbit/s"
     fun fps(f: Float): String = if (f <= 0f) "?" else if (Math.abs(f - Math.round(f)) < 0.01f) "${Math.round(f)}" else "%.3f".format(f)
+    /** Shown rate: the stream's own value, else the measured one with a leading "≈", else "?" (T-239). */
+    fun fpsOrMeasured(declared: Float, measured: Float): String =
+        if (declared > 0f) fps(declared) else if (measured > 0f) "≈ " + fps(measured) else "?"
     fun secs(ms: Long): String = "%.1f s".format(ms.coerceAtLeast(0L) / 1000.0)
 }
 
+
+/** Frame rate measured from the decoder's rendered-frame counter (T-239, no Android). */
+object FpsMeasure {
+    private val STANDARD = floatArrayOf(23.976f, 24f, 25f, 29.97f, 30f, 48f, 50f, 59.94f, 60f)
+
+    /**
+     * [samples] = (rendered frames so far, time in ms), oldest first. Returns 0 when there is no valid
+     * span (fewer than two samples, under 1.5 s, counter went backwards, no frames shown).
+     */
+    fun measure(samples: List<Pair<Long, Long>>): Float {
+        if (samples.size < 2) return 0f
+        val a = samples.first(); val b = samples.last()
+        val dt = b.second - a.second; val df = b.first - a.first
+        if (dt < 1500L || df <= 0L) return 0f
+        return snap(df * 1000f / dt)
+    }
+
+    /** Rounds to a common rate when within 3 %, else to a whole number. */
+    fun snap(f: Float): Float {
+        val near = STANDARD.minByOrNull { Math.abs(it - f) } ?: return f
+        return if (Math.abs(near - f) / near <= 0.03f) near else Math.round(f).toFloat()
+    }
+}
 
 /** Pure rules of the app update (tested). */
 object UpdateLogic {

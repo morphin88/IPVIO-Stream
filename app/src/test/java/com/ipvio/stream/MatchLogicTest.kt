@@ -69,4 +69,42 @@ class MatchLogicTest {
         assertEquals(true, MatchLogic.sameTitle("Tulsa King 2022", "Tulsa King"))
         assertEquals(false, MatchLogic.sameTitle("Tulsa Kings 2022", "Tulsa King"))
     }
+
+    @Test fun searchTitle_removesABareUpperCaseEndCode() {
+        assertEquals("The Godfather", MatchLogic.searchTitle("The Godfather DE"))
+        assertEquals("Der Pate", MatchLogic.searchTitle("Der Pate DE"))
+        assertEquals("Dark", MatchLogic.searchTitle("Dark EN"))
+        assertEquals("Money Heist", MatchLogic.searchTitle("Money Heist ES"))
+        assertEquals("Mission: Impossible", MatchLogic.searchTitle("Mission: Impossible IT"))
+        assertEquals("The Godfather", MatchLogic.searchTitle("The Godfather - DE"))
+        assertEquals("The Godfather", MatchLogic.searchTitle("DE - The Godfather DE"))
+        assertEquals("Haus des Geldes", MatchLogic.searchTitle("Haus des Geldes GER"))
+    }
+
+    @Test fun searchTitle_keepsTitlesWithoutABareEndCode() {
+        assertEquals("Among Us", MatchLogic.searchTitle("Among Us"))             // word, not upper case
+        assertEquals("AMONG US", MatchLogic.searchTitle("AMONG US"))             // rest all upper case
+        assertEquals("THE GODFATHER DE", MatchLogic.searchTitle("THE GODFATHER DE"))
+        assertEquals("Kill Bill Vol 2", MatchLogic.searchTitle("Kill Bill Vol 2"))
+        assertEquals("Wonder Woman 1984", MatchLogic.searchTitle("Wonder Woman 1984"))
+        assertEquals("Tulsa King 2022", MatchLogic.searchTitle("Tulsa King 2022"))
+        assertEquals("Dark", MatchLogic.searchTitle("Dark"))
+        assertEquals("DE", MatchLogic.searchTitle("DE"))                         // single word
+        assertEquals("The Godfather De", MatchLogic.searchTitle("The Godfather De"))  // not upper case
+        assertEquals("The Godfather XYZ", MatchLogic.searchTitle("The Godfather XYZ")) // unknown code
+        assertEquals("The Godfather [DE]", MatchLogic.searchTitle("The Godfather [DE]")) // tagged: not bare
+        assertEquals("The Office", MatchLogic.searchTitle("The Office (UK)"))    // country rule from T-067 unchanged
+    }
+
+    @Test fun sameTitle_ignoresABareEndCode() {
+        assertTrue(MatchLogic.sameTitle("The Godfather DE", "The Godfather", "The Godfather"))
+        assertTrue(MatchLogic.sameTitle("Der Pate DE", "Der Pate"))
+        assertFalse(MatchLogic.sameTitle("Among Us", "Among"))
+        assertTrue(MatchLogic.sameTitle("Among Us", "Among Us"))
+    }
+
+    @Test fun pick_findsTheExactHitForATitleWithAnEndCode() {
+        val res = listOf(c(1, "The Godfather Part II", year = "1974"), c(238, "The Godfather", year = "1972", votes = 9000))
+        assertEquals(238, MatchLogic.pick("The Godfather DE", null, res)!!.id)
+    }
 }

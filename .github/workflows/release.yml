@@ -68,6 +68,11 @@ jobs:
           echo "name=$VN" >> "$GITHUB_OUTPUT"
           echo "code=$VC" >> "$GITHUB_OUTPUT"
 
+      # Release notes gate (T-250, CLAUDE.md section 18): stops the release when the notes file is missing or the
+      # update text would exceed 300 characters. The script is the one used locally (.claude/scripts/check-release-notes.sh).
+      - name: Check the release notes file
+        run: .claude/scripts/check-release-notes.sh "${{ steps.version.outputs.name }}"
+
       - name: Refuse to overwrite an existing release
         run: |
           if gh release view "v${{ steps.version.outputs.name }}" >/dev/null 2>&1; then

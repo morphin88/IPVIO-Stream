@@ -68,39 +68,54 @@ object PlaylistStore {
      */
     private fun setItems(l: List<Item>, shown: List<Item>? = null) {
         LibMatch.reset()
-        filtered = shown ?: shownOf(l); filteredFor = l; filteredVer = filterVer(); filteredBase = baseVer()
+        filteredAdult = Parental.hideAdult
+        filtered = shown ?: shownOf(l); filteredFor = l; filteredVer = filterVer()
         rawChannels = l
+        if (l.isNotEmpty()) homeSnap = null   // T-285c: the full list replaces the home snapshot
     }
+
+    /**
+     * T-285c: the home snapshot read at the start ([HomeSnapshotLogic]): the entries the home page showed last time, for the home
+     * page only until the full list is there. Never part of [channels].
+     */
+    var homeSnap by mutableStateOf<List<Item>?>(null)
+        private set
+    /** T-285c: the start-up load returned: the snapshot is no longer used (frees its entries also when the load failed). */
+    fun dropHomeSnap() { homeSnap = null }
+    /** T-285c: signature of the snapshot on disk (written again only when the entries change). */
+    @Volatile private var homeSig = 0L
 
     /** State of the filters (parental control, "hide broken titles"): when it changes, the shown list is rebuilt. */
     private fun filterVer(): Int = Parental.version * 10_000 + (if (DeadLinks.hide) DeadLinks.version else 0) + IgnoredGroups.version * 1_000_000
 
-    /** Filter state without the "ignore" part: a change here (e.g. parental control) is applied at once. */
-    private fun baseVer(): Int = Parental.version * 10_000 + (if (DeadLinks.hide) DeadLinks.version else 0)
-
     /** Increased when a background refilter has finished, so readers of [channels] see the new list. */
     private var refilterTick by mutableIntStateOf(0)
-    @Volatile private var filteredBase = -1
     @Volatile private var pendingVer = -1
+    @Volatile private var pendingFor: List<Item>? = null
+    /** T-280: [filtered] was made with parental control on. A list made without it is never shown while it is on. */
+    @Volatile private var filteredAdult = false
     private var refilterJob: Job? = null
     private val refilterScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BgWork.guard)   // T-093
 
     /**
-     * Only the "ignore" filter changed (categories or bundles switched in settings): filter the whole list in the background
-     * instead of on the main thread while drawing. Until it is done, readers keep the previous list.
+     * A filter changed (parental control, hidden broken titles, ignored categories or bundles): filter the whole list in the
+     * background instead of on the main thread while drawing (T-280, ANR 05: before, only an "ignore" change went this way).
+     * Until it is done, [channels] shows what [ListWorkLogic.interim] allows.
      */
     @Synchronized private fun refilterLater(raw: List<Item>, ver: Int) {
-        if (pendingVer == ver) return
+        if (pendingVer == ver && pendingFor === raw) return
         pendingVer = ver
+        pendingFor = raw
         refilterJob?.cancel()
         refilterJob = refilterScope.launch {
+            val adult = Parental.hideAdult
             val r = shownOf(raw)
             withContext(Dispatchers.Main) {
                 if (rawChannels === raw && filterVer() == ver) {
-                    filtered = r; filteredFor = raw; filteredVer = ver; filteredBase = baseVer()
+                    filtered = r; filteredFor = raw; filteredVer = ver; filteredAdult = adult
                     refilterTick++
                 }
-                if (pendingVer == ver) pendingVer = -1
+                if (pendingVer == ver && pendingFor === raw) { pendingVer = -1; pendingFor = null }
             }
         }
     }
@@ -264,15 +279,14 @@ object PlaylistStore {
             val ver = filterVer()
             @Suppress("UNUSED_VARIABLE") val tick = refilterTick
             if (!Parental.hideAdult && !DeadLinks.hide && IgnoredGroups.isEmpty) return raw
-            if (raw === filteredFor && ver != filteredVer && baseVer() == filteredBase) {
-                // Only "ignore" changed: keep the previous list for a moment, filter in the background
-                refilterLater(raw, ver)
-                return filtered
+            // T-280 (ANR 05): a changed filter is never applied here on the main thread. The previous list stays while it is
+            // safe; right after parental control is switched on the list is empty until the filtered one is ready, so an
+            // adult title is never shown, not even for that moment (see ListWorkLogic.interim)
+            return when (ListWorkLogic.interim(raw === filteredFor, ver == filteredVer, Parental.hideAdult, filteredAdult)) {
+                ListWorkLogic.Interim.CURRENT -> filtered
+                ListWorkLogic.Interim.KEEP_PREVIOUS -> { refilterLater(raw, ver); filtered }
+                ListWorkLogic.Interim.EMPTY -> { refilterLater(raw, ver); emptyList() }
             }
-            if (raw !== filteredFor || ver != filteredVer) {
-                filtered = shownOf(raw); filteredFor = raw; filteredVer = ver; filteredBase = baseVer()
-            }
-            return filtered
         }
 
     /** All loaded entries without the "Ignore" filters, parental control and broken titles – for managing ignored groups. */
@@ -293,6 +307,8 @@ object PlaylistStore {
     fun reportRefreshError(msg: String) { refreshError = msg }
     /** true while downloading or parsing (not during fast reading of the cache) – then show the loading screen. */
     var heavy by mutableStateOf(false)
+    /** T-305: the running load continues after the system ended the app (attempt 2 or later): lean mode, other work waits longer. */
+    @Volatile var leanResume = false
         private set
     /** Progress for the loading screen: current step, processed bytes and total size (-1 = unknown). */
     var phase by mutableStateOf("")
@@ -411,6 +427,95 @@ object PlaylistStore {
     private val initLock = Any()
     private val loadLock = Mutex()
 
+    /** R-02: job of a running background migration ([migrateLater]) while it holds [loadLock]; null otherwise. */
+    @Volatile private var migrationJob: Job? = null
+
+    /** R-02: a real load holds [loadLock]. The background migration holds it too but is no load: a user action stops it first. */
+    private val userBusy: Boolean get() = loadLock.isLocked && migrationJob == null
+
+    /**
+     * R-02: a user action that needs [loadLock] (switch, refresh, reload, add, change address, remove) first stops a running
+     * migration and waits until it has let go of the lock. The migration keeps the stored list and tries again at the next start.
+     */
+    private suspend fun yieldToMigration() {
+        yieldToSilentWait()
+        val j = migrationJob ?: return
+        if (!MigrationLogic.userLoadStopsMigration(j.isActive, loadLock.isLocked)) return
+        Diag.note("Database mode: migration stopped for a playlist action, stored list kept")
+        j.cancel()
+        j.join()
+    }
+
+    /** T-318d: the silent start refresh is waiting for a calm moment (it holds [loadLock] while it waits). */
+    @Volatile private var silentWaiting = false
+
+    /** T-318d: a viewer's action asked the waiting silent refresh to give the lock back. */
+    @Volatile private var silentAbort = false
+
+    /** T-318d: the silent refresh is downloading or parsing: [pauseForKeys] sleeps while keys are pressed. */
+    @Volatile private var silentRun = false
+    private var pausedMs = 0L
+    private var pauses = 0
+
+    /**
+     * T-318d: a viewer's action (reload, switch, add, remove) does not wait for the silent refresh's calm wait of up to 10
+     * minutes: the wait ends and the refresh is left for the next start. A refresh that already downloads is not stopped.
+     */
+    private suspend fun yieldToSilentWait() {
+        if (!silentWaiting) return
+        silentAbort = true
+        Diag.note("Refresh: silent update waiting for a calm moment gave way to a playlist action")
+        var w = 0
+        while (loadLock.isLocked && silentWaiting && w < 40) { delay(50); w++ }
+    }
+
+    /**
+     * T-318d: waits (blocking, on the refresh's own background thread) while keys are pressed. Called at the memory guards of the
+     * parser (every 2,000 entries) and between download chunks. Only the silent refresh pauses; limits in [RefreshCalmLogic].
+     */
+    private fun pauseForKeys() {
+        if (!silentRun) return
+        var now = 0L
+        try {
+            while (true) {
+                if (job?.isActive == false || dlAbort) break
+                val step = RefreshCalmLogic.pauseStepMs(android.os.SystemClock.uptimeMillis(), Calm.lastKeyUptime(), now, pausedMs)
+                if (step <= 0L) break
+                if (now == 0L) pauses++
+                Thread.sleep(step)
+                now += step
+            }
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        pausedMs += now
+    }
+
+    /**
+     * T-318d: waits for a calm moment before the silent refresh: Home showed its first rows 60 s ago, no key for 20 s, nothing
+     * plays, at most 10 minutes (not while playing). While it waits the list counts as not loading (background jobs, the
+     * spinner and the screen keep-awake follow that). Returns false when a viewer's action took the lock.
+     */
+    private suspend fun awaitCalmRefresh(): Boolean {
+        val t0 = android.os.SystemClock.uptimeMillis()
+        silentAbort = false
+        silentWaiting = true
+        loading = false
+        try {
+            while (true) {
+                if (silentAbort) return false
+                val now = android.os.SystemClock.uptimeMillis()
+                if (RefreshCalmLogic.mayStart(now, StartGate.homeShownAtMs, Calm.lastKeyUptime(), now - t0, AppNav.playing)) break
+                delay(1_000)
+            }
+        } finally {
+            silentWaiting = false
+            if (!silentAbort) loading = true
+        }
+        Diag.note(RefreshCalmLogic.startLine(android.os.SystemClock.uptimeMillis() - t0))
+        return true
+    }
+
     /** T-108 (F57): a load, a playlist switch or a filter change holds the load lock (the test build's read test waits). */
     val loadRunning: Boolean get() = loadLock.isLocked
 
@@ -489,7 +594,24 @@ object PlaylistStore {
     fun budget(): Long = LoadLogic.budget(Runtime.getRuntime().maxMemory())
 
     /** T-132 (option B): budget of the database-mode window; small heaps keep room for the TV guide. */
-    private fun windowBudget(): Long = CatalogModeLogic.windowBudget(budget(), Runtime.getRuntime().maxMemory())
+    private fun windowBudget(): Long = windowBudgetFor(langBytes, shownHidden)
+
+    /** T-272 (P2): [windowBudget] for a list with these language sizes and choice: the whole list when it fits memory. */
+    private fun windowBudgetFor(bytes: Map<String, Long>, hidden: Set<String>, vodTotal: Int? = dbVodTotal): Long {
+        val est = if (bytes.isEmpty()) -1L else LoadLogic.estimate(bytes, hidden)
+        // T-288: a list of more than 60,000 movies and series gets the small start window, not the whole one
+        val whole = CatalogModeLogic.wholeWindow(CatalogModeLogic.holdsAll(est, Long.MAX_VALUE, budget()), vodTotal, weakWindow())
+        return CatalogModeLogic.windowBudgetFor(whole, budget(), Runtime.getRuntime().maxMemory(), CatalogModeLogic.smallStart(vodTotal, weakWindow()))
+    }
+
+    /** T-288: movies and series of the playlist [u] in its real counts (stored after every load), or null when unknown. */
+    /** T-302 / T-307e: weak device = small start window for every list (memory only, no stored value). */
+    private fun weakWindow(): Boolean {
+        val c = appCtx ?: return false
+        return CatalogModeLogic.weakWindow(Mem.tier(c), Runtime.getRuntime().maxMemory() / 1_000_000)
+    }
+
+    private fun vodTotalOf(c: Context, u: String): Int? = typeCounts(c, u)?.let { it.movies + it.series }
 
     /** Does this language selection fit in memory? (Estimate from the last parse; unknown = yes.) */
     fun fits(hidden: Set<String>): Boolean = LoadLogic.fits(langBytes, hidden, budget())
@@ -717,8 +839,8 @@ object PlaylistStore {
     fun reloadActiveAsync(c: Context): Boolean {
         val app = c.applicationContext
         val u = savedUrl(app)
-        if (!HomeReloadLogic.canStart(u != null, loading || loadLock.isLocked)) return false
-        switchScope.launch { if (u != null && !loadLock.isLocked) load(app, u, false) }
+        if (!HomeReloadLogic.canStart(u != null, loading || userBusy)) return false
+        switchScope.launch { if (u != null && !userBusy) load(app, u, false) }
         return true
     }
 
@@ -916,6 +1038,17 @@ object PlaylistStore {
     private fun partFile(c: Context, url: String) = File(c.filesDir, "pl_" + key(url) + ".part")
     private fun infoFile(c: Context, url: String) = File(c.filesDir, "pl_" + key(url) + ".info")
     private fun tmp(f: File) = File(f.path + ".tmp")
+    /** T-285c: home snapshot of the playlist in the active profile. */
+    private fun homeFile(c: Context, url: String) = File(c.filesDir, HomeSnapshotLogic.fileName(key(url), Profiles.active))
+
+    /** T-285c: the home snapshot files of a playlist in every profile (and what a stopped write left). */
+    private fun homeFiles(c: Context, url: String): List<File> =
+        c.filesDir.listFiles { _, n -> HomeSnapshotLogic.isFileOf(n, key(url)) }?.toList().orEmpty()
+
+    /** T-285c: deletes the home snapshot files of a deleted profile (all playlists). */
+    fun deleteProfileHomeFiles(c: Context, profile: Int) {
+        c.filesDir.listFiles { _, n -> HomeSnapshotLogic.isProfileFile(n, profile) }?.forEach { runCatching { it.delete() } }
+    }
 
     private fun deleteFiles(c: Context, url: String) {
         bumpGen(url)
@@ -928,7 +1061,63 @@ object PlaylistStore {
         // T-108 (F52): also what a load stopped by the system left: the temporary episode storage and the key writer's parts
         val left = CatalogDb.filesOf(EpisodeSpillDb.file(c, key(url))) + CatalogDb.filesOf(CatalogDb.tmpFile(c, key(url))) +
             SearchKeysLogic.Writer.partsOf(tmp(Catalog.keysFile(c, key(url))))
-        (main + main.map { tmp(it) } + left).forEach { runCatching { it.delete() } }
+        (main + main.map { tmp(it) } + left + homeFiles(c, url)).forEach { runCatching { it.delete() } }
+        homeSnap = null; homeSig = 0L   // T-285c
+    }
+
+    /**
+     * T-285c: writes the home snapshot of the shown playlist: [picked] = the entries of the home page (rows, big picture,
+     * personal rows), stored in the order of [all] (the shown list). Background thread. Skipped when the list changed meanwhile
+     * or the entries are the same as on disk. [profile] is the profile whose home page [picked] comes from: a profile switch
+     * restarts the app, and the old process can still reach this write after the new profile was made active. Its rows must
+     * never land in the new profile's file, so the write is skipped when the active profile changed.
+     */
+    fun writeHomeSnapshot(c: Context, all: List<Item>, picked: List<Item>, profile: Int) {
+        val u = primaryUrl ?: return
+        if (all.isEmpty() || all !== channels || profile != Profiles.active) return
+        try {
+            val list = HomeSnapshotLogic.subset(all, picked, { it.id })
+            val s = HomeSnapshotLogic.sig(list.map { it.id })
+            if (s == homeSig || list.isEmpty()) return
+            val t0 = SpeedLog.now()
+            val f = File(c.filesDir, HomeSnapshotLogic.fileName(key(u), profile))
+            val t = tmp(f)
+            BufferedOutputStream(FileOutputStream(t), 1 shl 16).use { PlaylistCacheIO.write(it, u, list, emptyList(), catOrder, hidden = shownHidden) }
+            if (profile != Profiles.active) { t.delete(); return }
+            f.delete()
+            t.renameTo(f)
+            homeSig = s
+            SpeedLog.since("S7", "home snapshot written", t0, list.size)
+        } catch (e: Exception) {
+            Diag.note("Home snapshot not written: " + e.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * T-285c: reads the home snapshot of the saved playlist (list-preread thread, before the stored list). Only for one playlist
+     * shown on its own without a sublist, and only when it was written with the same language choice and content mode (both
+     * are in the file's header). Parental control is applied again here. A damaged file is deleted.
+     */
+    private fun readHomeSnapshot(c: Context, u: String, hidden: Set<String>) {
+        val f = homeFile(c, u)
+        try {
+            if (!f.exists() || extraUrls(c).isNotEmpty() || SublistStore.active(c, key(u)) != null) return
+            val t0 = SpeedLog.now()
+            val r = BufferedInputStream(FileInputStream(f), 1 shl 16).use { PlaylistCacheIO.read(it, u, hidden) } ?: return
+            if (r.hidden != hidden) return
+            // Parental control only: its state exists before this thread starts. The other filters (broken links, ignored
+            // categories) keep Compose state that the first composition creates; creating it on this thread while the first
+            // frame is composed ends the app ("state created after the snapshot was taken", seen on a TV). The snapshot is
+            // written from the filtered list, and the full list applies every filter a moment later.
+            val items = if (Parental.hideAdult) Parental.filter(r.items) else r.items
+            homeSig = HomeSnapshotLogic.sig(r.items.map { it.id })
+            if (items.isEmpty() || rawChannels.isNotEmpty()) return
+            homeSnap = items
+            if (rawChannels.isNotEmpty()) homeSnap = null   // the full list came in meanwhile
+            SpeedLog.since("S7", "home snapshot read", t0, items.size)
+        } catch (e: Throwable) {
+            runCatching { f.delete() }
+        }
     }
 
     private fun writeCache(
@@ -950,6 +1139,8 @@ object PlaylistStore {
             t.renameTo(f)
             SpeedLog.since("S7", "stored list written", t0, list.size)   // T-108b
         } catch (e: Exception) {
+            // T-241 (#217): a list that cannot be stored is read again at every start; say so in the log (no address in it)
+            Diag.note(CacheStartLogic.miss(CacheStartLogic.WRITE_FAILED, e.javaClass.simpleName))
         }
     }
 
@@ -960,6 +1151,7 @@ object PlaylistStore {
             BufferedInputStream(FileInputStream(f), 1 shl 12).use { PlaylistCacheIO.readHeader(it, url) }
         } catch (e: Exception) {
             runCatching { f.delete() }
+            Diag.note(CacheStartLogic.miss(CacheStartLogic.HEADER_UNREADABLE, e.javaClass.simpleName))   // T-241 (#217)
             null
         }
     }
@@ -970,13 +1162,16 @@ object PlaylistStore {
         return try {
             BufferedInputStream(FileInputStream(f), 1 shl 16).use { PlaylistCacheIO.read(it, url, hidden, guard(askable = false)) }
         } catch (e: ParseStop) {
+            Diag.note(CacheStartLogic.miss(CacheStartLogic.READ_FAILED, "ParseStop"))   // T-241 (#217)
             null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             runCatching { f.delete() }
+            Diag.note(CacheStartLogic.miss(CacheStartLogic.READ_FAILED, e.javaClass.simpleName + ", file removed"))
             null
         } catch (e: OutOfMemoryError) {
+            Diag.note(CacheStartLogic.miss(CacheStartLogic.READ_FAILED, "OutOfMemoryError"))
             null
         }
     }
@@ -998,6 +1193,7 @@ object PlaylistStore {
             val hidden = PlaylistMode.withMode(c, u, LangFilter.hidden)
             val head = readHeader(c, u) ?: return
             if (head.hidden != hidden || head.counts.isEmpty()) return
+            readHomeSnapshot(c, u, hidden)   // T-285c: before the stored list (small, read in a few ms)
             val f = cacheFile(c, u)
             val task = java.util.concurrent.FutureTask<PlaylistCacheIO.Cached?> { readCache(c, u, hidden) }
             pre = Pre(u, hidden, stampOf(f), task)
@@ -1097,6 +1293,55 @@ object PlaylistStore {
         }
     }
 
+    /**
+     * T-288 (ADR 0009, decision 4): the stored window is brought to the size the list's rule gives, once, in the background, so
+     * the next start reads the right number of titles. A list with more than 60,000 movies and series that was stored with every
+     * title (T-272 P2) gets the small window ([CatalogModeLogic.shrinkStored]). A list of at most 60,000 that fits memory and
+     * whose stored window is clearly smaller than the whole list (written by a build that made every window small, 87e272c9)
+     * gets its whole window again ([CatalogModeLogic.growStored]). The window is chosen from the database ([Catalog.window]) and
+     * written with [writeCache] (same file, same format). In the background, after the list is shown, calm, not while playing
+     * and not during a load; the list shown in this session is not replaced. Nothing happens without a valid database.
+     */
+    private fun shrinkStoredLater(c: Context, u: String, hidden: Set<String>, storedSize: Int) {
+        val vod = vodTotalOf(c, u) ?: return
+        val live = typeCounts(c, u)?.live ?: return
+        val small = CatalogModeLogic.smallStart(vod, weakWindow())
+        val app = c.applicationContext
+        val need = if (small) CatalogModeLogic.shrinkStored(storedSize, live, userRefs(app).size)
+            else CatalogModeLogic.growStored(storedSize, live, vod) &&
+                CatalogModeLogic.holdsAll(if (langBytes.isEmpty()) -1L else LoadLogic.estimate(langBytes, hidden), Long.MAX_VALUE, budget())
+        if (!need || shrinkTried.contains(key(u))) return
+        refScope.launch {
+            var ticket = 0L
+            try { runCatching {
+                delay(SHRINK_DELAY_MS)
+                // T-313, T-318c: start queue (Home's first rows, a calm moment, its turn); the slot is freed by its hold time at the latest
+                ticket = StartQueue.enter(StartQueueLogic.RANK_SHRINK, StartQueueLogic.HOLD_LONG_MS)
+                while (AppNav.playing) { delay(MIGRATE_PLAYING_POLL_MS); Calm.await() }
+                if (primaryUrl != u || shownHidden != hidden || loadLock.isLocked) return@launch
+                synchronized(shrinkTried) { if (!shrinkTried.add(key(u))) return@launch }
+                val cat = Catalog.get(app, key(u)) ?: return@launch
+                if (dbMarker(app, u) != cat.counts.keysStamp) return@launch
+                val t0 = SpeedLog.now()
+                val ws = cat.window(hidden, userRefs(app), windowBudgetFor(cat.counts.langBytes, hidden, vod)) { loadLock.isLocked } ?: return@launch
+                if (ws.items.isEmpty() || ws.items.size == storedSize || !loadLock.tryLock()) return@launch
+                try {
+                    if (primaryUrl != u || shownHidden != hidden || AppNav.playing) return@launch
+                    writeCache(app, u, ws.items, primaryEpg, primaryOrder, langCounts, langBytes, hidden)
+                    Diag.note(CatalogModeLogic.smallWindowLine(storedSize, ws.items.size, ws.read, SpeedLog.now() - t0))
+                } finally {
+                    loadLock.unlock()
+                }
+            } } finally { StartQueue.leave(ticket) }
+        }
+    }
+
+    /** T-288: playlists (by [key]) whose stored window was looked at for [shrinkStoredLater] in this run; one try per run. */
+    private val shrinkTried = HashSet<Int>()
+
+    /** T-288: wait after the start before the small window is chosen and stored (the first screens and the silent refresh come first). */
+    private const val SHRINK_DELAY_MS = 45_000L
+
     /** T-108 (F53): wait after a reload before [topUpLater] reads the whole window (the screens and the guide come first). */
     private const val TOP_UP_DELAY_MS = 30_000L
 
@@ -1149,6 +1394,7 @@ object PlaylistStore {
         fun tightAfterGc(): Boolean = gate.tight(DB_TIGHT)
         return check@{
             if (j != null && !j.isActive) throw CancellationException("abgebrochen")
+            pauseForKeys()   // T-318d: the silent refresh waits while keys are pressed
             // F49: only a parse that may ask stops for the language question; the database retries of build() run with
             // ask = false, and an AskAgain from them ended the load with "loading failed (AskAgain)"
             if (askable && askRequested) throw AskAgain()
@@ -1178,6 +1424,12 @@ object PlaylistStore {
                 ok = !Mem.heapTight(DB_TIGHT)
                 Diag.note("Database mode: caches freed while reading, heap ${usedMb()} of ${rt.maxMemory() / 1_000_000} MB")
             }
+            if (!ok && w.dropVod()) {
+                // T-301: instead of stopping (and parsing again): movies and series stay in the database only
+                rt.gc()
+                ok = !Mem.heapTight(DB_TIGHT)
+                Diag.note("Database mode: movies and series no longer kept in memory while reading (live channels and your titles stay), heap ${usedMb()} of ${rt.maxMemory() / 1_000_000} MB, ${if (ok) "enough" else "still tight"}")
+            }
             gate.soon()
             Diag.note(CatalogModeLogic.tightLine(ok, usedMb(), rt.maxMemory() / 1_000_000, w.kept, w.total[0], w.shrunk))
             if (!ok) throw ParseStop("Speicher")
@@ -1203,6 +1455,7 @@ object PlaylistStore {
         val gate = heapGate(5_000L)
         return {
             if (j != null && !j.isActive) throw CancellationException("abgebrochen")
+            pauseForKeys()   // T-318d
             if (askable && askRequested) throw AskAgain()
             if (gate.tight(0.85)) throw ParseStop("Speicher")
         }
@@ -1233,6 +1486,9 @@ object PlaylistStore {
     /** true if the size of the last list download was unknown (then [download] checks it for completeness). */
     @Volatile private var lastUnsized = false
 
+    /** true if the last list download has part of the list, received or kept for resume (#282, see [PlaylistLogic.apiAfterNoData]). */
+    @Volatile private var lastHasData = false
+
     private fun charsetOf(name: String?): Charset = try { Charset.forName(name ?: "UTF-8") } catch (e: Exception) { Charsets.UTF_8 }
 
     /**
@@ -1256,7 +1512,7 @@ object PlaylistStore {
         }
         // T-109d: a choice made before the download: only the chosen categories come through the provider's API
         if (AppSettings.chooseOnlyDownload && ContentChoiceStore.onlyChosen(c, u)) {
-            val cut = ContentChoiceStore.get(c, u)?.mapTo(HashSet()) { LoadLogic.normGroup(XtreamLogic.attr(it)) }
+            val cut = chosenCut(c, u)
             if (cut != null) {
                 try {
                     Diag.note(hostOf(u) + ": Xtream, only the chosen categories through the provider's API (" + cut.size + " left out)")
@@ -1267,8 +1523,43 @@ object PlaylistStore {
                 }
             }
         }
-        // If get.php has already failed once for this login, use the API right away
-        if (useApi(c, u)) { Diag.note(hostOf(u) + ": Xtream, loaded through the provider's API"); return apiOrList(c, u, acct) }
+        // T-300: the API first (episodes come when a series is opened); get.php only for a login known to need it
+        return when (XtreamFirstLogic.wayFor(apiMarker(c, u), u)) {
+            XtreamFirstLogic.Way.API_KNOWN -> { Diag.note(hostOf(u) + ": Xtream, loaded through the provider's API"); apiOrList(c, u, acct) }
+            XtreamFirstLogic.Way.API_FIRST -> apiFirst(c, u, acct)
+            XtreamFirstLogic.Way.LIST -> downloadViaList(c, u, acct)
+        }
+    }
+
+    /**
+     * T-300: first load through the API. Any failure but a refused login (and a cancel) runs the get.php path as before T-300, so a
+     * provider whose API does not work still loads. An incomplete API list is remembered (`xt_api_<key>` = false) once get.php
+     * worked, so the next load goes to get.php at once.
+     */
+    private fun apiFirst(c: Context, u: String, acct: XtreamLogic.Acct): Pair<File, Charset> {
+        var incomplete = false
+        try {
+            val r = downloadApi(c, u, acct)
+            prefs(c).edit().putBoolean(apiKey(u), true).apply()
+            Diag.note(hostOf(u) + ": Xtream, loaded through the provider's API (first choice)")
+            return r
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: PlaylistError) {
+            if (XtreamFirstLogic.isRefusal(e.message)) throw e
+            incomplete = e.incomplete
+            Diag.note(hostOf(u) + ": the API did not deliver (" + (e.message ?: "?").take(60) + "), loading through get.php")
+        } catch (e: Exception) {
+            Diag.note(hostOf(u) + ": the API failed (" + e.javaClass.simpleName + "), loading through get.php")
+        }
+        if (cancelled()) throw CancellationException("abgebrochen")
+        val r = downloadViaList(c, u, acct)
+        if (XtreamFirstLogic.markListAfterFallback(incomplete, prefs(c).contains(apiKey(u)))) prefs(c).edit().putBoolean(apiKey(u), false).apply()
+        return r
+    }
+
+    /** The whole list through get.php (the way before T-300), with the API as fallback. */
+    private fun downloadViaList(c: Context, u: String, acct: XtreamLogic.Acct): Pair<File, Charset> {
         val got = try {
             downloadList(c, u)
         } catch (e: PlaylistError) {
@@ -1276,6 +1567,12 @@ object PlaylistStore {
         } catch (e: IncompleteDownload) {
             // get.php was cut off: the API delivers JSON, where a cut always fails instead of looking like a short list
             return apiInstead(c, u, acct, PlaylistError(MSG_INCOMPLETE))
+        } catch (e: IOException) {
+            // #282: get.php was reset (or timed out) before any part of the list arrived: try the API like after an HTTP error.
+            // A user cancel also arrives here as an IOException; apiInstead turns it into a CancellationException.
+            if (!PlaylistLogic.apiAfterNoData(e, lastHasData)) throw e
+            Diag.note(hostOf(u) + ": get.php delivered nothing (" + e.javaClass.simpleName + "), trying the provider's API")
+            return apiInstead(c, u, acct, e)
         }
         val head = runCatching { got.first.inputStream().use { s -> val b = ByteArray(512); val k = s.read(b); if (k > 0) String(b, 0, k, got.second) else "" } }.getOrDefault("")
         if (XtreamLogic.looksLikeM3u(head)) {
@@ -1349,6 +1646,8 @@ object PlaylistStore {
 
     private fun apiKey(u: String) = "xt_api_" + key(u)
     private fun useApi(c: Context, u: String) = prefs(c).getBoolean(apiKey(u), false)
+    /** T-300: stored value of the marker, null when missing (see [XtreamFirstLogic]). */
+    private fun apiMarker(c: Context, u: String): Boolean? = prefs(c).let { if (it.contains(apiKey(u))) it.getBoolean(apiKey(u), false) else null }
 
     /**
      * The API is the known-good path for this login. If it delivers an incomplete list (e.g. no films although the
@@ -1358,12 +1657,12 @@ object PlaylistStore {
         downloadApi(c, u, acct)
     } catch (e: PlaylistError) {
         if (!e.incomplete) throw e
-        prefs(c).edit().remove(apiKey(u)).apply()
+        prefs(c).edit().putBoolean(apiKey(u), false).apply()   // T-300: false, not removed (a missing key now means API first)
         downloadList(c, u)
     }
 
     /** get.php failed: load via player_api.php and remember that for this login. If that fails too, the clearer error counts. */
-    private fun apiInstead(c: Context, u: String, acct: XtreamLogic.Acct, first: PlaylistError): Pair<File, Charset> {
+    private fun apiInstead(c: Context, u: String, acct: XtreamLogic.Acct, first: Exception): Pair<File, Charset> {
         if (cancelled()) throw CancellationException("abgebrochen")
         return try {
             val r = downloadApi(c, u, acct)
@@ -1387,29 +1686,46 @@ object PlaylistStore {
         return XtreamApi(client, if (c != null && u != null) uaFor(c, u) else UA)
     }
 
-    /** Build the list via the provider's API (see [XtreamApi]) and store it like a finished download. */
-    private fun downloadApi(c: Context, u: String, acct: XtreamLogic.Acct, cut: Set<String>? = null): Pair<File, Charset> {
-        val raw = rawFile(c, u)
-        val info = infoFile(c, u)
-        val part = partFile(c, u)
-        val pi = LoadLogic.PartInfo.decode(runCatching { info.readText() }.getOrNull())?.takeIf { it.urlHash == key(u) }
-        // (a list made for another choice is never reused: [cut] != null starts again)
-        if (cut == null && pi != null && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE) {
-            return raw to Charsets.UTF_8
-        }
-        raw.delete(); part.delete()
-        bytesRead = 0L; totalBytes = -1L; downloadDone = false
-        val api = XtreamApi(client, uaFor(c, u))
-        api.onPhase = { phase = it }
-        api.check = { if (cancelled()) throw CancellationException("abgebrochen") }
-        // Shown bytes = written list + movies/series still in temporary files (fetched in parallel). Never goes backwards:
-        // when a temporary file is appended to the list, its part moves from one counter to the other.
+    /**
+     * Shown bytes = written list + movies/series still in temporary files (fetched in parallel). Never goes backwards:
+     * when a temporary file is appended to the list, its part moves from one counter to the other. Hooks the temporary-file
+     * growth of [api] and returns the callback for the bytes of the list itself.
+     */
+    private fun apiProgress(api: XtreamApi): (Long) -> Unit {
         val lock = Any()
         var listN = 0L
         var tempN = 0L
         fun show() { val v = listN + tempN; if (v > bytesRead) bytesRead = v }
         api.onTempBytes = { k -> synchronized(lock) { tempN += k; show() } }
-        val counter = CountingOut(FileOutputStream(part)) { k -> synchronized(lock) { listN = k; show() } }
+        return { k -> synchronized(lock) { listN = k; show() } }
+    }
+
+    /** The categories of a choice made before the download ([ContentChoiceStore], T-109d) that go through the API only; null = none. */
+    private fun chosenCut(c: Context, u: String): Set<String>? =
+        if (AppSettings.chooseOnlyDownload && ContentChoiceStore.onlyChosen(c, u))
+            ContentChoiceStore.get(c, u)?.mapTo(HashSet()) { LoadLogic.normGroup(XtreamLogic.attr(it)) }
+        else null
+
+    /** A finished raw list of this login is still fresh and is used again instead of a new API load (never for a [cut] choice). */
+    private fun rawReusable(c: Context, u: String, cut: Set<String>?): Boolean {
+        val raw = rawFile(c, u)
+        val pi = LoadLogic.PartInfo.decode(runCatching { infoFile(c, u).readText() }.getOrNull())?.takeIf { it.urlHash == key(u) }
+        return cut == null && pi != null && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE
+    }
+
+    /** Build the list via the provider's API (see [XtreamApi]) and store it like a finished download. */
+    private fun downloadApi(c: Context, u: String, acct: XtreamLogic.Acct, cut: Set<String>? = null): Pair<File, Charset> {
+        val raw = rawFile(c, u)
+        val info = infoFile(c, u)
+        val part = partFile(c, u)
+        // (a list made for another choice is never reused: [cut] != null starts again)
+        if (rawReusable(c, u, cut)) return raw to Charsets.UTF_8
+        raw.delete(); part.delete()
+        bytesRead = 0L; totalBytes = -1L; downloadDone = false
+        val api = XtreamApi(client, uaFor(c, u))
+        api.onPhase = { phase = it }
+        api.check = { if (cancelled()) throw CancellationException("abgebrochen") }
+        val counter = CountingOut(FileOutputStream(part), apiProgress(api))
         try {
             val n = OutputStreamWriter(BufferedOutputStream(counter, 1 shl 16), Charsets.UTF_8).use { w -> api.write(acct, w, cut) }
             PlaylistDiag.log("download(api)", "entries=$n bytes=${part.length()}")
@@ -1452,6 +1768,7 @@ object PlaylistStore {
     }
 
     private fun downloadList(c: Context, u: String): Pair<File, Charset> {
+        lastHasData = false
         val raw = rawFile(c, u)
         val info = infoFile(c, u)
         val part = partFile(c, u)
@@ -1467,6 +1784,7 @@ object PlaylistStore {
         if (offset > 0) { offset = maxOf(0L, offset - 65_536); RandomAccessFile(part, "rw").use { it.setLength(offset) } }
         val extra = if (pi != null) LoadLogic.resumeHeaders(offset, pi.etag, pi.lastModified) else emptyMap()
         if (extra.isEmpty()) offset = 0L
+        lastHasData = offset > 0
         val rb = Request.Builder().url(u)
             .header("User-Agent", uaFor(c, u))
             .header("Accept", "*/*")
@@ -1510,11 +1828,13 @@ object PlaylistStore {
                     while (true) {
                         val k = ins.read(buf)
                         if (k < 0) break
+                        if (k > 0) lastHasData = true
                         out.write(buf, 0, k)
                         n += k
                         if (n - last >= 262_144) {
                             last = n; bytesRead = n
                             if (cancelled()) throw CancellationException("abgebrochen")
+                            pauseForKeys()   // T-318d: the silent refresh waits while keys are pressed
                         }
                     }
                     out.flush()
@@ -1597,6 +1917,9 @@ object PlaylistStore {
     /** T-108 (R4): the last parse attempt was in the database mode (an OutOfMemoryError there is not retried into the database). */
     @Volatile private var lastBuildDb = false
 
+    /** T-274: this load cannot take the streamed path (decided before any request): the file path runs instead. */
+    private class PipeUnfit(why: String) : RuntimeException(why)
+
     /** T-108f: the database mode could not finish (writer stopped, storage): the load goes back to the old path. */
     private class DbFailed(why: String) : RuntimeException(why)
 
@@ -1608,7 +1931,15 @@ object PlaylistStore {
         totalBytes = src.length(); bytesRead = 0L; downloadDone = false
         val fin = CountingStream(FileInputStream(src)) { bytesRead = it }
         val ins: InputStream = if (gz) GZIPInputStream(BufferedInputStream(fin, 1 shl 16), 1 shl 16) else BufferedInputStream(fin, 1 shl 16)
-        var reader: Reader = InputStreamReader(ins, if (gz) Charsets.UTF_8 else cs)
+        return readThrough(InputStreamReader(ins, if (gz) Charsets.UTF_8 else cs), teeTo, body)
+    }
+
+    /**
+     * The part of [readFile] after the file is open: [teeTo] = store compressed at the same time. T-274: also the end of a
+     * streamed load ([LinePipe.reader]), so the stored copy is made from the same text either way.
+     */
+    private fun <T> readThrough(input: Reader, teeTo: File?, body: (Reader) -> T): T {
+        var reader: Reader = input
         var w: Writer? = null
         try {
             if (teeTo != null) {
@@ -1629,13 +1960,88 @@ object PlaylistStore {
     }
 
     /**
+     * T-274: a plain Xtream API load streams its list straight into the parse ([XtreamPipe]): the raw file and its re-read are
+     * skipped. The text lines, the stored `.m3u.gz` copy, the sizes and the database are made exactly as on the file path.
+     * Returns null when the file path has to run: the load is not eligible ([XtreamPipe.eligible]), or anything went wrong
+     * (producer or parse error, storage, memory): then the same load runs again through the file, with every retry and
+     * question of that path, so a streamed load can only be as good as the old one. A started database write is dropped
+     * first (its `.tmp` file is removed, the old database stays). Cancel passes on.
+     */
+    private suspend fun buildStreamed(c: Context, u: String, ask: Boolean, gzTmp: File, forceAsk: Boolean, questionPending: Boolean): Built? {
+        if (!XtreamPipe.ENABLED || !CatalogSwitch.dbMode || u.startsWith("file://") || StalkerLogic.parse(u) != null) return null
+        val acct = XtreamLogic.fromUrl(u) ?: return null
+        val cut = chosenCut(c, u)
+        // The same two ways into the API as [download]: categories chosen before the download, or the login marked for the API
+        val gzLen = gzFile(c, u).length()
+        if (!XtreamPipe.eligible(cut != null || useApi(c, u), questionPending, ask && (forceAsk || askRequested), rawReusable(c, u, cut), gzLen, ListSignatureLogic.storedSig(gzFile(c, u)) != null)) return null
+        val t0 = System.currentTimeMillis()
+        val api = XtreamApi(client, uaFor(c, u))
+        api.onPhase = { phase = it }
+        val entries = java.util.concurrent.atomic.AtomicInteger(-1)
+        lateinit var pipe: LinePipe
+        // The producer ends the stream only after the list is complete and checked as [downloadApi] checks it (no entries = error)
+        val producer = Thread({
+            try {
+                val w = pipe.writer
+                val n = api.write(acct, w, cut)
+                w.close()
+                if (n == 0) throw PlaylistError("Keine Sender in der Playlist gefunden.")
+                SeriesMod.save(c, key(u), acct.base, api.seriesMod)
+                PlaylistDiag.log("download(api)", "entries=$n chars=${pipe.chars} streamed")
+                entries.set(n)
+                pipe.finish()
+            } catch (e: Throwable) {
+                pipe.fail(e)
+            }
+        }, "xtream-pipe")
+        producer.isDaemon = true
+        val progress = apiProgress(api)
+        pipe = LinePipe(
+            onFirstRead = {
+                // Same start as [downloadApi]: an old unfinished raw file is dropped, the byte display starts again
+                rawFile(c, u).delete(); partFile(c, u).delete()
+                bytesRead = 0L; totalBytes = -1L; downloadDone = false
+                producer.start()
+            },
+            check = { if (cancelled()) throw CancellationException("abgebrochen") },
+            onCount = progress
+        )
+        api.check = { if (cancelled()) throw CancellationException("abgebrochen"); if (pipe.abandoned) throw IOException("the parser stopped reading") }
+        fun stop() {
+            pipe.abandon()
+            if (pipe.wasStarted) { producer.interrupt(); runCatching { producer.join(15_000) } }
+        }
+        return XtreamPipe.orNull(
+            stop = { stop() },
+            cancelled = { cancelled() },
+            note = { e ->
+                // PipeUnfit was decided before any request: nothing to report
+                if (e !is PipeUnfit) {
+                    Diag.note(XtreamPipe.fallbackNote((if (e is PipeBroken) e.cause ?: e else e).javaClass.simpleName))
+                    PlaylistDiag.log("download(api)", "streaming stopped: " + e.javaClass.simpleName)
+                }
+            }
+        ) {
+            val b = buildOnce(
+                c, u, NO_FILE, false, Charsets.UTF_8, ask, gzTmp, forceAsk, dbAllowed = true,
+                pipe = pipe, pipeSize = XtreamPipe.sizeEstimate(gzLen)
+            )
+            Diag.note(XtreamPipe.note(entries.get(), pipe.chars, System.currentTimeMillis() - t0))
+            b
+        }
+    }
+
+    /** T-274: stands in for the source file of a streamed load; reading it would fail loudly instead of reading a wrong file. */
+    private val NO_FILE = File("")
+
+    /**
      * Parses a list. If no language has been chosen yet (and not deliberately "all") and the list is large for this device,
      * it is first counted quickly and then asked ([ask]) – without a question (background) it is aborted.
      * If the user requests the language selection meanwhile, it asks again and parses again.
      */
     private suspend fun build(
         c: Context, url: String, src: File, gz: Boolean, cs: Charset, ask: Boolean, teeTo: File?, forceAsk: Boolean = false,
-        db: Boolean = true, storedBytes: Map<String, Long>? = null
+        db: Boolean = true, storedBytes: Map<String, Long>? = null, memoryFallback: Boolean = true
     ): Built {
         var force = forceAsk
         // T-108f: the database mode is allowed ([db] = false for further shown playlists and previews: old path only)
@@ -1651,6 +2057,8 @@ object PlaylistStore {
                 if (!ask) throw PlaylistError(MSG_TOO_BIG)
                 force = true
             } catch (e: DbFailed) {
+                // R-03: the background migration must not parse the whole list into memory beside the shown one: it stops
+                if (!MigrationLogic.dbFailureFallsBack(memoryFallback)) throw e
                 // T-108g (G2): any failure of the database mode: the same load again on the old path
                 PlaylistDiag.log("database mode", "failed, old path")
                 Diag.note("Database mode stopped (" + (e.message ?: "?") + "), old path")
@@ -1679,8 +2087,13 @@ object PlaylistStore {
 
     private suspend fun buildOnce(
         c: Context, url: String, src: File, gz: Boolean, cs: Charset, ask: Boolean, teeTo: File?, forceAsk: Boolean,
-        dbAllowed: Boolean = false, dbNow: Boolean = false, allLangs: Boolean = true, storedBytes: Map<String, Long>? = null
+        dbAllowed: Boolean = false, dbNow: Boolean = false, allLangs: Boolean = true, storedBytes: Map<String, Long>? = null,
+        pipe: LinePipe? = null, pipeSize: Long = 0L
     ): Built {
+        // T-274: a streamed load ([pipe], no file) never asks and never counts first: those cases keep the file path
+        // ([buildStreamed] turns [PipeUnfit] into the file path before any request was made). [rawSize] stands in for src.length().
+        if (pipe != null && ask && chooseFor == url) throw PipeUnfit("content question")
+        fun rawSize() = if (pipe != null) pipeSize else if (gz) src.length() * 12 else src.length()
         // T-109c: a playlist that was just added asks which languages and categories to load, before anything is parsed
         if (ask && chooseFor == url) {
             chooseFor = null
@@ -1698,11 +2111,16 @@ object PlaylistStore {
         // F51: at a cold start (the database is built from the stored whole list) the sizes come from the stored list's header
         val knownBytes = if (primaryUrl == url) langBytes else storedBytes.orEmpty()
         val stillTooBig = CatalogModeLogic.stillTooBig(dbMarker(c, url), knownBytes, hidden, budget)
-        var useDb = dbAllowed && (dbNow || CatalogSwitch.forced || stillTooBig)
+        // T-272 (ADR 0008): the database is the default for every playlist ([CatalogSwitch.everyPlaylist]); the memory budget decides
+        // only what the window keeps. Unknown sizes (a new playlist) = -1.
+        val knownEstimate = if (knownBytes.isEmpty()) -1L else LoadLogic.estimate(knownBytes, hidden)
+        var useDb = dbAllowed && (dbNow || stillTooBig ||
+            CatalogModeLogic.useDatabase(CatalogSwitch.dbMode, CatalogSwitch.forced, knownEstimate.coerceAtLeast(0L), budget, CatalogSwitch.everyPlaylist))
         lastBuildDb = useDb
         // F49: a language question the user asked for is asked in the database mode too
+        if (pipe != null && CatalogModeLogic.askFirst(useDb, wantAsk, unchosen)) throw PipeUnfit("language count")
         if (CatalogModeLogic.askFirst(useDb, wantAsk, unchosen)) {
-            val size = if (gz) src.length() * 12 else src.length()
+            val size = rawSize()
             if (CatalogModeLogic.skipCheck(wantAsk, dbAllowed, gz, size, budget)) {
                 // T-134: clearly too big for memory: straight into the database mode, without the counting pass
                 Diag.note("Database mode: list of ${size / 1_000_000} MB over ${budget / 1_000_000} MB budget, language count skipped")
@@ -1733,28 +2151,39 @@ object PlaylistStore {
             }
         }
         lastBuildDb = useDb
+        if (pipe != null && !useDb) throw PipeUnfit("memory mode")
         if (useDb) {
             // T-108f (F6): free storage for the database before anything is written; too little: the old path decides
-            val raw = if (gz) src.length() * 12 else src.length()
+            val raw = rawSize()
             if (!CatalogModeLogic.enoughStorage(c.filesDir.usableSpace, raw)) {
                 Diag.note("Database mode: not enough free storage (" + CatalogLogic.mb(c.filesDir.usableSpace) + " MB free, about " +
                     CatalogLogic.mb(CatalogModeLogic.neededBytes(raw)) + " MB needed)")
-                if (CatalogSwitch.forced) throw DbFailed("storage") else throw PlaylistError(PlaylistLogic.NO_SPACE)
+                // T-272 (P1): a list that fits memory goes back to the memory path (its old files are still there)
+                if (CatalogModeLogic.lowStorageFallsBack(CatalogSwitch.forced, CatalogSwitch.everyPlaylist, knownEstimate.coerceAtLeast(0L), budget)) throw DbFailed("storage")
+                else throw PlaylistError(PlaylistLogic.NO_SPACE)
             }
         }
-        phase = "Titel werden eingelesen …"
+        if (pipe == null) phase = "Titel werden eingelesen …"   // T-274: a streamed load keeps the phases of the download
         // T-108b: the playlist database is written while parsing (test build; T-108f: every load in the database mode).
         // The writer must stay on this thread: no suspension point between the parse and finish().
         val cw = CatalogWriter.start(c, key(url), useDb)
         if (useDb && cw == null) throw DbFailed("writer")
         // T-108 (F10): the database mode writes every language (a language change is then a query, S8); the window keeps the shown ones
-        val all = useDb && allLangs && CatalogSwitch.allLangs
+        // T-301: not on a weak device (a memory stop with every language would parse the list a second time)
+        val lean = CatalogModeLogic.leanLoad(Mem.tier(c), Runtime.getRuntime().maxMemory() / 1_000_000, leanResume)
+        val all = useDb && allLangs && CatalogSwitch.allLangs && !lean
+        if (useDb && lean && allLangs && CatalogSwitch.allLangs) Diag.note("Database mode: weak device, only the shown languages are written (one parse per load)")
         // T-108 (F25): a reload while a list is shown: that list stays in memory until the new one is ready, so the new window
         // gets only the budget left beside it, and the caches the app can rebuild are freed first
         val shownBytes = if (useDb) primaryItems.sumOf { CatalogModeLogic.bytesOf(it) } else 0L
-        if (useDb && shownBytes > 0L) releaseCaches(c)
+        // R-07: not for the background migration: it does not replace the shown list, so the screens keep their caches
+        if (MigrationLogic.releaseCachesBeforeBuild(useDb, shownBytes, migrationJob != null)) releaseCaches(c)
         // T-132 (option B): on a small heap the window leaves room for the TV guide
-        val wb = CatalogModeLogic.windowBudget(budget, Runtime.getRuntime().maxMemory())
+        // T-272 (P2): a list that fits memory keeps every title in the window (as the memory mode did); others keep the window share
+        // T-288: more than 60,000 movies and series (counts of the last load): the small window, not the whole list
+        val vodTotal = vodTotalOf(c, url)
+        val holdsAll = CatalogModeLogic.wholeWindow(CatalogModeLogic.holdsAll(knownEstimate, rawSize(), budget), vodTotal, weakWindow())
+        val wb = CatalogModeLogic.windowBudgetFor(holdsAll, budget, Runtime.getRuntime().maxMemory(), CatalogModeLogic.smallStart(vodTotal, weakWindow()))
         val winBudget = CatalogModeLogic.refreshBudget(wb, shownBytes)
         // T-108 (F34): while a list is shown, the parse keeps no window (it only counts); the window is chosen from the finished
         // database afterwards, when the parser's memory is free again
@@ -1787,12 +2216,13 @@ object PlaylistStore {
         val t0 = SpeedLog.now()
         val prof = LoadProfile.start("parse")   // T-135: test builds only
         val parsed = try {
-            readFile(src, gz, cs, teeTo) { r ->
+            val parse: (Reader) -> ParsedPlaylist = { r ->
                 M3uParser.parseStream(r, hidden, if (window != null) dbGuard(window, spill, gate, askable = ask) { releaseCaches(c) } else guard(), keep = keep, sink = sink, allLangs = all, spill = spill).also { ps ->
                     // #151: tells whether the provider's series names have a season marker at all
                     if (LangTagLogic.MERGE_SEASONS in hidden) Diag.note(SeasonMergeLogic.note(M3uParser.lastSeasonJoins))
                 }
             }
+            if (pipe != null) readThrough(pipe.reader, teeTo, parse) else readFile(src, gz, cs, teeTo, parse)
         } catch (e: Throwable) {
             prof?.finish()
             cw?.abort()
@@ -1831,7 +2261,7 @@ object PlaylistStore {
                 } else Catalog.report(c, key(url), force = true)
             } else if (window != null) {
                 // F50: the writer stopped for storage: the old path would end in "too big" for these lists
-                if (cw.noSpace && !CatalogSwitch.forced) throw CatalogModeLogic.noSpace()
+                if (cw.noSpace && !CatalogModeLogic.lowStorageFallsBack(CatalogSwitch.forced, CatalogSwitch.everyPlaylist, knownEstimate.coerceAtLeast(0L), budget)) throw CatalogModeLogic.noSpace()
                 throw DbFailed("database not written")
             }
         }
@@ -1873,6 +2303,8 @@ object PlaylistStore {
      * T-108f (F4): ids of every title the user refers to (favorites, My list, history, resume points, imported lists). The
      * database mode keeps them in memory, so every row and lookup by id finds them as before.
      */
+    internal fun userRefIds(c: Context): Set<String> = userRefs(c)
+
     private fun userRefs(c: Context): Set<String> = runCatching {
         val s = HashSet<String>()
         s.addAll(Library.favs.toList()); s.addAll(Library.watch.toList()); s.addAll(History.ids.toList())
@@ -2152,6 +2584,7 @@ object PlaylistStore {
     suspend fun switchTo(c: Context, i: Int, fresh: Boolean = false) {
         ensure(c)
         if (i !in lists.indices) return
+        yieldToMigration()
         if (loadLock.isLocked) return   // a load is already running: do not interfere
         if (!fresh && switchFromMemory(c, i)) return
         if (!fresh && switchKeepingList(c, i)) return
@@ -2203,13 +2636,14 @@ object PlaylistStore {
      */
     suspend fun refreshOtherNow(c: Context, i: Int): Boolean {
         ensure(c)
+        yieldToMigration()
         if (i !in lists.indices || i == active || reloadingOther != null || loadLock.isLocked) return false
         val u = lists[i].url
         reloadingOther = u
         try {
             val ok = refreshCacheOnly(c, u, db = false)   // T-108 (F48): not the active playlist
             if (ok) {
-                if (PlaylistRefreshLogic.hasOwnPlan(PlaylistRefresh.get(c, u))) PlaylistRefresh.markFor(c, u)
+                PlaylistRefresh.markForExtra(c, u)
                 if (isShown(i)) { extras.remove(u); applyMulti(c) }
             }
             return ok
@@ -2222,18 +2656,23 @@ object PlaylistStore {
      * Refreshes the lists that are not the main list and whose own plan is due (T-048b); one after the other, not while
      * something is playing. Called by the background job and some seconds after the start.
      */
-    suspend fun refreshOthersDue(c: Context) {
+    suspend fun refreshOthersDue(c: Context, launchStartedAt: Long? = null) {
         ensure(c)
         // The main list may still be loading (it holds the load lock): wait for it, at most 3 minutes, instead of skipping this round
         var waited = 0
         while (loadLock.isLocked && waited < 36) { kotlinx.coroutines.delay(5_000); waited++ }
-        val now = System.currentTimeMillis()
-        val due = lists.indices.filter { i ->
-            i != active && PlaylistRefreshLogic.otherDue(PlaylistRefresh.get(c, lists[i].url), PlaylistRefresh.lastFor(c, lists[i].url), now, General.zone())
-        }
-        for (i in due) {
+        // T-316 (PR #374): every other list is judged on its own plan (own, or the general one for a list that is shown)
+        for (url in allUrls(c)) {
             if (AppNav.playing) return
-            refreshOtherNow(c, i)
+            val i = lists.indexOfFirst { it.url == url }
+            if (i < 0 || i == active) continue
+            val spec = PlaylistRefresh.get(c, url)
+            val inherited = General.plan().takeIf { isShown(i) }
+            // A list without its own time stamp (older versions) takes the time of its stored download as the baseline
+            val last = PlaylistRefresh.lastForExtra(c, url, gzFile(c, url).lastModified())
+            if (PlaylistRefreshLogic.otherDue(spec, last, System.currentTimeMillis(), General.zone(), inherited, launchStartedAt)) {
+                refreshOtherNow(c, i)
+            }
         }
     }
 
@@ -2256,6 +2695,7 @@ object PlaylistStore {
         val old = lists[i].url
         if (PlaylistLogic.normalizeUrl(old) == u) return null
         if (lists.any { PlaylistLogic.normalizeUrl(it.url) == u }) return "Diese Adresse ist schon als Playlist gespeichert."
+        yieldToMigration()
         if (loadLock.isLocked) return "Gerade wird eine Playlist geladen. Bitte gleich erneut versuchen."
         // T-170 (#227): the ids of movies and channels stay the same (favourites, history, resume): the alias is set before the new
         // list is parsed and taken back when the new address does not load
@@ -2308,13 +2748,14 @@ object PlaylistStore {
 
     fun addAsync(c: Context, url: String) {
         val app = c.applicationContext
-        switchScope.launch { if (!loadLock.isLocked) load(app, url, true) }
+        switchScope.launch { if (!userBusy) load(app, url, true) }
     }
 
     /** Delete a playlist from the phone settings, like "Delete" in Settings > Playlists: the next one is loaded if it was the main list. */
     fun removeAsync(c: Context, i: Int) {
         val app = c.applicationContext
         switchScope.launch {
+            yieldToMigration()
             if (i !in lists.indices || loadLock.isLocked) return@launch
             val wasActive = i == active
             remove(app, i)
@@ -2427,6 +2868,7 @@ object PlaylistStore {
         epgUrls = epg
         catOrder = MultiLogic.mergeOrder(listOf(primaryOrder) + ex.map { it.second.order })
         // T-108f: the database serves the screens only for one playlist shown on its own without a sublist (F7)
+        dbEarly = false   // T-287: the key below is the real one
         dbKey = if (ex.isEmpty() && sublistFilter?.enabled != true && dbMarker(c, u) != 0L) key(u) else null
         dbVodTotal = if (dbKey == null) null else typeCounts(c, u)?.let { it.movies + it.series }
         setItems(vis, shownOf(vis))
@@ -2517,6 +2959,7 @@ object PlaylistStore {
         writeCache(c, u, p.items, urls, order, p.counts, p.bytes, b.hidden)
         Catchup.saveParsed(c, u, p.catchup)
         commitGz(c, u, gzTmp)
+        PlaylistRefresh.markForExtra(c, u)   // T-316: this list was downloaded now
         return Extra(p.items, urls, order)
     }
 
@@ -2546,8 +2989,52 @@ object PlaylistStore {
      * stored whole list, read in again ([allowGz]).
      */
     private suspend fun fromLocal(c: Context, u: String, allowGz: Boolean, ask: Boolean, noDbStart: Boolean = false): Local {
+        var ok = false
+        try {
+            return fromLocalRun(c, u, allowGz, ask, noDbStart).also { ok = it == Local.OK }
+        } finally {
+            if (!ok) leaveEarlyDb()   // T-287: the stored list did not come: the database key set at the start goes again
+        }
+    }
+
+    /**
+     * T-287: the database of the saved playlist is usable while the stored list is still being read (cold start, valid
+     * database, one playlist, no sublist): [dbKey] and the language choice are set before the list is shown, so the home page's
+     * clicks, "Show all" and the detail page read the database while only the home snapshot is on screen. [show] sets the same
+     * values again; [leaveEarlyDb] takes them back when no list comes. Nothing is stored.
+     */
+    @Volatile private var dbEarly = false
+
+    private fun enterEarlyDb(c: Context, u: String, hidden: Set<String>) {
+        if (dbKey != null || rawChannels.isNotEmpty() || extraUrls(c).isNotEmpty() || SublistStore.active(c, key(u)) != null) return
+        shownHidden = hidden
+        dbKey = key(u)
+        dbEarly = true
+        Diag.note("Start: database readable before the stored list (home clicks, Show all)")
+    }
+
+    /**
+     * T-289: every live channel in playlist order, read from the playlist database (one query, the same channels, order and
+     * addresses as the stored list, T-108d), for Live TV while only the home snapshot is on screen. Null when no database is
+     * readable, the language choice differs or the heap is too tight (the caller keeps waiting for the stored list). Background
+     * thread only.
+     */
+    fun earlyLive(c: Context): List<Item>? = catalog(c)?.live(shownHidden)?.items
+
+    private fun leaveEarlyDb() {
+        if (!dbEarly) return
+        dbEarly = false
+        if (rawChannels.isEmpty()) { dbKey = null; shownHidden = emptySet() }
+    }
+
+    private suspend fun fromLocalRun(c: Context, u: String, allowGz: Boolean, ask: Boolean, noDbStart: Boolean): Local {
         val hidden = PlaylistMode.withMode(c, u, LangFilter.hidden)
         val head = readHeader(c, u)
+        // T-241 (#217): the settings that decide this start, once per start; the reason follows when the cache is not used
+        Diag.note("Start: " + CacheStartLogic.context(
+            PlaylistRefresh.effective(c, u).mode, allowGz, CatalogSwitch.dbMode, hidden,
+            ContentChoiceStore.get(c, u) != null, AppSettings.mergeSeasons, PlaylistMode.get(c, u)))
+        if (head == null && !cacheFile(c, u).exists()) Diag.note(CacheStartLogic.miss(CacheStartLogic.NO_FILE))
         var useGz = allowGz
         var skipStored = false
         // T-108g (G1): a database-mode window needs its database; the test build builds one for every stored playlist.
@@ -2555,13 +3042,17 @@ object PlaylistStore {
         val marker = dbMarker(c, u)
         if (!noDbStart && CatalogSwitch.dbMode && (marker != 0L || CatalogSwitch.forced)) {
             val gzOk = gzFile(c, u).exists()
-            when (CatalogModeLogic.start(head != null, marker != 0L, dbValid(c, u, marker), gzOk, CatalogSwitch.forced)) {
-                CatalogModeLogic.Start.STORED -> {}
+            val tCheck = android.os.SystemClock.elapsedRealtime()
+            val valid = dbValid(c, u, marker)
+            // T-272 (P2): the database is opened here (meta, categories) so a missing or damaged file is found before the window is shown
+            if (marker != 0L) Diag.note("Start: database checked in ${android.os.SystemClock.elapsedRealtime() - tCheck} ms (" + (if (valid) "valid" else "not valid") + ")")
+            when (CatalogModeLogic.start(head != null, marker != 0L, valid, gzOk, CatalogSwitch.forced)) {
+                CatalogModeLogic.Start.STORED -> if (marker != 0L && valid && head != null && head.hidden == hidden) enterEarlyDb(c, u, hidden)   // T-287
                 CatalogModeLogic.Start.BUILD_FROM_STORED -> {
                     Diag.note("Database mode: database built from the stored list (no download)")
                     skipStored = true; useGz = true
                 }
-                CatalogModeLogic.Start.DOWNLOAD -> { setDbMarker(c, u, 0L); return Local.NONE }
+                CatalogModeLogic.Start.DOWNLOAD -> { Diag.note(CacheStartLogic.miss(CacheStartLogic.DB_DOWNLOAD)); setDbMarker(c, u, 0L); return Local.NONE }
             }
         }
         // T-108 (F10, S8): a database-mode window and a new language choice: the window for it comes from the database (no parse)
@@ -2580,8 +3071,16 @@ object PlaylistStore {
                     show(c, u, cached.items, cached.epg, cached.order, cached.counts, cached.bytes, hidden)
                     // Start-up timing for Settings > Diagnostics: reading the stored list, then building it for the screens
                     Diag.note("Start: stored list ${cached.items.size} items read in ${t1 - t0} ms, shown in ${android.os.SystemClock.elapsedRealtime() - t1} ms, translations ${Lang.loadMs} ms registered, ${Lang.prewarmMs} ms parsed in the background")
+                    Diag.note(CatalogModeLogic.startWindowLine(cached.items.size, t1 - t0))   // T-288
+                    if (!noDbStart && marker == 0L) migrateLater(c, u)   // T-272 (P3)
+                    else if (!noDbStart && marker != 0L) shrinkStoredLater(c, u, hidden, cached.items.size)   // T-288
                     return Local.OK
                 }
+                if (cached != null) Diag.note(CacheStartLogic.miss(CacheStartLogic.EMPTY))   // T-241 (#217)
+            } else if (legacyTooBig) {
+                Diag.note(CacheStartLogic.miss(CacheStartLogic.LEGACY_TOO_BIG))
+            } else {
+                Diag.note(CacheStartLogic.miss(CacheStartLogic.HIDDEN_DIFFERS, CacheStartLogic.hiddenMismatch(head.hidden, hidden)))
             }
         }
         val gz = gzFile(c, u)
@@ -2612,7 +3111,7 @@ object PlaylistStore {
             val counts = cat.counts.langCounts
             if (counts.isEmpty()) return false
             val t0 = SpeedLog.now()
-            val w = cat.window(hidden, userRefs(c), windowBudget()) ?: return false
+            val w = cat.window(hidden, userRefs(c), windowBudgetFor(cat.counts.langBytes, hidden, vodTotalOf(c, u))) ?: return false
             writeCache(c, u, w.items, head.epg, head.order, counts, cat.counts.langBytes, hidden)
             prefs(c).edit().putString("cnt_" + key(u), PlaylistCountLogic.encode(PlaylistCountLogic.TypeCounts(w.total[0], w.total[1], w.total[2]))).apply()
             show(c, u, w.items, head.epg, head.order, counts, cat.counts.langBytes, hidden)
@@ -2624,6 +3123,91 @@ object PlaylistStore {
             Diag.note("Database mode: language choice not read from the database (" + e.javaClass.simpleName + "), parsed again")
             false
         }
+    }
+
+    /** T-272 (P3): playlists (by [key]) whose database was tried to build from the stored list in this run; one try per run. */
+    private val migrationTried = HashSet<Int>()
+
+    /** T-272 (P3): wait after the start before the one-time database build, so the first screens and the silent refresh come first. */
+    private const val MIGRATE_DELAY_MS = 60_000L
+
+    /** R-07: pause between two looks at the player while the migration waits for it to close. */
+    private const val MIGRATE_PLAYING_POLL_MS = 10_000L
+
+    /**
+     * T-272 (P3, ADR 0008): the stored list of a playlist in the memory mode was shown at the start. Build its database once from
+     * the stored whole list (`pl_<key>.m3u.gz`, no download) in the background, with the storage check. The shown list is not
+     * replaced while the app runs; the next start finds the database and the window. No old file is deleted or renamed
+     * ([CatalogSwitch.CLEANUP_OLD_FILES] stays off). Does nothing when a load runs (the silent refresh builds the database
+     * itself), when several playlists or a sublist are shown, or when storage is low (the memory path stays).
+     */
+    private fun migrateLater(c: Context, u: String) {
+        if (!CatalogSwitch.everyPlaylist || CatalogSwitch.forced) return
+        val app = c.applicationContext
+        refScope.launch {
+            var ticket = 0L
+            try {
+                delay(MIGRATE_DELAY_MS)
+                // T-313, T-318c: start queue (Home's first rows, a calm moment, its turn); the slot is freed by its hold time at the latest
+                ticket = StartQueue.enter(StartQueueLogic.RANK_MIGRATE, StartQueueLogic.HOLD_LONG_MS)
+                // R-07: not while the player is open (a full parse and database write would stutter the picture on weak boxes)
+                while (AppNav.playing) { delay(MIGRATE_PLAYING_POLL_MS); Calm.await() }
+                val k = key(u)
+                val gz = gzFile(app, u)
+                val gzOk = gz.exists()
+                val storage = gzOk && CatalogModeLogic.enoughStorage(app.filesDir.usableSpace, gz.length() * 12)
+                val tried = synchronized(migrationTried) { k in migrationTried }
+                val alone = primaryUrl == u && extras.isEmpty() && sublistFilter?.enabled != true
+                if (gzOk && !storage) Diag.note("Database mode: migration skipped, not enough free storage (memory path stays)")
+                if (!CatalogModeLogic.migrate(CatalogSwitch.everyPlaylist, CatalogSwitch.forced, dbMarker(app, u), gzOk, storage, tried, alone)) return@launch
+                if (!loadLock.tryLock()) return@launch   // a load runs: it builds the database itself; the next start tries again
+                if (AppNav.playing) {   // R-07: the player opened while the migration waited for the lock: look again later, no try used
+                    loadLock.unlock()
+                    migrateLater(c, u)
+                    return@launch
+                }
+                synchronized(migrationTried) { migrationTried.add(k) }
+                try {
+                    job = currentCoroutineContext()[Job]
+                    migrationJob = job
+                    dlAbort = false
+                    if (loadStarted == 0L) loadStarted = System.currentTimeMillis()
+                    migrateFromStored(app, u, gz)
+                } finally {
+                    migrationJob = null
+                    job = null; loadStarted = 0L; dlAbort = false
+                    loadLock.unlock()
+                }
+            } catch (e: CancellationException) {
+                // the app stops or the user cancelled: the stored list is untouched, the next start tries again
+            } catch (e: Throwable) {
+                Diag.note("Database mode: migration stopped (" + e.javaClass.simpleName + "), stored list kept")
+            } finally {
+                StartQueue.leave(ticket)
+            }
+        }
+    }
+
+    /** T-272 (P3): [migrateLater]'s build. Same steps as [fromGz], but the shown list is left as it is. */
+    private suspend fun migrateFromStored(c: Context, u: String, gz: File) {
+        val t0 = SpeedLog.now()
+        val head = readHeader(c, u) ?: return
+        val b = build(c, u, gz, true, Charsets.UTF_8, false, null, storedBytes = head.bytes, memoryFallback = false)
+        val p = b.parsed
+        if (b.db == null || p.counts.isEmpty()) {
+            Diag.note("Database mode: migration did not build a database, stored list kept")
+            return
+        }
+        // R-08: the shown whole list is still in memory, so the window may have been read with a quarter of the budget: that
+        // window must not become the stored list (a start in the memory mode would miss titles). The next start tries again.
+        if (!MigrationLogic.mayStoreWindow(b.quarter)) {
+            Diag.note("Database mode: migration stopped, memory too tight for a whole window, stored list kept")
+            return
+        }
+        writeCache(c, u, p.items, head.epg.takeIf { it.isNotEmpty() } ?: epgFor(u, p.epgUrls), head.order, p.counts, p.bytes, b.hidden)
+        afterStore(c, u, b)   // marker, real type counts; no clean-up while CLEANUP_OLD_FILES is off
+        Catchup.saveParsed(c, u, p.catchup)
+        Diag.note(CatalogModeLogic.migrateLine("done, used from the next start", SpeedLog.now() - t0, p.items.size))
     }
 
     /** The stored whole list read in again ([fromLocal]); [head] = header of the stored list (EPG addresses, category order). */
@@ -2660,29 +3244,33 @@ object PlaylistStore {
      */
     suspend fun load(
         c: Context, url: String, save: Boolean, skipNetworkWhenCached: Boolean = false,
-        ask: Boolean = true, resumed: Boolean = false, startup: Boolean = false
+        ask: Boolean = true, resumed: Boolean = false, startup: Boolean = false,
+        scheduled: Boolean = false
     ): Boolean {
+        yieldToMigration()
         // T-169 (#226): a login file set for this playlist is read first; a changed login is applied (and loaded) by the address change
         if (!save && !skipNetworkWhenCached && !loadLock.isLocked && RemoteConfig.sync(c, url)) return rawChannels.isNotEmpty()
         if (!loadLock.tryLock()) return rawChannels.isNotEmpty()
         try {
-            return loadInner(c, url, save, skipNetworkWhenCached, ask, resumed, startup)
+            return loadInner(c, url, save, skipNetworkWhenCached, ask, resumed, startup, scheduled)
         } finally {
             pre = null   // T-047: an unused read-ahead must not keep the list in memory
             loading = false   // also on cancel: otherwise the loading state (and the screen keep-awake) would stay stuck
+            silentRun = false   // T-318d
             heavy = false
             langAsk = null
             contentAsk = null
             chooseFor = null
             dlAbort = false
             loadStarted = 0L
+            leanResume = false
             askRequested = false
             job = null
             loadLock.unlock()
         }
     }
 
-    private suspend fun loadInner(c: Context, url: String, save: Boolean, skipNetworkWhenCached: Boolean, ask: Boolean, resumed: Boolean, startup: Boolean = false): Boolean {
+    private suspend fun loadInner(c: Context, url: String, save: Boolean, skipNetworkWhenCached: Boolean, ask: Boolean, resumed: Boolean, startup: Boolean = false, scheduled: Boolean = false): Boolean {
         ensure(c)
         val u = PlaylistLogic.normalizeUrl(url) ?: run { error = "Bitte eine gültige Adresse eingeben (beginnt mit http:// oder https://)."; return false }
         // Restore the saved sublist for this playlist so the filter is applied while loading.
@@ -2699,7 +3287,10 @@ object PlaylistStore {
             val prev = pending(c)
             // Last attempt crashed or was too big, now restarted by hand: show the languages again for a large list
             forceAsk = !resumed && prev != null && prev.url == u && (prev.interrupted || prev.msg == MSG_TOO_BIG)
-            writePending(c, LoadLogic.started(prev, u, resumed))
+            val started = LoadLogic.started(prev, u, resumed)
+            writePending(c, started)
+            leanResume = resumed && LoadLogic.leanResume(started.attempts)
+            if (leanResume) Diag.note("Start: continued load (attempt ${started.attempts}), lean mode, other background work waits")
         }
         if (askNext && ask) forceAsk = true
         // T-109c: a playlist that is added now (not resumed, no choice yet) asks for its content, when the switch is on
@@ -2716,8 +3307,14 @@ object PlaylistStore {
             return true
         }
         // T-047: the stored list is on screen: start the silent refresh a few seconds later, so the first screens are not slowed down
-        val wait = StartupLogic.refreshDelayMs(usedCache, userStarted = !startup)
-        if (wait > 0) kotlinx.coroutines.delay(wait)
+        // T-318d: now it waits for a calm moment (60 s after Home's first rows, 20 s without keys, at most 10 minutes, not while
+        // something plays) and pauses while keys are pressed. Reload, add and switch (not silent) start at once.
+        val silent = RefreshCalmLogic.isSilent(usedCache, startup)
+        if (silent) {
+            homeSnap = null   // the snapshot is only for an empty list; no need to keep it during a long wait
+            if (!awaitCalmRefresh()) return false
+            pausedMs = 0L; pauses = 0
+        }
         error = null
         val before = sig(primaryItems)
         heavy = true
@@ -2725,12 +3322,29 @@ object PlaylistStore {
         // T-093: the silent refresh at the start (stored list already on screen) runs at background priority, so the
         // screens stay smooth while the new list is downloaded and parsed. A load the user started keeps full speed.
         val ok = withContext(if (usedCache && startup) BgWork.io else Dispatchers.IO) {
+            silentRun = silent
             try {
                 // T-109e: an Xtream login that was just added asks at once (categories from the API), while the list downloads
                 val xt = if (chooseFor == u && StalkerLogic.parse(u) == null && !u.startsWith("file://")) XtreamLogic.fromUrl(u) else null
-                val (src, cs) = if (xt != null) downloadAsking(c, u, xt) else downloadWithRetry(c, u)
                 val gzTmp = tmp(gzFile(c, u))
-                val b = build(c, u, src, false, cs, ask, gzTmp, forceAsk)
+                // T-274: a plain Xtream API load streams into the parse; null = the file path below (every question and retry is there)
+                val b = buildStreamed(c, u, ask, gzTmp, forceAsk, questionPending = xt != null) ?: run {
+                    val (src, cs) = if (xt != null) downloadAsking(c, u, xt) else downloadWithRetry(c, u)
+                    // T-303: the same text as the stored list, same languages: nothing to parse or to write again
+                    val shown = usedCache || (primaryUrl == u && rawChannels.isNotEmpty())
+                    if (shown && sameListAsStored(c, u, src, cs, forceAsk || chooseFor == u)) {
+                        if (src.path == rawFile(c, u).path) dropRaw(c, u)
+                        downloadDone = true
+                        Diag.note(hostOf(u) + ": list unchanged since the last load, parse and database write skipped")
+                        loadExtras(c, network = !startup && !scheduled)   // T-316: automatic extras follow their own plan
+                        if (save) finishSave(c, u)
+                        runCatching { PlaylistRefresh.markFor(c, u) }
+                        askNext = false
+                        refreshError = null
+                        return@withContext true
+                    }
+                    build(c, u, src, false, cs, ask, gzTmp, forceAsk)
+                }
                 val parsed = b.parsed
                 PlaylistDiag.log("parsed", PlaylistDiag.summary(parsed.items) + " languages=${parsed.counts.size} hidden=${b.hidden.sorted()}")
                 if (parsed.counts.isEmpty()) throw PlaylistError("Keine Sender in der Playlist gefunden.")
@@ -2751,8 +3365,9 @@ object PlaylistStore {
                 reportLoad(u, parsed, b.hidden, b.db?.total)
                 if (b.quarter) topUpLater(c, u)   // T-108 (F53)
                 StalkerApi.probeEpg(u)   // T-083: diagnostics only (no-op for other playlists)
-                // Renew further shown playlists from the server as well
-                loadExtras(c, network = true)
+                // Renew further shown playlists from the server on an explicit load. At the start and in the background job each
+                // one follows its own plan (T-316, PR #374; see refreshOthersDue).
+                loadExtras(c, network = !startup && !scheduled)
                 if (save) finishSave(c, u)
                 // T-108 (E32): every successful download counts as the playlist's refresh (adding, reloading by hand, the start).
                 // Before, only the start and the background job remembered it, so the first start after adding a playlist
@@ -2774,6 +3389,7 @@ object PlaylistStore {
                 val msg = if (e is ParseStop) MSG_TOO_BIG else PlaylistLogic.friendlyError(e)
                 if (e is ParseStop) askNext = true
                 PlaylistDiag.log("load failed", e.javaClass.simpleName)
+                if (e is ParseStop) runCatching { Diag.note(ExitInfo.memoryNow(c)) }   // T-299
                 // T-108 (F35): an update that ran out of memory while a list is shown is tried again at the next planned time,
                 // not at every start or hour (each try reads the whole list: minutes of work on a weak device)
                 if ((e is ParseStop || (e is PlaylistError && e.message == MSG_TOO_BIG)) && usedCache) { runCatching { PlaylistRefresh.markFor(c, u) }; Diag.note("Update stopped for memory; next try at the next planned update") }
@@ -2789,6 +3405,7 @@ object PlaylistStore {
             } catch (e: OutOfMemoryError) {
                 askNext = true
                 PlaylistDiag.log("load failed", "OutOfMemoryError")
+                runCatching { Diag.note(ExitInfo.memoryNow(c)) }   // T-299
                 if (LoadLogic.keepAfterFailedAdd(save, usedCache, rawChannels.isNotEmpty())) {
                     finishSave(c, u); refreshError = MSG_TOO_BIG
                 } else {
@@ -2799,8 +3416,28 @@ object PlaylistStore {
                 usedCache
             }
         }
+        if (silent) Diag.note(RefreshCalmLogic.endLine(pausedMs, pauses))
         loading = false
         return ok
+    }
+
+    /**
+     * T-303: the downloaded [src] is the very text the stored list was made from (same CRC32 and length as the gzip trailer of
+     * `pl_<key>.m3u.gz`), and the language selection is the one the shown list was made with. Reads [src] once; a read error or a
+     * missing stored copy means "not the same" (the normal load runs). [question] = a language or content question is due.
+     */
+    private fun sameListAsStored(c: Context, u: String, src: File, cs: Charset, question: Boolean): Boolean = try {
+        val stored = ListSignatureLogic.storedSig(gzFile(c, u))
+        if (stored == null || slimmed == u) false else {
+            val fresh = ListSignatureLogic.fileSig(src) { if (cancelled()) throw CancellationException("abgebrochen") }
+            val sameLang = PlaylistMode.withMode(c, u, LangFilter.hidden) == shownHidden
+            val unchosen = LangFilter.hidden.isEmpty() && !LangFilter.allChosen
+            ListSignatureLogic.unchanged(stored, fresh, shown = true, sameLanguages = sameLang, utf8 = cs == Charsets.UTF_8, questionOpen = question || unchosen)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
 
     /** T-067: load report for Settings > Diagnostics (where the provider's entries went). Never fails the load. */
@@ -2924,6 +3561,7 @@ object PlaylistStore {
     suspend fun reloadFromScratch(c: Context): Boolean {
         ensure(c)
         val u = savedUrl(c) ?: return false
+        yieldToMigration()
         if (loading || loadLock.isLocked) return false
         val files = listOf(cacheFile(c, u), gzFile(c, u), rawFile(c, u), partFile(c, u), infoFile(c, u))
         bumpGen(u)
@@ -2956,7 +3594,7 @@ object PlaylistStore {
         extras.clear(); multi = emptySet(); primaryItems = emptyList(); primaryUrl = null
         merged = MultiLogic.Merged(emptyList(), emptySet(), emptyMap()); sourceNames = emptyList()
         lists.clear(); persist(c); setItems(emptyList()); langCounts = emptyMap(); langBytes = emptyMap()
-        dbKey = null
+        dbEarly = false; dbKey = null
         dbVodTotal = null   // T-108: no genre limit of a playlist that is gone
     }
 }

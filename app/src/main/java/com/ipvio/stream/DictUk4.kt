@@ -260,6 +260,7 @@ Genres werden erkannt¦Жанри розпізнаються
 Länder werden ergänzt¦Додаються країни
 Automatische Genres sind für diese Auswahl ausgeschaltet¦Автоматичні жанри для цього вибору вимкнено
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Твоя бібліотека має {#0} фільмів і серіалів – межа для автоматичних жанрів становить {#1}. Приховай у Налаштування > Плейлисти > «Мови контенту» мови, які не потрібні. Після цього жанри розпізнаються у фоновому режимі.
+Deine Bibliothek hat {#0} Filme und Serien. Bei so großen Bibliotheken erkennt die App Genres zuerst für die neuesten Titel und deine eigenen Titel (rund {#1}). Das läuft im Hintergrund, die Genres erscheinen nach und nach.¦У вашій бібліотеці {#0} фільмів і серіалів. У таких великих бібліотеках застосунок спочатку визначає жанри для найновіших назв і ваших власних назв (приблизно {#1}). Це відбувається у фоновому режимі, жанри з’являються поступово.
 Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.¦Жанри зараз розпізнаються у фоновому режимі. Категорії з’являтимуться поступово.
 Sprachauswahl wird angewendet …¦Застосування вибору мов …
 Ausgeblendete Sprachen werden gar nicht erst geladen. Das spart viel Arbeitsspeicher und macht große Playlists schneller.¦Приховані мови взагалі не завантажуються. Це економить багато оперативної пам’яті та пришвидшує великі плейлисти.

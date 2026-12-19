@@ -42,7 +42,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -351,7 +350,12 @@ fun BoomerHome(
             }
         }
         if (askPin) {
-            Box(Modifier.fillMaxSize().background(Bg).padding(dpx(64)), contentAlignment = Alignment.Center) {
+            // T-224l (B2): on touch the overlay takes the taps next to the pad (no focus, so TV keys are not affected)
+            val takeTaps = RestTouchLogic.boomerOverlayTakesTaps(isTouch())
+            Box(
+                Modifier.fillMaxSize().background(Bg).then(if (takeTaps) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier).padding(dpx(64)),
+                contentAlignment = Alignment.Center
+            ) {
                 PinPad(
                     "Boomer Mode beenden", "Gib die PIN ein.", pinErr,
                     { if (Parental.verify(ctx, it)) Boomer.setEnabled(ctx, false) else pinErr = Parental.pinError() },
@@ -375,7 +379,7 @@ internal fun BoomerTile(title: String, logo: String?, k: Float, modifier: Modifi
     val hl = Boomer.COLORS[Boomer.color]
     val bw = dpx(Boomer.THICK_PX[Boomer.thick] * k)
     var m = modifier.width(dpx(420 * Boomer.SIZE_K[Boomer.tileSize] * k)).fillMaxHeight().padding(vertical = dpx(14 * k))
-        .graphicsLayer { scaleX = s; scaleY = s }
+        .focusZoom { s }
         .clip(shape).background(Tok.Card)
         .border(bw, if (on) hl else Color.Transparent, shape)
     if (interactive) m = m.onFocusChanged { f = it.isFocused }.clickable(onClick = onClick)
@@ -461,7 +465,7 @@ internal fun BoomerPage(ctx: Context, onExit: () -> Unit) {
     // OK press can land on the "back" button at the top and throw you out of this page
     val firstReq = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(step) {
-        if (step == 0) { delay(200); runCatching { firstReq.requestFocus() } }
+        if (step == 0) focusSoon(FocusSwapLogic.waitMs(200)) { runCatching { firstReq.requestFocus() }.getOrDefault(false) }   // T-230 (C2)
     }
     when (step) {
         1 -> PinPad("PIN eingeben", "Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.", err,
@@ -525,7 +529,8 @@ internal fun BoomerPage(ctx: Context, onExit: () -> Unit) {
                     ToggleRow("Animationen", "Die markierte Kachel wird leicht größer. Ausschalten = alles bleibt ruhig.", Boomer.anim) { Boomer.setAnim(ctx, it) }
                     ToggleRow("Logos und Bilder zeigen", "Aus = nur der Name in großer Schrift.", Boomer.logos) { Boomer.setLogos(ctx, it) }
                 }
-                BoomerPreview(Modifier.width(dpx(560)))
+                // T-224l (B3): no preview next to the chips on a phone
+                if (RestTouchLogic.boomerPreviewShown(isTouch())) BoomerPreview(Modifier.width(dpx(560)))
             }
             SectionTitle("So kommst du wieder heraus")
             Hint("Zurück-Taste 10 Sekunden gedrückt halten, dann die PIN eingeben. Am Handy: die Überschrift „Was möchtest du sehen?“ lange berühren.")
@@ -656,7 +661,7 @@ private fun BoomerPicker(ctx: Context, vod: Boolean, onClose: () -> Unit) {
         }
     }
     val doneReq = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(150); runCatching { doneReq.requestFocus() } }
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { doneReq.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxSize().background(Bg).padding(horizontal = dpx(48), vertical = dpx(32)),

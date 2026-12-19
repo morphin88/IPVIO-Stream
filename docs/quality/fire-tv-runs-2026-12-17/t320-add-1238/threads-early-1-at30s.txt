@@ -1,0 +1,30 @@
+Threads: 69 total,   3 running,  66 sleeping,   0 stopped,   0 zombie
+  Mem:  1710032K total,  1643156K used,  68481024 free,   6344704 buffers
+ Swap:   819196K total,   758680K used,  61968384 free,   271540K cached
+400%cpu 125%user 172%nice  38%sys  66%idle   0%iow   0%irq   0%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 8945 u0_a322      20   0 1.7G 378M  62M R 93.7  22.6   0:09.25 DefaultDispatch com.ipvio.stream.test
+ 8884 u0_a322      24   4 1.7G 378M  62M R 93.7  22.6   0:16.50 HeapTaskDaemon  com.ipvio.stream.test
+ 8944 u0_a322      25   5 1.7G 378M  62M R 90.6  22.6   0:23.47 DefaultDispatch com.ipvio.stream.test
+ 8958 u0_a322      20   0 1.7G 378M  62M S  3.1  22.6   0:00.11 DefaultExecutor com.ipvio.stream.test
+ 9286 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9287 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9285 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9284 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9282 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.06 DefaultDispatch com.ipvio.stream.test
+ 9281 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.03 DefaultDispatch com.ipvio.stream.test
+ 9276 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.15 DefaultDispatch com.ipvio.stream.test
+ 9275 u0_a322      10 -10 1.7G 379M  62M S  0.0  22.6   0:00.12 RenderThread    com.ipvio.stream.test
+ 9273 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9272 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9271 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.01 OkHttp TaskRunn com.ipvio.stream.test
+ 9270 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9269 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9268 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9267 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9266 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9265 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9264 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9263 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.07  photo-tmdb.com com.ipvio.stream.test
+ 9262 u0_a322      20   0 1.7G 379M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+ 9261 u0_a322      20   0 1.7G 378M  62M S  0.0  22.6   0:00.00 OkHttp TaskRunn com.ipvio.stream.test

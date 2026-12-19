@@ -243,4 +243,95 @@ class ParseFastLogicTest {
         assertEquals("de", LangTagLogic.of("", "DE | Show", false))
         assertEquals(LangTagLogic.ADULT, LangTagLogic.of("XXX Movies", "Show", false))
     }
+
+    // T-309: prefix removal, dash tag, case-folding word search and the trim of the cleaned title
+
+    private val prefixRe = Regex("""^\s*[A-Za-z]{2,3}\s*[|:]\s*""")
+    private val dashRe = Regex("""^\s*([A-Za-z]{2,4})\s*[-–]\s+""")
+
+    private fun samePrefix(s: String) {
+        val o = IntArray(1)
+        val got = ParseFastLogic.prefixEnd(s, o)
+        val m = prefixRe.find(s)
+        if (got == ParseFastLogic.UNSURE) assertTrue("UNSURE for ASCII '$s'", !ascii(s))
+        else if (m == null) assertEquals("'$s'", ParseFastLogic.NO, got)
+        else { assertEquals("'$s'", ParseFastLogic.YES, got); assertEquals("'$s'", m.range.last + 1, o[0]) }
+        assertEquals("'$s'", s.replace(prefixRe, ""), M3uParser.removePrefix(s))
+    }
+
+    private fun sameDash(s: String) {
+        val o = IntArray(3)
+        val got = ParseFastLogic.dashTag(s, o)
+        val m = dashRe.find(s)
+        if (got == ParseFastLogic.UNSURE) assertTrue("UNSURE for ASCII '$s'", !ascii(s))
+        else if (m == null) assertEquals("'$s'", ParseFastLogic.NO, got)
+        else {
+            assertEquals("'$s'", ParseFastLogic.YES, got)
+            assertEquals("'$s'", m.groups[1]!!.range, o[0] until o[1])
+            assertEquals("'$s'", m.range.last + 1, o[2])
+        }
+        // the whole function against its old body
+        val old = dashRe.find(s)?.let { r ->
+            val code = r.groupValues[1].uppercase()
+            if (code in LangTagLogic.CODES && code !in setOf("IT", "US", "AT", "UK", "DE", "ES")) s.substring(r.range.last + 1) else s
+        } ?: s
+        val viaDash = if (s.indexOf('-') < 0 && s.indexOf('–') < 0) s else old
+        assertEquals("'$s'", viaDash, LangTagLogic.stripDashTag(s))
+    }
+
+    private fun oldMentions(l: String) = l.contains("catchup", true) || l.contains("timeshift=", true) || l.contains("tvg-rec=", true)
+    private fun oldTag(l: String) = l.contains("hevc", true) || l.contains("h265", true) || l.contains("multi", true) ||
+        l.contains("german", true) || l.contains("dual", true)
+
+    private fun sameFold(s: String) {
+        val a = ParseFastLogic.containsFold(s, arrayOf("catchup", "timeshift=", "tvg-rec="))
+        if (a == ParseFastLogic.UNSURE) assertTrue("UNSURE for ASCII '$s'", !ascii(s))
+        else assertEquals("'$s'", oldMentions(s), a == ParseFastLogic.YES)
+        assertEquals("'$s'", oldMentions(s), CatchupLogic.mentions(s))
+        val b = ParseFastLogic.containsFold(s, arrayOf("hevc", "h265", "multi", "german", "dual"))
+        if (b == ParseFastLogic.UNSURE) assertTrue("UNSURE for ASCII '$s'", !ascii(s))
+        else assertEquals("'$s'", oldTag(s), b == ParseFastLogic.YES)
+        assertEquals("'$s'", M3uParser.mayHaveQuality(s) || oldTag(s), M3uParser.mayHaveTag(s))
+    }
+
+    @Test
+    fun prefixEqualsTheRegularExpression() {
+        val names = listOf("DE: Show", "EN | Show", " de|x", "\tFRA :x", "DEU|", "ABCD|x", "A|x", "Show", "", "DE|  ", "DE|\u00A0x",
+            "DE|\u2003x", "Ü DE|", "DEÜ|", "D1|", "DE|DE|x", "xx:yy: z")
+        for (n in names) samePrefix(n)
+        val r = Random(21)
+        val tokens = listOf("DE", "EN", "FRA", "ABCD", "D", " ", "\t", "|", ":", "-", "x", "1", "\u00A0", "Ü", "\n")
+        repeat(60_000) { samePrefix(pieces(r, tokens, 7)) }
+    }
+
+    @Test
+    fun dashTagEqualsTheRegularExpression() {
+        val names = listOf("EN - Title", "DE - Title", "De – Title", "FRA -Title", "FRA - ", "FRA -", "IT - Welcome", "Show - Part 2",
+            "ABCDE - x", "A - x", " fr  -   x", "EN –\u00A0x", "EN -\u00A0x", "EN \u00A0- x", "Ü - x", "TR\t-\tx", "")
+        for (n in names) sameDash(n)
+        val r = Random(22)
+        val tokens = listOf("EN", "DE", "TR", "IT", "FRA", "ABCDE", "D", " ", "\t", "-", "–", "x", "1", "\u00A0", "Ü", "|")
+        repeat(60_000) { sameDash(pieces(r, tokens, 7)) }
+    }
+
+    @Test
+    fun caseFoldingSearchEqualsContains() {
+        val names = listOf("x catchup=\"d\"", "CATCHUP", "Timeshift=3", "TIMESHIFT 3", "tvg-rec=3", "TVG-REC", "catchu", "xcatchupx",
+            "ſ", "timeſhift=", "catchuP", "HEVC", "H265", "Multi", "GERMAN", "dual", "dua", "cATCHUP", "İ", "tımeshift=", "K", "")
+        for (n in names) sameFold(n)
+        val r = Random(23)
+        val tokens = listOf("catch", "up", "CATCHUP", "time", "shift", "=", "tvg", "-", "rec", "hev", "c", "h", "26", "5", "multi",
+            "ger", "man", "du", "al", " ", "x", "ſ", "ı", "İ", "K", "Ü")
+        repeat(60_000) { sameFold(pieces(r, tokens, 8)) }
+    }
+
+    @Test
+    fun trimOfTheCleanedTitleEqualsTheTwoTrims() {
+        val r = Random(24)
+        val tokens = listOf("-", "|", ":", ".", " ", "\t", "\n", "x", "Show", "\u00A0", "\u2003", "–")
+        repeat(60_000) {
+            val s = pieces(r, tokens, 8)
+            assertEquals("'$s'", s.trim().trim('-', '|', ':', '.', ' '), M3uParser.trimEnds(s))
+        }
+    }
 }

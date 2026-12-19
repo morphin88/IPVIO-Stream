@@ -61,8 +61,14 @@ object CatchupLogic {
     }
 
     /** Quick pre-check before attributes are searched (most lines have none). */
-    fun mentions(line: String): Boolean =
-        line.contains("catchup", true) || line.contains("timeshift=", true) || line.contains("tvg-rec=", true)
+    fun mentions(line: String): Boolean = when (ParseFastLogic.containsFold(line, MENTION_WORDS)) {
+        // T-309: one pass over the line instead of three case-folding searches (the same answer, ParseFastLogicTest)
+        ParseFastLogic.YES -> true
+        ParseFastLogic.NO -> false
+        else -> line.contains("catchup", true) || line.contains("timeshift=", true) || line.contains("tvg-rec=", true)
+    }
+
+    private val MENTION_WORDS = arrayOf("catchup", "timeshift=", "tvg-rec=")
 
     /**
      * Catchup from an #EXTINF line (or the #EXTM3U header line). [header] = defaults from the head of the list.

@@ -361,9 +361,6 @@ private fun HomeTab(ctx: Context) {
         Hint("Große Vorschau: oben das große Bild des markierten Titels oder Senders, auch bei Live TV mit stummer Sender-Vorschau und Standbildern auf den Live-Karten. Klassisch: die Startseite wie bisher, mit größeren Titeln und ohne Live-Vorschau.")
         Text("Banner wechselt", color = Muted, fontSize = 15.sp)
         Chips(heroOpts.map { if (it == 0) "nie" else "alle $it s" }, heroOpts.indexOf(General.heroSec).coerceAtLeast(0), hHero) { General.setHeroSec(ctx, heroOpts[it]) }
-        StepRow("Kartengröße (Reihen)", AppSettings.cardW.toString(),
-            { AppSettings.setCardW(ctx, AppSettings.cardW - 10) },
-            { AppSettings.setCardW(ctx, AppSettings.cardW + 10) })
         Hint("Beim Markieren einer Auswahl zeigt die Vorschau sofort die Wirkung, OK übernimmt sie.")
     }
 }

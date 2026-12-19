@@ -1,0 +1,9 @@
+SportPerf feed +0ms leagues=21 peeked=21 games=46 sportCh=true
+SportPerf build#1 +3ms ms=1 games=0 checked=0 chMs=0 sportCh=true
+SportPerf first-league +269ms league=soccer/ger.2 fetch=264 games=0
+SportPerf shown +270ms games=0 builds=1
+SportPerf build#2 +309ms ms=39 games=46 checked=36 chMs=2 sportCh=true
+SportPerf build-stopped +347ms ms=16
+SportPerf build#3 +402ms ms=40 games=46 checked=36 chMs=1 sportCh=true
+SportPerf all-leagues +1014ms n=21 slowest=cricket ms=991 ok=true
+SportPerf build#4 +1070ms ms=23 games=46 checked=36 chMs=1 sportCh=true

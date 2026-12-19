@@ -40,9 +40,23 @@ object PlaylistRefreshLogic {
     fun needsJob(s: Spec) = s.mode in 1..3
 
     /**
-     * A list that is not the main list is refreshed only by its own plan. Without one (general setting) nothing happens,
-     * as before. "By hand only" never refreshes.
+     * A list that is not the main list follows its own plan. A list without one follows [inheritedPlan] (the general plan,
+     * given only for lists shown next to the main list); without both nothing happens. "By hand only" never refreshes.
+     * Port of PR #374 (T-316).
      */
-    fun otherDue(s: Spec, lastMs: Long, nowMs: Long, zone: TimeZone): Boolean =
-        hasOwnPlan(s) && SettingsLogic.refreshDue(plan(s, UpdatePlan(4)), lastMs, nowMs, zone)
+    fun otherDue(
+        s: Spec, lastMs: Long, nowMs: Long, zone: TimeZone,
+        inheritedPlan: UpdatePlan? = null, launchStartedAt: Long? = null
+    ): Boolean {
+        val effective = if (hasOwnPlan(s)) plan(s, UpdatePlan(4)) else inheritedPlan ?: return false
+        return automaticDue(effective, lastMs, nowMs, zone, launchStartedAt)
+    }
+
+    /**
+     * Is an automatic refresh due for [plan]? "At every start" counts only in the launch pass ([launchStartedAt] set) and only
+     * when the list was not downloaded since the launch began; the background job passes null, so it never starts it.
+     */
+    fun automaticDue(plan: UpdatePlan, lastMs: Long, nowMs: Long, zone: TimeZone, launchStartedAt: Long?): Boolean =
+        if (plan.mode == 0) launchStartedAt != null && lastMs < launchStartedAt
+        else SettingsLogic.refreshDue(plan, lastMs, nowMs, zone)
 }

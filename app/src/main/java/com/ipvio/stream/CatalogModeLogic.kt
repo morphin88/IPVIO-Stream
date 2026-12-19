@@ -37,8 +37,110 @@ object CatalogModeLogic {
      * Database mode for this load? [allowed] = the switch ([CatalogSwitch.dbMode]), [forced] = test build, [estimate] =
      * bytes the shown languages need in memory ([LoadLogic.estimate]), [budget] = [LoadLogic.budget].
      */
-    fun useDatabase(allowed: Boolean, forced: Boolean, estimate: Long, budget: Long): Boolean =
-        allowed && (forced || estimate > budget)
+    fun useDatabase(allowed: Boolean, forced: Boolean, estimate: Long, budget: Long, everyPlaylist: Boolean = false): Boolean =
+        allowed && (forced || everyPlaylist || estimate > budget)
+
+    /**
+     * T-272 (ADR 0008): the window budget factor of a list that fits memory ([holdsAll]). Each kind's cap is
+     * `budget * factor * [WINDOW_SHARE] * share`, so the factor 5 gives every kind at least the whole [LoadLogic.budget]
+     * (the smaller share is [MOVIE_SHARE]'s rest, 0.4): nothing of such a list is left out of the window.
+     */
+    const val WHOLE_FACTOR = 5L
+
+    /** Heap bytes per byte of list text, rounded up, to judge a list whose language sizes are unknown (TITLE_BYTES / about 330 B of text). */
+    const val RAW_TO_HEAP = 3L
+
+    /**
+     * T-272 (P2): does the list fit the memory budget, so the window may hold every title (no title only in the database, the
+     * same screens and memory as the memory mode)? [estimate] = [LoadLogic.estimate] of the shown languages, or below 0 when
+     * unknown; then [rawBytes] (size of the list text, a stored `.m3u.gz` counted 12 times) is judged with [RAW_TO_HEAP].
+     */
+    fun holdsAll(estimate: Long, rawBytes: Long, budget: Long): Boolean = when {
+        budget <= 0L -> false
+        estimate >= 0L -> estimate <= budget
+        else -> rawBytes in 0..(budget / RAW_TO_HEAP)
+    }
+
+    /**
+     * T-288 (ADR 0009): a list with more movies and series than this (the real counts of the shown languages, the same limit as
+     * the automatic genres, `Classifier.MAX_TITLES`) no longer keeps every title in the window: the start reads the small window.
+     * Up to this many the whole window stays as in T-272 (P2). May be lowered after a measurement on the Fire TV.
+     */
+    const val SMALL_START_LIMIT = 60_000
+
+    /**
+     * T-288 (ADR 0009, decision 2): heap estimate the small start window may use, however large the heap is. With [WINDOW_SHARE]
+     * and [MOVIE_SHARE] it keeps the newest 3,000 movies and 2,000 series ([MIN_PER_KIND]); live channels and the user's titles come
+     * on top. Only for a list above [SMALL_START_LIMIT]; every other list keeps the window it had before.
+     */
+    const val START_WINDOW_BUDGET = 6_000_000L
+
+    /** T-288: does this list (real counts of the shown languages, [vodTotal] null = unknown) get the small start window? */
+    fun smallStart(vodTotal: Int?, weak: Boolean = false): Boolean = weak || (vodTotal != null && vodTotal > SMALL_START_LIMIT)
+
+    /** T-288: does the window hold every title? Only for a list that fits memory ([holdsAll]) and is not a [smallStart] list. */
+    fun wholeWindow(holdsAll: Boolean, vodTotal: Int?, weak: Boolean = false): Boolean = holdsAll && !smallStart(vodTotal, weak)
+
+    /**
+     * T-302 / T-307e: a weak device ([leanLoad] without a resumed load: tier 0 or a heap of at most [LEAN_HEAP_MB] MB) always uses the
+     * small start window, whatever the list size and also at a first load (size unknown). Other devices are unchanged.
+     */
+    fun weakWindow(tier: Int, maxHeapMb: Long): Boolean = leanLoad(tier, maxHeapMb)
+
+    /** T-288: the small start window's budget: [windowBudget] (small heaps keep room for the TV guide), at most [START_WINDOW_BUDGET]. */
+    fun smallBudget(budget: Long, maxHeap: Long): Long = minOf(windowBudget(budget, maxHeap), START_WINDOW_BUDGET)
+
+    /** T-288: most movies and series a window of [START_WINDOW_BUDGET] keeps (user references and live channels come on top). */
+    fun startVodLimit(): Int =
+        maxOf(MIN_PER_KIND, (START_WINDOW_BUDGET * WINDOW_SHARE * MOVIE_SHARE / TITLE_BYTES).toInt()) +
+            maxOf(MIN_PER_KIND, (START_WINDOW_BUDGET * WINDOW_SHARE * (1.0 - MOVIE_SHARE) / TITLE_BYTES).toInt())
+
+    /**
+     * T-288: is a stored window ([stored] titles) of a [smallStart] list with [live] live channels and [refs] user references larger
+     * than the small window can be? Then it was written before the small window and is rewritten once in the background (the
+     * result is never larger than the bound, so it happens once). [live] below 0 = unknown: no rewrite.
+     */
+    fun shrinkStored(stored: Int, live: Int, refs: Int): Boolean =
+        live >= 0 && stored.toLong() > live.toLong() + refs.toLong() + startVodLimit()
+
+    /**
+     * T-288: a list that is not a [smallStart] list and fits memory should store its whole window ([holdsAll] at the caller), but
+     * the stored one is clearly smaller (a build with a small window for every list stored it). It is stored again from the
+     * database in the background. [stored] below 90 % of live channels plus movies and series. [live] below 0 = unknown: no rewrite.
+     */
+    fun growStored(stored: Int, live: Int, vodTotal: Int): Boolean =
+        live >= 0 && stored.toLong() * 10 < (live.toLong() + vodTotal) * 9
+
+    /** T-288: one numbers-only Diagnostics line after the stored window was replaced ([shrinkStored] or [growStored]). */
+    fun smallWindowLine(before: Int, kept: Int, read: Int, ms: Long): String =
+        "Database mode: stored start window rewritten, $kept titles (before $before), $read rows read in $ms ms"
+
+    /** T-288: the start read the stored window: its size and the read time (numbers only). */
+    fun startWindowLine(items: Int, readMs: Long): String = "Start: window of $items titles read in $readMs ms"
+
+    /** T-272 (P2): the window budget of a database-mode load: the whole list when it fits ([holdsAll]), else [windowBudget]'s. */
+    fun windowBudgetFor(holdsAll: Boolean, budget: Long, maxHeap: Long, small: Boolean = false): Long =
+        if (small) smallBudget(budget, maxHeap) else if (holdsAll) budget * WHOLE_FACTOR else windowBudget(budget, maxHeap)
+
+    /**
+     * T-272 (P1): the writer or the free-storage check stopped a database-mode load. A playlist that fits memory ([estimate] at
+     * most [budget], unknown = 0) goes back to the memory path (the old files are still there); one that does not fit keeps
+     * the "not enough free storage" message. The test build ([forced]) always falls back, as before.
+     */
+    fun lowStorageFallsBack(forced: Boolean, everyPlaylist: Boolean, estimate: Long, budget: Long): Boolean =
+        forced || (everyPlaylist && estimate <= budget)
+
+    /**
+     * T-272 (P3): after the stored list of a playlist in the memory mode was shown, build its database once from the stored
+     * whole list (no download). [everyPlaylist] = the database is the default, [forced] = the test build (it builds before the
+     * start instead, [start]), [marker] = the mode marker of the playlist (0 = memory mode), [gz] = the stored whole list
+     * exists, [storage] = [enoughStorage], [tried] = tried in this run already, [shownAlone] = one playlist, no sublist.
+     */
+    fun migrate(everyPlaylist: Boolean, forced: Boolean, marker: Long, gz: Boolean, storage: Boolean, tried: Boolean, shownAlone: Boolean): Boolean =
+        everyPlaylist && !forced && marker == 0L && gz && storage && !tried && shownAlone
+
+    /** T-272 (P3): Diagnostics line for a migration step (numbers only). */
+    fun migrateLine(step: String, ms: Long, titles: Int): String = "Database mode: migration $step ($titles titles, $ms ms)"
 
     /**
      * The free storage a database-mode load needs before it starts, plus a fixed reserve ([CatalogLogic.MIN_FREE_BYTES]).
@@ -75,6 +177,16 @@ object CatalogModeLogic {
      * on) are not kept and not counted. The same window can be chosen from the database ([offerRow], [rows]) after a language
      * change: offered in row order (= parse order) with the same sizes, it keeps the same titles as a parse would.
      */
+    /**
+     * T-301: a weak device (memory tier 0, or a heap of at most [LEAN_HEAP_MB] MB) writes only the shown languages from the
+     * start (T-305: also every load that continues after the system ended the app), so a memory stop with every language cannot make the parse run a second time ([AllLangsFull]).
+     */
+    fun leanLoad(tier: Int, maxHeapMb: Long, resumedAfterEnd: Boolean = false): Boolean =
+        resumedAfterEnd || tier == 0 || maxHeapMb <= LEAN_HEAP_MB
+
+    /** T-301: heap size (MB) up to which a device counts as weak for [leanLoad]. */
+    const val LEAN_HEAP_MB = 256L
+
     class Window(
         budget: Long, private val refs: Set<String>, private val hidden: Set<String> = emptySet(),
         /**
@@ -102,6 +214,10 @@ object CatalogModeLogic {
         private var seq = 0
         private var floor = MIN_PER_KIND
 
+        /** T-301: movies and series are no longer kept in memory (live channels and the user's titles stay). */
+        var vodOff = false
+            private set
+
         /** How often [shrink] made the window smaller (Diagnostics). */
         var shrunk = 0
             private set
@@ -126,6 +242,20 @@ object CatalogModeLogic {
                 }
             }
             if (out > 0) shrunk++
+            return out > 0
+        }
+
+        /**
+         * T-301: last step before a load would stop for memory: drop every kept movie and series (they stay in the database)
+         * and keep none from now on. Live channels and the user's titles stay. False when nothing was held or already off.
+         * Idea from VesperTV (keeps only live channels while reading); own code.
+         */
+        fun dropVod(): Boolean {
+            if (vodOff) return false
+            vodOff = true
+            var out = 0
+            for (k in 0..1) { out += heaps[k].size; heaps[k].clear(); used[k] = 0L }
+            dropped += out
             return out > 0
         }
 
@@ -155,6 +285,7 @@ object CatalogModeLogic {
             total[kind.ordinal]++
             if (!keep) return
             if (kind == Kind.LIVE || ref) { pinned.add(Held(i, row, added, s, 0L)); return }
+            if (vodOff) { dropped++; return }   // T-301
             val k = if (kind == Kind.MOVIE) 0 else 1
             val h = Held(i, row, added, s, TITLE_BYTES + EPISODE_BYTES * episodes)
             heaps[k].add(h); used[k] += h.bytes

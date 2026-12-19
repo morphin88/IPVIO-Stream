@@ -7,6 +7,10 @@ Restoring is always a manual step: pick a backup, see what it contains, choose t
 What travels:
 
 - Favorites and lists, history and continue watching, settings, profiles and hidden items
+- Since Discover (backup list entry `ipvio_discover`): the Discover settings and recommendation profile of every profile
+  (switches, liked and "Not interested" titles, mood counts, recent suggestions). They are restored with "Settings, profiles
+  and hidden items". The Discover title cache is not uploaded; it is built again on the device. Older backups without
+  Discover data leave the current Discover data as it is.
 - Optionally the playlists (with backup servers) and own API keys, **encrypted** with a sync password chosen by the
   user (AES-256-GCM, key from PBKDF2-HMAC-SHA256). Without the password nobody can read them, not even Google.
 - Never: the parental control PIN and the update state stay on the device.
@@ -19,6 +23,13 @@ at google.com/device. This also works on Fire TV, which has no Google services.
 The app only uses the scope `https://www.googleapis.com/auth/drive.file`: it creates the folder **IPVIO Stream Sync**
 in the user's Drive and can only see the folder and files it created itself, nothing else.
 (The hidden app folder, scope `drive.appdata`, is refused by Google in the TV sign-in with `invalid_scope`.)
+
+Backup tab (T-335): Settings > Memory > Backup has "Save Backup to Google Drive" (section Create backup) and
+"Import Backup from Google Drive" (section Restore backup). They appear only when the BuildConfig values below are set and the
+user is connected. Saving uses the switches of the Create section (favorites and lists, history and continue watching, settings
+and profiles) and uploads this device's sync file without playlists; playlists still need the sync password in the Google Drive
+section. Importing lists the backups and opens the same restore flow as the Google Drive section (category choice, safety copy).
+The BuildConfig fields `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and the backup keys are unchanged.
 
 Without the two values below the Google Drive section stays hidden. The transfer over Wi-Fi
 (Settings > Storage > Transfer over Wi-Fi) always works without any setup.

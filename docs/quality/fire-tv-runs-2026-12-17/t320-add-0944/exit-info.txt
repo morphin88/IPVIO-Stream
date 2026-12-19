@@ -1,0 +1,36 @@
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-17 09:45:14.923
+  package: com.ipvio.stream.test
+    Historical Process Exit for userId=10321
+        ApplicationExitInfo #0:
+          timestamp=2026-12-17 09:53:12.241
+          pid=11745
+          realUid=10321
+          packageUid=10321
+          definingUid=10321
+          user=0
+          process=com.ipvio.stream.test
+          reason=10 (USER REQUESTED)
+          status=0
+          importance=325
+          pss=93MB
+          rss=154MB
+          description=stop com.ipvio.stream.test due to from pid 12271
+          state=empty
+          trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-17 09:45:21.854
+          pid=0
+          realUid=10321
+          packageUid=10321
+          definingUid=10321
+          user=0
+          process=com.ipvio.stream.test
+          reason=13 (OTHER KILLS BY SYSTEM)
+          status=0
+          importance=1000
+          pss=0,00
+          rss=0,00
+          description=killedByAm=true;No entry in mProcessNames;pendingStart=false;Package is frozen;
+          state=empty
+          trace=null

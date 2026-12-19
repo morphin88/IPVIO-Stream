@@ -134,7 +134,8 @@ private fun TableClose(modifier: Modifier, onClick: () -> Unit) {
     val bgC by animateColorAsState(if (f) DS.FocusFill else DS.Overlay3, focusTween(), label = "tcl")
     Box(
         modifier.clip(shape).background(bgC).border(DS.Line, if (f) DS.FocusFill else DS.GlassLine, shape)
-            .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick).padding(horizontal = dpx(14), vertical = dpx(8))
+            .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick).touchTarget().padding(horizontal = dpx(14), vertical = dpx(8)),
+        contentAlignment = Alignment.Center   // T-224k (T5): 48 real dp on touch, wrap size on TV
     ) { Text("Schließen", color = if (f) DS.FocusInk else Color.White, fontSize = spx(15)) }
 }
 

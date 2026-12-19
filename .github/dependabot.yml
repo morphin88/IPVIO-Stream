@@ -1,0 +1,16 @@
+# Weekly update pull requests for GitHub Actions and Gradle (T-256). They target dev, like all other changes (CLAUDE.md section 16).
+# Nothing is merged automatically; each update goes through the normal checks.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "gradle"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

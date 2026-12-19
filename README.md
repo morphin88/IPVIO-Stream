@@ -38,12 +38,13 @@ Adding a playlist with the TV remote is slow? Scan the QR code under *Playlists 
 - **Movies and series.** Rotating header, rows like *Continue watching*, *Top 10 today* and *Because you watched*, filters by genre, year, rating and country. Series with seasons, episodes and "go to episode" for very long series.
 - **Several playlists at once.** Combine playlists with *Also show*. Movies and series appear together, with the same title only once.
 - **Sports hub.** Sports on now and coming up, tables and all sports channels.
+- **Extra ratings and lists from MDBList.** Metacritic, Letterboxd and Trakt ratings on the detail page, and public MDBList lists as categories. Optional, with your own free key.
 - **Player.** Audio and subtitle choice (remembered per title), AC3/E-AC3/DTS sound (also over Bluetooth), skip intro and credits, next episode automatically, quality choice with fallback to another source on errors. HLS, MPEG-DASH and MPEG-TS.
 - **Profiles and parental controls.** "Who's watching?" with a separate history and favourites per person. Parental controls with a PIN.
 - **Live sync over your own Google Drive.** Favourites and history follow you between devices, with no button to press. Details below.
 - **Your phone as the remote.** Scan a QR code, then search titles, add playlists, control the player and manage categories from the phone. Details below.
 - **Backup, transfer and updates.** Back up and restore settings, move them to another device over Wi-Fi, and in-app updates from GitHub Releases.
-- **Look and feel.** IPVIO green on navy, colour themes, backgrounds, custom colours, three font choices, adjustable text and display size. Sidebar left, right or top. 10 languages.
+- **Look and feel.** IPVIO green on navy, colour themes, backgrounds, custom colours, three font choices, adjustable text and display size. Sidebar left, right or top. 16 languages, see [Languages](#languages).
 
 ---
 
@@ -57,7 +58,7 @@ Your favourites and history follow you from one device to another, automatically
 
 ### Your own API keys for posters, ratings and subtitles
 
-You can add free keys yourself: TMDB and OMDb for posters, descriptions, cast and ratings, and SubDL or OpenSubtitles for subtitles. Enter them under **Settings > API keys** and press **Save and check**. Without keys the app still works: Xtream providers supply the data. Instructions are in the [API keys section](#your-own-api-keys-optional) and in [docs/SUBTITLES.md](docs/SUBTITLES.md).
+You can add free keys yourself: TMDB and OMDb for posters, descriptions, cast and ratings, MDBList for extra ratings and lists, and SubDL or OpenSubtitles for subtitles. Enter them under **Settings > API keys** and press **Save and check**. Without keys the app still works: Xtream providers supply the data. Instructions are in the [API keys section](#your-own-api-keys-optional) and in [docs/SUBTITLES.md](docs/SUBTITLES.md).
 
 ### Search for subtitles in the player
 
@@ -75,7 +76,7 @@ Scan a QR code on the TV with your phone (same Wi-Fi, 4-digit code from the TV).
 - **Phone search:** search movies, series, live channels and sports games, and start them on the TV. Continue watching shows your progress.
 - **Player control:** pause, stop, skip 10 or 30 seconds, volume, while something plays on the TV.
 - **Categories:** show, hide, move and favourite categories from the phone. Changes apply on the TV at once.
-- **Import and keys:** import Letterboxd, MyAnimeList or Trakt lists, paste your API keys from the clipboard, and download or restore a backup.
+- **Import and keys:** import Letterboxd, MyAnimeList or Trakt lists, paste your TMDB, OMDb, OpenSubtitles and SubDL keys from the clipboard, and download or restore a backup.
 
 Full description: [docs/PHONE.md](docs/PHONE.md).
 
@@ -102,6 +103,16 @@ Without a provider category list, the app detects genres in the background and b
 ### Try it without a playlist
 
 On the first start you can continue without a playlist. The app opens a demo mode with sample channels, movies and series, so you can explore the interface first. Nothing is saved, and the samples disappear as soon as you add a real playlist.
+
+---
+
+## Languages
+
+IPVIO Stream is available in 16 app languages. Choose one under **Settings > Language & region**. *Automatic (device)* follows the language of your device; if the device language is not supported, the app shows English.
+
+Deutsch (German) · English · Türkçe (Turkish) · Bosanski (Bosnian) · Hrvatski (Croatian) · Srpski (Serbian) · Español (Spanish) · Français (French) · Italiano (Italian) · Nederlands (Dutch) · العربية (Arabic) · Polski (Polish) · 简体中文 (Simplified Chinese) · Português (Brasil) (Brazilian Portuguese) · עברית (Hebrew) · Українська (Ukrainian)
+
+Ukrainian is almost complete: a few texts still show English. Some newer texts are not yet reviewed by a native speaker (see [Known limitations](#known-limitations)).
 
 ---
 
@@ -161,6 +172,14 @@ On the first start you can continue without a playlist. The app opens a demo mod
 | | |
 |---|---|
 | ![Phone remote](docs/screenshots/phone-remote-control.jpg)<br>**Remote**: D-pad, volume, channel and playback keys | ![Phone setup](docs/screenshots/phone-remote-setup.jpg)<br>**Setup**: playlists, categories, language and API keys |
+| ![Phone search](docs/screenshots/phone-remote-search.jpg)<br>**Search**: find movies, series and channels from the phone | |
+
+**More screens**
+
+| | |
+|---|---|
+| ![Automatic genres](docs/screenshots/automatic-genres-tmdb.jpg)<br>**Automatic genres**: categories built from TMDB genres | ![Movie details](docs/screenshots/movie-detail.jpg)<br>**Movie details**: play, trailer, favourites, playback options and cast |
+| ![Person page](docs/screenshots/person-page.jpg)<br>**Person page**: biography and the titles of this person in your playlist | ![Cinema mode](docs/screenshots/cinema-mode-categories.jpg)<br>**Cinema mode**: one title at a time in a row, with the details below and the category filters above |
 
 <sub>Screenshots taken on an Android TV emulator and a phone browser. Film artwork, channel logos and programme data belong to their respective owners.</sub>
 
@@ -174,6 +193,7 @@ The app ships **without any API keys**. You can add your own free keys under **S
 |---|---|---|
 | TMDB | posters, descriptions in your language, cast, trailers, automatic genres, episode info, similar titles | free, see below |
 | OMDb | IMDb and Rotten Tomatoes ratings | free, see below |
+| MDBList | Metacritic, Letterboxd and Trakt ratings on the detail page; your public MDBList lists as categories | free, see below |
 | SubDL | online subtitle search | free, see [docs/SUBTITLES.md](docs/SUBTITLES.md) |
 | OpenSubtitles | online subtitle search (limited free access) | see [docs/SUBTITLES.md](docs/SUBTITLES.md) |
 | TheIntroDB | intro, recap and credits times | no key needed |
@@ -191,6 +211,15 @@ The app ships **without any API keys**. You can add your own free keys under **S
 1. Open https://www.omdbapi.com/apikey.aspx, choose **FREE** (1,000 requests per day), enter your e-mail address and a short reason (e.g. "personal media player").
 2. You receive an e-mail with an 8-character key and an **activation link**. Click the link, otherwise the key does not work.
 
+### Get a free MDBList key
+1. Open https://mdblist.com and sign in (or create a free account).
+2. Open **Preferences > API** and create a key.
+3. Copy the key.
+
+In the app, paste it under *Settings > API keys > MDBList (more ratings)* and press **Save MDBList key**. The detail page then also shows Metacritic, Letterboxd and Trakt ratings. Without a key nothing changes.
+
+Under *Settings > API keys > MDBList lists* you can add up to 10 public MDBList lists, by address or by number. Each list appears under Movies and Series as a category "MDBList · name" with the titles that are in your playlist, refreshed once a day or with "Refresh lists now". The free MDBList account has a daily request limit; the app keeps results in a cache to stay within it.
+
 ### Enter the keys in the app
 *Settings > API keys*: paste the key, press **Save and check** (a green "Key valid" confirms it) and restart the app once. Tip: type long keys with the phone import or a USB keyboard instead of the remote.
 
@@ -202,7 +231,8 @@ The app ships **without any API keys**. You can add your own free keys under **S
 
 ## Privacy and security
 
-- **API keys** are stored only on the device.
+- **API keys** are stored only on the device. The MDBList key is encrypted on the device and is not part of backups.
+- **MDBList** (optional): with a key, the app sends title IDs and list addresses to api.mdblist.com to get ratings and list items. Without a key nothing is sent.
 - **Xtream backup servers** receive the login of their playlist. Add only addresses you trust.
 - **Phone remote** pages use plain HTTP on your local network and are protected only by a 4-digit code. Use them only on your own, trusted Wi-Fi.
 - **Cleartext traffic** is allowed in the app, because many IPTV providers serve their streams over plain HTTP.
@@ -246,6 +276,8 @@ Releases published before the attestation step was added have no attestation.
 - Some recent changes are not yet tested on a real device. The [CHANGELOG](CHANGELOG.md) marks them as "Not device tested yet".
 - Sports competitions added in 1.4.8 start switched off. Their data addresses are not verified yet (*Settings > Sports Hub*).
 - Free subtitle search access depends on the service. See [docs/SUBTITLES.md](docs/SUBTITLES.md).
+- Ukrainian is almost complete: a few texts still show English. Some newer texts in all languages are not yet reviewed by a native speaker.
+- MDBList ratings and lists have not been tested on a device yet. The [CHANGELOG](CHANGELOG.md) has the details.
 
 ---
 
@@ -296,7 +328,7 @@ Unit tests for the pure logic: `./gradlew test`. The test list and CI status are
 ```
 app/src/main/java/com/ipvio/stream/   all Kotlin sources (one package)
   *Logic.kt                           pure, Android-free logic (covered by unit tests)
-  Dict*.kt                            translations (one row per text: de¦en¦tr¦bs¦hr¦sr¦es¦fr¦it)
+  Dict*.kt                            translations (one row per text: de¦en¦tr¦bs¦hr¦sr¦es¦fr¦it; the other languages are extra columns, see I18nCore.kt)
 app/src/test/java/com/ipvio/stream/   JUnit tests
 app/src/main/res/font/                Outfit and Inter (SIL Open Font License)
 licenses/                             font licences

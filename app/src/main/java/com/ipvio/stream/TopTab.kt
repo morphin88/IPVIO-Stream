@@ -39,6 +39,7 @@ fun TopTab(text: String, active: Boolean, modifier: Modifier = Modifier, aicon: 
             .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
+            .touchTarget()   // T-224a: 48 real dp on touch, unchanged on TV
             .padding(horizontal = dpx(16), vertical = dpx(6)),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

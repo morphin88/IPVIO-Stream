@@ -107,7 +107,13 @@ internal fun VpnSection(ctx: Context) {
         PillButton("Andere Datei auswählen") {
             try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { noPicker = true }
         }
-        ConfirmPill("VPN-Konfiguration löschen") { scope.launch { AppVpn.disconnect(ctx); AppVpn.remove(ctx); info = null } }
+        // T-227 (audit A5): the buttons above go with the configuration; move the cursor down to the WLAN import button first,
+        // otherwise it fell into the sidebar
+        val fm = androidx.compose.ui.platform.LocalFocusManager.current
+        ConfirmPill("VPN-Konfiguration löschen") {
+            fm.moveAway(androidx.compose.ui.focus.FocusDirection.Down)
+            scope.launch { AppVpn.disconnect(ctx); AppVpn.remove(ctx); info = null }
+        }
     }
     if (noPicker) Text("Auf diesem Gerät gibt es keine Dateiauswahl. Nutze den Import im WLAN.", color = DS.Warning, fontSize = 15.sp)
 

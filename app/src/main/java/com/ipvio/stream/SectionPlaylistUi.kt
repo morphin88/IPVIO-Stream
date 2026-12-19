@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import kotlinx.coroutines.delay
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
@@ -79,7 +78,7 @@ fun SectionPlaylistPopup(tab: Int, onChanged: () -> Unit = {}, onDismiss: () -> 
     val first = remember { FocusRequester() }
     Popup(popupPositionProvider = belowAnchor, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         // Without a focused row the remote cannot reach the menu (D-pad and OK did nothing); same as OptionPopup
-        LaunchedEffect(Unit) { delay(50); runCatching { first.requestFocus() } }
+        LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(50)) { runCatching { first.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
         val shape = RoundedCornerShape(DS.RadiusM)
         Column(
             Modifier.width(320.dp).heightIn(max = 400.dp).clip(shape)

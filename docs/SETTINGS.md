@@ -5,11 +5,11 @@ All settings are on the **Settings** tab of the sidebar. They are grouped into t
 | Tile | What it does |
 |---|---|
 | General | Start screen, exit behaviour, autostart, landscape on phones, device performance (Automatic, Weak device, Strong device) |
-| Language & region | App language (10 languages), clock format, time zone |
+| Language & region | App language (16 languages), clock format, time zone |
 | View | Card size and artwork with live preview, sidebar position (left, right, top) and labels, grid, default cinema view |
 | Design | Style (IPVIO, Minimal, Modern dark: background, menu, home screen and cards in one step; the colour theme stays), colour theme, background, fonts (Outfit, Inter, system), text and display size, animations |
 | Menu | Order and visibility of sidebar entries |
-| Player | Seek steps, skip intro/credits, quality, 4K check, source fallback on broken links, frame-rate matching, aspect ratio |
+| Player | Seek steps, skip intro/credits, quality, 4K check, source fallback on broken links (and, optionally, another quality for stuttering live channels), buffer, automatic retries, live preview on the home screen, frame-rate matching, aspect ratio |
 | Audio & subtitles | Preferred audio and subtitle languages, sound levelling (louder quiet channels, clearer speech, night mode; on by default), subtitle style, remember per title |
 | Genres & categories | Automatic genres or provider categories, hide categories |
 | Live TV & guide | TV guide source, channel lists, reminders, rewind live TV (on-device buffer), recordings and their storage |
@@ -51,3 +51,13 @@ Recordings are listed under *Live TV > Recordings* and in the settings, where yo
 *Storage > Start transfer over Wi-Fi* shows an address and a code. On the old device download the backup on your phone
 (optionally with playlists), on the new device start the transfer as well and upload the file. Optional: Google Drive
 (see [GOOGLE_DRIVE.md](GOOGLE_DRIVE.md)). The same page shows the last crash report so you can copy it on the phone.
+
+## Playback tuning
+*Settings > Player > Network and frame rate* and *Source & quality* (T-222). All stored device-wide in `ipvio_playback`;
+the defaults keep the behaviour of earlier versions, and resetting the player settings restores them.
+
+| Setting | Values | Default | Key |
+|---|---|---|---|
+| Automatic retries | Fewer (movies and series 1, live 20, stuck buffering 1), Normal (3, 50, 2), More (6, 100, 4) | Normal | `retry_level` |
+| Live preview on the home screen | on, off | on | `home_preview` |
+| Live TV: other quality on stutter (shown while "Switch source on trouble" is on) | on, off | off | `live_fallback` |

@@ -194,7 +194,7 @@ private fun DriveConnect(ctx: Context, onStatus: (String) -> Unit) {
 
 /** Pick a backup, see its content, choose the categories and restore (with safety copy, see [Backup.restoreText]). */
 @Composable
-private fun DriveRestore(ctx: Context, list: List<DriveSync.Remote>, pass: String, onStatus: (String) -> Unit) {
+internal fun DriveRestore(ctx: Context, list: List<DriveSync.Remote>, pass: String, onStatus: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<DriveSync.Remote?>(null) }
     var text by remember { mutableStateOf<String?>(null) }
@@ -310,7 +310,7 @@ internal fun UndoRestoreRow(ctx: Context) {
     StatusLine(status)
 }
 
-private fun driveError(e: Throwable): String {
+internal fun driveError(e: Throwable): String {
     val d = e as? DriveSync.DriveException ?: return "Unbekannter Fehler: " + e.javaClass.simpleName
     return when (d.reason) {
         DriveSync.Reason.NOT_CONNECTED -> "Nicht mit Google verbunden. Bitte neu verbinden."

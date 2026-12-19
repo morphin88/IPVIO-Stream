@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -271,12 +272,17 @@ internal fun MatchCenterPage(g0: SportData.Game, hub: HubCtx) {
     }
     var tab by remember(g.key) { mutableStateOf("Übersicht") }
     val cur = if (tab in tabs) tab else "Übersicht"
-    val chans = hub.chans(g)
+    val chans = hub.chansShown(g)
     val first = remember { FocusRequester() }
     HubPageFrame(g.groupName, listOf(g.note, if (l != null && l.name != g.groupName) l.name else "").filter { it.isNotBlank() }.joinToString(" · "), { hub.nav.pop() }, first) {
         HubPanel(Modifier.fillMaxWidth()) {
             MatchHeader(g, 84)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
+            // T-224k (T3): on touch the nine possible buttons scroll sideways instead of being cut off
+            val actionScroll = androidx.compose.foundation.rememberScrollState()
+            Row(
+                (if (SportTouchLogic.actionRowScrolls(isTouch())) Modifier.fillMaxWidth().horizontalScroll(actionScroll) else Modifier),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))
+            ) {
                 WatchLiveButton(chans) { hub.watch(g) }
                 FilterPill(if (chans.isEmpty()) "Sender zuordnen" else Lang.tr("Sender") + " (" + chans.size + ")", false, Modifier.trackFocus(), aicon = AIcon.Live, raw = chans.isNotEmpty()) {
                     hub.nav.open(HubPage.Watch(g))

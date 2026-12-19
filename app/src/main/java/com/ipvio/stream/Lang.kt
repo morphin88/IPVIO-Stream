@@ -34,7 +34,7 @@ object Lang {
 
     private fun register() {
         val t0 = android.os.SystemClock.elapsedRealtime()
-        I18nCore.load(DictW, DictA, DictB, DictC, DictD, DictE, DictF, DictG, DictH, DictI, DictJ, DictK, DictL, DictM, DictN, DictO, DictP, DictEn1, DictEn2, DictEn3, DictEn4, DictPm, DictT051, DictT055, DictSport, DictT031, DictAudio, DictPhone, DictT070, DictT071, DictT078, DictT079, DictTrailer, DictT080, DictT081, DictT082, DictT083, DictT084, DictRel153, DictT106, DictT109, DictT160, DictLastMod, DictT153, DictT180, DictMdbList)
+        I18nCore.load(DictW, DictA, DictB, DictC, DictD, DictE, DictF, DictG, DictH, DictI, DictJ, DictK, DictL, DictM, DictN, DictO, DictP, DictEn1, DictEn2, DictEn3, DictEn4, DictPm, DictT051, DictT055, DictSport, DictT031, DictAudio, DictPhone, DictT070, DictT071, DictT078, DictT079, DictTrailer, DictT080, DictT081, DictT082, DictT083, DictT084, DictRel153, DictT106, DictT109, DictT160, DictLastMod, DictT153, DictT180, DictMdbList, DictT234, DictT275)
         // UI loop texts (DictUi.kt): settings search, home block, live row, sidebar, player and settings names
         loadUiTexts()
         loadT151Texts()
@@ -44,6 +44,22 @@ object Lang {
         loadT208Texts()
         loadT210Texts()
         loadT212Texts()
+        loadT222Texts()
+        loadT224eTexts()
+        loadT224fTexts()
+        loadT224gTexts()
+        loadT224jTexts()
+        loadT224kTexts()
+        loadT224lTexts()
+        loadT238Texts()
+        loadT247Texts()   // T-247 (issue #284): rows for texts that showed German in the English UI
+        loadT258Texts()   // T-258: end-time texts on the picture, control bar and settings
+        loadT262Texts()   // T-262b: Sports Hub Overview texts
+        loadT262fTexts()  // T-262f: Sports Hub Favorites and Channels texts
+        loadT262gTexts()  // T-262g: Sports Hub Archive texts
+        loadT262hTexts()  // T-262h: Sports Hub quick settings texts
+        loadT321Texts()  // T-321a: Sports Hub Live tab texts
+        loadT343Texts()  // T-343: Choose content texts (last, wins over the English-only rows of DictPhone)
         // 1.4.5: only registered here; I18nCore parses a language the first time it is used (German: never)
         I18nCore.loadColumn(I18nCore.CODES.indexOf("nl"), DictNl1, DictNl2, DictNl3, DictNl4, DictNl5, DictNl6, DictEnNl, DictNlW, DictT051Nl, DictT055Nl, DictT070Nl, DictT071Nl, DictT078Nl, DictT079Nl, DictTrailerNl, DictT080Nl, DictT081Nl, DictT106Nl, DictT109Nl, DictLastModNl)
         I18nCore.loadColumn(I18nCore.CODES.indexOf("ar"), DictAr1, DictAr2, DictAr3, DictAr4, DictAr5, DictAr6, DictEnAr, DictT051Ar, DictT055Ar, DictT070Ar, DictT071Ar, DictT078Ar, DictT079Ar, DictTrailerAr, DictT080Ar, DictT081Ar, DictT106Ar, DictT109Ar, DictLastModAr)
@@ -87,10 +103,23 @@ object Lang {
         I18nCore.loadColumn(I18nCore.CODES.indexOf("pt"), DictMdbListPt)
         I18nCore.loadColumn(I18nCore.CODES.indexOf("he"), DictMdbListHe)
         I18nCore.loadColumn(I18nCore.CODES.indexOf("uk"), DictMdbListUk)
+        // T-234: Settings > Diagnostics "Screen" line with the density value (DictT234.kt)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("nl"), DictT234Nl)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("ar"), DictT234Ar)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("pl"), DictT234Pl)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("zh"), DictT234Zh)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("pt"), DictT234Pt)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("he"), DictT234He)
+        I18nCore.loadColumn(I18nCore.CODES.indexOf("uk"), DictT234Uk)
+        // T-275d: Settings > Discover and the explanations of a suggestion (DictT275.kt)
+        for ((code, block) in listOf("nl" to DictT275Nl, "ar" to DictT275Ar, "pl" to DictT275Pl, "zh" to DictT275Zh, "pt" to DictT275Pt, "he" to DictT275He, "uk" to DictT275Uk))
+            I18nCore.loadColumn(I18nCore.CODES.indexOf(code), block)
         // 1.5.3: real translations of the texts added after 1.5.2 (the T-082 to T-084 rows only repeated the English text)
         for ((code, block) in listOf("tr" to DictRel153Tr, "bs" to DictRel153Bs, "hr" to DictRel153Hr, "sr" to DictRel153Sr, "es" to DictRel153Es, "fr" to DictRel153Fr,
             "it" to DictRel153It, "nl" to DictRel153Nl, "ar" to DictRel153Ar, "pl" to DictRel153Pl, "zh" to DictRel153Zh, "pt" to DictRel153Pt))
             I18nCore.loadColumn(I18nCore.CODES.indexOf(code), block)
+        // T-223: last, so these translations win over older columns for the same German key (applyColumns: later blocks win)
+        loadT223Texts()
         loadMs = android.os.SystemClock.elapsedRealtime() - t0
         loaded = true
     }

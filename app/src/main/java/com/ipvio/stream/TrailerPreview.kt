@@ -56,13 +56,20 @@ object TrailerHole {
     var rect by mutableStateOf<Rect?>(null)
 }
 
-/** Background in [color] with a hole where the trailer plays under the page ([TrailerHole]). */
-fun Modifier.holeBackground(color: Color): Modifier = composed {
+/**
+ * Background in [color] with a hole where the trailer plays under the page ([TrailerHole]).
+ * T-296: with [skipWhenCovered] the fill is left out in a frame in which the baked billboard picture paints the whole rect opaque
+ * ([BillboardCover]); it is decided while drawing, from the same states the billboard reads, so a frame never shows a gap.
+ */
+fun Modifier.holeBackground(color: Color, skipWhenCovered: Boolean = false): Modifier = composed {
     var origin by remember { mutableStateOf(Offset.Zero) }
     this.onGloballyPositioned { origin = it.positionInRoot() }
         .drawBehind {
             val h = TrailerHole.rect
-            if (h == null) drawRect(color)
+            if (h == null) {
+                if (skipWhenCovered && !BbSwitch.off(BillboardPerfLogic.DRAW_HIDDEN) && BillboardCover.covers?.invoke(Rect(origin, size)) == true) return@drawBehind
+                drawRect(color)
+            }
             else clipRect(h.left - origin.x, h.top - origin.y, h.right - origin.x, h.bottom - origin.y, ClipOp.Difference) { drawRect(color) }
         }
 }

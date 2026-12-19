@@ -1,0 +1,63 @@
+build: CI run 49888224342, commit 253060f65ee2d405f5808922c8be9175b24daa12
+build type: debug (debuggable, no R8: slower than the app for users)
+peak PSS of the app: 505 MB (memory-samples.csv)
+
+Start and responsiveness (measured by the script):
+  cold start to the first frame (am start -W): 7546 / 7073 ms
+  arrow keys 'early-1' (32 keys in 60 s): 1682 frames, janky 23.19 %, frame time p50 7 / p90 65 / p95 81 / p99 250 ms, frames of 200 ms or more: 20
+      split (median / p95 ms, 688 frames sampled): main thread 1,3 / 41,6, render thread 6,7 / 21,8, GPU 19,1 / 67,4
+  arrow keys 'early-2' (37 keys in 60 s): 1940 frames, janky 70.88 %, frame time p50 19 / p90 53 / p95 77 / p99 150 ms, frames of 200 ms or more: 17
+      split (median / p95 ms, 829 frames sampled): main thread 2 / 27,7, render thread 10,3 / 18,2, GPU 17,4 / 63,7
+  arrow keys 'settled' (40 keys in 60 s): 610 frames, janky 52.46 %, frame time p50 17 / p90 30 / p95 36 / p99 81 ms, frames of 200 ms or more: 1
+      split (median / p95 ms, 373 frames sampled): main thread 2,2 / 13,1, render thread 5,6 / 15,1, GPU 16,1 / 20,4
+  (split: main thread = input to sync queued, render thread = sync to swap buffers, GPU = swap to GPU done, empty before Android 8; thread CPU at 5, 15, 30 s: threads-*.txt)
+  (60 Hz: a frame over 16 ms is late; p95 over 50 ms feels laggy. 'early' = right after the start, 'settled' = all loaded)
+
+Key numbers (copied from the app's log):
+  Titles shown: 295903; guide: 2794 channels, cut=false
+  23:19:49  Start: stored list not used from cache (no cache file)
+  23:19:49  Start: stored list not used from cache (database mode: no stored list or database, download)
+  23:23:13  Load stats parse: wall 131.3 s, app CPU 211.4 s, loading thread CPU 124.1 s
+  23:23:13  Load stats parse memory: GC 65 times 22.5 s, blocking GC 6 times 5.6 s, allocated 1338 MB, heap 189 of 402 MB
+  23:23:13  Speed S7: list read and parsed 65968 ms, 295903 titles
+  23:23:53  Speed S7: database written 104594 ms, 295903 titles
+  23:24:09  Speed S1: app start to first titles 269548 ms, 295903 titles
+  23:24:09  [provider host]: list has 297295 entries ? 56632 live, 188253 movies, 51018 series (from 51405 series entries); left out: 1005 divider lines
+  23:24:10  Guide: no usable stored copy, loading from the network
+  23:24:48  Guide: 0 channels matched by a similar ID or name, 1220 channels without tvg-id matched by name
+  Titles shown: 61632; guide: 2794 channels, cut=false
+  23:29:40  Start: database checked in 679 ms (valid)
+  23:29:43  Speed U1: home rows shown (since app start) 10587 ms, 158 titles (snapshot)
+  23:29:45  Memory after Home: heap 47.9 MB of 384.0 MB, native 41.8 MB, total PSS 274.4 MB, window 61,632 titles, slim index 0 entries, image cache 8.0 MB of 49.9 MB, bake
+  23:29:46  Start: stored list 61632 items read in 0 ms, shown in 6530 ms, translations 105 ms registered, 0 ms parsed in the background
+  23:29:47  Speed S1: app start to first titles 14412 ms, 61632 titles
+  23:29:49  Guide: reading the stored copy (21 MB, ONLY_CACHE)
+  23:29:52  Guide: stored copy used, 2794 channels, read in 2522 ms, 5 min old
+  in-app: ok    add: load finished — 259 s, 295903 titles shown
+  in-app: ok    add: database mode used
+  in-app: ok    add: no load failure
+  in-app: ok    add: not stopped for memory
+  in-app: ok    guide loaded — 2794 channels after 38 s
+  in-app: ok    guide not cut for memory — 2794 channels
+  in-app: ok    restart: list shown — 61632 titles after 7 s
+  in-app: ok    restart: no new download
+  in-app: ok    restart: guide there, not cut — 2794 channels, cut=false
+
+PASS in-app autotest phase a  PASS
+PASS in-app autotest phase b  PASS
+PASS T-300 Xtream login loaded through the API  2 line(s)
+PASS T-301 at most one 'list read and parsed' per load (first load)  1 line(s) in phase 1 (reloads in phase 1 add lines: judge by hand if > 1)
+PASS T-301 no 'memory tight with every language' repeat  
+PASS no 'load failed'  
+FAIL T-299/T-307a 'Device memory' line  
+PASS T-307a 'Memory after Home' line  (appears a few seconds after Home; may be missing in a headless autotest)
+FAIL app took the weak-device path  (by RAM, heap or the low-RAM flag)
+FAIL weak profile in effect (app heap at most 256 MB + 10 %)  app heap 402 MB
+PASS T-312 no profiler output in the autotest log  0 line(s)
+PASS T-311 'Frames:' lines do not fill the log (phase 1)  0 line(s)
+PASS T-310 no endless redraw on Home (60 s idle)  0 frames (at most 1 per second allowed)
+FAIL no crash or OutOfMemory in logcat  4 line(s), see logcat-problems.txt
+FAIL process not ended by the system during the run  1 restart(s)
+
+Hand-judged: 'Memory after Home' numbers, 'Previous end' lines, T-305 loop after a low-memory end, picture sharpness (T-307c/d), live preview (T-307g).
+Files: autotest-a.txt, autotest-b.txt (Diagnostics log of each phase), memory-samples.csv, logcat.txt, logcat-problems.txt, exit-info.txt, device.txt, run.log

@@ -57,4 +57,32 @@ class SportMatchLogicTest {
         assertEquals(SportMatchLogic.norm("Fußball München"), SportMatchLogic.norm("Fussball Muenchen"))
         assertEquals("atletico", SportMatchLogic.norm("Atlético"))
     }
+
+    // --- T-322 step E: has() without building strings ---
+
+    private fun oldHas(text: String, key: String): Boolean = key.isNotEmpty() && (" $text ").contains(" $key ")
+
+    @Test fun hasIsTheSameAsTheOldStringTest() {
+        val cases = listOf(
+            "bayern munchen" to "bayern", "bayern munchen" to "munchen", "bayern munchen" to "bayern munchen", "bayern munchen" to "ayern",
+            "bayern munchen" to "bayern m", "fc bayern" to "fc", "" to "x", "x" to "", "x" to "x", " x y" to " x", "x  y" to "x ", "a a b" to "a b",
+            "aab ab" to "ab", "abab" to "ab", "koln vs bayern" to "vs", "arsenal spurs" to "spurs", "arsenal spurs" to "spur"
+        )
+        for ((t, k) in cases) assertEquals("'$t' / '$k'", oldHas(t, k), SportMatchLogic.has(t, k))
+    }
+
+    @Test fun hasIsTheSameAsTheOldStringTestOnGeneratedTexts() {
+        val rnd = kotlin.random.Random(322)
+        val abc = "ab "
+        fun word(n: Int) = String(CharArray(n) { abc[rnd.nextInt(abc.length)] })
+        var hits = 0
+        repeat(20_000) {
+            val t = word(rnd.nextInt(12))
+            val k = word(rnd.nextInt(5))
+            val old = oldHas(t, k)
+            if (old) hits++
+            assertEquals("'$t' / '$k'", old, SportMatchLogic.has(t, k))
+        }
+        assertTrue("the generated texts must hold hits (hits=$hits)", hits > 1_000)
+    }
 }

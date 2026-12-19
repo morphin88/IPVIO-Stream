@@ -41,14 +41,24 @@ object NewEpisodes {
             .apply()
     }
 
-    /** Check favorite series (after loading the playlist and when the favorites change). */
-    fun check(c: Context, favSeries0: List<Item>) {
+    /**
+     * T-348 (issue #333): the favorite series are checked after their episodes are read. Xtream and Stalker give the episodes of
+     * a series only when it is opened, so a favorite that was never opened was never checked before. A series whose episodes
+     * cannot be read now keeps its stored count and its notice.
+     */
+    suspend fun checkLoading(c: Context, favSeries: List<Item>) {
+        val ready = favSeries.mapNotNull { s -> if (LazySeries.isStub(s)) LazySeries.load(c, s) else s }
+        check(c, ready, favSeries.map { it.id }.toSet())
+    }
+
+    /** Check favorite series (after loading the playlist and when the favorites change). [favIds] = all favorites, also those not checked now. */
+    fun check(c: Context, favSeries0: List<Item>, favIds: Set<String> = favSeries0.map { it.id }.toSet()) {
         init(c)
         // Series with a placeholder do not know their episodes yet: no comparison (otherwise false notices)
-        val favSeries = favSeries0.filter { !XtreamLogic.isLazy(it) }
+        val favSeries = favSeries0.filter { !XtreamLogic.isLazy(it) && !StalkerLogic.isLazy(it) }
         if (favSeries.isEmpty()) return
         val r = NewEpisodeLogic.detect(known, favSeries.map { s -> NewEpisodeLogic.Show(s.id, s.title, s.episodes.map { it.season to it.num }) })
-        val ids = favSeries.map { it.id }.toSet()
+        val ids = favIds
         known.putAll(r.known)
         for (n in r.notices) {
             val old = list.firstOrNull { it.id == n.id }

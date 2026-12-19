@@ -260,7 +260,8 @@ private fun YearChip(text: String, modifier: Modifier = Modifier, primary: Boole
     val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
     Box(
         // Polish: 48 dp touch height (Android minimum), was 30 dp
-        modifier.height(48.dp).clip(shape)
+        modifier.height(touchHeight(48.dp)).clip(shape)   // T-224f: 48 real dp on touch
+       
             .background(if (f) SolidColor(DS.FocusFill) else if (primary) SolidColor(lerp(DS.Overlay3, Look.accent1, 0.32f)) else SolidColor(DS.Overlay3))
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
@@ -299,9 +300,13 @@ private fun YearPopup(years: List<String>, fromV: Int, toV: Int, onApply: (Int, 
     val rest = yrs.drop(8)
     val shape = RoundedCornerShape(DS.RadiusCard)
     val full = Modifier.fillMaxWidth()
+    val touch = isTouch()
+    val newestH = BrowseTouchLogic.yearGridHeightDp(touch, touchHeight(48.dp).value.toInt()).dp
     Popup(alignment = Alignment.Center, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.width(300.dp).clip(shape).background(Surf).border(DS.Line, DS.Hairline, shape).padding(8.dp),
+            Modifier.width(300.dp).clip(shape).background(Surf).border(DS.Line, DS.Hairline, shape)
+                // T-224f (M3): on touch the popup is capped and scrolls (the "Older" column was about 480 dp high)
+                .then(if (touch) Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()) else Modifier).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val p = pick
@@ -318,7 +323,7 @@ private fun YearPopup(years: List<String>, fromV: Int, toV: Int, onApply: (Int, 
             } else {
                 YearChip(Lang.tr("Alle Jahre"), full) { onApply(0, 0) }
                 if (!older) {
-                    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().height(64.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().height(newestH), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(newest) { y -> YearChip((if (pFrom == y && pTo == y) "✓ " else "") + y, full) { onApply(y, y) } }
                     }
                     YearChip(Lang.tr("Älter"), full) { older = true }
@@ -456,8 +461,8 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
     var inSidebar by remember { mutableStateOf(false) }
     var inFilters by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = inSidebar || inFilters) { onBack() }
-    BackHandler(enabled = !inFilters && !inSidebar) { runCatching { filterFocus.requestFocus() } }
+    BackHandler(enabled = inSidebar || inFilters || isTouch()) { onBack() }   // T-224f (M5): Back leaves at once on touch
+    BackHandler(enabled = BrowseTouchLogic.backFocusesFilter(isTouch(), inFilters, inSidebar)) { runCatching { filterFocus.requestFocus() } }   // T-224f (M5): Back leaves at once on touch
 
     // Filter choices and result list are computed in the background ("All movies" can have 60,000 titles)
     val facets by produceState(state.lastFacets?.takeIf { it.first == ver }?.second, req, ver) {
@@ -516,7 +521,17 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
     val ready = listOrNull != null
     val paged = list as? BrowsePaged
     // T-108e: read ahead around the focus (pages of the database list); back to the old path when a page fails
-    LaunchedEffect(paged, state.focused) { paged?.want(state.focused) }
+    // T-224f (M1): on touch nothing is focused while the finger scrolls, so the pages and the Stalker "load more" follow the visible range
+    val touch = isTouch()
+    val seen by remember(touch) {
+        derivedStateOf {
+            if (!touch) -1 to -1
+            else if (BrowsePrefs.cinema) listState.layoutInfo.visibleItemsInfo.let { (it.firstOrNull()?.index ?: -1) to (it.lastOrNull()?.index ?: -1) }
+            else gridState.layoutInfo.visibleItemsInfo.let { (it.firstOrNull()?.index ?: -1) to (it.lastOrNull()?.index ?: -1) }
+        }
+    }
+    val readRange = BrowseDbLogic.readRange(touch, state.focused, seen.first, seen.second, list.size)
+    LaunchedEffect(paged, readRange) { paged?.want(readRange.first, readRange.last) }
     LaunchedEffect(paged?.broken) { if (paged?.broken == true) { state.lastKey = null; state.lastList = null; dbRetry++ } }
 
     LaunchedEffect(ready) {
@@ -534,8 +549,8 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
     }
 
     // Stalker portal: near the end of the list fetch the next titles of the category (like IPTVnator when scrolling)
-    LaunchedEffect(state.focused, list.size) {
-        if (ready && list.isNotEmpty() && state.focused >= list.size - StalkerMore.AHEAD) StalkerMore.wantMore(state)
+    LaunchedEffect(readRange.last, list.size) {
+        if (ready && list.isNotEmpty() && BrowseDbLogic.nearEnd(readRange.last, list.size, StalkerMore.AHEAD)) StalkerMore.wantMore(state)
     }
 
     // T-079: a changed filter or sort starts the list at the first title again (the focus stays on the filters)
@@ -584,6 +599,11 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
             // The focus moves to its new place BEFORE the chip is removed (otherwise Compose briefly picks the sidebar):
             // to the last other chip, or to the first filter tile when no other chip is left.
             val chipReq = remember { mutableMapOf<String, FocusRequester>() }
+            // T-230 (audit B7): Up from the titles goes back to the last used filter, not to the nearest one. Direct requests
+            // ("Back = Filter", Menu, a removed chip) still go to "Sort" (filterFocus), see FocusSwapLogic.rowEntersRemembered.
+            val pillChoice = remember { FocusChoice() }
+            val pillReq = remember { mutableMapOf<String, FocusRequester>() }
+            fun pill(k: String): Modifier = Modifier.rememberFocusIn(pillChoice, pillReq.getOrPut(k) { FocusRequester() })
             // T-071: title, counter and filters in one card (title next to the filters, no extra title line above)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusCard)).background(Surf2.copy(alpha = 0.55f))
@@ -613,20 +633,22 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
             Box(Modifier.onFocusChanged { inFilters = it.hasFocus }) {
                 // Padding: the enlarged selected button would otherwise be cut off at the left/right/top
                 LazyRow(
-                    Modifier.offset(x = (-14).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    // T-230 (B7): the outer group remembers the last pill; T-228 (A6): returnLevel() after it goes to the LazyRow's own
+                    // focus target, as before the merge, so Right from the sidebar still finds the pill
+                    Modifier.offset(x = (-14).dp).enterRemembered(pillChoice).returnLevel(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     item {
                         // "Zuletzt geändert" only for series (movies have no such date from the provider)
                         val sortIds = remember(browseKind) { SORTS.indices.filter { it != SORT_LAST_MODIFIED || browseKind == Kind.SERIES } }
                         DropdownTile("Sortierung", SORTS[state.sort], sortIds.map { SORTS[it] }, sortIds.indexOf(state.sort).coerceAtLeast(0),
-                            active = state.sort != req.sort, modifier = Modifier.focusRequester(filterFocus), icon = FIcon.Sort) { state.sort = sortIds[it] }
+                            active = state.sort != req.sort, modifier = Modifier.focusRequester(filterFocus).rememberFocusIn(pillChoice, filterFocus, attach = false), icon = FIcon.Sort) { state.sort = sortIds[it] }
                     }
                     item {
-                        DropdownTile("Rating", RATING_LABELS[state.minRi], RATING_LABELS, state.minRi, active = state.minRi != 0, icon = FIcon.Rating) { state.minRi = it }
+                        DropdownTile("Rating", RATING_LABELS[state.minRi], RATING_LABELS, state.minRi, active = state.minRi != 0, modifier = pill("rating"), icon = FIcon.Rating) { state.minRi = it }
                     }
                     item {
-                        FilterTile(yearLabel(state.yearFrom, state.yearTo), "Jahr", state.yearFrom != 0 || state.yearTo != 0, icon = FIcon.Year, caret = true) { state.yearOpen = true }
+                        FilterTile(yearLabel(state.yearFrom, state.yearTo), "Jahr", state.yearFrom != 0 || state.yearTo != 0, pill("year"), icon = FIcon.Year, caret = true) { state.yearOpen = true }
                         if (state.yearOpen) YearPopup(years, state.yearFrom, state.yearTo,
                             onApply = { f, t -> state.yearFrom = f; state.yearTo = t; state.yearOpen = false },
                             onDismiss = { state.yearOpen = false })
@@ -634,21 +656,21 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     // #27: opened from a category: this pill shows the category and picking another one replaces the list
                     req.siblings?.let { sibs -> item {
                         val names = sibs.map { it.first }
-                        DropdownPill("Kategorie", req.category ?: "", names, names.indexOf(req.category).coerceAtLeast(0), active = true, icon = FIcon.Genre) { i ->
+                        DropdownPill("Kategorie", req.category ?: "", names, names.indexOf(req.category).coerceAtLeast(0), active = true, modifier = pill("category"), icon = FIcon.Genre) { i ->
                             state.req = req.copy(title = names[i], items = sibs[i].second, category = names[i], siblings = sibs, db = req.db?.copy(category = names[i]))
                             state.genre = null
                         }
                     } }
                     if (genres.isNotEmpty()) item {
                         val go = listOf("Alle") + genres
-                        DropdownTile("Genre", state.genre ?: "Alle", go, go.indexOf(state.genre).coerceAtLeast(0), active = state.genre != null, icon = FIcon.Genre) {
+                        DropdownTile("Genre", state.genre ?: "Alle", go, go.indexOf(state.genre).coerceAtLeast(0), active = state.genre != null, modifier = pill("genre"), icon = FIcon.Genre) {
                             state.genre = if (it == 0) null else go[it]
                         }
                     }
                     if (countries.isNotEmpty()) item {
                         val co = listOf("Alle") + countries.map { it.second }
                         val idx = countries.indexOfFirst { it.first == state.country } + 1
-                        DropdownTile("Land", countries.firstOrNull { it.first == state.country }?.second ?: "Alle", co, idx, active = state.country != null, icon = FIcon.Country) {
+                        DropdownTile("Land", countries.firstOrNull { it.first == state.country }?.second ?: "Alle", co, idx, active = state.country != null, modifier = pill("country"), icon = FIcon.Country) {
                             state.country = if (it == 0) null else countries[it - 1].first
                         }
                     }
@@ -656,7 +678,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     if (langOptions.size > 1) item {
                         val lo = listOf("Alle") + langOptions.map { if (it == LangTagLogic.UNKNOWN) Lang.tr("Ohne Kennung") else LangTagLogic.name(it) }
                         DropdownTile("Sprache", lo.getOrElse(langOptions.indexOf(state.lang) + 1) { "Alle" }, lo, langOptions.indexOf(state.lang) + 1,
-                            active = state.lang != null, icon = FIcon.Language) {
+                            active = state.lang != null, modifier = pill("lang"), icon = FIcon.Language) {
                             state.lang = if (it == 0) null else langOptions[it - 1]
                             BrowseLangPrefs.set(ctx, browseKind, state.lang)
                         }
@@ -666,17 +688,17 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     if (srcNames.size > 1) item {
                         val so = listOf("Alle") + srcNames
                         DropdownTile("Quelle", if (state.source < 0) "Alle" else srcNames.getOrElse(state.source) { "Alle" }, so, state.source + 1,
-                            active = state.source >= 0, icon = FIcon.Grid) { state.source = it - 1 }
+                            active = state.source >= 0, modifier = pill("source"), icon = FIcon.Grid) { state.source = it - 1 }
                     }
                     item {
-                        FilterTile("Zurücksetzen", null, false, icon = FIcon.Reset) {
+                        FilterTile("Zurücksetzen", null, false, pill("reset"), icon = FIcon.Reset) {
                             state.minRi = 0; state.yearFrom = 0; state.yearTo = 0; state.genre = null; state.country = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.sort = defaultSort(req.sort)
                         }
                     }
                     // View and grid: rarely needed, hence at the very end
                     item {
                         val views = listOf("Raster", "Kino")
-                        DropdownTile("Ansicht", views[if (BrowsePrefs.cinema) 1 else 0], views, if (BrowsePrefs.cinema) 1 else 0, icon = FIcon.View) { BrowsePrefs.set(ctx, it == 1) }
+                        DropdownTile("Ansicht", views[if (BrowsePrefs.cinema) 1 else 0], views, if (BrowsePrefs.cinema) 1 else 0, modifier = pill("view"), icon = FIcon.View) { BrowsePrefs.set(ctx, it == 1) }
                     }
                     item {
                         // Titles per row: applies only here (grid and cinema) and in the categories list, not on the home screen
@@ -686,7 +708,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                         val prl = pr.map { if (it == 0) "Auto" else "$it" }
                         val curV = if (kino) General.kinoPerRow else General.perRow
                         val ci = pr.indexOf(curV).coerceAtLeast(0)
-                        DropdownTile(if (kino) "Titel pro Zeile (Kino)" else "Titel pro Zeile", prl[ci], prl, ci, icon = FIcon.View) {
+                        DropdownTile(if (kino) "Titel pro Zeile (Kino)" else "Titel pro Zeile", prl[ci], prl, ci, modifier = pill("perrow"), icon = FIcon.View) {
                             if (kino) General.setKinoPerRow(ctx, pr[it]) else General.setPerRow(ctx, pr[it])
                         }
                     }
@@ -694,7 +716,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
             }
             if (chips.isNotEmpty()) {
                 LazyRow(
-                    Modifier.fillMaxWidth(),
+                    Modifier.returnLevel().fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                     contentPadding = PaddingValues(bottom = 10.dp, top = 2.dp, start = 2.dp, end = 2.dp)
                 ) {
@@ -755,7 +777,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                         horizontalArrangement = Arrangement.spacedBy(gap),
                         verticalArrangement = Arrangement.spacedBy(dpx(18)),
                         contentPadding = PaddingValues(top = dpx(14), bottom = dpx(60)),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the card
                     ) {
                         itemsIndexed(list, contentType = { _, x -> if (x.kind == Kind.LIVE) 0 else if (land) 1 else 2 }) { idx, item ->
                             val mod = Modifier
@@ -763,7 +785,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                                 .then(if (idx == restoreIdx) Modifier.focusRequester(restoreFocus) else Modifier)
                             // T-108e: card of a database page not read yet: a focusable skeleton of the same size (keys keep moving)
                             if (paged != null && paged.at(idx) == null) {
-                                SkeletonBox(mod.width(cardW).height(if (land) cardW * 0.5625f else cardW * 1.5f).focusable(), shimmerColor(), RoundedCornerShape(DS.RadiusM))
+                                SkeletonBox(mod.width(cardW).height(if (land) cardW * 0.5625f else cardW * 1.5f).focusable(), rememberItemShimmerAlpha(), RoundedCornerShape(DS.RadiusM))
                                 return@itemsIndexed
                             }
                             when {
@@ -828,7 +850,15 @@ private fun CinemaView(
             if (!open) { delay(380); (if (list is BrowsePaged) list.at(cur) else list.getOrNull(cur))?.let { shown = it } }
         }
         val posterReq = restoreFocus
-        BackHandler(enabled = open) { open = false; scope.launch { delay(60); runCatching { posterReq.requestFocus() } } }
+        // T-225: the title row gets the focus BEFORE the detail closes. Closing first removed the focused button; for the 60 ms
+        // until the delayed request the focus fell back to the sidebar (its icon lit up for a moment). The delayed request
+        // stays only as a fallback when the card cannot take the focus at once.
+        val close: () -> Unit = {
+            val moved = runCatching { posterReq.requestFocus() }.getOrDefault(false)
+            open = false
+            if (!moved) scope.launch { delay(60); runCatching { posterReq.requestFocus() } }
+        }
+        BackHandler(enabled = open) { close() }
         shown?.let { it0 ->
             key(it0.id) {
                 Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(0, (peekY.toPx() * (1f - t)).toInt()) }
@@ -837,19 +867,25 @@ private fun CinemaView(
                         it0, all, onPlay = { url, ti, pos -> onPlay(it0, ti, url, pos) },
                         onPerson = onPerson, onOpenItem = onOpen, onBack = {},
                         embedded = true, autoFocus = open, showActions = open,
-                        onTopUp = { open = false; scope.launch { delay(60); runCatching { posterReq.requestFocus() } } }
+                        onTopUp = close,
+                        // T-225: back from a director's page: open the detail, so its chip can take the focus again
+                        onRestoreOpen = { open = true }
                     )
                 }
             }
         }
         // Hint: Down continues here
+        val touchHint = isTouch()
         if (t < 0.99f) Row(
             Modifier.align(Alignment.BottomEnd).padding(end = dpx(28), bottom = dpx(18)).graphicsLayer { alpha = 1f - t }
-                .clip(RoundedCornerShape(DS.RadiusField)).background(Tok.Glass).padding(horizontal = dpx(16), vertical = dpx(6)),
+                .clip(RoundedCornerShape(DS.RadiusField)).background(Tok.Glass)
+                // T-224f (M2): on touch the hint is a button that opens the detail of the shown title
+                .then(if (touchHint) Modifier.heightIn(min = touchMin()).clickable { if (BrowseTouchLogic.hintOpensDetail(true, shown != null, open)) open = true } else Modifier)
+                .padding(horizontal = dpx(16), vertical = dpx(6)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
         ) {
             // polish P4: readable hint (was muted 14 sp on a glass pill)
-            IconLabel(AIcon.Down, "Runter für Details und Abspielen", Tok.TextMid, 15.sp, iconSize = 16.dp, maxLines = 1)
+            IconLabel(AIcon.Down, if (touchHint) "Tippen für Details und Abspielen" else "Runter für Details und Abspielen", Tok.TextMid, 15.sp, iconSize = 16.dp, maxLines = 1)
         }
         // Title row (lies above the detail header), pushes itself up out of the picture when opened
         Box(Modifier.fillMaxWidth().height(rowH).offset { androidx.compose.ui.unit.IntOffset(0, -(rowH.toPx() * t).toInt()) }.background(Bg)) {
@@ -860,7 +896,7 @@ private fun CinemaView(
                 horizontalArrangement = Arrangement.spacedBy(dpx(20)),
                 verticalAlignment = Alignment.CenterVertically,
                 contentPadding = PaddingValues(horizontal = RowPadX, vertical = dpx(20)),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the title
             ) {
                 itemsIndexed(list, contentType = { _, _ -> "poster" }) { idx, item ->
                     // Only the card that gains or loses "current" recomposes (before every visible card did on every step)
@@ -869,7 +905,7 @@ private fun CinemaView(
                     if (list is BrowsePaged && list.at(idx) == null) {
                         SkeletonBox(Modifier.onFocusChanged { st -> if (st.hasFocus) { cur = idx; state.focused = idx } }
                             .then(if (isCur) Modifier.focusRequester(posterReq) else Modifier)
-                            .width(baseW).height(baseW * aspect).focusable(), shimmerColor(), RoundedCornerShape(DS.RadiusM))
+                            .width(baseW).height(baseW * aspect).focusable(), rememberItemShimmerAlpha(), RoundedCornerShape(DS.RadiusM))
                         return@itemsIndexed
                     }
                     val mod = Modifier

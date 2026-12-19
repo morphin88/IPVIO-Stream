@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,9 +57,9 @@ class BrowsePaged internal constructor(
     }
 
     /** Read ahead around the focus ([BrowseDbLogic.pagesFor]) and drop far pages ([BrowseDbLogic.evict]). Main thread. */
-    fun want(focus: Int) {
+    fun want(focus: Int, lastVisible: Int = focus) {
         if (broken) return
-        val wanted = BrowseDbLogic.pagesFor(focus, size)
+        val wanted = BrowseDbLogic.pagesFor(focus, size, lastFocus = lastVisible)
         for (p in wanted) {
             if (pages.containsKey(p) || !synchronized(loading) { loading.add(p) }) continue
             scope.launch {
@@ -127,7 +128,7 @@ internal object BrowseDb {
                 val pref = LangVersions.pref().mapNotNull { cat.langIds[it] }
                 val prefLids = (listOfNotNull(langId) + pref).toIntArray()
                 val datedBelow = (CatalogLogic.rankBase(db.kind, cat.count(Kind.MOVIE)) + cat.counts.dated(db.kind)).toInt()
-                ids = BrowseDbLogic.select(rows, db.kind == Kind.MOVIE, prefLids, order, datedBelow)
+                ids = BrowseDbLogic.select(rows, db.kind == Kind.MOVIE, prefLids, order, datedBelow, categoryOnly = grp != null)
                 if (dbMode && langId != null) ids = BrowseDbLogic.onlyLang(rows, ids, langId)
             }
             // E14: filters and TMDB sorts in one pass over the cards (database mode only)
@@ -274,7 +275,17 @@ internal object CatCounts {
     @Volatile private var running = false
 
     /** T-108 (F53): forgets the counts kept for the previous database before a reload (counted again after it). */
-    fun clear() { done = emptyList() }
+    fun clear() { done = emptyList(); homeSettled = CompletableDeferred<Unit>() }
+
+    /**
+     * T-286 (ADR 0009 decision 4): the counts start only after Home's database lists finished or failed ([homeDone]), at most
+     * [HOME_WAIT_MS] after the delay, so the 9 s count of the categories does not run beside the Home rows.
+     */
+    private const val HOME_WAIT_MS = 20_000L
+    @Volatile private var homeSettled = CompletableDeferred<Unit>()
+
+    /** Home's database lists are there (or failed, or were not needed): the counts may start. */
+    fun homeDone() { homeSettled.complete(Unit) }
 
     /** The counts of [kind] for the current state, or null when not counted yet. */
     fun get(cat: Catalog, kind: Kind): Map<Int, Int>? {
@@ -283,14 +294,24 @@ internal object CatCounts {
         return done.firstOrNull { it.cat === cat && it.kind == kind && it.hidden == hidden && it.pref == pref }?.counts
     }
 
-    /** Counts movies and series in the background (database mode only); no-op while counting or when already counted. */
-    fun prefetch(c: Context, delayMs: Long = 8_000L) {
+    /**
+     * Counts movies and series in the background (database mode only); no-op while counting or when already counted.
+     * The start waits for Home ([homeDone]) unless [afterHome] is false: the categories page asks for the counts at once and
+     * also ends a wait that is already running.
+     */
+    fun prefetch(c: Context, delayMs: Long = 8_000L, afterHome: Boolean = true) {
+        if (!afterHome) homeDone()
         if (PlaylistStore.dbKey == null || running) return
         running = true
         val app = c.applicationContext
         scope.launch {
             try {
                 kotlinx.coroutines.delay(delayMs)
+                if (afterHome) {
+                    val t = SpeedLog.now()
+                    val settled = kotlinx.coroutines.withTimeoutOrNull(HOME_WAIT_MS) { homeSettled.await() } != null
+                    Diag.note("Category counts (database): " + (if (settled) "started after Home" else "started without Home") + ", waited ${SpeedLog.now() - t} ms")
+                }
                 Calm.await()   // T-108 (R7): a full read of each kind; only while the remote is not in use (T-096)
                 val cat = PlaylistStore.catalog(app) ?: return@launch
                 for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
@@ -320,7 +341,7 @@ internal object CatCounts {
         val g = cat.category(kind, name) ?: return null
         val rows = BrowseDbLogic.withoutLids(cat.browseIds(kind, g.id), cat.lidsOf(cat.hiddenLangs(PlaylistStore.hiddenNow)))
         val prefLids = LangVersions.pref().mapNotNull { cat.langIds[it] }.toIntArray()
-        val ids = BrowseDbLogic.select(rows, kind == Kind.MOVIE, prefLids, BrowseDbLogic.Order.PROVIDER, 0)
+        val ids = BrowseDbLogic.select(rows, kind == Kind.MOVIE, prefLids, BrowseDbLogic.Order.PROVIDER, 0, categoryOnly = true)
         val shown = PlaylistStore.shownFilter()
         val out = ArrayList<Item>(n)
         var end = ids.size

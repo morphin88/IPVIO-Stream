@@ -7,8 +7,8 @@ import org.junit.Test
 class HomeKeepLogicTest {
     private fun base(
         playing: Boolean = false, browse: Boolean = false, categories: Boolean = false, adding: Boolean = false,
-        boomer: Boolean = false, search: Boolean = false, downloads: Boolean = false
-    ) = HomeKeepLogic.homeIsBase(playing, browse, categories, adding, boomer, search, downloads)
+        boomer: Boolean = false, search: Boolean = false, downloads: Boolean = false, discover: Boolean = false
+    ) = HomeKeepLogic.homeIsBase(playing, browse, categories, adding, boomer, search, downloads, discover)
 
     @Test
     fun homeIsBaseOnlyWithoutAnotherFullScreen() {
@@ -20,6 +20,7 @@ class HomeKeepLogicTest {
         assertFalse(base(boomer = true))
         assertFalse(base(search = true))
         assertFalse(base(downloads = true))
+        assertFalse(base(discover = true))   // T-275e: the Discover screen replaces the home screen like Downloads
     }
 
     @Test

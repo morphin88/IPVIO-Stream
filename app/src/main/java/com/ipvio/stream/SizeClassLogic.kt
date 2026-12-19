@@ -27,6 +27,18 @@ object SizeClassLogic {
     /** Minimum size of a touch target in dp for the class; 0 on TV, where the focus ring marks the target. */
     fun touchMinDp(c: SizeClass): Int = if (c == SizeClass.TV) 0 else TOUCH_MIN_DP
 
+    /**
+     * T-224a: minimum touch target in app dp, so it is [TOUCH_MIN_DP] *real* dp on screen. `App()` multiplies the density by
+     * [ThemeMath.uiFactor] (a phone in landscape: 0.72), so 48 app dp would be only about 35 real dp there. Rounded up to a whole
+     * dp. 0 on TV, where the focus ring marks the target. A factor of 0 or less (never expected) counts as 1.
+     */
+    fun touchMinAppDp(c: SizeClass, uiFactor: Float): Int {
+        val min = touchMinDp(c)
+        if (min == 0) return 0
+        val f = if (uiFactor > 0f) uiFactor else 1f
+        return kotlin.math.ceil(min / f - 0.001f).toInt()
+    }
+
     /** True when taps are the main input (tablet and phone). */
     fun isTouch(c: SizeClass): Boolean = c != SizeClass.TV
 }

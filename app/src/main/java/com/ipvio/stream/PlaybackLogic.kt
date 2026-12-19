@@ -145,6 +145,12 @@ object TrackLogic {
         val t = s.substringAfter('|').let { if (it == "-") null else it.ifBlank { null } }
         return a to t
     }
+
+    /**
+     * T-346 (#389): the remembered track pair with the audio language chosen on the detail page; the subtitle part stays.
+     * Null when nothing is remembered (then the chosen source alone decides the language).
+     */
+    fun withAudio(old: Pair<String?, String?>?, audio: String): Pair<String?, String?>? = old?.let { audio to it.second }
 }
 
 /** Broken links: when an address counts as broken. */

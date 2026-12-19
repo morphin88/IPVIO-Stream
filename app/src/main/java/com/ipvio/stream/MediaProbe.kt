@@ -75,7 +75,7 @@ object MediaProbe {
             .setConnectTimeoutMs(10_000)
             .setReadTimeoutMs(15_000)
         val msf = DefaultMediaSourceFactory(ctx)
-            .setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http)))
+            .setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http))))
         val retriever = MetadataRetriever.Builder(ctx, MediaItem.fromUri(url)).setMediaSourceFactory(msf).build()
         try {
             val groups = awaitGroups(retriever)

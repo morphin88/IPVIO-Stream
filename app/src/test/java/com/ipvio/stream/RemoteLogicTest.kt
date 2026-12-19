@@ -185,4 +185,12 @@ class RemoteLogicTest {
         assertTrue(p.contains("keys:'API keys'"))
         assertTrue(p.contains("location.href='/keys'"))
     }
+
+    @Test
+    fun filterAndTabButtonsAreAtLeast44pxHigh() {
+        // T-324: touch targets of the remote page (tabs, category chips, small buttons, filter selects)
+        val css = RemoteLogic.page(1)
+        for (marker in listOf("#tabs button,.chips button,.sub button{flex:none;height:44px", ".chips button{height:44px", ".sb{height:44px", ".fb select,.fb .fx{flex:none;height:44px", ".back{display:inline-flex;align-items:center;gap:4px;height:44px"))
+            assertEquals(marker, true, css.contains(marker))
+    }
 }

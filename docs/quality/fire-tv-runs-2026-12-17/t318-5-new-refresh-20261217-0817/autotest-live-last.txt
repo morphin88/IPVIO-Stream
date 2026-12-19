@@ -1,0 +1,31 @@
+Phase b live state at 08:20:44: loading=true step="Filme werden geladen …" read=54 MB of 0 MB, titles shown=61632, guide=2742 (busy=false, "Geladen: 2742 Sender mit Programm"), heap 91 of 402 MB
+
+08:18:44  Billboard mask: 0 (all new on)
+08:18:44  Speed S7: home snapshot read 14 ms, 158 titles
+08:18:44  Start: onCreate 254 ms, first frame 407 ms after process start
+08:18:44  Speed S1: trending titles received (since app start) 505 ms, 0 titles
+08:18:44  Start: refreshMode=2 skipDownload=false dbMode=true listMode=0 contentChoice=false mergeSeasons=true hidden=[~merge]
+08:18:44  Download engine started: 0 known downloads, folder downloads
+08:18:44  Opened Tab 0: 269 ms
+08:18:44  Start: database checked in 165 ms (valid)
+08:18:44  Start: database readable before the stored list (home clicks, Show all)
+08:18:44  Start: late init after 380 ms, took 3 ms
+08:18:44  Speed S1: first big picture found (since app start) 875 ms
+08:18:45  Speed U1: home rows shown (since app start) 1094 ms, 158 titles (snapshot)
+08:18:45  cache: live=56632 movies=3000 series=2000 liveCategories=927 first="4K| 24/7 ᵁᴴᴰ ³⁸⁴⁰ᴾ" last="WT| WORLD CRICKET" hidden=[~merge]
+08:18:46  Home (database): Top lists from 6 titles with metadata (6 entries), 0 trending titles in 9 ms
+08:18:48  Memory after Home: heap 52.6 MB of 384.0 MB, native 124.8 MB, total PSS 330.4 MB, window 61,632 titles, slim index 0 entries, image cache 2.2 MB of 49.9 MB, bak
+08:18:48  Start: stored list 61632 items read in 1123 ms, shown in 2912 ms, translations 14 ms registered, 0 ms parsed in the background
+08:18:48  Start: window of 61632 titles read in 1123 ms
+08:18:48  Speed S1: app start to first titles 4764 ms, 61632 titles
+08:18:50  Guide: reading the stored copy (21 MB, ONLY_CACHE)
+08:18:52  Guide: stored copy used, 2742 channels, read in 1337 ms, 16 min old
+08:18:54  Frames: n=75 >16ms=74 >50ms=46 max=474ms
+08:18:56  Category counts (database): started after Home, waited 5 ms
+08:19:06  Category counts (database): 447 categories of movie counted in 8455 ms
+08:19:07  Category counts (database): 382 categories of series counted in 1450 ms
+08:19:58  KEYTEST-END early-1 tab=0
+08:20:00  Frames: n=887 >16ms=578 >50ms=422 max=403ms windows=6
+08:20:10  Refresh: silent update started after 81 s
+08:20:10  <provider>: Xtream, loaded through the provider's API
+

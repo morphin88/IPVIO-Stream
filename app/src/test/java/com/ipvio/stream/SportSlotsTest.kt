@@ -36,4 +36,16 @@ class SportSlotsTest {
         assertEquals(0, n.size)
         assertEquals(20, s.size)
     }
+
+    @Test fun foldedShowTextEqualsTheOldFoldingAndSurvivesALiveChange() {
+        // T-322 step E: resolve matches on Slot.folded() instead of folding "title desc" for every game
+        val c = ch(1)
+        val all = SportLogic.collect(listOf(c), { listOf(EpgEntry("1. FC Köln – Bayern München", "Live aus Köln", 11_000, 14_000)) }, 10_000L)
+        val s = all.single()
+        assertEquals(SportMatchLogic.norm(s.prog.title + " " + s.prog.desc), s.folded())
+        val running = SportLogic.current(all, 12_000L, 48 * 3600L).single()
+        assertTrue(running.live)
+        assertTrue(running !== s)
+        assertEquals(s.folded(), running.folded())
+    }
 }

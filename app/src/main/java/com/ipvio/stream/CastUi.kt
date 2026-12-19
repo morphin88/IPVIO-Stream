@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -38,8 +41,12 @@ import kotlinx.coroutines.withContext
 fun PersonCard(p: Person, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "person")
+    // T-225: the focus search must see the card at its real size. Zoomed with graphicsLayer before clickable, the focused card
+    // grew by 8 %, and a neighbour with a two-line name or a role reached further down: Down then jumped to the next person in
+    // the row instead of to "Similar titles" below. T-229: focusZoom draws the zoom without moving the layout (focus search at the
+    // real size) and keeps the scroll room of the zoomed card.
     Column(
-        modifier.width(116.dp).graphicsLayer { scaleX = s; scaleY = s }
+        modifier.width(116.dp).focusZoom { s }
             .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -76,8 +83,11 @@ fun CastRow(
     if (cast.isEmpty()) return
     Column(Modifier.padding(top = 30.dp)) {
         Text("Besetzung", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        // T-230 (audit B6): Up/Down from "Similar titles" (or the row above) come back to the last focused person, not to the
+        // card that happens to be above. A direct restore (DetailFocus "c:") still focuses its own card: the restorer is empty
+        // on a newly opened page and holds the same card otherwise.
         LazyRow(
-            Modifier.offset(x = -RowEdge), state = state,
+            Modifier.offset(x = -RowEdge).focusRestorer(), state = state,
             contentPadding = PaddingValues(horizontal = RowEdge, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(cast.distinctBy { it.id }, key = { it.id }) { p ->
@@ -95,8 +105,9 @@ fun SimilarRow(
     if (list.isEmpty()) return
     Column(Modifier.padding(top = 26.dp)) {
         Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        // T-230 (audit B6): the row remembers its last focused title (as the cast row above)
         LazyRow(
-            Modifier.offset(x = -RowEdge), state = state,
+            Modifier.offset(x = -RowEdge).focusRestorer(), state = state,
             contentPadding = PaddingValues(horizontal = RowEdge, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(list.distinctBy { it.id }, key = { it.id }) { i ->
@@ -143,11 +154,16 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
     // T-069d: as soon as the first card is laid out (before: after 150 ms)
     LaunchedEffect(owned.isNotEmpty()) { if (owned.isNotEmpty()) focusSoon(150) { runCatching { first.requestFocus() }.getOrDefault(false) } }
     val tabNames = listOf("Übersicht", "Filmografie")
+    // T-230 (audit B7): Up from the titles goes to the open tab, not to the nearest one
+    val chosenTab = remember { FocusRequester() }
+    val tabChoice = remember { FocusChoice(chosenTab) }
+    val profileScroll = rememberScrollState()
 
     Box(Modifier.fillMaxSize().background(Bg)) {
         Row(Modifier.fillMaxSize().padding(horizontal = DS.PageX, vertical = 36.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
             // Left: profile, facts and biography
-            Column(Modifier.width(380.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // T-224g (M23): on phone and tablet the column scrolls, so the biography and "Read more" are never cut off
+            Column(Modifier.width(380.dp).fillMaxHeight().then(if (DetailTouchLogic.profileScrolls(isTouch())) Modifier.verticalScroll(profileScroll) else Modifier), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(170.dp).clip(CircleShape).background(Surf)) {
                     val ph = info?.photo ?: ref.photo
                     if (ph != null) AsyncImage(ph, ref.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -181,10 +197,10 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
             }
             // Right: tabs and the selected tab
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().enterRemembered(tabChoice), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tabNames.forEachIndexed { n, name ->
                         // B-134: the cast tabs are top-level tabs (TopTab), not action pills
-                        TopTab(name, tab == n) { tab = n }
+                        TopTab(name, tab == n, if (tab == n) Modifier.focusRequester(chosenTab) else Modifier) { tab = n }
                     }
                 }
                 when (tab) {
@@ -270,7 +286,7 @@ private fun MissingCard(e: FilmoEntry, modifier: Modifier) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "missing")
     Column(
-        modifier.graphicsLayer { scaleX = s; scaleY = s; alpha = if (f) 0.85f else 0.5f }
+        modifier.focusZoom { s }.graphicsLayer { alpha = if (f) 0.85f else 0.5f }
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = {}),
         verticalArrangement = Arrangement.spacedBy(6.dp)

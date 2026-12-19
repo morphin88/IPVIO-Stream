@@ -1,0 +1,12 @@
+# Allow-list of untranslated-check.py (T-247). One entry per line: literal<TAB>reason. "\n" stands for a line break.
+# An entry hides a German-looking literal that is NOT shown text, or whose translation is a pending decision.
+# Add an entry only with a reason a reviewer can check. The UI texts that need a row go into a DictT*.kt file instead.
+Das Erste	sample channel name in the Boomer Mode preview (a broadcaster name, not translated)
+Süper Lig	league name (proper name, not translated)
+äöü	keyboard layer characters, not text
+äöüßéèêàâç	characters accepted by the search field, not text
+fußball	search keyword list for the sports filter, matched against channel names
+bei 	piece of "at {#0} min": the whole text has a row (bei {#0} Min)
+und	ISO language code "und" (undetermined), compared with a track language
+Das Portal hat keine Sender geliefert{…}. MAC-Adresse und Abo beim Anbieter prüfen.	built with " (reason)" before the full stop; translated by the row with ({0}) in DictT247.kt
+Datum	label of the Sports Hub Schedule day picker: the pill has an icon, so DropdownPill shows only the value and never the label

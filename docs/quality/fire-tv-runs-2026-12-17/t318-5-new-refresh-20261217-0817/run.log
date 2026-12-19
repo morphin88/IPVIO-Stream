@@ -1,0 +1,25 @@
+08:17:00  device ready
+08:17:01  CI run 49930126124 (commit faf001414bb66a11d6e08ad2ca399cedece39acd)
+08:17:27  APK: <repo>\weak1-report-20261217-0817\apk\app-bench.apk
+08:17:41  start test only: the stored playlist of the test app is kept
+08:17:41  phase a: skipped
+08:17:41  bench: first start without compiled code (no keys), thread CPU at 5, 15 and 30 s
+08:17:47    cold start, not compiled: 1312 ms (am start -W)
+08:18:18  bench: compiling the app (cmd package compile -m speed-profile -f)
+08:18:38    compile: Success
+08:18:38  restart 1 of 1, phase b
+08:18:44  cold start to the first frame: 589 ms (am start -W)
+08:18:50  key test 'early-1': arrow keys for 60 s (Home first, again every 15 s)
+08:20:00    36 keys, 943 frames, janky 64.37 %, frame time p50 34 / p90 77 / p95 89 / p99 150 ms
+08:20:00    split over 719 frames (ms, median / p95): main thread 1,3 / 12,3, render thread 9,2 / 21,4, GPU 19,9 / 70,3; frames of 200 ms or more: 6
+08:20:00    ended on Home (tab 0), 4 Home jump(s); screenshot key-early-1.png
+08:20:00  result files are read from: logcat copy (tag IPVIO-AUTO in logcat.txt)
+08:20:00    08:18:49  restart: watching for a download (90 s)
+08:20:32    08:20:20  phase b done: PASS
+08:20:32  phase b (restart 1): PASS
+08:20:41  key test 'settled': arrow keys for 60 s (Home first, again every 15 s)
+08:21:46    40 keys, 982 frames, janky 33.60 %, frame time p50 10 / p90 65 / p95 73 / p99 113 ms
+08:21:46    split over 563 frames (ms, median / p95): main thread 1,3 / 8,9, render thread 6,1 / 18,9, GPU 14,6 / 67,2; frames of 200 ms or more: 2
+08:21:46    ended on Home (tab 0), 4 Home jump(s); screenshot key-settled.png
+08:21:46  idle check: 60 s on Home without input
+08:22:48  idle frames in 60 s: 1

@@ -1,0 +1,30 @@
+Threads: 68 total,   2 running,  66 sleeping,   0 stopped,   0 zombie
+  Mem:  1710032K total,  1637644K used,  74125312 free,   9199616 buffers
+ Swap:   819196K total,   598172K used,   221024K free,   283912K cached
+400%cpu 171%user   3%nice  55%sys 171%idle   0%iow   0%irq   0%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+13111 u0_a321      20   0 1.8G 430M  63M R  103  25.7   0:07.93 DefaultDispatch com.ipvio.stream.test
+12721 u0_a321      10 -10 1.8G 429M  63M R 32.2  25.6   0:07.00 RenderThread    com.ipvio.stream.test
+12579 u0_a321      10 -10 1.8G 429M  63M S 22.5  25.6   0:17.82 vio.stream.test com.ipvio.stream.test
+12594 u0_a321      20   0 1.8G 429M  63M S  6.4  25.6   0:06.88 Jit thread pool com.ipvio.stream.test
+13225 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.01 ExoPlayer:Loade com.ipvio.stream.test
+13223 u0_a321      10 -10 1.8G 430M  63M S  0.0  25.7   0:00.00 RenderThread    com.ipvio.stream.test
+13222 u0_a321      10 -10 1.8G 430M  63M S  0.0  25.7   0:00.00 RenderThread    com.ipvio.stream.test
+13155 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.00 Okio Watchdog   com.ipvio.stream.test
+13137 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.00 OkHttp Connecti com.ipvio.stream.test
+13133 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.00 ExoPlayer:Backg com.ipvio.stream.test
+13110 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.11 DefaultDispatch com.ipvio.stream.test
+13109 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.00 DefaultDispatch com.ipvio.stream.test
+13108 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.00 DefaultDispatch com.ipvio.stream.test
+13107 u0_a321      20   0 1.8G 430M  63M S  0.0  25.7   0:00.02 DefaultDispatch com.ipvio.stream.test
+13105 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.03 DefaultDispatch com.ipvio.stream.test
+13104 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.07  photo-tmdb.com com.ipvio.stream.test
+13103 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+13102 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+13101 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+13100 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+13099 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.19 OkHttp Dispatch com.ipvio.stream.test
+13098 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.01 OkHttp Dispatch com.ipvio.stream.test
+13095 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.11 DefaultDispatch com.ipvio.stream.test
+13093 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.02 GrallocUploadTh com.ipvio.stream.test
+13092 u0_a321      20   0 1.8G 429M  63M S  0.0  25.7   0:00.06 DefaultDispatch com.ipvio.stream.test

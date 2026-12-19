@@ -1,0 +1,73 @@
+09:44:54  masks: 0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4161536, CI run 50005316174. Keep the TV on and showing the stick; do not use the remote.
+09:44:54  step 1: adding the playlist with the debug APK of run 50005316174 (weak1-autotest.ps1, about 5 minutes)
+09:57:39    playlist step ended with exit code 1 (folder t320-add-20261217-0944)
+09:57:39  step 2: bench APK of run 50005316174
+09:58:02    installed; first start, then compile (cmd package compile -m speed-profile -f)
+09:58:43    compile: Success
+09:58:43  mask 1 of 16: 0 (all on (default))
+09:58:48    cold start to the first frame: 801 ms; waiting 30 s
+09:59:59    top: 19 keys, 482 frames, p50 21 / p95 73 / p99 150 ms, >=200 ms: 2, main p95 5,8, render p95 15,3, GPU median 45,6 / p95 53,3
+10:00:42    rows: 21 keys, 1072 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 4,1, render p95 10,3, GPU median 18,4 / p95 73,6
+10:00:42  mask 2 of 16: 256 (Hero picture off)
+10:00:47    cold start to the first frame: 786 ms; waiting 30 s
+10:01:54    top: 19 keys, 504 frames, p50 20 / p95 69 / p99 105 ms, >=200 ms: 2, main p95 6,2, render p95 14,8, GPU median 45,9 / p95 53,3
+10:02:37    rows: 21 keys, 1060 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,9, render p95 11,2, GPU median 18,3 / p95 72,9
+10:02:37  mask 3 of 16: 512 (Hero text off)
+10:02:43    cold start to the first frame: 833 ms; waiting 30 s
+10:03:50    top: 21 keys, 265 frames, p50 15 / p95 69 / p99 73 ms, >=200 ms: 0, main p95 6,2, render p95 21, GPU median 14,1 / p95 64,8
+10:04:33    rows: 21 keys, 1063 frames, p50 10 / p95 85 / p99 117 ms, >=200 ms: 0, main p95 3,9, render p95 11,5, GPU median 18,4 / p95 73,4
+10:04:33  mask 4 of 16: 1024 (focus zoom off)
+10:04:38    cold start to the first frame: 653 ms; waiting 30 s
+10:05:46    top: 19 keys, 312 frames, p50 22 / p95 73 / p99 109 ms, >=200 ms: 0, main p95 7,1, render p95 19,1, GPU median 48,8 / p95 65,4
+10:06:28    rows: 21 keys, 1060 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 4, render p95 10,5, GPU median 18,4 / p95 74,4
+10:06:28  mask 5 of 16: 2048 (list layer off)
+10:06:34    cold start to the first frame: 826 ms; waiting 30 s
+10:07:41    top: 19 keys, 477 frames, p50 21 / p95 73 / p99 113 ms, >=200 ms: 1, main p95 5,6, render p95 15,4, GPU median 44,7 / p95 54,6
+10:08:23    rows: 20 keys, 1003 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,7, render p95 11,9, GPU median 18,5 / p95 73,5
+10:08:23  mask 6 of 16: 4096 (list clip off)
+10:08:29    cold start to the first frame: 839 ms; waiting 30 s
+10:09:37    top: 19 keys, 468 frames, p50 21 / p95 73 / p99 105 ms, >=200 ms: 1, main p95 6,4, render p95 17,6, GPU median 42,8 / p95 54
+10:10:18    rows: 21 keys, 1060 frames, p50 11 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,9, render p95 13,1, GPU median 16,9 / p95 73,1
+10:10:19  mask 7 of 16: 8192 (billboard info off)
+10:10:24    cold start to the first frame: 803 ms; waiting 30 s
+10:11:38    top: 15 keys, 470 frames, p50 21 / p95 65 / p99 121 ms, >=200 ms: 0, main p95 5,4, render p95 15,5, GPU median 47,8 / p95 53,2
+10:12:23    rows: 21 keys, 1051 frames, p50 10 / p95 81 / p99 113 ms, >=200 ms: 0, main p95 2,4, render p95 12,3, GPU median 18,6 / p95 73,2
+10:12:23  mask 8 of 16: 16384 (billboard picture off)
+10:12:29    cold start to the first frame: 712 ms; waiting 30 s
+10:13:37    top: 21 keys, 293 frames, p50 9 / p95 19 / p99 36 ms, >=200 ms: 0, main p95 5,8, render p95 8,9, GPU median 4,6 / p95 11,7
+10:14:26    rows: 18 keys, 843 frames, p50 8 / p95 12 / p99 15 ms, >=200 ms: 0, main p95 3,8, render p95 6,7, GPU median 16,9 / p95 18,4
+10:14:26  mask 9 of 16: 32768 (Hero half resolution)
+10:14:37    cold start to the first frame: 596 ms; waiting 30 s
+10:16:04    top: 18 keys, 474 frames, p50 21 / p95 73 / p99 117 ms, >=200 ms: 1, main p95 6,2, render p95 17,1, GPU median 44,5 / p95 55,3
+10:17:00    rows: 19 keys, 949 frames, p50 10 / p95 89 / p99 117 ms, >=200 ms: 0, main p95 3,9, render p95 8,2, GPU median 18,5 / p95 20,6
+10:17:00  mask 10 of 16: 65536 (Hero cut (no fade))
+10:17:07    cold start to the first frame: 766 ms; waiting 30 s
+10:18:36    top: 18 keys, 457 frames, p50 21 / p95 69 / p99 93 ms, >=200 ms: 1, main p95 5,7, render p95 18,3, GPU median 45,1 / p95 62,5
+10:19:23    rows: 20 keys, 1001 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,9, render p95 12,5, GPU median 18,3 / p95 72,9
+10:19:23  mask 11 of 16: 131072 (slideshow waits for keys)
+10:19:29    cold start to the first frame: 852 ms; waiting 30 s
+10:20:37    top: 19 keys, 469 frames, p50 20 / p95 69 / p99 97 ms, >=200 ms: 2, main p95 5,8, render p95 16,8, GPU median 43,7 / p95 55,1
+10:21:19    rows: 21 keys, 1056 frames, p50 10 / p95 85 / p99 117 ms, >=200 ms: 0, main p95 4,5, render p95 11,7, GPU median 18,3 / p95 72,9
+10:21:19  mask 12 of 16: 262144 (wide card zoom off)
+10:21:25    cold start to the first frame: 874 ms; waiting 30 s
+10:22:33    top: 19 keys, 496 frames, p50 21 / p95 65 / p99 109 ms, >=200 ms: 1, main p95 6,2, render p95 15,6, GPU median 44,2 / p95 54
+10:23:15    rows: 20 keys, 997 frames, p50 10 / p95 89 / p99 113 ms, >=200 ms: 0, main p95 3,8, render p95 12,6, GPU median 18,3 / p95 73,2
+10:23:15  mask 13 of 16: 524288 (parallax off)
+10:23:20    cold start to the first frame: 851 ms; waiting 30 s
+10:24:28    top: 19 keys, 469 frames, p50 21 / p95 65 / p99 93 ms, >=200 ms: 0, main p95 5,8, render p95 15,7, GPU median 43,3 / p95 53,5
+10:25:10    rows: 21 keys, 1060 frames, p50 10 / p95 85 / p99 117 ms, >=200 ms: 0, main p95 3,9, render p95 12, GPU median 18,2 / p95 72,1
+10:25:10  mask 14 of 16: 1048576 (Hero layer off)
+10:25:15    cold start to the first frame: 909 ms; waiting 30 s
+10:26:24    top: 18 keys, 696 frames, p50 21 / p95 73 / p99 150 ms, >=200 ms: 1, main p95 4,5, render p95 15,7, GPU median 48,5 / p95 58,3
+10:27:06    rows: 21 keys, 1057 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,9, render p95 11,3, GPU median 18,2 / p95 73,3
+10:27:06  mask 15 of 16: 2097152 (scroll cut)
+10:27:12    cold start to the first frame: 823 ms; waiting 30 s
+10:28:20    top: 19 keys, 478 frames, p50 20 / p95 73 / p99 121 ms, >=200 ms: 2, main p95 6, render p95 15,3, GPU median 42,4 / p95 54,4
+10:29:02    rows: 21 keys, 1054 frames, p50 10 / p95 81 / p99 117 ms, >=200 ms: 0, main p95 3,9, render p95 10,8, GPU median 18,4 / p95 73,2
+10:29:02  mask 16 of 16: 4161536 (all candidate fixes)
+10:29:08    cold start to the first frame: 801 ms; waiting 30 s
+10:30:16    top: 19 keys, 483 frames, p50 20 / p95 69 / p99 101 ms, >=200 ms: 0, main p95 5,2, render p95 14,9, GPU median 44,8 / p95 53,1
+10:30:59    rows: 21 keys, 1060 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,8, render p95 11,1, GPU median 18,4 / p95 74,8
+10:30:59  summary: <repo>\t320-gpu-sweep-20261217-0944\SUMMARY-gpu.txt
+10:30:59  result files copied to docs\quality\fire-tv-gpu-sweep-2026-12-17
+10:31:04  push failed: send the folder <repo>\docs\quality\fire-tv-gpu-sweep-2026-12-17 instead

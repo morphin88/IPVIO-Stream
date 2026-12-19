@@ -18,6 +18,9 @@ object SportHubPrefs {
     var startTab by mutableStateOf(0)
         private set
     val hiddenTabs = mutableStateListOf<Int>()
+    /** T-262f (D5): "Hide results": finished games show "– : –" instead of the score (new key `hideResults`, additive, off by default). */
+    var hideResults by mutableStateOf(false)
+        private set
     private var inited = false
     private fun prefs(c: Context) = Profiles.sp(c, "ipvio_sportset")
 
@@ -26,10 +29,12 @@ object SportHubPrefs {
         inited = true
         val p = prefs(c)
         jumpOnAlert = p.getBoolean("jump", true)
+        hideResults = p.getBoolean("hideResults", false)
         startTab = p.getInt("start", 0).coerceIn(0, SportHubLogic.TAB_COUNT - 1)
         hiddenTabs.clear(); hiddenTabs.addAll(SportHubLogic.decode(p.getString("hidden", "")))
     }
 
+    fun setHideResults(c: Context, v: Boolean) { init(c); hideResults = v; prefs(c).edit().putBoolean("hideResults", v).apply() }
     fun setJump(c: Context, v: Boolean) { init(c); jumpOnAlert = v; prefs(c).edit().putBoolean("jump", v).apply() }
     fun setStart(c: Context, tab: Int) { init(c); startTab = tab.coerceIn(0, SportHubLogic.TAB_COUNT - 1); prefs(c).edit().putInt("start", startTab).apply() }
     fun toggleTab(c: Context, tab: Int) {

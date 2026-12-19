@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +41,7 @@ internal fun ThemeCard(
     val sc by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "themeCard")
     val shape = RoundedCornerShape(DS.RadiusCard)
     Box(
-        modifier.graphicsLayer { scaleX = sc; scaleY = sc }.height(96.dp).clip(shape).background(bg)
+        modifier.focusZoom { sc }.height(96.dp).clip(shape).background(bg)
             .border(if (f) DS.PictureFocusBorder else DS.Line, if (f) DS.FocusFill else DS.Hairline, shape)
             .onFocusChanged { if (f != it.isFocused) { f = it.isFocused; onFocus?.invoke(it.isFocused) } }
             .clickable(onClick = onClick)

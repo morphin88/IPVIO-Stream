@@ -14,12 +14,12 @@ object HomeKeepLogic {
 
     /**
      * `HomeScreen` is the screen under the top page: no player, title list, category page, add screen, Boomer Mode, search or
-     * downloads (each of those replaces it, as before).
+     * downloads (each of those replaces it, as before), and not the Discover screen (T-275e).
      */
     fun homeIsBase(
         playing: Boolean, browse: Boolean, categories: Boolean, adding: Boolean,
-        boomer: Boolean, search: Boolean, downloads: Boolean
-    ): Boolean = !playing && !browse && !categories && !adding && !boomer && !search && !downloads
+        boomer: Boolean, search: Boolean, downloads: Boolean, discover: Boolean = false
+    ): Boolean = !playing && !browse && !categories && !adding && !boomer && !search && !downloads && !discover
 
     /** The home screen stays composed but hidden: it is the base, a detail or person page lies on top, and memory allows it. */
     fun keepHidden(base: Boolean, pageOnTop: Boolean, heapTight: Boolean, enabled: Boolean = ENABLED): Boolean =

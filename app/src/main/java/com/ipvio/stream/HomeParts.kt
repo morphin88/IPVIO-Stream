@@ -125,7 +125,7 @@ fun smallBackdrop(url: String): String = DevicePerfLogic.smallBackdrop(url, Devi
 
 /** "2016 | Abenteuer | 1h 47min | ★ 7.6" as in the design draft. */
 @Composable
-fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false) {
+fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false, mdb: List<Pair<String, String>> = emptyList()) {
     val parts = ArrayList<Pair<String, Boolean>>()   // text, raw (do not translate)
     // Image 1: „2016 | Abenteuer | 1h 47min | ★ 7.6“; image 2: „Drama · 2023 · 2 Staffeln“
     if (dots) m?.genres?.firstOrNull()?.let { parts.add(it to true) }
@@ -142,9 +142,10 @@ fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false) {
             }
             Text(p, color = Tok.TextMid, fontSize = spx(if (dots) 15 else 16), raw = raw, maxLines = 1)
         }
-        if (!dots && m != null && (m.imdbRating != null || m.rtRating != null || m.rating != null)) {
+        // T-240 (issue #338): MDBList ratings sit in the same row as IMDb and Rotten Tomatoes (detail screen only)
+        if (!dots && m != null && (m.imdbRating != null || m.rtRating != null || m.rating != null || mdb.isNotEmpty())) {
             if (parts.isNotEmpty()) Box(Modifier.width(1.dp).height(dpx(16)).background(Color.White.copy(alpha = 0.4f)))
-            ScoreRow(m, 17)
+            ScoreRow(m, 17, mdb)
         }
     }
 }
@@ -162,7 +163,7 @@ fun seriesCountText(item: Item): String {
  * [sp] = font size in design pixels.
  */
 @Composable
-fun ScoreRow(m: Meta, sp: Int) {
+fun ScoreRow(m: Meta, sp: Int, mdb: List<Pair<String, String>> = emptyList()) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(sp * 0.6f))) {
         m.imdbRating?.let {
             Text(raw = true, text = "IMDb $it", color = Color.White, fontSize = spx(sp), fontWeight = FontWeight.Bold, maxLines = 1)
@@ -178,6 +179,10 @@ fun ScoreRow(m: Meta, sp: Int) {
                 AppIcon(AIcon.Star, AccentMark, size = dpx(sp * 1.1f))
                 Text(raw = true, text = String.format("%.1f", r), color = AccentMark, fontSize = spx(sp), fontWeight = FontWeight.SemiBold)
             }
+        }
+        // T-240: MDBList ratings as text, English labels (brand names), no logos
+        mdb.forEach { (label, value) ->
+            Text(raw = true, text = "$label $value", color = Tok.TextHi, fontSize = spx(sp - 2), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -205,10 +210,11 @@ fun HeroButton(text: String, icon: AIcon, primary: Boolean, modifier: Modifier =
     // Button hierarchy (B-134): the primary action is a pill in the accent colour; the other actions are square buttons
     val shape = if (primary) RoundedCornerShape(DS.RadiusPillPercent) else RoundedCornerShape(DS.RadiusField)
     val ink = if (f) DS.FocusInk else if (primary) OnAccent else Color.White
-    // T-147 step 1: on tablet and phone the button is at least 48 dp high (touch); on TV the focus ring marks it, no minimum
-    val btnH = if (currentSizeClass() == SizeClass.TV) dpx(h) else maxOf(dpx(h), DS.TouchMin)
+    // T-147 step 1: on tablet and phone the button is at least 48 dp high (touch); on TV the focus ring marks it, no minimum.
+    // T-224a: 48 real dp (touchHeight follows the UI factor; before 48 app dp, about 35 real dp on a phone)
+    val btnH = touchHeight(dpx(h))
     Row(
-        modifier.graphicsLayer { val k = s * pulse.scale; scaleX = k; scaleY = k }.height(btnH).clip(shape)
+        modifier.focusZoom { s * pulse.scale }.height(btnH).clip(shape)
             .background(if (f) DS.FocusFill else if (primary) Accent1 else DS.Overlay3)
             .border(DS.Line, if (f) DS.FocusFill else if (primary) Accent1 else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
@@ -233,7 +239,7 @@ fun DetailPill(text: String, modifier: Modifier = Modifier, light: Boolean = fal
     val shape = if (light) RoundedCornerShape(DS.RadiusPillPercent) else RoundedCornerShape(DS.RadiusField)
     val ink = if (f) DS.FocusInk else Color.White
     Row(
-        modifier.graphicsLayer { val k = s * pulse.scale; scaleX = k; scaleY = k }.height(dpx(h)).clip(shape)
+        modifier.focusZoom { s * pulse.scale }.height(touchHeight(dpx(h))).clip(shape)   // T-224a
             .background(if (f) DS.FocusFill else if (light) Color.White.copy(alpha = 0.4f) else DS.Overlay3)
             .border(DS.Line, if (f) DS.FocusFill else if (light) Color.White.copy(alpha = 0.7f) else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
@@ -323,6 +329,7 @@ fun RowTitle(
                     }
                     .trackFocus()
                     .clickable(onClick = onAll)
+                    .touchTarget()   // T-224d (M13): 48 real dp on touch, nothing on TV
                     .padding(horizontal = dpx(10), vertical = dpx(4)),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))
             ) {
@@ -362,7 +369,7 @@ private fun QuickTileCard(t: QuickTile, modifier: Modifier) {
     val shape = RoundedCornerShape(DS.RadiusCard)
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "qtb")
     Box(
-        modifier.height(dpx(88)).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
+        modifier.height(dpx(88)).focusZoom { s }.focusGlow(f, shape).clip(shape)
             .background(Brush.horizontalGradient(listOf(t.c1, t.c2)))
             .border(DS.Line, t.iconColor.copy(alpha = .22f), shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
@@ -467,7 +474,7 @@ fun ChannelNowCard(item: Item, modifier: Modifier, cardHeight: Dp = dpx(110), on
     val epg by produceState(emptyList<EpgEntry>(), item.id) { value = Epg.now(item) }
     val nowE = Epg.current(epg)
     Column(
-        modifier.height(cardHeight).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
+        modifier.height(cardHeight).focusZoom { s }.focusGlow(f, shape).clip(shape)
             .background(CardBg)
             .border(DS.Line, CardLine, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
@@ -475,7 +482,7 @@ fun ChannelNowCard(item: Item, modifier: Modifier, cardHeight: Dp = dpx(110), on
             .billboardFocus(item) { f = it }
             .trackFocus()
             .favKeys { Library.toggleFav(ctx, item.id) }
-            .clickable(onClick = onClick)
+            .tapOrHold(onLong = { Library.toggleFav(ctx, item.id) }, onClick = onClick)   // T-224a: long press on touch
             .padding(start = dpx(14), end = dpx(14), top = dpx(12), bottom = dpx(10))
     ) {
         // Logo left, all texts left-aligned to its right: channel, what is on now, start and end time
@@ -556,6 +563,7 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "ptb")
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
+    var tileOk by remember(m?.poster) { mutableStateOf(false) }   // T-296: poster loaded, the gradient under it is not painted
     val img: String? = when {
         item.kind == Kind.LIVE -> Xmltv.logoFor(item)
         m?.poster != null -> cardPoster(m.poster)
@@ -563,30 +571,40 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
         else -> null
     }
     Box(
-        modifier.then(reorderMod).aspectRatio(2f / 3f).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
-            .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
+        modifier.then(reorderMod).aspectRatio(2f / 3f).focusZoom { s }.focusGlow(f, shape).clip(shape)
+            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { tileOk && item.kind != Kind.LIVE && m?.poster != null }   // T-296
             .border(DS.Line, CardLine, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .billboardFocus(item) { f = it }
             .trackFocus()
-            .clickable(onClick = onClick),
+            // T-224a: in favourites a long press on touch opens the move menu, like the menu key / long OK
+            .tapOrHold(onLong = if (reorder != null) ({ favMenu = true }) else null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
         if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop)
+        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop, onSuccess = { tileOk = true })
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
     }
 }
 
+/**
+ * T-296: the colour gradient behind a card picture is only seen until the picture is there. [covered] is read while drawing (a state set by
+ * the picture's `onSuccess`), so the card is not recomposed; once the picture is loaded the gradient is no longer painted.
+ */
+private fun Modifier.cardUnderlay(brush: Brush, covered: () -> Boolean): Modifier = drawBehind { if (!covered()) drawRect(brush) }
+
 /** Landscape card (design picture 2): image, title below, genre, seasons or year and ★ rating. */
 @Composable
-fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, onClick: () -> Unit) {
+fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, quick: Boolean = false, onClick: () -> Unit) {
     val st = rememberMetaState(item)
     // Favorites: menu key / long OK opens the move menu ([reorder] = the favorites of this section)
     var favMenu by remember { mutableStateOf(false) }
+    // Home rows ([quick]): menu key / long OK opens the quick menu (favorite, my list, seen)
+    var quickMenu by remember { mutableStateOf(false) }
+    val quickMod = if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier
     val reorderMod = if (reorder != null) Modifier.followFav(item.id).menuKeys({ favMenu = true }, { favMenu = true }) else Modifier
     val m = st.meta
     var f by remember { mutableStateOf(false) }
@@ -596,18 +614,23 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, o
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
     val img = m?.backdrop?.let { smallBackdrop(it) } ?: m?.poster?.let { cardPoster(it) } ?: item.logo
+    // T-296: a TMDB picture (opaque JPEG) hides the gradient under it once loaded; a provider cover or logo (maybe with transparency) does not
+    var imgOk by remember(img) { mutableStateOf(false) }
+    val opaqueImg = m?.backdrop != null || m?.poster != null
     Box(
-        modifier.then(reorderMod).aspectRatio(1.3f).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
-            .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
+        modifier.then(reorderMod).then(quickMod).aspectRatio(1.3f).focusZoom { s }.focusGlow(f, shape).clip(shape)
+            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { imgOk && opaqueImg }
             .border(DS.Line, CardLine, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .billboardFocus(item) { f = it }
             .trackFocus()
-            .clickable(onClick = onClick)
+            // T-224a: in favourites a long press on touch opens the move menu, like the menu key / long OK
+            .tapOrHold(onLong = if (reorder != null) ({ favMenu = true }) else if (quick) ({ quickMenu = true }) else null, onClick = onClick)
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
+        if (quickMenu && quick) HomeQuickMenu(item) { quickMenu = false }
         if (img == null) ArtPlaceholder(item, Modifier.fillMaxSize(), showTitle = false)
-        else AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onSuccess = { imgOk = true })
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.96f))))
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = dpx(12), end = dpx(12), bottom = dpx(10))) {
@@ -676,15 +699,17 @@ fun CardRow(
                 when {
                     // The same card size as the row "Zuletzt geschaut · Live TV" (LiveRecentRow): at the plain channel width the end time was cut off
                     it.kind == Kind.LIVE -> ChannelNowCard(it, track.width(g.chan * 1.15f).then(fr), cardHeight = dpx(128)) { onOpen(it) }
-                    style == CARD_LAND -> LandscapeCard(it, track.width(g.land).restoreFocus(it.id).then(fr)) { onOpen(it) }
+                    // Home rows: menu key / long OK opens the quick menu (favorite, my list, seen)
+                    style == CARD_LAND -> LandscapeCard(it, track.width(g.land).restoreFocus(it.id).then(fr), quick = true) { onOpen(it) }
                     // 17c: on the home screen no preview expands (the info is already shown large at the top), Top 10 without numbers
-                    else -> RowPosterCard(it, g.poster, track.restoreFocus(it.id).then(fr), overlay = 0, expand = false) { onOpen(it) }
+                    else -> RowPosterCard(it, g.poster, track.restoreFocus(it.id).then(fr), overlay = 0, expand = false, quick = true) { onOpen(it) }
                 }
             }
         }
         }
         // C24: arrow at the row edge while more titles follow to the right (replaces the soft fade)
-        if (state.canScrollForward) Box(
+        // T-224d (M14): not on touch, a circle that looks like a button but cannot be tapped
+        if (state.canScrollForward && !isTouch()) Box(
             Modifier.align(Alignment.CenterEnd).padding(end = dpx(8)).size(dpx(44)).clip(CircleShape).background(DS.Scrim),
             contentAlignment = Alignment.Center
         ) { AppIcon(AIcon.Right, Color.White, size = dpx(22)) }
@@ -716,11 +741,14 @@ fun CenterFollow(state: LazyListState, cur: Int) {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, aspect: Float = 1.5f, expand: Boolean = true, onClick: () -> Unit) {
+fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, aspect: Float = 1.5f, expand: Boolean = true,
+                  /** T-260: long press on touch (null = plain click, as before) */ onLong: (() -> Unit)? = null,
+                  /** Home rows: menu key / long OK (and long press on touch) opens the quick menu */ quick: Boolean = false, onClick: () -> Unit) {
     val st = rememberMetaState(item)
     val m = st.meta
     var f by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
+    var quickMenu by remember { mutableStateOf(false) }
     // overlay 3 = automatic: the middle of the row grows to both sides, left edge to the right, right edge to the left.
     // Only the layout coordinates are remembered (no state, no position math per scroll frame); the position in the
     // window is computed once, at the moment the card expands.
@@ -772,10 +800,11 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
     // The expanded scene image draws its own frame
     // Image only. The focus sits on the poster slot (bottom), not on the wide card: otherwise Right/Left skips
     // the covered neighbor (bug "jumps 2 titles").
+    var posterOk by remember(m?.poster) { mutableStateOf(false) }   // T-296: the poster is loaded: the gradient under it is not painted
     val visual: @Composable (Modifier) -> Unit = { mod ->
     Box(
         mod.graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
-            .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
+            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { posterOk && m?.poster != null }   // T-296
             .border(DS.Line, CardLine, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
     ) {
@@ -787,7 +816,7 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
         }
         // Placeholder lies under the image: if the image is missing or does not load, it stays visible
         if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onSuccess = { posterOk = true })
         if (wide && p > 0.01f && m?.backdrop != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
                 AsyncImage(cardBackdrop(m.backdrop), item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -816,7 +845,10 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
     }
     // Position only for the View settings live preview (otherwise this ran for every card on every scroll frame)
     val focusMod = (if (ViewLive.active) Modifier.onGloballyPositioned { c -> geo[0] = (c.positionInRoot().x + c.size.width / 2f) / viewW.width.coerceAtLeast(1); geo[1] = c.positionInRoot().y } else Modifier)
-        .billboardFocus(item) { f = it }.trackFocus().clickable(onClick = onClick)
+        .billboardFocus(item) { f = it }.trackFocus()
+        .then(if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier)
+        .tapOrHold(onLong = onLong ?: if (quick) ({ quickMenu = true }) else null, onClick = onClick)
+    if (quickMenu && quick) HomeQuickMenu(item) { quickMenu = false }
     if (overlay == 0) Box(modifier.width(w).height(h).then(focusMod)) { visual(Modifier.fillMaxSize()) }
     else {
         // In the layout the card always takes only its own space (nothing shifts) and expands over it: middle to both
@@ -949,14 +981,15 @@ fun ChannelDetailCard(item: Item, modifier: Modifier, reorder: List<Item>? = nul
     val epg by produceState<List<EpgEntry>?>(null, item.id) { value = Epg.now(item) }
     val nowE = epg?.let { Epg.current(it) }
     Column(
-        modifier.then(if (reorder != null) Modifier.followFav(item.id) else Modifier).height(dpx(172)).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
+        modifier.then(if (reorder != null) Modifier.followFav(item.id) else Modifier).height(dpx(172)).focusZoom { s }.focusGlow(f, shape).clip(shape)
             .background(CardBg)
             .border(DS.Line, CardLine, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
             .onFocusChanged { f = it.isFocused }
             .trackFocus()
             .then(if (reorder != null) Modifier.menuKeys({ favMenu = true }, { favMenu = true }) else Modifier.favKeys { Library.toggleFav(ctx, item.id) })
-            .clickable(onClick = onClick)
+            // T-224a: the same action on a long press by touch
+            .tapOrHold(onLong = { if (reorder != null) { favMenu = true } else { Library.toggleFav(ctx, item.id) } }, onClick = onClick)
             .padding(dpx(16))
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }

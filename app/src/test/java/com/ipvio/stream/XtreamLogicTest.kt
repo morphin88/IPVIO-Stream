@@ -95,4 +95,40 @@ class XtreamLogicTest {
     fun episodeFailNote_carriesOnlyTheReason() {
         assertEquals("Series episodes failed (HTTP 405)", XtreamLogic.episodeFailNote("HTTP 405"))
     }
+
+    // T-227d: the provider's TMDB id of a series
+
+    private fun ser(vararg kv: Pair<String, String>) = XtreamLogic.seriesOf(mapOf("series_id" to "42", "name" to "Show") + kv, emptyMap())!!
+
+    @Test fun seriesReadsTmdb() {
+        assertEquals(1396, ser("tmdb" to "1396").tmdb)
+        assertEquals(1396, ser("tmdb" to " 1396 ").tmdb)
+    }
+
+    @Test fun seriesReadsTmdbId() {
+        assertEquals(238, ser("tmdb_id" to "238").tmdb)
+    }
+
+    @Test fun seriesIgnoresNonDigitZeroAndHugeTmdb() {
+        assertEquals(0, ser("tmdb" to "tt0944947").tmdb)
+        assertEquals(0, ser("tmdb" to "12a").tmdb)
+        assertEquals(0, ser("tmdb" to "-5").tmdb)
+        assertEquals(0, ser("tmdb" to "0").tmdb)
+        assertEquals(0, ser("tmdb" to "").tmdb)
+        assertEquals(0, ser("tmdb" to "99999999999999").tmdb)
+    }
+
+    @Test fun seriesWithoutTmdbIsZeroAndKeepsOtherFields() {
+        val s = XtreamLogic.seriesOf(mapOf("series_id" to "42", "name" to "Show", "cover" to "http://c/x.jpg"), emptyMap())!!
+        assertEquals(0, s.tmdb)
+        assertEquals("42", s.id)
+        assertEquals("http://c/x.jpg", s.cover)
+    }
+
+    @Test fun lazyEntryWritesTmdbOnlyWhenKnown() {
+        val withId = XtreamLogic.lazyEntry(a, ser("tmdb" to "1396")).lines()
+        assertTrue(withId[0].contains("\" tmdb=\"1396\",Show S01E01"))
+        assertTrue(withId[1].endsWith("/series/user/pa%20ss%261/42.xtser"))
+        assertFalse(XtreamLogic.lazyEntry(a, ser()).contains("tmdb"))
+    }
 }

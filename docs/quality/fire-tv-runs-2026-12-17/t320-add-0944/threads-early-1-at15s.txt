@@ -1,0 +1,30 @@
+Threads: 37 total,   2 running,  35 sleeping,   0 stopped,   0 zombie
+  Mem:  1710032K total,  1676196K used,  34648064 free,  10616832 buffers
+ Swap:   819196K total,   564200K used,   254996K free,   314204K cached
+400%cpu 144%user  88%nice 163%sys   6%idle   0%iow   0%irq   0%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+12769 u0_a321      20   0 1.7G 470M  59M R 84.3  28.1   0:14.30 DefaultDispatch com.ipvio.stream.test
+12595 u0_a321      24   4 1.7G 470M  59M R 84.3  28.1   0:10.20 HeapTaskDaemon  com.ipvio.stream.test
+12721 u0_a321      10 -10 1.7G 470M  59M S 25.0  28.1   0:04.95 RenderThread    com.ipvio.stream.test
+12579 u0_a321      10 -10 1.7G 470M  59M S 12.5  28.1   0:11.20 vio.stream.test com.ipvio.stream.test
+12784 u0_a321      20   0 1.7G 470M  59M S  3.1  28.1   0:00.07 DefaultExecutor com.ipvio.stream.test
+12888 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.00 DefaultDispatch com.ipvio.stream.test
+12885 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.26 DefaultDispatch com.ipvio.stream.test
+12884 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.00 DefaultDispatch com.ipvio.stream.test
+12848 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.07 AmazonKeyEventL com.ipvio.stream.test
+12793 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.00 ConnectivityThr com.ipvio.stream.test
+12792 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.00 ExoPlayer:Downl com.ipvio.stream.test
+12787 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.00 pool-2-thread-1 com.ipvio.stream.test
+12782 u0_a321      18  -2 1.7G 470M  59M S  0.0  28.1   0:00.00 hwuiTask0       com.ipvio.stream.test
+12783 u0_a321      18  -2 1.7G 470M  59M S  0.0  28.1   0:00.00 hwuiTask1       com.ipvio.stream.test
+12781 u0_a321      10 -10 1.7G 470M  59M S  0.0  28.1   0:00.10 RenderThread    com.ipvio.stream.test
+12775 u0_a321      30  10 1.7G 470M  59M S  0.0  28.1   0:00.04 Binder:PerfStat com.ipvio.stream.test
+12774 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.22 frame-stats     com.ipvio.stream.test
+12771 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.02 updater-apply   com.ipvio.stream.test
+12767 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:04.79 DefaultDispatch com.ipvio.stream.test
+12768 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:01.58 DefaultDispatch com.ipvio.stream.test
+12730 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.04 WM.task-3       com.ipvio.stream.test
+12729 u0_a321      30  10 1.7G 470M  59M S  0.0  28.1   0:00.00 AmazonAccMgrCal com.ipvio.stream.test
+12727 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.01 Binder:12579_4  com.ipvio.stream.test
+12728 u0_a321      12  -8 1.7G 470M  59M S  0.0  28.1   0:00.00 process reaper  com.ipvio.stream.test
+12724 u0_a321      20   0 1.7G 470M  59M S  0.0  28.1   0:00.03 WM.task-2       com.ipvio.stream.test

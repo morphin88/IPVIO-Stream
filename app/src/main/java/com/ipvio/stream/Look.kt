@@ -149,4 +149,4 @@ object Look {
 }
 
 /** Focus enlargement, depending on the chosen animation level. */
-fun focusScale(target: Float): Float = ThemeMath.focusScale(target, Look.motion)
+fun focusScale(target: Float): Float = if (BbSwitch.off(BillboardPerfLogic.NO_CARD_ZOOM)) 1f else ThemeMath.focusScale(target, Look.motion)

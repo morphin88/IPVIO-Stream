@@ -63,13 +63,29 @@ object LiveBundleLogic {
     // Bundling a big list (all channels) takes noticeable time: results of the last lists are kept (same list object = same result)
     private val cache = ArrayList<Pair<List<Item>, Result>>()
 
-    @Synchronized
+    /**
+     * T-277: one bundling pass at a time for the big lists; the cache is locked only for the look-up and the store, so a
+     * caller with a small list (Boomer tiles, a category on the UI thread) never waits for the pass over all channels that
+     * Home prepares in the background. Lists of up to [CACHE_MIN] channels are not cached and need no lock.
+     */
     fun bundle(items: List<Item>): Result {
-        cache.firstOrNull { it.first === items }?.let { return it.second }
-        val r = bundleNow(items)
-        if (items.size > 300) { cache.add(0, items to r); while (cache.size > 6) cache.removeAt(cache.size - 1) }
-        return r
+        if (items.size <= CACHE_MIN) return bundleNow(items)
+        cached(items)?.let { return it }
+        synchronized(computeLock) {
+            cached(items)?.let { return it }
+            val r = bundleNow(items)
+            synchronized(this) { cache.add(0, items to r); while (cache.size > 6) cache.removeAt(cache.size - 1) }
+            return r
+        }
     }
+
+    /** The stored result for this list object, or null. Never bundles: safe while composing (T-277). */
+    fun cached(items: List<Item>): Result? = synchronized(this) { cache.firstOrNull { it.first === items }?.second }
+
+    /** Lists up to this size are bundled at once (cheap) and not kept in the cache. */
+    const val CACHE_MIN = 300
+
+    private val computeLock = Any()
 
     private fun bundleNow(items: List<Item>): Result {
         val groups = LinkedHashMap<String, ArrayList<Item>>()

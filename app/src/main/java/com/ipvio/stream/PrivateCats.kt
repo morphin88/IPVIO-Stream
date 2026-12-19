@@ -63,6 +63,13 @@ object PrivateCats {
         return PrivateLogic.visible(all, keys, parental).also { snap = Snap(all, g, it) }
     }
 
+    /** T-290: [visible] without computing: the list when nothing is private or the cached result matches, else null. Never filters, safe on the main thread. */
+    fun visiblePeek(all: List<Item>): List<Item>? {
+        if (!active) return all
+        val g = gen
+        return snap?.takeIf { it.all === all && it.gen == g }?.out
+    }
+
     /** Recomputes the private ids after a playlist load, in the background. */
     fun reload(all: List<Item>) { worker.execute { ids = PrivateLogic.ids(all, keys, parental) } }
 

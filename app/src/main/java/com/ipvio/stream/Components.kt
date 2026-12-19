@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -99,12 +98,13 @@ fun PillButton(text: String, modifier: Modifier = Modifier, light: Boolean = fal
     val lineColor = if (redAtRest) DS.Danger else c.line
     val textColor = if (redAtRest) DS.Danger else c.text
     Box(
-        modifier.graphicsLayer { val k = s * pulse.scale; scaleX = k; scaleY = k }
+        modifier.focusZoom { s * pulse.scale }
             .clip(shape)
             .background(c.bg)
             .border(DS.Line, lineColor, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = { pulse.pulse(); onClick() })
+            .touchTarget()   // T-224a: 48 real dp on touch, unchanged on TV
             .padding(horizontal = 24.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -121,10 +121,11 @@ fun SmallPill(text: String, modifier: Modifier = Modifier, icon: AIcon? = null, 
     val c = buttonColors(f, primary = false)
     // Decision (B-131): the default is a touch target of 48 dp with 15 sp text. compact = true keeps the old
     // 14 sp / about 34 dp look; the player guide and multi view use it so the protected player is not changed.
+    // T-224a: on touch at least 48 real dp, compact or not (touchHeight is the TV value on TV)
     Box(
-        modifier.graphicsLayer { val k = s * pulse.scale; scaleX = k; scaleY = k }
+        modifier.focusZoom { s * pulse.scale }
             .clip(shape)
-            .defaultMinSize(minHeight = if (compact) 0.dp else 48.dp)
+            .defaultMinSize(minHeight = touchHeight(if (compact) 0.dp else 48.dp))
             .background(c.bg)
             .border(DS.Line, c.line, shape)
             .onFocusChanged { f = it.isFocused }
@@ -208,8 +209,12 @@ fun PosterCard(
     }
     val posterMod = if (fixedPosterHeight != null) Modifier.fillMaxWidth().height(fixedPosterHeight)
     else Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+    // T-318e: gradient and placeholder only until the poster has loaded (they were drawn under every loaded poster)
+    var loaded by remember(img) { mutableStateOf(false) }
+    val lean = !BbSwitch.off(BillboardPerfLogic.NO_LEAN_CARDS)
+    val underlay = HomeFrameLogic.underlayVisible(live, loaded, lean)
     Column(
-        modifier.graphicsLayer { scaleX = s; scaleY = s }
+        modifier.focusZoom { s }
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .clickable(onClick = onClick)
             // The space below the subtitle belongs to the card: when scrolling to the focused card, the
@@ -218,16 +223,18 @@ fun PosterCard(
     ) {
         Box(
             posterMod.focusGlow(f, shape).clip(shape)
-                .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
+                .then(if (underlay) Modifier.background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) else Modifier)
                 .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { border.value },
             contentAlignment = Alignment.Center
         ) {
             // Round 17: placeholder (gradient, initials, icon, title) below the image, stays visible if it is missing or does not load
-            if ((!live && (st.done || img != null)) || (live && img == null && st.done)) ArtPlaceholder(item, Modifier.fillMaxSize())
+            // (T-318e: it goes once the poster has loaded)
+            if (underlay && ((!live && (st.done || img != null)) || (live && img == null && st.done))) ArtPlaceholder(item, Modifier.fillMaxSize())
             if (img != null) ArtImage(
                 img, item.title,
                 if (live) Modifier.fillMaxSize().padding(20.dp) else Modifier.fillMaxSize(),
-                contentScale = if (live) ContentScale.Fit else ContentScale.Crop
+                contentScale = if (live) ContentScale.Fit else ContentScale.Crop,
+                onLoaded = if (!live && lean) { { loaded = true } } else null
             )
             Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 // Broken (on playback "no longer available" or failed several times): warning icon instead of artwork
@@ -265,14 +272,15 @@ fun LiveCard(item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onL
     val border = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "lborder")   // T-096: read in the draw phase; T-113: white
     val shape = RoundedCornerShape(DS.RadiusCard)
     Column(
-        modifier.graphicsLayer { scaleX = s; scaleY = s }
+        modifier.focusZoom { s }
             .focusGlow(f, shape)
             .clip(shape).background(Surf)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { border.value }
             .onFocusChanged { f = it.isFocused }
             // Long OK: toggles the favorite, unless the row gives its own action (e.g. remove from "Recently watched")
             .favKeys { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }
-            .clickable(onClick = onClick)
+            // T-224a: a long press on touch does the same as the long OK
+            .tapOrHold(onLong = { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }, onClick = onClick)
     ) {
         Box(
             Modifier.fillMaxWidth().height(110.dp)

@@ -14,4 +14,10 @@ class BgWorkLogicTest {
         assertFalse(BgWorkLogic.keepWaiting(false, 0L))
         assertFalse(BgWorkLogic.keepWaiting(true, BgWorkLogic.LIST_WAIT_MAX_MS))
     }
+
+    @Test fun resumedLoadMakesOtherWorkWaitLonger() {
+        assertTrue(BgWorkLogic.keepWaiting(true, BgWorkLogic.LIST_WAIT_MAX_MS, resumedLoad = true))
+        assertFalse(BgWorkLogic.keepWaiting(true, BgWorkLogic.LIST_WAIT_RESUMED_MAX_MS, resumedLoad = true))
+        assertFalse(BgWorkLogic.keepWaiting(false, 0L, resumedLoad = true))
+    }
 }

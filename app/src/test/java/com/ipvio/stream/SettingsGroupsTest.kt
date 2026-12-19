@@ -9,13 +9,17 @@ class SettingsGroupsTest {
     private val all = SettingsGroups.GROUPS.flatMap { it.second } + SettingsGroups.FOOTER + SettingsGroups.DONATE
 
     @Test fun everyPageAppearsExactlyOnce() {
-        assertEquals((0..21).toList(), all.sorted())
+        assertEquals((0..22).toList(), all.sorted())
     }
 
     @Test fun groupsFitOneScreenGrid() {
         assertTrue(SettingsGroups.GROUPS.size <= 5)
         assertTrue(SettingsGroups.GROUPS.all { it.second.size <= 4 })
         assertTrue(SettingsGroups.FOOTER.size + 1 <= SettingsGroups.GROUPS.size)
+    }
+
+    @Test fun discoverPageIsInTheGrid() {
+        assertTrue(SettingsGroups.GROUPS.any { DiscoverSettingsLogic.PAGE in it.second })
     }
 
     @Test fun firstTileIsTopLeftOfTheGrid() {

@@ -23,12 +23,12 @@ class DevicePerfLogicTest {
     }
 
     @Test
-    fun automaticOnLowMemoryOnlyMovesInvisibleWorkLater() {
+    fun automaticOnLowMemoryUsesSmallImagesAndDoesNotKeepHome() {
         val p = DevicePerfLogic.profile(DevicePerfLogic.AUTO, 0)
-        // Nothing visible changes
+        // T-307c: smaller card images and no kept home, the look is otherwise unchanged
         assertFalse(p.reduceVisuals)
-        assertFalse(p.smallImages)
-        assertTrue(p.keepHome)
+        assertTrue(p.smallImages)
+        assertFalse(p.keepHome)
         assertFalse(p.searchOnDemand)
         // Background work starts later
         assertEquals(DevicePerfLogic.SEARCH_DELAY_LIGHT_MS, p.searchDelayMs)
@@ -84,5 +84,22 @@ class DevicePerfLogicTest {
         assertFalse(DevicePerfLogic.switchesToGrid(DevicePerfLogic.WEAK, DevicePerfLogic.WEAK))
         assertFalse(DevicePerfLogic.switchesToGrid(DevicePerfLogic.WEAK, DevicePerfLogic.AUTO))
         assertFalse(DevicePerfLogic.switchesToGrid(DevicePerfLogic.AUTO, DevicePerfLogic.STRONG))
+    }
+
+    @Test
+    fun homePreviewDefaultIsOffOnlyOnAWeakDevice() {
+        assertFalse(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.AUTO, 0))
+        assertTrue(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.AUTO, 1))
+        assertTrue(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.AUTO, 2))
+        assertFalse(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.WEAK, 2))
+        assertTrue(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.STRONG, 0))
+    }
+
+    @Test
+    fun aStoredHomePreviewValueAlwaysWins() {
+        assertTrue(DevicePerfLogic.homePreviewValue(true, DevicePerfLogic.WEAK, 0))
+        assertFalse(DevicePerfLogic.homePreviewValue(false, DevicePerfLogic.STRONG, 2))
+        assertFalse(DevicePerfLogic.homePreviewValue(null, DevicePerfLogic.AUTO, 0))
+        assertTrue(DevicePerfLogic.homePreviewValue(null, DevicePerfLogic.AUTO, 1))
     }
 }

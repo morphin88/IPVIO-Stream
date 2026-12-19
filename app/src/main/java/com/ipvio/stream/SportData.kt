@@ -546,20 +546,75 @@ object SportData {
      */
     fun matchesAt(g: Game, text: String, startDiffSec: Long?): Boolean {
         if (g.solo || g.home.name.isBlank() || g.away.name.isBlank()) return false
-        val n = matchNormOf(text)
+        return matchesFolded(g, matchNormOf(text), startDiffSec)
+    }
+
+    /** T-322 step F: the match keys of one game, looked up once per game instead of once per show. */
+    class GameKeys(val homeAll: List<String>, val awayAll: List<String>, val homeStrong: List<String>, val awayStrong: List<String>) {
+        /** Every key the rule may use (for [GuideWordIndex.gate]). */
+        val any: List<String> get() = homeAll + awayAll + homeStrong + awayStrong
+    }
+
+    /** The keys of [g], or null when [matchesAt] is false for every text (solo event or a team name missing). */
+    fun gameKeys(g: Game): GameKeys? {
+        if (g.solo || g.home.name.isBlank() || g.away.name.isBlank()) return null
         val h = matchKeysOf(g.home)
         val a = matchKeysOf(g.away)
-        return SportMatchLogic.matches(n, h.all, a.all, h.strong, a.strong, startDiffSec)
+        return GameKeys(h.all, a.all, h.strong, a.strong)
+    }
+
+    /** [matchesFolded] with the keys looked up already ([gameKeys]); same rule. */
+    fun matchesKeys(k: GameKeys, folded: String, startDiffSec: Long?): Boolean =
+        SportMatchLogic.matches(folded, k.homeAll, k.awayAll, k.homeStrong, k.awayStrong, startDiffSec)
+
+    /** T-322 step E: [matchesAt] for a text already folded with [SportMatchLogic.norm] (a guide show, see `SportLogic.Slot.folded`). */
+    fun matchesFolded(g: Game, folded: String, startDiffSec: Long?): Boolean {
+        if (g.solo || g.home.name.isBlank() || g.away.name.isBlank()) return false
+        val h = matchKeysOf(g.home)
+        val a = matchKeysOf(g.away)
+        return SportMatchLogic.matches(folded, h.all, a.all, h.strong, a.strong, startDiffSec)
     }
 
     private val chanCache = HashMap<String, Pair<Int, List<Item>>>()
+
+    // T-322 step A: word index over the sports channel names (one list at a time: the only caller passes the sports channels)
+    @Volatile private var chanIndex: Pair<Int, SportChannelIndex>? = null
+    private val chanIndexLock = Any()
+
+    /**
+     * T-322 step A: the word index of [live], built here if needed (off the UI thread only; it folds every name once).
+     * Called in the background right after the sports channels are filtered, so the hub normally finds it ready.
+     */
+    fun prepareIndex(live: List<Item>): SportChannelIndex {
+        val sig = System.identityHashCode(live) * 31 + live.size
+        chanIndex?.let { if (it.first == sig) return it.second }
+        synchronized(chanIndexLock) {
+            chanIndex?.let { if (it.first == sig) return it.second }
+            val ts = SportPerf.now()
+            val ix = SportChannelIndex(live.map { it.title })
+            chanIndex = sig to ix
+            SportPerf.index(SportPerf.now() - ts, ix.size, ix.words)
+            return ix
+        }
+    }
+
+    /** T-336: true when the word index of [live] is built (never builds it). */
+    fun indexReady(live: List<Item>): Boolean = chanIndex?.first == System.identityHashCode(live) * 31 + live.size
 
     /** Channels of [live] whose name shows this game. The result is remembered per game as long as the channel list stays the same. */
     fun channelsFor(g: Game, live: List<Item>): List<Item> {
         val k = g.key
         val sig = System.identityHashCode(live) * 31 + live.size
         synchronized(chanCache) { chanCache[k]?.let { if (it.first == sig) return it.second } }
-        val r = live.filter { matches(g, it.title) }
+        // T-322 step A: only the channels that hold a word of both teams are checked, with the same rule (same result, same
+        // order; SportChannelIndexLogicTest). The UI thread never builds the index: without it, the full scan as before.
+        val onMain = android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
+        val ix = if (onMain) chanIndex?.takeIf { it.first == sig }?.second else prepareIndex(live)
+        val r = when {
+            g.solo || g.home.name.isBlank() || g.away.name.isBlank() -> emptyList()   // matchesAt is false for these
+            ix != null -> ix.matching(matchKeysOf(g.home).all, matchKeysOf(g.away).all).map { live[it] }
+            else -> live.filter { matches(g, it.title) }
+        }
         synchronized(chanCache) { if (chanCache.size > 600) chanCache.clear(); chanCache[k] = sig to r }
         return r
     }

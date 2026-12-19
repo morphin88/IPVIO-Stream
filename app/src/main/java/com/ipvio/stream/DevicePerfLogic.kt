@@ -5,7 +5,8 @@ package com.ipvio.stream
  * the app detects ([Mem.tier]: 0 = low, 1 = medium, 2 = high). Pure logic, no Android imports, covered by JVM tests.
  *
  * - Automatic (default): as before, except that on devices with little memory (tier 0, most Fire TV sticks) the work nobody
- *   sees starts later (genre detection, search index). The look does not change.
+ *   sees starts later (genre detection, search index), cards use the smaller images and the home screen is not kept under a
+ *   detail page (T-307c). Strong device chosen by hand is unchanged.
  * - Weak device: no animations, no background picture behind the home rows, no running slideshow bar, no poster preview,
  *   no focus shadow, smaller card images, a small image cache, search index only when the search opens, the home screen is
  *   not kept under a detail page, genre detection later.
@@ -58,14 +59,29 @@ object DevicePerfLogic {
             else -> {
                 val low = tier == 0
                 Profile(
-                    reduceVisuals = false, smallImages = false, searchOnDemand = false,
+                    reduceVisuals = false, smallImages = low, searchOnDemand = false,
                     searchDelayMs = if (low) SEARCH_DELAY_LIGHT_MS else StartupLogic.SEARCH_INDEX_DELAY_MS,
-                    keepHome = true, genreDelayMs = if (low) GENRE_DELAY_LIGHT_MS else GENRE_DELAY_MS,
+                    keepHome = !low, genreDelayMs = if (low) GENRE_DELAY_LIGHT_MS else GENRE_DELAY_MS,
                     imageTier = tier, decoders = if (tier >= 2) 4 else 2
                 )
             }
         }
     }
+
+    /**
+     * T-307g: default of the setting "Live preview on the home screen" while the viewer never changed it (no stored value).
+     * It is off on a weak device (the preview opens a second connection and a second decoder next to Home): "Weak device"
+     * chosen by hand and "Automatic" on memory tier 0. "Strong device" and the other tiers keep it on, as before.
+     * A stored value (the viewer switched it) always wins over this default.
+     */
+    fun homePreviewDefault(mode: Int, detectedTier: Int): Boolean = when (mode) {
+        WEAK -> false
+        STRONG -> true
+        else -> detectedTier.coerceIn(0, 2) > 0
+    }
+
+    /** The value the home preview uses: the stored one if there is one, otherwise [homePreviewDefault]. */
+    fun homePreviewValue(stored: Boolean?, mode: Int, detectedTier: Int): Boolean = stored ?: homePreviewDefault(mode, detectedTier)
 
     /**
      * T-097: the Movies/Series view switches to the grid only when the viewer picks "Weak device" by hand (from Automatic or

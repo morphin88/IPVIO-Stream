@@ -225,6 +225,7 @@ Genres werden erkannt¦جارٍ التعرف على الأنواع
 Länder werden ergänzt¦جارٍ إضافة البلدان
 Automatische Genres sind für diese Auswahl ausgeschaltet¦الأنواع التلقائية معطّلة لهذا الاختيار
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦مكتبتك تضم {#0} فيلمًا ومسلسلًا — بينما حدّ الأنواع التلقائية هو {#1}. أخفِ اللغات غير الضرورية من الإعدادات > قوائم التشغيل > «لغات المحتوى». بعدها ستُكتشف الأنواع في الخلفية.
+Deine Bibliothek hat {#0} Filme und Serien. Bei so großen Bibliotheken erkennt die App Genres zuerst für die neuesten Titel und deine eigenen Titel (rund {#1}). Das läuft im Hintergrund, die Genres erscheinen nach und nach.¦تحتوي مكتبتك على {#0} فيلم ومسلسل. في المكتبات بهذا الحجم يتعرّف التطبيق على الأنواع أولاً للعناوين الأحدث وعناوينك الخاصة (نحو {#1}). يتم ذلك في الخلفية وتظهر الأنواع تدريجياً.
 Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.¦جارٍ التعرف على الأنواع في الخلفية. ستظهر الفئات تدريجيًا.
 Sprachauswahl wird angewendet …¦جارٍ تطبيق اختيار اللغة…
 Ausgeblendete Sprachen werden gar nicht erst geladen. Das spart viel Arbeitsspeicher und macht große Playlists schneller.¦لا تُحمَّل اللغات المخفية أصلًا. هذا يوفّر الكثير من الذاكرة ويجعل قوائم التشغيل الكبيرة أسرع.

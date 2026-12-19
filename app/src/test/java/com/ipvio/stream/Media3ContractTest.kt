@@ -3,7 +3,9 @@ package com.ipvio.stream
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Only test that imports Media3: guards the mirrored error codes in PlaybackErrorCodes. */
@@ -19,6 +21,24 @@ class Media3ContractTest {
         assertEquals(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackErrorCodes.DECODING_FORMAT_UNSUPPORTED)
         // T-093: live recovery jumps back to the live picture at once for this code
         assertEquals(PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW, LiveRecoverLogic.BEHIND_LIVE_WINDOW)
+    }
+
+    /** T-267: player states and transition reasons mirrored in LiveCopyLogic. */
+    @Test fun liveCopyConstants_matchMedia3() {
+        assertEquals(Player.STATE_BUFFERING, LiveCopyLogic.STATE_BUFFERING)
+        assertEquals(Player.STATE_READY, LiveCopyLogic.STATE_READY)
+        assertEquals(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO, LiveCopyLogic.TRANSITION_AUTO)
+        assertEquals(Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, LiveCopyLogic.TRANSITION_SEEK)
+        // R-05: first and last I/O error codes (PlaybackException.ERROR_CODE_IO_*)
+        assertEquals(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, LiveCopyLogic.IO_ERROR_FIRST)
+        assertTrue(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS in LiveCopyLogic.IO_ERROR_FIRST..LiveCopyLogic.IO_ERROR_LAST)
+        assertTrue(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED in LiveCopyLogic.IO_ERROR_FIRST..LiveCopyLogic.IO_ERROR_LAST)
+        assertTrue(PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED > LiveCopyLogic.IO_ERROR_LAST)
+    }
+
+    /** T-268: the unset time mirrored in TsSpliceLogic. */
+    @Test fun tsSpliceConstants_matchMedia3() {
+        assertEquals(C.TIME_UNSET, TsSpliceLogic.UNSET)
     }
 
     /** MIME types and color constants mirrored in MediaProbeLogic (T-033). */

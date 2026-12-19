@@ -204,10 +204,10 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 10
 #q::placeholder{color:var(--mute)}#q:focus{outline:none;border-color:var(--soft)}
 #tabs,.chips,.sub{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -16px 0;padding:0 16px}
 #tabs::-webkit-scrollbar,.chips::-webkit-scrollbar,.sub::-webkit-scrollbar,.rowx::-webkit-scrollbar{display:none}
-#tabs button,.chips button,.sub button{flex:none;height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--soft);
+#tabs button,.chips button,.sub button{flex:none;height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--soft);
 font-size:15px;font-weight:600;white-space:nowrap;transition:background .2s var(--ease),color .2s var(--ease)}
 #tabs button.on,.chips button.on,.sub button.on{background:var(--tx);border-color:var(--tx);color:var(--bg)}
-.chips button{height:34px;padding:0 14px;font-size:14px}
+.chips button{height:44px;padding:0 14px;font-size:14px}
 .chips button.on{background:var(--s3);border-color:var(--tx);color:var(--tx)}
 .cnt{margin-left:8px;font-weight:500;opacity:.65;font-variant-numeric:tabular-nums}
 main{padding:2px 16px 20px}
@@ -222,14 +222,14 @@ main{padding:2px 16px 20px}
 .bd.live{border-color:var(--acc);background:var(--acc);color:var(--ink)}
 .msg{color:var(--soft);text-align:center;padding:28px 12px}
 .sec{color:var(--tx);font-size:17px;font-weight:700;letter-spacing:-.01em;margin:22px 2px 8px}
-.back{display:inline-flex;align-items:center;gap:4px;height:40px;padding:0 16px 0 8px;margin:10px 0 2px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:15px;font-weight:600}
+.back{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 16px 0 8px;margin:10px 0 2px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:15px;font-weight:600}
 .bar{display:flex;gap:8px;align-items:center;margin:8px 0}
 .bar select,.fld{flex:1;width:100%;height:46px;padding:0 12px;border-radius:var(--rf);border:1px solid var(--line);background:var(--s1);color:var(--tx);font-size:16px}
 .fld{margin:5px 0}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:var(--rf);padding:12px 14px;margin:8px 0}
 .card b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}.card small{color:var(--soft)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.sb{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600}
+.sb{height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600}
 .sb.on{background:var(--acc);border-color:var(--acc);color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 12px;margin-top:14px}
 .pc{display:block;width:100%;padding:0;border:0;background:none;text-align:left;min-width:0}
@@ -306,7 +306,7 @@ padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
 #toast.on{opacity:1}
 .fb{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -16px 4px;padding:0 16px}.fb::-webkit-scrollbar{display:none}
-.fb select,.fb .fx{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--soft);font-size:14px;font-weight:600;max-width:200px}
+.fb select,.fb .fx{flex:none;height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--soft);font-size:14px;font-weight:600;max-width:200px}
 .fb select.on{background:var(--s3);border-color:var(--tx);color:var(--tx)}
 #cd{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
 #cd .cb{background:var(--bg2);color:var(--tx);border:1px solid var(--line);border-radius:20px;padding:22px;width:100%;max-width:340px;text-align:center}

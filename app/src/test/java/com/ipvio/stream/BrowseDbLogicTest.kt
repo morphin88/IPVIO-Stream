@@ -86,12 +86,15 @@ class BrowseDbLogicTest {
         val db = Db(items)
         val prefLids = pref.mapNotNull { db.mp.langs[it] }.toIntArray()
         for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
-            val base = items.filter { it.kind == kind }.let { l -> if (kind == Kind.MOVIE) PlaylistLogic.firstPerKey(l) { it.mk + "|" + it.lang } else l }
-            val scopes: List<Pair<String?, List<Item>>> = listOf<Pair<String?, List<Item>>>(null to base) + base.groupBy { it.group }.map { it.key to it.value }
-            for ((cat, list) in scopes) {
+            val kindItems = items.filter { it.kind == kind }
+            val base = if (kind == Kind.MOVIE) PlaylistLogic.firstPerKey(kindItems) { it.mk + "|" + it.lang } else kindItems
+            // T-243: a category keeps the first entry per title and language inside that category only (categoryOnly)
+            val scopes: List<Triple<String?, List<Item>, Boolean>> = listOf(Triple<String?, List<Item>, Boolean>(null, base, false)) +
+                kindItems.groupBy { it.group }.map { (g, l) -> Triple<String?, List<Item>, Boolean>(g, if (kind == Kind.MOVIE) PlaylistLogic.firstPerKey(l) { it.mk + "|" + it.lang } else l, true) }
+            for ((cat, list, perCategory) in scopes) {
                 val merged = LangMergeLogic.merge(list, { it.mk }, { it.lang }, pref)
                 for (o in BrowseDbLogic.Order.values()) {
-                    val got = BrowseDbLogic.select(db.rowsOf(kind, cat), kind == Kind.MOVIE, prefLids, o, db.datedBelow(kind))
+                    val got = BrowseDbLogic.select(db.rowsOf(kind, cat), kind == Kind.MOVIE, prefLids, o, db.datedBelow(kind), categoryOnly = perCategory)
                     assertEquals("$kind $cat $o", oldSort(merged, o).map { it.id }, got.map { items[it - 1].id })
                 }
             }
@@ -110,11 +113,15 @@ class BrowseDbLogicTest {
             val pref = listOf("EN")
             val prefLids = pref.mapNotNull { db.mp.langs[it] }.toIntArray()
             for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
-                val base = shownItems.filter { it.kind == kind }.let { l -> if (kind == Kind.MOVIE) PlaylistLogic.firstPerKey(l) { it.mk + "|" + it.lang } else l }
-                for ((cat, list) in listOf<Pair<String?, List<Item>>>(null to base) + base.groupBy { it.group }.map { it.key to it.value }) {
+                val kindItems = shownItems.filter { it.kind == kind }
+                val base = if (kind == Kind.MOVIE) PlaylistLogic.firstPerKey(kindItems) { it.mk + "|" + it.lang } else kindItems
+                // T-243: a category keeps the first entry per title and language inside that category (categoryOnly)
+                val scopes: List<Triple<String?, List<Item>, Boolean>> = listOf(Triple<String?, List<Item>, Boolean>(null, base, false)) +
+                    kindItems.groupBy { it.group }.map { (g, l) -> Triple<String?, List<Item>, Boolean>(g, if (kind == Kind.MOVIE) PlaylistLogic.firstPerKey(l) { it.mk + "|" + it.lang } else l, true) }
+                for ((cat, list, perCategory) in scopes) {
                     val merged = LangMergeLogic.merge(list, { it.mk }, { it.lang }, pref)
                     val rows = BrowseDbLogic.withoutLids(db.rowsOf(kind, cat), hideLids)
-                    val got = BrowseDbLogic.select(rows, kind == Kind.MOVIE, prefLids, BrowseDbLogic.Order.PROVIDER, db.datedBelow(kind))
+                    val got = BrowseDbLogic.select(rows, kind == Kind.MOVIE, prefLids, BrowseDbLogic.Order.PROVIDER, db.datedBelow(kind), categoryOnly = perCategory)
                     assertEquals("$seed $kind $cat", merged.map { it.id }, got.map { all[it - 1].id })
                 }
             }
@@ -133,7 +140,8 @@ class BrowseDbLogicTest {
                     val hideLids = hidden.mapNotNull { db.mp.langs[it] }.toSet()
                     for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
                         val shown = all.filter { it.kind == kind && it.lang !in hidden }
-                        val base = if (kind == Kind.MOVIE) PlaylistLogic.firstPerKey(shown) { it.mk + "|" + it.lang } else shown
+                        // T-243: movies once per title and language inside each category
+                        val base = if (kind == Kind.MOVIE) CategoryTitlesLogic.firstPerKeyInGroup(shown, { it.group }) { it.mk + "|" + it.lang } else shown
                         val want = base.groupBy { it.group }.mapValues { LangMergeLogic.merge(it.value, { i -> i.mk }, { i -> i.lang }, pref).size }
                             .mapKeys { db.grp[kind.name + "|" + it.key]!! }
                         val rows = BrowseDbLogic.withoutLids(db.rowsOf(kind, null), hideLids)

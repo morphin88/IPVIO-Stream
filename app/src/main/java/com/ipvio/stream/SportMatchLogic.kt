@@ -33,7 +33,22 @@ object SportMatchLogic {
         return t.replace("ae", "a").replace("oe", "o").replace("ue", "u")
     }
 
-    fun has(text: String, key: String): Boolean = key.isNotEmpty() && (" $text ").contains(" $key ")
+    /**
+     * [key] appears in [text] as whole words: the same as `(" $text ").contains(" $key ")` (SportMatchLogicTest compares
+     * both), without building two new strings per call. T-322 step E: with long show descriptions those strings were
+     * several hundred MB of garbage per Overview build on the stick.
+     */
+    fun has(text: String, key: String): Boolean {
+        if (key.isEmpty()) return false
+        var from = 0
+        while (true) {
+            val i = text.indexOf(key, from)
+            if (i < 0) return false
+            val end = i + key.length
+            if ((i == 0 || text[i - 1] == ' ') && (end == text.length || text[end] == ' ')) return true
+            from = i + 1
+        }
+    }
 
     /** Club words and other parts of a name that say nothing about the team. */
     private val CLUB = setOf(

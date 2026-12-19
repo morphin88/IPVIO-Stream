@@ -158,6 +158,26 @@ class MdbListLogicTest {
         assertEquals("", MdbListLogic.line(emptyList()))
     }
 
+    // T-240: chips for the rating row (same rules as the line)
+
+    @Test
+    fun chips_areLabelAndValue_inShownOrder() {
+        val chips = MdbListLogic.chips(MdbListLogic.parse(sample)!!)
+        assertEquals(listOf("Metacritic" to "82", "Letterboxd" to "4.5", "Trakt" to "91%"), chips)
+    }
+
+    @Test
+    fun chips_keepOrderOfShownList_regardlessOfInputOrder() {
+        val r = listOf(MdbListLogic.Rating("trakt", 70.0), MdbListLogic.Rating("metacritic", 60.0))
+        assertEquals(listOf("Metacritic" to "60", "Trakt" to "70%"), MdbListLogic.chips(r))
+    }
+
+    @Test
+    fun chips_empty_whenOnlyOmdbSourcesOrNoRatings() {
+        assertEquals(emptyList<Pair<String, String>>(), MdbListLogic.chips(listOf(MdbListLogic.Rating("imdb", 8.1))))
+        assertEquals(emptyList<Pair<String, String>>(), MdbListLogic.chips(emptyList()))
+    }
+
     @Test
     fun format_wholeAndDecimalValues() {
         assertEquals("74", MdbListLogic.format(MdbListLogic.Rating("metacritic", 74.0)))

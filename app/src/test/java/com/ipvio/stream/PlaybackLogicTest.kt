@@ -71,6 +71,10 @@ class PlaybackLogicTest {
         assertEquals(listOf("de"), TrackLogic.audioPrefs("de", "de", null))
         assertEquals("ja" to "de", TrackLogic.decode(TrackLogic.encode("ja", "de")))
         assertEquals("ja" to null, TrackLogic.decode(TrackLogic.encode("ja", null)))
+        // T-346 (#389): a language chosen on the detail page replaces the remembered audio, the subtitle part stays
+        assertEquals("en" to "de", TrackLogic.withAudio("de" to "de", "en"))
+        assertEquals("en" to null, TrackLogic.withAudio("de" to null, "en"))
+        assertEquals(null, TrackLogic.withAudio(null, "en"))
         assertNull(TrackLogic.decode("kaputt"))
     }
 

@@ -380,20 +380,49 @@ object M3uParser {
     private fun clean(raw: String): String {
         // T-068: each regular expression only runs when its cheap necessary condition holds (same result, the profile of a
         // 205,000-entry list on the JVM showed clean() as the largest part of parsing)
-        var t = if (raw.indexOf('|') >= 0 || raw.indexOf(':') >= 0) raw.replace(PREFIX, "") else raw
+        var t = if (raw.indexOf('|') >= 0 || raw.indexOf(':') >= 0) removePrefix(raw) else raw
         t = LangTagLogic.stripDashTag(t)
         if (t.indexOf('(') >= 0 || t.indexOf('[') >= 0) t = t.replace(BRACKETS, "")
         if (mayHaveTag(t)) t = t.replace(TAGS, "")
         if (hasDoubleSpace(t)) t = t.replace(SPACES, " ")
-        t = t.trim().trim('-', '|', ':', '.', ' ')
+        t = trimEnds(t)
         return if (t.isBlank()) raw.trim() else t
     }
+
+    /** T-309: `raw.replace(PREFIX, "")`; plain ASCII is cut without the regular expression (same result, ParseFastLogicTest). */
+    internal fun removePrefix(raw: String): String {
+        val o = IntArray(1)
+        return when (ParseFastLogic.prefixEnd(raw, o)) {
+            ParseFastLogic.NO -> raw
+            ParseFastLogic.YES -> raw.substring(o[0])
+            else -> raw.replace(PREFIX, "")
+        }
+    }
+
+    /** T-309: `t.trim().trim('-', '|', ':', '.', ' ')` with index limits instead of two copies and a vararg array. */
+    internal fun trimEnds(t: String): String {
+        var s = 0
+        var e = t.length
+        while (s < e && t[s].isWhitespace()) s++
+        while (e > s && t[e - 1].isWhitespace()) e--
+        while (s < e && trimChar(t[s])) s++
+        while (e > s && trimChar(t[e - 1])) e--
+        return if (s == 0 && e == t.length) t else t.substring(s, e)
+    }
+
+    private fun trimChar(c: Char): Boolean = c == '-' || c == '|' || c == ':' || c == '.' || c == ' '
+
+    private val TAG_WORDS = arrayOf("hevc", "h265", "multi", "german", "dual")
 
     /** Necessary condition for [TAGS]: one of its words' letters ("4k", "hd", "hevc", "h265", "1080", "720", "multi", "german", "dual"). */
     internal fun mayHaveTag(s: String): Boolean {
         if (mayHaveQuality(s)) return true
-        return s.contains("hevc", true) || s.contains("h265", true) || s.contains("multi", true) ||
-            s.contains("german", true) || s.contains("dual", true)
+        return when (ParseFastLogic.containsFold(s, TAG_WORDS)) {
+            ParseFastLogic.YES -> true
+            ParseFastLogic.NO -> false
+            else -> s.contains("hevc", true) || s.contains("h265", true) || s.contains("multi", true) ||
+                s.contains("german", true) || s.contains("dual", true)
+        }
     }
 
     /** Necessary condition for [SPACES] (`\s{2,}`): two whitespace characters in a row. */
@@ -576,6 +605,8 @@ object M3uParser {
         /** T-108 (F22): number of this series in the order first seen (key of its episodes in an [EpisodeSpill]). */
         val id: Int = 0
     ) {
+        /** T-227d: the provider's TMDB id, the first non-zero value of the series' entries; 0 = none. */
+        var tmdb = 0
         /** T-067: split off from the first series of the same name (then its year or country tells them apart). */
         var split = false
         var n = 0
@@ -738,6 +769,7 @@ object M3uParser {
                             .also { if (key != base) it.split = true }
                     }
                     if (acc.done) return@entries
+                    if (acc.tmdb == 0) acc.tmdb = attr(e.info, "tmdb")?.toIntOrNull()?.takeIf { it > 0 } ?: 0
                     val num = m?.groupValues?.get(3)?.toIntOrNull() ?: (acc.total + 1)
                     val vl = pool.ofOrNull(langPrefix(e.name))
                     val label = if (vl === memoVl && q === memoQ && group === memoGroup) memoLabel
@@ -793,7 +825,7 @@ object M3uParser {
             // title ("The Office (UK)"). The first series stays exactly as before.
             val year = if (acc.split) SeriesKeyLogic.yearOf(acc.dist) else null
             val title = if (acc.split && acc.dist != null && year == null) "${acc.title} (${acc.dist})" else acc.title
-            emit(Item("s_$key", Kind.SERIES, title, year, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang))
+            emit(Item("s_$key", Kind.SERIES, title, year, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang, tmdb = acc.tmdb))
         }
         out.trimToSize()
         lastSeasonJoins = nJoin

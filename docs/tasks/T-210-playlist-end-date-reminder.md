@@ -18,7 +18,7 @@ The maintainer asks for an end date per playlist and a notification before it ru
 - `MainActivity.kt`: schedules the daily job at start.
 - Test `PlaylistExpiryLogicTest.kt` (9 tests).
 - `DictT210.kt` (new, translations) and `Lang.kt` (one call `loadT210Texts()`).
-- `docs/BEHAVIOUR-REGISTER.md` B-204, CHANGELOG, `docs/tasks/TRANSLATION-QUEUE.md`.
+- `docs/BEHAVIOUR-REGISTER.md` B-271, CHANGELOG, `docs/tasks/TRANSLATION-QUEUE.md`.
 
 ## Not changed
 - No existing key or file name. Playlist data format only gets the optional `expiry` key in transfer/sync.

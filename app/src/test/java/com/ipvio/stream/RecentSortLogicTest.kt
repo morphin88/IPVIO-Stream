@@ -51,4 +51,48 @@ class RecentSortLogicTest {
         assertEquals(listOf("d", "c"), RecentSortLogic.newestN(list, 2) { it.added }.map { it.name })
         assertEquals(emptyList<String>(), RecentSortLogic.newestN(list, 0) { it.added }.map { it.name })
     }
+
+    private data class G(val name: String, val group: String, val added: Long)
+
+    @Test
+    fun homeRowN_withDates_isNewestN() {
+        val list = listOf(G("a", "x", 10), G("b", "y", 30), G("c", "x", 20), G("d", "z", 5))
+        assertEquals(
+            RecentSortLogic.newestN(list, 3) { it.added }.map { it.name },
+            RecentSortLogic.homeRowN(list, 3, { it.added }) { it.group }.map { it.name }
+        )
+    }
+
+    @Test
+    fun homeRowN_withoutDates_spreadsOverCategories() {
+        // Playlist in blocks: the last block (z) would otherwise fill the whole row
+        val list = listOf(G("a1", "x", 0), G("a2", "x", 0), G("a3", "x", 0), G("b1", "y", 0), G("b2", "y", 0), G("z1", "z", 0), G("z2", "z", 0))
+        // Reversed playlist: z2, z1, b2, b1, a3, a2, a1; one per category in turn, categories in first-appearance order
+        assertEquals(
+            listOf("z2", "b2", "a3", "z1", "b1", "a2", "a1"),
+            RecentSortLogic.homeRowN(list, 7, { it.added }) { it.group }.map { it.name }
+        )
+    }
+
+    @Test
+    fun homeRowN_withoutDates_rowIsNotOnlyTheLastCategory() {
+        val list = (1..30).map { G("a$it", "a", 0) } + (1..30).map { G("b$it", "b", 0) } + (1..30).map { G("c$it", "c", 0) }
+        val row = RecentSortLogic.homeRowN(list, 40, { it.added }) { it.group }
+        assertEquals(40, row.size)
+        assertEquals(setOf("a", "b", "c"), row.map { it.group }.toSet())
+    }
+
+    @Test
+    fun roundRobin_keepsDisplayOrderInsideACategory() {
+        val list = listOf(G("1", "x", 0), G("2", "x", 0), G("3", "x", 0))
+        assertEquals(listOf("1", "2"), RecentSortLogic.roundRobin(list, 2) { it.group }.map { it.name })
+    }
+
+    @Test
+    fun roundRobin_fewerItemsThanN_returnsAll() {
+        val list = listOf(G("1", "x", 0), G("2", "y", 0))
+        assertEquals(listOf("1", "2"), RecentSortLogic.roundRobin(list, 40) { it.group }.map { it.name })
+        assertEquals(emptyList<String>(), RecentSortLogic.roundRobin(emptyList<G>(), 40) { it.group })
+        assertEquals(emptyList<String>(), RecentSortLogic.roundRobin(list, 0) { it.group }.map { it.name })
+    }
 }

@@ -1,0 +1,7 @@
+total 20864
+drwx--S--- 3 u0_a322 u0_a322_cache     4096 2026-12-17 12:39 data
+drwx--S--- 2 u0_a322 u0_a322_cache    12288 2026-12-17 12:47 image_cache
+drwx--S--- 2 u0_a322 u0_a322_cache     4096 2026-12-17 12:46 live_stills
+drwx--S--- 2 u0_a322 u0_a322_cache     4096 2026-12-17 12:40 upload
+-rw------- 1 u0_a322 u0_a322_cache   417594 2026-12-17 12:45 xmltv_channels.bin
+-rw------- 1 u0_a322 u0_a322_cache 20917375 2026-12-17 12:45 xmltv_guide.bin

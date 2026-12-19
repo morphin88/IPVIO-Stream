@@ -194,7 +194,7 @@ object DownloadStore {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        val m = DownloadManager(app, db, cache, DefaultDataSource.Factory(app, http), Executors.newFixedThreadPool(2).also { pool = it })
+        val m = DownloadManager(app, db, cache, DefaultDataSource.Factory(app, PlayerUaHttp.wrap(http) { PlayerUaHttp.sources(app) }), Executors.newFixedThreadPool(2).also { pool = it })
         // One download at a time: a slow connection gets the full bandwidth and the progress stays readable
         m.setMaxParallelDownloads(1)
         m.setRequirements(requirementsFor(wifiOnly(app)))

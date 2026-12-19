@@ -10,6 +10,17 @@ object BillboardLogic {
      * free. Text stayed hard to read on bright pictures with the fade from the bottom alone (maintainer, 10 Dec 2026).
      */
     val READ_SHADE: List<Pair<Float, Float>> = listOf(0f to 0.90f, 0.25f to 0.82f, 0.45f to 0.66f, 0.62f to 0.55f, 0.75f to 0.25f, 0.88f to 0f)
+
+    /**
+     * T-294: the fade from the bottom into the theme background (position from the top, opacity of the theme background there).
+     * Cinema view (T-107): only a soft shade at the bottom; classic view: the picture is free above (T-115). An opacity of 0 is
+     * meant as `Color.Transparent` (black without opacity), not as the background without opacity: the gradient mixes them differently.
+     * Before T-294 these stops were written in `BillboardBackdrop`; the values are the same.
+     */
+    val FADE_CINEMA: List<Pair<Float, Float>> = listOf(0f to 0f, 0.45f to 0f, 0.62f to 0.6f, 1f to 0.85f)
+    val FADE_CLASSIC: List<Pair<Float, Float>> = listOf(0f to 0f, 0.38f to 0f, 0.58f to 0.82f, 0.78f to 1f)
+
+    fun verticalFade(cinema: Boolean): List<Pair<Float, Float>> = if (cinema) FADE_CINEMA else FADE_CLASSIC
     /**
      * Title size in design points by title length. Before: 84 / 66 / 54, which the maintainer found too big (1 Dec 2026).
      * The title stays on one line (long titles get smaller).
@@ -116,5 +127,6 @@ object BillboardLogic {
     fun calmMove(sel: Int, dx: Int): Int = (sel + dx).coerceIn(CALM_PLAY, CALM_STOP)
 
     /** Calm only while the trailer is really on the screen, the preview is shown and the home screen is not hidden under a page. */
-    fun calmWanted(trailerVisible: Boolean, previewShown: Boolean, hidden: Boolean): Boolean = trailerVisible && previewShown && !hidden
+    fun calmWanted(trailerVisible: Boolean, previewShown: Boolean, hidden: Boolean, touch: Boolean = false): Boolean =
+        trailerVisible && previewShown && !hidden && !touch   // T-224d (D5): never on touch, a fading home screen has no key to wake it
 }

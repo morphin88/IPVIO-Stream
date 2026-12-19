@@ -159,6 +159,7 @@ Genres werden erkannt¦מזהה ז'אנרים
 Länder werden ergänzt¦מוסיף מדינות
 Automatische Genres sind für diese Auswahl ausgeschaltet¦ז'אנרים אוטומטיים כבויים עבור הבחירה הזו
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦בספרייה שלך יש {#0} סרטים וסדרות – המגבלה לז'אנרים אוטומטיים היא {#1}. בהגדרות > פלייליסטים > ״שפות תוכן״ הסתר את השפות שאינך צריך. הז'אנרים יזוהו אז ברקע.
+Deine Bibliothek hat {#0} Filme und Serien. Bei so großen Bibliotheken erkennt die App Genres zuerst für die neuesten Titel und deine eigenen Titel (rund {#1}). Das läuft im Hintergrund, die Genres erscheinen nach und nach.¦בספרייה שלך יש {#0} סרטים וסדרות. בספריות גדולות כל כך האפליקציה מזהה ז'אנרים תחילה עבור הכותרים החדשים ביותר והכותרים שלך (כ-{#1}). זה קורה ברקע והז'אנרים מופיעים בהדרגה.
 Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.¦הז'אנרים מזוהים ברקע. קטגוריות יופיעו בהדרגה.
 Sprachauswahl wird angewendet …¦מחיל את בחירת השפות …
 Ausgeblendete Sprachen werden gar nicht erst geladen. Das spart viel Arbeitsspeicher und macht große Playlists schneller.¦שפות מוסתרות לא נטענות כלל. זה חוסך הרבה זיכרון ומאיץ פלייליסטים גדולים.

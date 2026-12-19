@@ -664,6 +664,7 @@ Genres werden erkannt¦正在识别类型
 Länder werden ergänzt¦正在添加国家/地区
 Automatische Genres sind für diese Auswahl ausgeschaltet¦当前选择下自动类型识别已关闭
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦你的媒体库有 {#0} 部电影和剧集 —— 自动类型识别上限为 {#1}。请在「设置 > 播放列表 > 内容语言」中隐藏不需要的语言，类型随后会在后台识别。
+Deine Bibliothek hat {#0} Filme und Serien. Bei so großen Bibliotheken erkennt die App Genres zuerst für die neuesten Titel und deine eigenen Titel (rund {#1}). Das läuft im Hintergrund, die Genres erscheinen nach und nach.¦你的媒体库有 {#0} 部电影和剧集。对于这么大的媒体库，应用会先识别最新标题和你自己的标题的类型（约 {#1} 个）。识别在后台进行，类型会逐步出现。
 Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.¦类型正在后台识别，分类会逐步出现。
 Sprachauswahl wird angewendet …¦正在应用语言选择 …
 Ausgeblendete Sprachen werden gar nicht erst geladen. Das spart viel Arbeitsspeicher und macht große Playlists schneller.¦被隐藏的语言完全不会加载，可大幅节省内存并加快大型播放列表的加载。

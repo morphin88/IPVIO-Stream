@@ -1,0 +1,62 @@
+Applications Graphics Acceleration Info:
+Uptime: 1010280478 Realtime: 1010280478
+
+** Graphics info for pid 32553 [com.ipvio.stream.test] **
+
+Stats since: 1010250166361751ns
+Total frames rendered: 435
+Janky frames: 286 (65.75%)
+50th percentile: 19ms
+90th percentile: 48ms
+95th percentile: 73ms
+99th percentile: 150ms
+Number Missed Vsync: 48
+Number High input latency: 38
+Number Slow UI thread: 64
+Number Slow bitmap uploads: 3
+Number Slow issue draw commands: 259
+Number Frame deadline missed: 276
+HISTOGRAM: 5ms=0 6ms=0 7ms=2 8ms=31 9ms=47 10ms=25 11ms=15 12ms=4 13ms=5 14ms=8 15ms=8 16ms=7 17ms=18 18ms=17 19ms=32 20ms=44 21ms=37 22ms=32 23ms=10 24ms=3 25ms=3 26ms=1 27ms=0 28ms=1 29ms=1 30ms=4 31ms=1 32ms=4 34ms=2 36ms=5 38ms=3 40ms=5 42ms=5 44ms=2 46ms=2 48ms=8 53ms=5 57ms=3 61ms=5 65ms=2 69ms=4 73ms=4 77ms=4 81ms=3 85ms=2 89ms=2 93ms=0 97ms=0 101ms=1 105ms=1 109ms=1 113ms=0 117ms=0 121ms=0 125ms=0 129ms=0 133ms=0 150ms=5 200ms=1 250ms=0 300ms=0 350ms=0 400ms=0 450ms=0 500ms=0 550ms=0 600ms=0 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 4950ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms
+GPU HISTOGRAM: 1ms=0 2ms=0 3ms=0 4ms=0 5ms=106 6ms=4 7ms=2 8ms=2 9ms=2 10ms=0 11ms=2 12ms=3 13ms=2 14ms=6 15ms=1 16ms=0 17ms=0 18ms=1 19ms=1 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=1 4950ms=302
+Font Cache (CPU):
+  Size: 325.50 kB 
+  Glyph Count: 139 
+CPU Caches:
+GPU Caches:
+  SW Path Mask:
+    Texture: 6.55 KB (25 entries)
+  Other:
+    Other: 81.52 KB (1 entry)
+    Buffer Object: 2.05 KB (2 entries)
+  Image:
+    Texture: 8.03 MB (20 entries)
+  Scratch:
+    Texture: 4.00 MB (7 entries)
+    RenderTarget: 21.11 MB (6 entries)
+    Buffer Object: 78.00 KB (2 entries)
+Other Caches:
+                         Current / Maximum
+  Layers Total           0.00 KB (numLayers = 0)
+Total GPU memory usage:
+  34923020 bytes, 33.31 MB (29.15 MB is purgeable)
+
+
+Pipeline=Skia (OpenGL)
+Profile data in ms:
+
+	com.ipvio.stream.test/com.ipvio.stream.MainActivity/android.view.ViewRootImpl@7f4a33e (visibility=0)
+View hierarchy:
+
+  com.ipvio.stream.test/com.ipvio.stream.MainActivity/android.view.ViewRootImpl@7f4a33e
+  7 views, 8,08 kB of render nodes
+
+
+Total ViewRootImpl   : 1
+Total attached Views : 7
+Total RenderNode     : 8,08 kB (used) / 28,89 kB (capacity)
+
+

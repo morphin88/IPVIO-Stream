@@ -1,0 +1,49 @@
+IPVIO Stream automatic device test, phase a
+RESULT: PASS (6 checks)
+  ok    add: load finished — 266 s, 295903 titles shown
+  ok    add: database mode used
+  ok    add: no load failure
+  ok    add: not stopped for memory
+  ok    guide loaded — 2743 channels after 38 s
+  ok    guide not cut for memory — 2743 channels
+Version: 1.5.7 (23)
+Titles shown: 295903; guide: 2743 channels, cut=false
+Heap: 402 MB max
+
+Log since the phase started:
+06:55:36  Opened Add playlist: 1552 ms
+06:55:39  Start: refreshMode=2 skipDownload=false dbMode=true listMode=0 contentChoice=false mergeSeasons=true hidden=[~merge]
+06:55:39  Start: stored list not used from cache (no cache file)
+06:55:39  Start: stored list not used from cache (database mode: no stored list or database, download)
+06:55:41  Content choice: 1758 of 1758 categories kept, 0 left out
+06:57:03  Xtream: 1 parallel requests, max_connections 1, 0 refused or repeated
+06:57:03  download(api): entries=297295 bytes=77740655
+06:57:03  <provider>: Xtream, loaded through the provider's API (first choice)
+06:59:10  Combine seasons: 16 provider series with a season marker joined
+06:59:10  Load stats parse: wall 126.4 s, app CPU 200.9 s, loading thread CPU 119.4 s
+06:59:10  Load stats parse memory: GC 64 times 20.9 s, blocking GC 4 times 3.1 s, allocated 1335 MB, heap 180 of 402 MB
+06:59:10  Profile parse: stack samples off (automatic test), counters only
+06:59:10  Database mode: 0 forced memory collections while reading
+06:59:10  Speed S7: list read and parsed 64228 ms, 295903 titles
+06:59:34  Database ranks: sort passes 12988 ms, update 10690 ms, stored orders 895 ms
+06:59:34  Database sort passes: title first row 2301 ms, title all 4420 ms, memory sorts 898 ms, merge first row 2220 ms, merge all 7670 ms
+06:59:49  Database test write: 295903 titles, 51022 episodes, 97 MB, insert 62166 ms, ranks 24573 ms, indexes 13789 ms
+06:59:49  Load stats database: wall 39.4 s, app CPU 54.4 s, loading thread CPU 37.2 s
+06:59:49  Load stats database memory: GC 7 times 2.8 s, blocking GC 1 times 1.5 s, allocated 158 MB, heap 162 of 402 MB
+06:59:49  Profile database: stack samples off (automatic test), counters only
+06:59:49  Speed S7: database written 101600 ms, 295903 titles
+06:59:49  Database mode (test build): 56632 live, 188253 movies, 51018 series; 295903 titles in memory (144.8 MB of 1238.9 MB budget), 0 only in the database
+06:59:50  parsed: live=56632 movies=188253 series=51018 liveCategories=927 first="4K| 24/7 ᵁᴴᴰ ³⁸⁴⁰ᴾ" last="WT| WORLD CRICKET" languages=40 hidden=[~merge]
+07:00:04  Load stats stored list: wall 14.3 s, app CPU 20.2 s, loading thread CPU 12.9 s
+07:00:04  Load stats stored list memory: GC 5 times 1.7 s, blocking GC 1 times 1.6 s, allocated 124 MB, heap 132 of 402 MB
+07:00:04  Profile stored list: stack samples off (automatic test), counters only
+07:00:04  Speed S7: stored list written 14269 ms, 295903 titles
+07:00:05  Speed S1: app start to first titles 276227 ms, 295903 titles
+07:00:05  <provider>: list has 297295 entries → 56632 live, 188253 movies, 51018 series (from 51405 series entries); left out: 1005 divider lines
+07:00:05  memory: heap 384.0 MB, budget for the list 236.3 MB, shown languages 72.3 MB; per language: ? 23.3 MB, en 10.1 MB, de 5.3 MB, fr 5.0 MB, es 4.5 MB, el 3.6 MB, f
+07:00:06  Frames: n=15556 >16ms=13259 >50ms=46 max=3307ms windows=27
+07:00:06  Guide: no usable stored copy, loading from the network
+07:00:33  Category counts (database): started without Home, waited 20003 ms
+07:00:41  Category counts (database): 447 categories of movie counted in 7606 ms
+07:00:42  Category counts (database): 382 categories of series counted in 1424 ms
+07:00:44  Guide: 0 channels matched by a similar ID or name, 1220 channels without tvg-id matched by name

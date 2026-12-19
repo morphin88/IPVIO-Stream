@@ -26,11 +26,22 @@ import kotlinx.coroutines.delay
 fun BoxScope.PTechOverlay(player: ExoPlayer) {
     var lines by remember { mutableStateOf(listOf("…")) }
     LaunchedEffect(player) {
+        val samples = ArrayList<Pair<Long, Long>>()
         while (true) {
             val out = ArrayList<String>()
             val vf = player.videoFormat
+            // T-239: measured rate for streams that do not announce one (typical live TS)
+            val dc0 = player.videoDecoderCounters
+            if (dc0 != null && player.playbackState == androidx.media3.common.Player.STATE_READY && player.isPlaying) {
+                dc0.ensureUpdated()
+                val n = dc0.renderedOutputBufferCount.toLong()
+                if (samples.isNotEmpty() && n < samples.last().first) samples.clear()
+                samples.add(n to android.os.SystemClock.elapsedRealtime())
+                while (samples.size > 4) samples.removeAt(0)
+            } else samples.clear()
+            val measured = FpsMeasure.measure(samples)
             if (vf != null) {
-                out.add("Video: " + codecName(vf.sampleMimeType).ifBlank { vf.sampleMimeType ?: "?" } + "  " + vf.width + "×" + vf.height + "  " + TechText.fps(vf.frameRate) + " fps")
+                out.add("Video: " + codecName(vf.sampleMimeType).ifBlank { vf.sampleMimeType ?: "?" } + "  " + vf.width + "×" + vf.height + "  " + TechText.fpsOrMeasured(vf.frameRate, measured) + " fps")
                 val br = if (vf.averageBitrate > 0) vf.averageBitrate else vf.bitrate
                 if (br > 0) out.add("Video-Rate (laut Datei): " + TechText.kbps(br))
             } else out.add("Video: –")

@@ -148,12 +148,13 @@ object BoomerLayout : BlockLayout("ipvio_boomerlayout", BOOMER_BLOCKS, setOf("wl
 @Composable
 internal fun BlockLayoutPage(ctx: Context, layout: BlockLayout, intro: String) {
     Hint(intro)
-    Hint("OK: Reihe greifen und ablegen. Hoch und Runter verschieben sie. Rechts wählt „Gezeigt“ oder „Versteckt“.")
+    val mobile = MobilePrefs.isMobile(ctx)
+    // T-224l: on a phone or tablet (the "Up" / "Down" pills exist) the hint names taps, not OK
+    Hint(RestTouchLogic.layoutHintKey(mobile, "OK: Reihe greifen und ablegen. Hoch und Runter verschieben sie. Rechts wählt „Gezeigt“ oder „Versteckt“."))
     var grabbed by remember { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf<String?>(null) }
     // Back drops a picked-up row first; only then the page is left
     BackHandler(enabled = grabbed != null) { grabbed = null }
-    val mobile = MobilePrefs.isMobile(ctx)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.weight(1f).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             layout.order.forEachIndexed { i, id ->
@@ -170,7 +171,8 @@ internal fun BlockLayoutPage(ctx: Context, layout: BlockLayout, intro: String) {
                 }
             }
         }
-        BlockPreview(layout, grabbed ?: focused, Modifier.width(300.dp))
+        // T-224l (P14): no miniature on a phone, the rows get the whole width
+        if (RestTouchLogic.layoutPreviewShown(mobile)) BlockPreview(layout, grabbed ?: focused, Modifier.width(300.dp))
     }
     ConfirmPill("Auf Standard zurücksetzen") { grabbed = null; layout.reset(ctx) }
 }

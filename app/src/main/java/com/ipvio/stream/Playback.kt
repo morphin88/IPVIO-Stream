@@ -82,6 +82,15 @@ object PlaybackPrefs {
     /** #146: tunneled playback for Live TV (video and audio through one hardware path). Off by default. */
     var tunneling by mutableStateOf(false)
         private set
+    /** T-222: automatic retries after errors, [PlaybackTuningLogic.FEWER] … [PlaybackTuningLogic.MORE]; NORMAL = the old limits. */
+    var retryLevel by mutableIntStateOf(PlaybackTuningLogic.NORMAL)
+        private set
+    /** T-222: on live stutter switch to another quality of the same channel (needs [autoFallback]). Off by default. */
+    var liveFallback by mutableStateOf(false)
+        private set
+    /** T-222: muted live preview of a highlighted channel on the home screen. On by default. */
+    var homePreview by mutableStateOf(true)
+        private set
     /** Learned limit: 3 = at most Full HD (4K stuttered here several times), 0 = none. */
     var learnedCap by mutableIntStateOf(0)
         private set
@@ -99,9 +108,22 @@ object PlaybackPrefs {
         autoFallback = p.getBoolean("fallback", true)
         probe = p.getBoolean("probe", true)
         tunneling = p.getBoolean("tunneling", false)
+        retryLevel = PlaybackTuningLogic.clamp(p.getInt("retry_level", PlaybackTuningLogic.NORMAL))
+        liveFallback = p.getBoolean("live_fallback", false)
+        // T-307g: no stored value yet -> the default of the device (off on a weak device); a stored value always wins
+        homePreview = DevicePerfLogic.homePreviewValue(
+            if (p.contains("home_preview")) p.getBoolean("home_preview", true) else null, perfMode(c), Mem.tier(c)
+        )
         learnedCap = p.getInt("learned_cap", 0)
         fails4k = p.getInt("fails_4k", 0)
     }
+
+    /** The choice of "Device performance" (stored by [DevicePerf]); read here because this object may start before it. */
+    private fun perfMode(c: Context): Int =
+        c.applicationContext.getSharedPreferences("ipvio_general", Context.MODE_PRIVATE).getInt("device_perf", DevicePerfLogic.AUTO).coerceIn(0, 2)
+
+    /** The default of "Live preview on the home screen" on this device (T-307g); the player reset writes it. */
+    fun homePreviewDefault(c: Context): Boolean = DevicePerfLogic.homePreviewDefault(perfMode(c), Mem.tier(c))
 
     /** Highest rank the automatic mode currently chooses. */
     fun cap(c: Context): Int {
@@ -114,6 +136,9 @@ object PlaybackPrefs {
     fun setFallback(c: Context, v: Boolean) { autoFallback = v; prefs(c).edit().putBoolean("fallback", v).apply() }
     fun setProbe(c: Context, v: Boolean) { probe = v; prefs(c).edit().putBoolean("probe", v).apply() }
     fun setTunneling(c: Context, v: Boolean) { tunneling = v; prefs(c).edit().putBoolean("tunneling", v).apply() }
+    fun setRetryLevel(c: Context, v: Int) { retryLevel = PlaybackTuningLogic.clamp(v); prefs(c).edit().putInt("retry_level", retryLevel).apply() }
+    fun setLiveFallback(c: Context, v: Boolean) { liveFallback = v; prefs(c).edit().putBoolean("live_fallback", v).apply() }
+    fun setHomePreview(c: Context, v: Boolean) { homePreview = v; prefs(c).edit().putBoolean("home_preview", v).apply() }
 
     /** 4K had to give way here (stutter/decoder). After two times the automatic mode plays at most Full HD. */
     fun note4kTrouble(c: Context) {
@@ -145,6 +170,11 @@ object TrackMemory {
         if (all.size > MAX) all.entries.sortedBy { (it.value as? String)?.substringBefore('#')?.toLongOrNull() ?: 0L }
             .take(all.size - MAX).forEach { e.remove(it.key) }
         e.apply()
+    }
+
+    /** T-346 (#389): a language chosen on the detail page replaces the remembered audio track of this title; subtitles stay. */
+    fun setAudio(c: Context, id: String, audio: String) {
+        TrackLogic.withAudio(get(c, id), audio)?.let { set(c, id, it.first, it.second) }
     }
 }
 

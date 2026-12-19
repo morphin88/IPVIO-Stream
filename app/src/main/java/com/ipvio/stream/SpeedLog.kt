@@ -21,6 +21,34 @@ object SpeedLog {
     }
 
     /**
+     * T-285d: one line for [point] with the time since the app process started (steps of the start-up, e.g. when the stored
+     * covers or the first big picture were there). No line when the start time is unknown.
+     */
+    fun sinceStart(point: String, what: String, count: Int = -1, unit: String = "titles") {
+        val start = runCatching { Process.getStartElapsedRealtime() }.getOrDefault(0L)
+        if (start > 0L) Diag.note(SpeedLogic.line(point, "$what (since app start)", now() - start, count, unit))
+    }
+
+    private val milestonesDone: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * T-286: milestone [point] (U1 to U4, [SpeedLogic.MILESTONES]) once per app process, written after the next drawn frame.
+     * [t0] = the time the screen was opened ([now]); null counts from the start of the process. Numbers only.
+     */
+    fun milestone(point: String, count: Int = -1, unit: String = "titles", t0: Long? = null) {
+        if (!milestonesDone.add(point)) return
+        val from = t0 ?: runCatching { Process.getStartElapsedRealtime() }.getOrDefault(0L)
+        if (from <= 0L) return
+        runCatching {
+            Handler(Looper.getMainLooper()).post {
+                Choreographer.getInstance().postFrameCallback {
+                    SpeedLogic.milestoneLine(point, now() - from, count, unit, sinceStart = t0 == null)?.let { Diag.note(it) }
+                }
+            }
+        }
+    }
+
+    /**
      * S1: once per app process, the first frame after the first titles were handed to the screens, counted from the start
      * of the process. If Android started the process earlier for background work, the time includes that wait.
      */

@@ -1,0 +1,33 @@
+IPVIO Stream automatic device test, phase b
+RESULT: PASS (3 checks)
+  ok    restart: list shown — 61632 titles after 5 s
+  ok    restart: no new download
+  ok    restart: guide there, not cut — 2742 channels, cut=false
+Version: 1.5.7 (23)
+Titles shown: 61632; guide: 2742 channels, cut=false
+Heap: 402 MB max
+
+Log since the phase started:
+08:10:56  Speed S1: trending titles received (since app start) 787 ms, 0 titles
+08:10:56  Start: refreshMode=2 skipDownload=true dbMode=true listMode=0 contentChoice=false mergeSeasons=true hidden=[~merge]
+08:10:57  Start: database checked in 226 ms (valid)
+08:10:57  Start: database readable before the stored list (home clicks, Show all)
+08:10:57  Download engine started: 0 known downloads, folder downloads
+08:10:57  Opened Tab 0: 602 ms
+08:10:57  Speed S1: first big picture found (since app start) 1160 ms
+08:10:57  Speed U1: home rows shown (since app start) 1322 ms, 158 titles (snapshot)
+08:10:57  Start: late init after 592 ms, took 3 ms
+08:10:58  cache: live=56632 movies=3000 series=2000 liveCategories=927 first="4K| 24/7 ᵁᴴᴰ ³⁸⁴⁰ᴾ" last="WT| WORLD CRICKET" hidden=[~merge]
+08:10:59  Home (database): Top lists from 6 titles with metadata (6 entries), 0 trending titles in 41 ms
+08:11:00  Memory after Home: heap 47.1 MB of 384.0 MB, native 175.1 MB, total PSS 304.6 MB, window 61,632 titles, slim index 0 entries, image cache 2.2 MB of 49.9 MB, bak
+08:11:01  Start: stored list 61632 items read in 1029 ms, shown in 3175 ms, translations 18 ms registered, 0 ms parsed in the background
+08:11:01  Start: window of 61632 titles read in 1029 ms
+08:11:01  Speed S1: app start to first titles 5249 ms, 61632 titles
+08:11:03  Guide: reading the stored copy (21 MB, ONLY_CACHE)
+08:11:04  Guide: stored copy used, 2742 channels, read in 1337 ms, 8 min old
+08:11:06  Frames: n=78 >16ms=77 >50ms=43 max=685ms
+08:11:09  Category counts (database): started after Home, waited 1 ms
+08:11:19  Category counts (database): 447 categories of movie counted in 9309 ms
+08:11:20  Category counts (database): 382 categories of series counted in 1233 ms
+08:12:10  KEYTEST-END early-2 tab=0
+

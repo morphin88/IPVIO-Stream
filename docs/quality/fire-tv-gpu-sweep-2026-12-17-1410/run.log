@@ -1,0 +1,51 @@
+13:38:23  masks: 0, 16384, 2, 64, 0-b1, 0-b2, 0-b4, 0-b8, 0-b15, 64-b15, CI run 50052885389. Keep the TV on and showing the stick; do not use the remote.
+13:38:23  step 1 skipped (-SkipAdd)
+13:38:23  step 2: bench APK of run 50052885389
+13:38:34  ERROR: the installed test app has another signing key, so its playlist cannot be kept. Run again without -SkipAdd (the debug APK of this run replaces the test app and adds the playlist)
+13:38:44  masks: 0, 16384, 2, 64, 0-b1, 0-b2, 0-b4, 0-b8, 0-b15, 64-b15, CI run 50052885389. Keep the TV on and showing the stick; do not use the remote.
+13:38:44  step 1: adding the playlist with the debug APK of run 50052885389 (weak1-autotest.ps1, about 5 minutes)
+13:49:40    playlist step ended with exit code 1 (folder t320-add-20261217-1338)
+13:49:40  step 2: bench APK of run 50052885389
+13:50:13    installed; first start, then compile (cmd package compile -m speed-profile -f)
+13:50:58    compile: Success
+13:50:58  mask 1 of 10: 0 (all on (default))
+13:51:03    cold start to the first frame: 681 ms; waiting 30 s
+13:52:11    top: 18 keys, 435 frames, p50 19 / p95 73 / p99 150 ms, >=200 ms: 1, main p95 7,4, render p95 17, GPU median 42,8 / p95 55,8
+13:52:53    rows: 21 keys, 1063 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,9, render p95 10,7, GPU median 18,5 / p95 72,7
+13:52:53  mask 2 of 10: 16384 (billboard picture off)
+13:52:58    cold start to the first frame: 749 ms; waiting 30 s
+13:54:06    top: 21 keys, 294 frames, p50 9 / p95 20 / p99 30 ms, >=200 ms: 0, main p95 5,9, render p95 8,7, GPU median 4,9 / p95 12,5
+13:54:46    rows: 21 keys, 982 frames, p50 8 / p95 12 / p99 16 ms, >=200 ms: 0, main p95 3,7, render p95 6,8, GPU median 16,9 / p95 18,4
+13:54:46  mask 3 of 10: 2 (old live drawing (no bake))
+13:54:52    cold start to the first frame: 675 ms; waiting 30 s
+13:55:59    top: 18 keys, 461 frames, p50 21 / p95 73 / p99 150 ms, >=200 ms: 0, main p95 6,5, render p95 16,2, GPU median 44,1 / p95 53,9
+13:56:42    rows: 21 keys, 507 frames, p50 77 / p95 105 / p99 117 ms, >=200 ms: 0, main p95 8, render p95 21,9, GPU median 72,7 / p95 93,1
+13:56:42  mask 4 of 10: 64 (no hardware copy)
+13:56:48    cold start to the first frame: 875 ms; waiting 30 s
+13:57:55    top: 19 keys, 478 frames, p50 20 / p95 73 / p99 105 ms, >=200 ms: 0, main p95 6, render p95 15,4, GPU median 45,3 / p95 53,6
+13:58:38    rows: 21 keys, 1054 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 3,8, render p95 11,3, GPU median 18,4 / p95 73,3
+13:58:38  mask 5 of 10: 0-b1 (bake half size)
+13:58:43    cold start to the first frame: 793 ms; waiting 30 s
+13:59:50    top: 19 keys, 487 frames, p50 20 / p95 69 / p99 97 ms, >=200 ms: 0, main p95 5,6, render p95 13,5, GPU median 43 / p95 56,3
+14:00:32    rows: 21 keys, 1047 frames, p50 10 / p95 85 / p99 113 ms, >=200 ms: 0, main p95 4,2, render p95 11,4, GPU median 18,4 / p95 73,2
+14:00:33  mask 6 of 10: 0-b2 (settle 700 ms)
+14:00:38    cold start to the first frame: 951 ms; waiting 30 s
+14:01:46    top: 19 keys, 479 frames, p50 20 / p95 77 / p99 105 ms, >=200 ms: 1, main p95 5,8, render p95 12, GPU median 45,2 / p95 53,2
+14:02:28    rows: 20 keys, 1075 frames, p50 10 / p95 85 / p99 109 ms, >=200 ms: 0, main p95 3,8, render p95 9,4, GPU median 17,9 / p95 70,3
+14:02:28  mask 7 of 10: 0-b4 (reading shade drawn live)
+14:02:34    cold start to the first frame: 856 ms; waiting 30 s
+14:03:42    top: 20 keys, 496 frames, p50 20 / p95 69 / p99 97 ms, >=200 ms: 1, main p95 6,1, render p95 15,3, GPU median 44,8 / p95 53,5
+14:04:25    rows: 21 keys, 729 frames, p50 48 / p95 101 / p99 121 ms, >=200 ms: 0, main p95 4,7, render p95 21,5, GPU median 41,3 / p95 74,2
+14:04:25  mask 8 of 10: 0-b8 (bake waits for key rest)
+14:04:30    cold start to the first frame: 841 ms; waiting 30 s
+14:05:38    top: 19 keys, 704 frames, p50 22 / p95 73 / p99 109 ms, >=200 ms: 0, main p95 4,6, render p95 17,6, GPU median 49,9 / p95 62,3
+14:06:21    rows: 21 keys, 1208 frames, p50 10 / p95 81 / p99 109 ms, >=200 ms: 0, main p95 3,8, render p95 10,8, GPU median 18,1 / p95 72,5
+14:06:21  mask 9 of 10: 0-b15 (all bake candidates)
+14:06:27    cold start to the first frame: 974 ms; waiting 30 s
+14:07:35    top: 19 keys, 492 frames, p50 21 / p95 69 / p99 101 ms, >=200 ms: 2, main p95 6,2, render p95 17,1, GPU median 44,5 / p95 57,7
+14:08:17    rows: 20 keys, 782 frames, p50 48 / p95 97 / p99 117 ms, >=200 ms: 0, main p95 5, render p95 21,1, GPU median 40,7 / p95 92,2
+14:08:17  mask 10 of 10: 64-b15 (no hardware copy + all bake candidates)
+14:08:22    cold start to the first frame: 832 ms; waiting 30 s
+14:09:29    top: 19 keys, 476 frames, p50 20 / p95 73 / p99 105 ms, >=200 ms: 1, main p95 6, render p95 15,4, GPU median 43,7 / p95 53,9
+14:10:11    rows: 20 keys, 763 frames, p50 48 / p95 97 / p99 121 ms, >=200 ms: 0, main p95 4,7, render p95 21,4, GPU median 40,7 / p95 74,7
+14:10:11  summary: <repo>\t320-gpu-sweep-20261217-1338\SUMMARY-gpu.txt

@@ -104,6 +104,9 @@ object HostFailover {
      */
     fun setGroups(g: List<List<String>>) { groups = g.filter { it.isNotEmpty() } }
 
+    /** T-235: the current groups (main server first), so a backup server gets its playlist's User-Agent. */
+    fun groups(): List<List<String>> = groups
+
     private fun groupOf(url: String): List<String>? = HostFailoverLogic.pickGroup(url, groups)
 
     fun candidates(url: String): List<String> {

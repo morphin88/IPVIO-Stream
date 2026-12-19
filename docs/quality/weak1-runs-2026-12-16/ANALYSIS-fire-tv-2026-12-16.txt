@@ -1,0 +1,26 @@
+Analysis of the Fire TV tests of 16 Dec 2026 (maintainer's notes, translated to English)
+Stick on the local network, port 5555 · build CI 49888224342 (commit 253060f) · app 1.5.7
+Full evaluation: docs/quality/fire-tv-t318-2026-12-16.md
+
+1) Bench run 2334 (stick)
+- Phase b hangs at the first restart, timeout after 20 min, hang dump saved.
+- The app is alive (pid 6973, 2,329 frames, 26 % janky). The screenshot shows the Settings screen, not Home. The arrow-key test
+  (early-1) runs during the start and may have moved the focus into Settings. Hypothesis, not proven.
+- progress.txt and autotest-live.txt are empty. ANR dump not readable (Permission denied).
+- Cold start after compiling: 991 ms (target <= 2 s met).
+- Arrow keys early-1: p95 65 ms, 25 % janky (target <= 33 ms missed).
+- Arrow keys settled: only 133 frames, 0 % janky. Too few frames, not reliable.
+
+2) Playlist run 2319 (stick, debug build): FAIL 6
+- Phase a and b PASS.
+- The system ended the app once (low-memory killer, 23:25).
+- Logcat: 4 OOM/crash lines. "Device memory" line missing. Idle 0 frames/min.
+
+3) Emulator run 2344 (weak1)
+- The emulator process disappeared at 23:48. No errors in the last logcat lines.
+- Cold start 2,084 ms, no frame data (gfxinfo empty). Not usable.
+
+Open
+- Hang dump of the stick: check the focus in Settings.
+- Separate the arrow-key test during the start from the one after loading.
+- Find out why the emulator crashed.

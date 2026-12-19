@@ -1,0 +1,6 @@
+avd: weak1
+sdk level: 30
+MemTotal:        1710032 kB | MemFree:          124660 kB
+heap size (dalvik.vm.heapsize, largeHeap): 384m
+heap limit (dalvik.vm.heapgrowthlimit): 192m
+low ram flag (ro.config.low_ram): 

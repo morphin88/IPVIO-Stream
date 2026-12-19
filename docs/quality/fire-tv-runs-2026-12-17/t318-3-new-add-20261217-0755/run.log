@@ -1,0 +1,25 @@
+07:55:28  device ready
+07:55:30  CI run 49930126124 (commit faf001414bb66a11d6e08ad2ca399cedece39acd)
+07:56:47  APK: <repo>\weak1-report-20261217-0755\apk\app-debug.apk
+07:57:08  signature differs: uninstalling the test app once (its stored playlist is gone)
+07:57:33  quick test, phase a (add playlist, TV guide) - up to 120 min
+07:58:10  result files are read from: run-as (files/ of the debug app)
+07:58:10    07:57:46  content question answered: load all
+08:02:31    08:02:13  2/2 waiting for the TV guide
+08:03:05    08:02:51  phase a done: PASS
+08:03:05  phase a: PASS
+08:03:05  restart 1 of 1, phase b
+08:03:16  cold start to the first frame: 6533 ms (am start -W)
+08:03:22  key test 'early-1': arrow keys for 60 s (Home first, again every 15 s)
+08:04:32    35 keys, 1898 frames, janky 58.17 %, frame time p50 17 / p90 30 / p95 69 / p99 129 ms
+08:04:32    split over 693 frames (ms, median / p95): main thread 1,1 / 30,9, render thread 12,8 / 19,4, GPU 19 / 63,9; frames of 200 ms or more: 14
+08:04:32    ended on Home (tab 0), 4 Home jump(s); screenshot key-early-1.png
+08:04:33    08:03:27  restart: watching for a download (90 s)
+08:05:07    08:04:59  phase b done: PASS
+08:05:07  phase b (restart 1): PASS
+08:05:15  key test 'settled': arrow keys for 60 s (Home first, again every 15 s)
+08:06:21    40 keys, 598 frames, janky 63.38 %, frame time p50 19 / p90 73 / p95 85 / p99 150 ms
+08:06:21    split over 436 frames (ms, median / p95): main thread 2,2 / 26,7, render thread 7,6 / 20,8, GPU 10,8 / 68,3; frames of 200 ms or more: 4
+08:06:21    ended on Home (tab 0), 4 Home jump(s); screenshot key-settled.png
+08:06:21  idle check: 60 s on Home without input
+08:07:22  idle frames in 60 s: 22

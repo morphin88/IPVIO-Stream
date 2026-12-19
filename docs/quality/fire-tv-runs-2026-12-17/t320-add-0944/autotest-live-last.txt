@@ -1,0 +1,35 @@
+Phase b live state at 09:55:25: loading=false step="Gespeicherte Playlist wird gelesen …" read=0 MB of 0 MB, titles shown=295903, guide=2739 (busy=false, "Geladen: 2739 Sender mit Programm"), heap 251 of 402 MB
+
+09:53:22  Billboard mask: 0 (all new on)
+09:53:25  Start: onCreate 4372 ms, first frame 6882 ms after process start
+09:53:25  Start: refreshMode=2 skipDownload=true dbMode=true listMode=0 contentChoice=false mergeSeasons=true hidden=[~merge]
+09:53:26  Download engine started: 0 known downloads, folder downloads
+09:53:26  Opened Tab 0: 2018 ms
+09:53:27  Start: database checked in 1346 ms (valid)
+09:53:27  Start: database readable before the stored list (home clicks, Show all)
+09:53:29  Start: late init after 4005 ms, took 22 ms
+09:53:31  cache: live=56632 movies=188253 series=51018 liveCategories=927 first="4K| 24/7 ᵁᴴᴰ ³⁸⁴⁰ᴾ" last="WT| WORLD CRICKET" hidden=[~merge]
+09:53:31  Speed S1: trending titles received (since app start) 13163 ms, 0 titles
+09:53:36  Start: stored list 295903 items read in 4190 ms, shown in 5465 ms, translations 96 ms registered, 0 ms parsed in the background
+09:53:36  Start: window of 295903 titles read in 4190 ms
+09:53:36  Speed S1: app start to first titles 18357 ms, 295903 titles
+09:53:39  Guide: reading the stored copy (21 MB, ONLY_CACHE)
+09:53:40  Guide: stored copy used, 2739 channels, read in 1162 ms, 0 min old
+09:53:45  Frames: n=1096 >16ms=181 >50ms=16 max=3629ms windows=2 loops=1
+09:53:52  Home (database): Top lists from 0 titles with metadata (0 entries), 0 trending titles in 1 ms
+09:53:52  Speed S1: first big picture found (since app start) 34445 ms
+09:53:52  Speed U1: home rows shown (since app start) 34486 ms, 295903 titles
+09:53:56  Memory after Home: heap 240.3 MB of 384.0 MB, native 78.3 MB, total PSS 387.0 MB, window 295,903 titles, slim index 0 entries, image cache 4.5 MB of 49.9 MB, ba
+09:54:01  Category counts (database): started after Home, waited 16506 ms
+09:54:11  Category counts (database): 447 categories of movie counted in 7326 ms
+09:54:13  Category counts (database): 382 categories of series counted in 1303 ms
+09:54:35  KEYTEST-END early-1 tab=0
+09:54:42  Speed S7: home snapshot written 67 ms, 158 titles
+09:54:58  Frames: n=535 >16ms=482 >50ms=107 max=2837ms windows=6
+09:55:03  Load stats stored list: wall 2.8 s, app CPU 3.7 s, loading thread CPU 2.8 s
+09:55:03  Load stats stored list memory: GC 1 times 1.6 s, blocking GC 0 times 0.0 s, allocated 24 MB, heap 245 of 402 MB
+09:55:03  Profile stored list: stack samples off (automatic test), counters only
+09:55:03  Speed S7: stored list written 2840 ms, 61632 titles
+09:55:03  Database mode: stored start window rewritten, 61632 titles (before 295903), 295903 rows read in 17944 ms
+09:55:12  Database: 97.8 MB, search keys 7.6 MB, 295903 rows (live 56632, movies 188253, series 51018), 51022 episodes, 1756 categories, counted in 43 ms
+09:55:16  Database live test: 56632 channels in 3452 ms (60 ms per 1,000, range), EPG addresses 1, catch-up 982, about 34.0 MB, fits: yes

@@ -81,6 +81,8 @@ object Config {
         val m = PhoneImportLogic.mergeKeys(mapOf("tmdb" to ownTmdb(c), "omdb" to ownOmdb(c), "os" to OS_KEY, "sd" to SD_KEY), got)
         save(c, m["tmdb"].orEmpty(), m["omdb"].orEmpty())
         saveSubs(c, m["os"].orEmpty(), m["sd"].orEmpty())
+        // T-354: the MDBList key from the phone goes to its own store (encrypted, never in the keys above)
+        got["mdb"]?.let { MdbListApi.init(c); MdbListApi.saveKey(c, it) }
     }
 
     /** Entered key (for the input field); keys from secrets.properties are not shown. */

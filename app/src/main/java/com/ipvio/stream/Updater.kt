@@ -23,14 +23,12 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         // and catches up as soon as the player is closed – "last updated" stays unchanged until then.
         if (AppNav.playing) return Result.success()
         // Main list: its own plan (T-048b) or the general one
-        if (SettingsLogic.refreshDue(PlaylistRefresh.effective(c, url), PlaylistRefresh.lastFor(c, url), now, General.zone())) {
+        if (PlaylistRefreshLogic.automaticDue(PlaylistRefresh.effective(c, url), PlaylistRefresh.lastFor(c, url), now, General.zone(), launchStartedAt = null)) {
             // App open: load as before so the UI shows the new state.
             // App closed: only renew the cache – nothing in working memory, no TV guide download.
-            val ok = if (PlaylistStore.hasData) PlaylistStore.load(c, url, false, ask = false) && PlaylistStore.error == null
-            else PlaylistStore.refreshCacheOnly(c, url).also { ok0 ->
-                // Also refresh the other playlists shown at the same time
-                if (ok0) for (u in PlaylistStore.extraUrls(c)) runCatching { PlaylistStore.refreshCacheOnly(c, u, db = false) }   // T-108 (F48)
-            }
+            // T-316 (PR #374): other playlists, also those shown next to this one, follow their own plan in refreshOthersDue below
+            val ok = if (PlaylistStore.hasData) PlaylistStore.load(c, url, false, ask = false, scheduled = true) && PlaylistStore.error == null
+            else PlaylistStore.refreshCacheOnly(c, url)
             if (ok) PlaylistRefresh.markFor(c, url)
         }
         // Other playlists with their own plan (T-048b)

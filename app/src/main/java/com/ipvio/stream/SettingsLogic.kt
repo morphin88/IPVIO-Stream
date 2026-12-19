@@ -101,3 +101,9 @@ object SettingsLogic {
         return c.get(Calendar.HOUR_OF_DAY) == 0 && c.get(Calendar.MINUTE) == 0
     }
 }
+
+/** T-331: scroll rule of the settings hub (no Android imports, so it is testable on the JVM). */
+object SettingsHubScrollLogic {
+    /** The hub is page -1. Whenever it is shown (first open or Back from a sub-page) the list must start at the top. */
+    fun resetsScroll(page: Int): Boolean = page < 0
+}

@@ -94,9 +94,11 @@ object BrowseDbLogic {
      *   title has a date (a row is dated when its newest rank is below [datedBelow]), otherwise reverse playlist order
      *   (`RecentSortLogic.newestFirst`).
      */
-    fun select(r: Rows, movies: Boolean, prefLids: IntArray, order: Order, datedBelow: Int): IntArray {
+    fun select(r: Rows, movies: Boolean, prefLids: IntArray, order: Order, datedBelow: Int, categoryOnly: Boolean = false): IntArray {
         val n = r.size
-        val keep = BooleanArray(n) { !(movies && r.dup[it]) }
+        // T-243 (option B): a provider category keeps the first entry per title and language inside that category only
+        val keep = if (movies && categoryOnly) CategoryTitlesLogic.keepFirstPerLanguage(r.rowid, null, r.mkid, r.lid, n)
+            else BooleanArray(n) { !(movies && r.dup[it]) }
         // merge groups: number of the lowest row, its language, more than one language, best preferred language
         var maxMk = 0
         for (i in 0 until n) if (r.mkid[i] > maxMk) maxMk = r.mkid[i]
@@ -164,6 +166,8 @@ object BrowseDbLogic {
             keys[i] = (g shl 44) or (m shl 22) or i.toLong()
         }
         keys.sort()
+        // T-243 (option B): per category, the first entry per title and language (same rule as the list, see select)
+        val keepRow = if (movies) CategoryTitlesLogic.keepFirstPerLanguage(r.rowid, grp, r.mkid, r.lid, n) else BooleanArray(n) { true }
         val out = HashMap<Int, Int>()
         var a = 0
         while (a < n) {
@@ -175,7 +179,7 @@ object BrowseDbLogic {
             val mk = ((gm and ((1L shl 22) - 1))).toInt()
             for (k in a until b) {
                 val i = (keys[k] and ((1L shl 22) - 1)).toInt()
-                if (movies && r.dup[i]) continue
+                if (!keepRow[i]) continue
                 val l = r.lid[i]
                 if (kept == 0) firstLid = l else if (l != firstLid) multi = true
                 kept++
@@ -188,12 +192,12 @@ object BrowseDbLogic {
                     var chosen = if (pref != Int.MAX_VALUE) prefLids[pref] else 0
                     if (chosen == 0) for (k in a until b) {
                         val i = (keys[k] and ((1L shl 22) - 1)).toInt()
-                        if (!(movies && r.dup[i]) && r.rowid[i] == minRow) chosen = r.lid[i]
+                        if (keepRow[i] && r.rowid[i] == minRow) chosen = r.lid[i]
                     }
                     var c = 0
                     for (k in a until b) {
                         val i = (keys[k] and ((1L shl 22) - 1)).toInt()
-                        if (!(movies && r.dup[i]) && r.lid[i] == chosen) c++
+                        if (keepRow[i] && r.lid[i] == chosen) c++
                     }
                     c
                 } else kept
@@ -331,12 +335,28 @@ object BrowseDbLogic {
     // ------------------------------------------------------------------ pages and cache
 
     /** Pages to have in memory for the focus at [focus]: its page, the one before and the next two (read ahead). */
-    fun pagesFor(focus: Int, total: Int, page: Int = PAGE): IntRange {
+    fun pagesFor(focus: Int, total: Int, page: Int = PAGE, lastFocus: Int = focus): IntRange {
         if (total <= 0) return IntRange.EMPTY
         val last = (total - 1) / page
         val p = (focus.coerceIn(0, total - 1)) / page
-        return (p - 1).coerceAtLeast(0)..(p + 2).coerceAtMost(last)
+        // T-224f: [lastFocus] is the last visible index on touch (the visible range is read, not one focused card)
+        val q = maxOf(lastFocus, focus).coerceIn(0, total - 1) / page
+        return (p - 1).coerceAtLeast(0)..(q + 2).coerceAtMost(last)
     }
+
+    /**
+     * T-224f: the index range the list reads ahead from. TV: the focused card only (`focused..focused`, as before).
+     * Touch has no focused card while the finger scrolls, so the range is the visible one ([firstVisible]..[lastVisible]);
+     * without a laid-out list (-1) the focused card is used.
+     */
+    fun readRange(touch: Boolean, focused: Int, firstVisible: Int, lastVisible: Int, total: Int): IntRange {
+        if (!touch || total <= 0 || firstVisible < 0 || lastVisible < firstVisible) return focused..focused
+        val f = firstVisible.coerceAtMost(total - 1)
+        return f..lastVisible.coerceIn(f, total - 1)
+    }
+
+    /** T-224f: true when the end of the shown range is within [ahead] titles of the list end (Stalker "load more"). */
+    fun nearEnd(lastIndex: Int, size: Int, ahead: Int): Boolean = size > 0 && lastIndex >= size - ahead
 
     /** Pages to drop when more than [max] are kept: the farthest from the focus page first; wanted pages never. */
     fun evict(kept: Collection<Int>, focus: Int, wanted: IntRange, max: Int = MAX_PAGES, page: Int = PAGE): List<Int> {

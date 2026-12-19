@@ -25,16 +25,29 @@ object LiveGenre {
     fun matches(g: Genre, i: Item): Boolean =
         if (g.re == null) SportLogic.isSportChannel(i) else g.re.containsMatchIn(i.group) || g.re.containsMatchIn(i.title)
 
-    /** Channels per genre; empty genres are missing. */
+    /**
+     * Channels per genre; empty genres are missing. A pattern pass over every channel: T-277 (ANR with 56,632 channels) it
+     * runs only in the background; while composing, read [cached]. One pass per list at a time (a second caller for the same
+     * list waits and gets the stored result); the cache itself is locked only for the look-up and the store, so [cached] on
+     * the UI thread never waits for a running pass.
+     */
     fun split(live: List<Item>): LinkedHashMap<String, List<Item>> {
-        // The same list is asked again and again (every recomposition, every tab): remember the last result
-        synchronized(this) { last.firstOrNull { it.first === live }?.let { return it.second } }
-        val r = compute(live)
-        // Three results: a filtered source in Live TV no longer evicts the prepared result of all channels
-        synchronized(this) { last.add(0, live to r); while (last.size > 3) last.removeAt(last.size - 1) }
-        return r
+        // The same list is asked again and again (every visit, every tab): remember the last results
+        cached(live)?.let { return it }
+        synchronized(computeLock) {
+            cached(live)?.let { return it }
+            val r = compute(live)
+            // Three results: a filtered source in Live TV no longer evicts the prepared result of all channels
+            synchronized(this) { last.add(0, live to r); while (last.size > 3) last.removeAt(last.size - 1) }
+            return r
+        }
     }
 
+    /** The stored result for this list object, or null. Never runs the pass: safe while composing (T-277). */
+    fun cached(live: List<Item>): LinkedHashMap<String, List<Item>>? =
+        synchronized(this) { last.firstOrNull { it.first === live }?.second }
+
+    private val computeLock = Any()
     private val last = ArrayList<Pair<List<Item>, LinkedHashMap<String, List<Item>>>>()
 
     private fun compute(live: List<Item>): LinkedHashMap<String, List<Item>> {

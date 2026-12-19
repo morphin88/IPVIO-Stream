@@ -44,14 +44,18 @@ object SubSearchLogic {
     private val TAGS = Regex("""(?i)\[[^]]*]|\b(4k|uhd|fhd|hd|sd|1080p|720p|2160p|multi|sub|dubbed)\b""")
 
     /** Query from the player's title ("EN - Inception (2010)", "Show S01E02"). [uiLang] = app language as fallback. */
-    fun query(title: String, tmdbId: Int, season: Int, episode: Int, subLang: String, uiLang: String): Query {
+    fun query(title: String, tmdbId: Int, season: Int, episode: Int, subLang: String, uiLang: String): Query =
+        query(title, tmdbId, season, episode, langs(subLang, uiLang))
+
+    /** T-238: query with the wanted languages already chosen ([SubLangLogic.searchLangs]). */
+    fun query(title: String, tmdbId: Int, season: Int, episode: Int, wanted: List<String>): Query {
         val year = YEAR.find(title)?.value?.filter(Char::isDigit)?.toIntOrNull()
         var t = SE.replace(title, "")
         t = PREFIX.replace(t, "")
         t = YEAR.replace(t, " ")
         t = RELEASE_WORDS.replace(t, " ")
         t = TAGS.replace(t, " ").replace(Regex("""[._]+"""), " ").replace(Regex("""\s+"""), " ").trim(' ', '-', '|', ':')
-        return Query(t, year, tmdbId, season, episode, langs(subLang, uiLang), title)
+        return Query(t, year, tmdbId, season, episode, wanted, title)
     }
 
     private val RELEASE_WORDS = Regex("""(?i)\b(2160p|1080p|720p|480p|4k|uhd|blu-?ray|bdrip|brrip|web-?dl|web-?rip|hdtv|dvdrip|remux|hdr|x265|hevc|x264|h\.?264)\b""")

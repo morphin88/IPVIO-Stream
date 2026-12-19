@@ -62,8 +62,12 @@ internal fun SettingsTabBar(names: List<String>, selected: Int, selectOnFocus: B
         // T-218: the row jumps to the focused tab at once (InstantSpec), instead of the app-wide soft scrolling that trailed
         // behind the cursor; only this row is affected, the page below keeps its own scrolling.
         CompositionLocalProvider(LocalBringIntoViewSpec provides InstantSpec) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .focusProperties { onEnter = { if (requestedFocusDirection != FocusDirection.Left && requestedFocusDirection != FocusDirection.Right) { chosen.requestFocus(); cancelFocusChange() } } },
+        // T-225: onEnter only runs on a focus group. Without focusGroup() the row was no focus target, Compose never called
+        // onEnter and Up from the page landed on the nearest tab instead of the open one (B-180 never worked).
+        // T-228: both focus targets of the row are levels, so Right from the sidebar finds the way back to a tab (the enter rule
+        // above then picks the open tab, as before)
+        Row(Modifier.fillMaxWidth().returnLevel().horizontalScroll(rememberScrollState())
+            .focusProperties { onEnter = { if (FocusReturnLogic.tabBarEntersChosen(requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right) && runCatching { chosen.requestFocus() }.getOrDefault(false)) cancelFocusChange() } },
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             names.forEachIndexed { i, n -> SettingsTab(n, i == selected, selectOnFocus, if (i == selected) chosen else null) { onSelect(i) } }
         }

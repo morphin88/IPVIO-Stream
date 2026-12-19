@@ -28,4 +28,38 @@ object RecentSortLogic {
             if (c != 0) c else a.compareTo(b)
         }.map { items[it] }
     }
+
+    // T-246 (#219): undated lists spread over the provider categories (round robin)
+    /**
+     * The home row "Recently added" (#219). Same as [newestN] when the list has dates. Without any date the list is
+     * spread over the provider categories ([group]) instead of taking the last playlist entries, which are always the
+     * last category block: [items] is in playlist order, the newest-first view is its reverse.
+     */
+    fun <T> homeRowN(items: List<T>, n: Int, added: (T) -> Long, group: (T) -> String): List<T> {
+        if (n <= 0) return emptyList()
+        if (items.any { added(it) > 0L }) return newestN(items, n, added)
+        return roundRobin(items.asReversed(), n, group)
+    }
+
+    /**
+     * The first [n] items of [ordered] (already in display order), taking one item of each category in turn. Categories
+     * are in the order they first appear; inside a category the display order is kept. Pure, no Android.
+     */
+    fun <T> roundRobin(ordered: List<T>, n: Int, group: (T) -> String): List<T> {
+        if (n <= 0) return emptyList()
+        val queues = LinkedHashMap<String, ArrayDeque<T>>()
+        for (x in ordered) queues.getOrPut(group(x)) { ArrayDeque() }.addLast(x)
+        val lanes = queues.values.toList()
+        val out = ArrayList<T>(minOf(n, ordered.size))
+        while (out.size < n) {
+            var took = false
+            for (lane in lanes) {
+                if (out.size >= n) break
+                val x = lane.removeFirstOrNull() ?: continue
+                out.add(x); took = true
+            }
+            if (!took) break
+        }
+        return out
+    }
 }

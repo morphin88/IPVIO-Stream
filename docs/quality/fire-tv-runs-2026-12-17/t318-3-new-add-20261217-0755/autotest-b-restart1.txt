@@ -1,0 +1,48 @@
+IPVIO Stream automatic device test, phase b
+RESULT: PASS (3 checks)
+  ok    restart: list shown — 295903 titles after 11 s
+  ok    restart: no new download
+  ok    restart: guide there, not cut — 2742 channels, cut=false
+Version: 1.5.7 (23)
+Titles shown: 295903; guide: 2742 channels, cut=false
+Heap: 402 MB max
+
+Log since the phase started:
+08:03:17  Start: refreshMode=2 skipDownload=true dbMode=true listMode=0 contentChoice=false mergeSeasons=true hidden=[~merge]
+08:03:17  Download engine started: 0 known downloads, folder downloads
+08:03:17  Opened Tab 0: 1845 ms
+08:03:18  Start: database checked in 1331 ms (valid)
+08:03:18  Start: database readable before the stored list (home clicks, Show all)
+08:03:21  Start: late init after 4131 ms, took 19 ms
+08:03:22  cache: live=56632 movies=188253 series=51018 liveCategories=927 first="4K| 24/7 ᵁᴴᴰ ³⁸⁴⁰ᴾ" last="WT| WORLD CRICKET" hidden=[~merge]
+08:03:22  Speed S1: trending titles received (since app start) 12147 ms, 0 titles
+08:03:27  Start: stored list 295903 items read in 4152 ms, shown in 5286 ms, translations 118 ms registered, 0 ms parsed in the background
+08:03:27  Start: window of 295903 titles read in 4152 ms
+08:03:27  Speed S1: app start to first titles 17258 ms, 295903 titles
+08:03:30  Guide: reading the stored copy (21 MB, ONLY_CACHE)
+08:03:31  Guide: stored copy used, 2742 channels, read in 1122 ms, 0 min old
+08:03:36  Frames: n=1104 >16ms=856 >50ms=16 max=3418ms windows=2 loops=1
+08:03:53  Home (database): Top lists from 0 titles with metadata (0 entries), 0 trending titles in 4 ms
+08:03:53  Speed S1: first big picture found (since app start) 43202 ms
+08:03:53  Speed U1: home rows shown (since app start) 43252 ms, 295903 titles
+08:03:55  Category counts (database): started without Home, waited 20004 ms
+08:03:56  Speed D1: database read during a background read 411 ms, 500 rows
+08:03:56  Memory after Home: heap 182.9 MB of 384.0 MB, native 37.2 MB, total PSS 299.0 MB, window 295,903 titles, slim index 0 entries, image cache 4.5 MB of 49.9 MB, ba
+08:03:57  Speed D1: database read during a background read 227 ms, 500 rows
+08:03:57  Speed D1: database read during a background read 245 ms, 500 rows
+08:03:57  Speed D1: database read during a background read 331 ms, 500 rows
+08:03:58  Speed D1: database read during a background read 215 ms, 500 rows
+08:03:59  Speed D1: database read during a background read 319 ms, 500 rows
+08:03:59  Speed D1: database read during a background read 374 ms, 500 rows
+08:04:00  Speed D1: database read during a background read 344 ms, 500 rows
+08:04:00  Speed D1: database read during a background read 467 ms, 500 rows
+08:04:01  Speed D1: database read during a background read 374 ms, 500 rows
+08:04:02  Speed D1: database read during a background read 443 ms, 500 rows
+08:04:02  Speed D1: database read during a background read 380 ms, 500 rows
+08:04:03  Category counts (database): 447 categories of movie counted in 7965 ms
+08:04:04  Speed D1: database read during a background read 341 ms, 500 rows
+08:04:04  Speed D1: database read during a background read 327 ms, 500 rows
+08:04:05  Category counts (database): 382 categories of series counted in 1586 ms
+08:04:31  KEYTEST-END early-1 tab=0
+08:04:33  Speed S7: home snapshot written 80 ms, 158 titles
+08:04:41  Frames: n=1101 >16ms=485 >50ms=140 max=3018ms windows=5

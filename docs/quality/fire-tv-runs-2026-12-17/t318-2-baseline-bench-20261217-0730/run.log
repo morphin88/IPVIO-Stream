@@ -1,0 +1,22 @@
+07:30:39  device ready
+07:30:40  CI run 49888224342 (commit 253060f65ee2d405f5808922c8be9175b24daa12)
+07:30:48  APK: <repo>\weak1-report-20261217-0730\apk\app-bench.apk
+07:31:04  start test only: the stored playlist of the test app is kept
+07:31:04  phase a: skipped
+07:31:04  bench: first start without compiled code (no keys), thread CPU at 5, 15 and 30 s
+07:31:10    cold start, not compiled: 1050 ms (am start -W)
+07:31:40  bench: compiling the app (cmd package compile -m speed-profile -f)
+07:32:02    compile: Success
+07:32:02  restart 1 of 3, phase b
+07:32:07  cold start to the first frame: 634 ms (am start -W)
+07:32:13  key test 'early-1': arrow keys for 60 s (Home first, again every 15 s)
+07:33:24    38 keys, 1972 frames, janky 19.78 %, frame time p50 9 / p90 26 / p95 65 / p99 101 ms
+07:33:24    split over 840 frames (ms, median / p95): main thread 1,2 / 6,6, render thread 5,6 / 17,4, GPU 18 / 66,1; frames of 200 ms or more: 3
+07:33:24    shown tab after the key test: not reported by the app (older APK? see key-early-1.png)
+07:53:48  timeout after 20 min
+07:53:48  phase b hangs: saving screen, threads, CPU, memory and the app's live log to <repo>\weak1-report-20261217-0730\hang-phaseb
+07:54:01  phase b (restart 1): TIMEOUT
+07:54:07  key test 'settled': arrow keys for 60 s (Home first, again every 15 s)
+07:55:18    37 keys, 649 frames, janky 25.27 %, frame time p50 9 / p90 20 / p95 23 / p99 36 ms
+07:55:18    split over 407 frames (ms, median / p95): main thread 1,4 / 6,5, render thread 5,8 / 15,4, GPU 15,7 / 19,6; frames of 200 ms or more: 0
+07:55:18    shown tab after the key test: not reported by the app (older APK? see key-settled.png)

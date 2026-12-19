@@ -59,8 +59,8 @@ fun MetaBadge(modifier: Modifier = Modifier) {
                 drawArc(a1, -90f, 360f * frac, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    if (Classifier.phase == "Länder") "Länder werden ergänzt" else "Genres werden erkannt",
+                // T-233: genres and countries in one step, no separate countries phase
+                Text("Genres werden erkannt",
                     color = Color.White.copy(alpha = 0.92f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1
                 )
                 Text(nf.format(done) + " / " + nf.format(total) + " · " + (frac * 100).toInt() + " %", color = Muted, fontSize = 15.sp, maxLines = 1)

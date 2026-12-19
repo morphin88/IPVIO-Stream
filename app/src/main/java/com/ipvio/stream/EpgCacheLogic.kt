@@ -59,7 +59,7 @@ object EpgCacheLogic {
         var h = 1125899906842597L
         val parts = chans.map { it.id + "\u0001" + it.name + "\u0001" + (it.tvgId?.lowercase() ?: "") + "\u0001" + (it.lang ?: "") }.sorted()
         for (p in parts) for (ch in p) h = 31 * h + ch.code
-        return h * 31 + chans.size
+        return (h * 31 + chans.size) * 31 + EpgMatchLogic.RULES
     }
 
     /** [header] = (addresses key, channels key, save time) from [readHeader], null if there is no stored copy. */

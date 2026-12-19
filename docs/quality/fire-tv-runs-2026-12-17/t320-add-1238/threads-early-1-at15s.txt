@@ -1,0 +1,30 @@
+Threads: 39 total,   1 running,  38 sleeping,   0 stopped,   0 zombie
+  Mem:  1710032K total,  1651768K used,  59662336 free,   7868416 buffers
+ Swap:   819196K total,   765984K used,  54489088 free,   278288K cached
+400%cpu 163%user   0%nice  47%sys 190%idle   0%iow   0%irq   0%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 8944 u0_a322      20   0 1.7G 389M  56M R 93.3  23.2   0:13.92 DefaultDispatch com.ipvio.stream.test
+ 8900 u0_a322      10 -10 1.7G 389M  56M S 23.3  23.2   0:04.85 RenderThread    com.ipvio.stream.test
+ 8870 u0_a322      10 -10 1.7G 389M  56M S 10.0  23.2   0:11.23 vio.stream.test com.ipvio.stream.test
+ 9062 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9061 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9060 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9058 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.00 DefaultDispatch com.ipvio.stream.test
+ 9059 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.36 DefaultDispatch com.ipvio.stream.test
+ 9021 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.08 AmazonKeyEventL com.ipvio.stream.test
+ 8966 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.00 ConnectivityThr com.ipvio.stream.test
+ 8965 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.01 ExoPlayer:Downl com.ipvio.stream.test
+ 8961 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.00 pool-2-thread-1 com.ipvio.stream.test
+ 8958 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.07 DefaultExecutor com.ipvio.stream.test
+ 8955 u0_a322      10 -10 1.7G 389M  56M S  0.0  23.2   0:00.01 RenderThread    com.ipvio.stream.test
+ 8954 u0_a322      18  -2 1.7G 389M  56M S  0.0  23.2   0:00.00 hwuiTask1       com.ipvio.stream.test
+ 8953 u0_a322      18  -2 1.7G 389M  56M S  0.0  23.2   0:00.00 hwuiTask0       com.ipvio.stream.test
+ 8950 u0_a322      30  10 1.7G 389M  56M S  0.0  23.2   0:00.04 Binder:PerfStat com.ipvio.stream.test
+ 8949 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.23 frame-stats     com.ipvio.stream.test
+ 8947 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.03 updater-apply   com.ipvio.stream.test
+ 8943 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:01.69 DefaultDispatch com.ipvio.stream.test
+ 8945 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:05.15 DefaultDispatch com.ipvio.stream.test
+ 8908 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.00 WM.task-3       com.ipvio.stream.test
+ 8907 u0_a322      30  10 1.7G 389M  56M S  0.0  23.2   0:00.00 AmazonAccMgrCal com.ipvio.stream.test
+ 8906 u0_a322      12  -8 1.7G 389M  56M S  0.0  23.2   0:00.00 process reaper  com.ipvio.stream.test
+ 8903 u0_a322      20   0 1.7G 389M  56M S  0.0  23.2   0:00.03 WM.task-2       com.ipvio.stream.test

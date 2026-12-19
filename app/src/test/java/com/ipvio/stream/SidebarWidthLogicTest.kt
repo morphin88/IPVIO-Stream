@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,5 +29,31 @@ class SidebarWidthLogicTest {
         val a = SidebarWidthLogic.openWidthDp(50f, 0.5f)
         val b = SidebarWidthLogic.openWidthDp(50f, 1.0f)
         assertTrue(b > a)
+    }
+
+    // Issue #331: Arabic is laid out right to left and shows translated labels; those must be measured.
+    @Test fun arabicAndHebrewAreRtl() {
+        assertTrue(SidebarWidthLogic.isRtl("ar"))
+        assertTrue(SidebarWidthLogic.isRtl("he"))
+        assertFalse(SidebarWidthLogic.isRtl("en"))
+        assertFalse(SidebarWidthLogic.isRtl("de"))
+    }
+
+    @Test fun rtlMeasuresTheTranslatedLabels() {
+        val out = SidebarWidthLogic.labelsToMeasure(listOf("Home", "Filme"), "ar") { "ar:$it" }
+        assertEquals(listOf("ar:Home", "ar:Filme"), out)
+    }
+
+    @Test fun otherLanguagesKeepMeasuringTheKeys() {
+        val out = SidebarWidthLogic.labelsToMeasure(listOf("Home", "Filme"), "en") { "translated:$it" }
+        assertEquals(listOf("Home", "Filme"), out)
+    }
+
+    @Test fun barAtStartEdgeIsOnTheRightInRtl() {
+        // Left position (the start edge) is the physical right edge in Arabic and Hebrew, and the left edge elsewhere
+        assertEquals(true, SidebarWidthLogic.sideOnRight(barRight = false, rtl = true))
+        assertEquals(false, SidebarWidthLogic.sideOnRight(barRight = false, rtl = false))
+        assertEquals(false, SidebarWidthLogic.sideOnRight(barRight = true, rtl = true))
+        assertEquals(true, SidebarWidthLogic.sideOnRight(barRight = true, rtl = false))
     }
 }

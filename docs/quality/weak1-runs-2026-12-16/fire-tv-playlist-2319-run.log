@@ -1,0 +1,33 @@
+23:19:11  device ready
+23:19:12  CI run 49888224342 (commit 253060f65ee2d405f5808922c8be9175b24daa12)
+23:19:19  APK: <repo>\weak1-report-20261216-2319\apk\app-debug.apk
+23:19:28  signature differs: uninstalling the test app once (its stored playlist is gone)
+23:19:38  quick test, phase a (add playlist, TV guide) - up to 120 min
+23:20:15    23:19:52  content question answered: load all
+23:24:37    23:24:10  2/2 waiting for the TV guide
+23:25:11    23:24:51  phase a done: PASS
+23:25:11  phase a: PASS
+23:25:11  restart 1 of 2, phase b
+23:25:24  cold start to the first frame: 7546 ms (am start -W)
+23:25:27  key test 'early-1': arrow keys for 60 s
+23:26:29    32 keys, 1682 frames, janky 23.19 %, frame time p50 7 / p90 65 / p95 81 / p99 250 ms
+23:26:29    split over 688 frames (ms, median / p95): main thread 1,3 / 41,6, render thread 6,7 / 21,8, GPU 19,1 / 67,4; frames of 200 ms or more: 20
+23:26:31    23:25:38  restart: watching for a download (90 s)
+23:27:10  app process is gone (ended by the system?)
+23:27:10  app not running: starting phase b again (1 of 3)
+23:27:41    23:27:33  restart: watching for a download (90 s)
+23:29:26    23:29:05  phase b done: PASS
+23:29:26  phase b (restart 1): PASS
+23:29:26  restart 2 of 2, phase b
+23:29:39  cold start to the first frame: 7073 ms (am start -W)
+23:29:43  key test 'early-2': arrow keys for 60 s
+23:30:44    37 keys, 1940 frames, janky 70.88 %, frame time p50 19 / p90 53 / p95 77 / p99 150 ms
+23:30:44    split over 829 frames (ms, median / p95): main thread 2 / 27,7, render thread 10,3 / 18,2, GPU 17,4 / 63,7; frames of 200 ms or more: 17
+23:30:45    23:29:47  restart: watching for a download (90 s)
+23:31:49    23:31:18  phase b done: PASS
+23:31:49  phase b (restart 2): PASS
+23:31:56  key test 'settled': arrow keys for 60 s
+23:32:57    40 keys, 610 frames, janky 52.46 %, frame time p50 17 / p90 30 / p95 36 / p99 81 ms
+23:32:57    split over 373 frames (ms, median / p95): main thread 2,2 / 13,1, render thread 5,6 / 15,1, GPU 16,1 / 20,4; frames of 200 ms or more: 1
+23:32:57  idle check: 60 s on Home without input
+23:33:59  idle frames in 60 s: 0

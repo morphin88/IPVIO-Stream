@@ -56,9 +56,26 @@ class Catalog private constructor(
     private fun prefix(id: Int): String? = prefixes.getOrNull(id)
     private fun groupName(id: Int): String? = groups.getOrNull(id)?.name
 
-    private fun <T> query(sql: String, args: Array<String>?, row: (Cursor) -> T): List<T> {
+    /** T-286: long background reads running now ([cardCounts], [storedOrder]); a slow read of a screen while one runs is logged. */
+    private val bgReads = java.util.concurrent.atomic.AtomicInteger()
+    private val slowLines = java.util.concurrent.atomic.AtomicInteger()
+
+    private inline fun <T> background(block: () -> T): T {
+        bgReads.incrementAndGet()
+        try { return block() } finally { bgReads.decrementAndGet() }
+    }
+
+    private fun <T> query(sql: String, args: Array<String>?, row: (Cursor) -> T, fg: Boolean): List<T> {
+        return queryRows(sql, args, fg, row)
+    }
+
+    private fun <T> query(sql: String, args: Array<String>?, row: (Cursor) -> T): List<T> = queryRows(sql, args, true, row)
+
+    private fun <T> queryRows(sql: String, args: Array<String>?, fg: Boolean, row: (Cursor) -> T): List<T> {
         offMain()
-        return lock.read {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val bgAtStart = bgReads.get() > 0
+        val out = lock.read {
             check(!closed) { "closed" }
             db.rawQuery(sql, args).use { c ->
                 val out = ArrayList<T>(c.count.coerceAtLeast(0))
@@ -66,6 +83,13 @@ class Catalog private constructor(
                 out
             }
         }
+        // T-286: how long a read of a screen takes while a long background read runs (the wait for the one connection is part of it)
+        if (fg) {
+            val ms = android.os.SystemClock.elapsedRealtime() - t0
+            if (SpeedLogic.slowRead(ms, bgAtStart || bgReads.get() > 0) && slowLines.incrementAndGet() <= SpeedLogic.SLOW_READ_MAX_LINES)
+                Diag.note(SpeedLogic.slowReadLine(ms, out.size))
+        }
+        return out
     }
 
     private fun rowOf(c: Cursor): CatalogLogic.Row = CatalogLogic.Row(
@@ -352,7 +376,7 @@ class Catalog private constructor(
         val rows = BrowseDbLogic.Rows(n)
         var grp = IntArray(maxOf(16, n))
         val hide = lidsOf(hiddenLangs)
-        lock.read {
+        background { lock.read {
             check(!closed) { "closed" }
             db.rawQuery(BrowseDbLogic.countSql(), arrayOf(CatalogLogic.kindCode(kind).toString())).use { c ->
                 while (c.moveToNext()) {
@@ -363,7 +387,7 @@ class Catalog private constructor(
                     rows.add(c.getInt(1), c.getInt(2), c.getInt(3), c.getInt(4), lid, !c.isNull(6) && c.getInt(6) != 0)
                 }
             }
-        }
+        } }
         return BrowseDbLogic.cardCounts(rows, grp, kind == Kind.MOVIE, prefLangs.mapNotNull { langIds[it] }.toIntArray())
     }
 
@@ -373,7 +397,7 @@ class Catalog private constructor(
      */
     fun storedOrder(kind: Kind, o: BrowseDbLogic.Order, hidden: Set<String>, pref: List<String>): IntArray? {
         if (!BrowseDbLogic.storedUsable(ordPref, ordHidden, pref, hiddenLangs(hidden), langFilter = false)) return null
-        val parts = query(CatalogLogic.ORD_SQL, arrayOf(CatalogLogic.kindCode(kind).toString(), o.ordinal.toString())) { it.getBlob(0) }
+        val parts = background { query(CatalogLogic.ORD_SQL, arrayOf(CatalogLogic.kindCode(kind).toString(), o.ordinal.toString()), { it.getBlob(0) }, fg = false) }
         return if (parts.isEmpty()) null else BrowseDbLogic.decodeIds(parts)
     }
 
@@ -575,6 +599,9 @@ class Catalog private constructor(
                     // the competition ("first page 434–506 ms" after a reload). Test build only.
                     var waited = 0L
                     while (CatalogModeLogic.probeWaits(PlaylistStore.loadRunning, waited)) { kotlinx.coroutines.delay(1_000L); waited += 1_000L }
+                    // T-312: not during an automatic test phase (the tests took CPU, memory and time from the numbers it measures)
+                    var waitedTest = 0L
+                    while (AutoTestLogic.readTestsWait(AutoTest.running, waitedTest)) { kotlinx.coroutines.delay(5_000L); waitedTest += 5_000L }
                     Calm.await()
                     val cat = get(app, key) ?: return@launch
                     val t0 = SystemClock.elapsedRealtime()
@@ -582,7 +609,7 @@ class Catalog private constructor(
                     val countMs = SystemClock.elapsedRealtime() - t0
                     Diag.note(CatalogLogic.sizeLine(cat.file.length(), cat.keysFile.length(), rows, cat.counts) + ", counted in $countMs ms")
                     if (force) CatalogProbe.run(cat)
-                    CatalogProbe.live(cat, live)   // T-108d: live channels read and timed (R3); compared after a load
+                    CatalogProbe.live(cat, if (waitedTest > 0) null else live)   // T-312: after a wait the list may have changed, so no comparison; T-108d: live channels read and timed (R3); compared after a load
                 }.onFailure { Diag.note("Database not read: " + it.javaClass.simpleName) }
             }
         }

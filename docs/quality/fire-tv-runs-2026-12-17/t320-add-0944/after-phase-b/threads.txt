@@ -1,0 +1,45 @@
+Threads: 43 total,   1 running,  42 sleeping,   0 stopped,   0 zombie
+  Mem:  1710032K total,  1664232K used,  46899200 free,   7254016 buffers
+ Swap:   819196K total,   621492K used,   197704K free,   369656K cached
+400%cpu   7%user 100%nice  17%sys 273%idle   0%iow   0%irq   3%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+12884 u0_a321      25   5 1.7G 360M  60M R  100  21.5   0:24.01 DefaultDispatch com.ipvio.stream.test
+13155 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 Okio Watchdog   com.ipvio.stream.test
+13137 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 OkHttp Connecti com.ipvio.stream.test
+13133 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 ExoPlayer:Backg com.ipvio.stream.test
+13111 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:37.73 DefaultDispatch com.ipvio.stream.test
+13110 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.11 DefaultDispatch com.ipvio.stream.test
+13104 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.25  photo-tmdb.com com.ipvio.stream.test
+13102 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 OkHttp TaskRunn com.ipvio.stream.test
+13099 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.22 OkHttp Dispatch com.ipvio.stream.test
+13093 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.11 GrallocUploadTh com.ipvio.stream.test
+13091 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:08.75 DefaultDispatch com.ipvio.stream.test
+13090 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.06 Okio Watchdog   com.ipvio.stream.test
+13089 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.24  image.tmdb.org com.ipvio.stream.test
+13088 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.02 OkHttp TaskRunn com.ipvio.stream.test
+12848 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.09 AmazonKeyEventL com.ipvio.stream.test
+12793 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 ConnectivityThr com.ipvio.stream.test
+12792 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 ExoPlayer:Downl com.ipvio.stream.test
+12787 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 pool-2-thread-1 com.ipvio.stream.test
+12784 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.38 DefaultExecutor com.ipvio.stream.test
+12783 u0_a321      18  -2 1.7G 360M  60M S  0.0  21.5   0:00.01 hwuiTask1       com.ipvio.stream.test
+12782 u0_a321      18  -2 1.7G 360M  60M S  0.0  21.5   0:00.00 hwuiTask0       com.ipvio.stream.test
+12775 u0_a321      30  10 1.7G 360M  60M S  0.0  21.5   0:00.15 Binder:PerfStat com.ipvio.stream.test
+12774 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.29 frame-stats     com.ipvio.stream.test
+12768 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:08.42 DefaultDispatch com.ipvio.stream.test
+12730 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.04 WM.task-3       com.ipvio.stream.test
+12729 u0_a321      30  10 1.7G 360M  60M S  0.0  21.5   0:00.00 AmazonAccMgrCal com.ipvio.stream.test
+12727 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.02 Binder:12579_4  com.ipvio.stream.test
+12724 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.05 WM.task-2       com.ipvio.stream.test
+12721 u0_a321      10 -10 1.7G 360M  60M S  0.0  21.5   0:07.98 RenderThread    com.ipvio.stream.test
+12720 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.17 WM.task-1       com.ipvio.stream.test
+12719 u0_a321      29   9 1.7G 360M  60M S  0.0  21.5   0:00.21 Profile Saver   com.ipvio.stream.test
+12604 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 Binder:12579_3  com.ipvio.stream.test
+12601 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:03.45 Binder:12579_2  com.ipvio.stream.test
+12599 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:00.00 Binder:12579_1  com.ipvio.stream.test
+12595 u0_a321      24   4 1.7G 360M  60M S  0.0  21.5   0:30.19 HeapTaskDaemon  com.ipvio.stream.test
+12598 u0_a321      24   4 1.7G 360M  60M S  0.0  21.5   0:00.00 FinalizerWatchd com.ipvio.stream.test
+12597 u0_a321      24   4 1.7G 360M  60M S  0.0  21.5   0:00.02 FinalizerDaemon com.ipvio.stream.test
+12596 u0_a321      24   4 1.7G 360M  60M S  0.0  21.5   0:05.84 ReferenceQueueD com.ipvio.stream.test
+12594 u0_a321      20   0 1.7G 360M  60M S  0.0  21.5   0:08.16 Jit thread pool com.ipvio.stream.test
+12591 u0_a321      12  -8 1.7G 360M  60M S  0.0  21.5   0:00.00 Signal Catcher  com.ipvio.stream.test

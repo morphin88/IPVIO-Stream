@@ -1,0 +1,7 @@
+09:45:44  1/2 adding the playlist
+09:45:47  content question answered: load all
+09:51:26  2/2 waiting for the TV guide
+09:52:51  phase a done: PASS
+09:53:25  restart: waiting for the list
+09:53:37  restart: watching for a download (90 s)
+09:55:09  phase b done: PASS

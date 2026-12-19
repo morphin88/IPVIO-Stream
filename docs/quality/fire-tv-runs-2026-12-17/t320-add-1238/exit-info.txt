@@ -1,0 +1,36 @@
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-17 12:39:13.833
+  package: com.ipvio.stream.test
+    Historical Process Exit for userId=10322
+        ApplicationExitInfo #0:
+          timestamp=2026-12-17 12:45:56.443
+          pid=7965
+          realUid=10322
+          packageUid=10322
+          definingUid=10322
+          user=0
+          process=com.ipvio.stream.test
+          reason=10 (USER REQUESTED)
+          status=0
+          importance=100
+          pss=269MB
+          rss=269MB
+          description=stop com.ipvio.stream.test due to from pid 8721
+          state=empty
+          trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-17 12:39:19.524
+          pid=7902
+          realUid=10322
+          packageUid=10322
+          definingUid=10322
+          user=0
+          process=com.ipvio.stream.test
+          reason=10 (USER REQUESTED)
+          status=0
+          importance=1000
+          pss=0,00
+          rss=0,00
+          description=stop com.ipvio.stream.test due to clear data
+          state=empty
+          trace=null

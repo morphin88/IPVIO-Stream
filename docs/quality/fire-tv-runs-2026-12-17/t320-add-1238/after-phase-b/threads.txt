@@ -1,0 +1,45 @@
+Threads: 45 total,   1 running,  44 sleeping,   0 stopped,   0 zombie
+  Mem:  1710032K total,  1617404K used,  94851072 free,   6541312 buffers
+ Swap:   819196K total,   768612K used,  51798016 free,   281372K cached
+400%cpu  29%user 100%nice  10%sys 258%idle   0%iow   0%irq   3%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 9276 u0_a322      25   5 1.7G 308M  46M R 96.7  18.4   0:25.87 DefaultDispatch com.ipvio.stream.test
+ 9496 u0_a322      10 -10 1.7G 308M  46M S  0.0  18.4   0:00.01 HwBinder:8870_1 com.ipvio.stream.test
+ 9492 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.00 AudioPortEventH com.ipvio.stream.test
+ 9451 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.03 Okio Watchdog   com.ipvio.stream.test
+ 9450 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.00 OkHttp Connecti com.ipvio.stream.test
+ 9446 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.01 ExoPlayer:Backg com.ipvio.stream.test
+ 9282 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:08.90 DefaultDispatch com.ipvio.stream.test
+ 9271 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.01 OkHttp TaskRunn com.ipvio.stream.test
+ 9269 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.01 OkHttp TaskRunn com.ipvio.stream.test
+ 9263 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.28  photo-tmdb.com com.ipvio.stream.test
+ 9260 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.25 OkHttp Dispatch com.ipvio.stream.test
+ 9259 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.13 GrallocUploadTh com.ipvio.stream.test
+ 9256 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.07 Okio Watchdog   com.ipvio.stream.test
+ 9255 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.31  image.tmdb.org com.ipvio.stream.test
+ 9058 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.39 DefaultDispatch com.ipvio.stream.test
+ 9021 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.10 AmazonKeyEventL com.ipvio.stream.test
+ 8966 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.00 ConnectivityThr com.ipvio.stream.test
+ 8965 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.01 ExoPlayer:Downl com.ipvio.stream.test
+ 8961 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.00 pool-2-thread-1 com.ipvio.stream.test
+ 8958 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.36 DefaultExecutor com.ipvio.stream.test
+ 8954 u0_a322      18  -2 1.7G 308M  46M S  0.0  18.4   0:00.00 hwuiTask1       com.ipvio.stream.test
+ 8953 u0_a322      18  -2 1.7G 308M  46M S  0.0  18.4   0:00.00 hwuiTask0       com.ipvio.stream.test
+ 8950 u0_a322      30  10 1.7G 308M  46M S  0.0  18.4   0:00.14 Binder:PerfStat com.ipvio.stream.test
+ 8949 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.33 frame-stats     com.ipvio.stream.test
+ 8945 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:41.94 DefaultDispatch com.ipvio.stream.test
+ 8944 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:24.90 DefaultDispatch com.ipvio.stream.test
+ 8908 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.07 WM.task-3       com.ipvio.stream.test
+ 8907 u0_a322      30  10 1.7G 308M  46M S  0.0  18.4   0:00.00 AmazonAccMgrCal com.ipvio.stream.test
+ 8903 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.03 WM.task-2       com.ipvio.stream.test
+ 8900 u0_a322      10 -10 1.7G 308M  46M S  0.0  18.4   0:08.98 RenderThread    com.ipvio.stream.test
+ 8899 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.15 WM.task-1       com.ipvio.stream.test
+ 8898 u0_a322      29   9 1.7G 308M  46M S  0.0  18.4   0:00.24 Profile Saver   com.ipvio.stream.test
+ 8891 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.03 Binder:8870_4   com.ipvio.stream.test
+ 8890 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.00 Binder:8870_3   com.ipvio.stream.test
+ 8889 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:03.71 Binder:8870_2   com.ipvio.stream.test
+ 8888 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:00.00 Binder:8870_1   com.ipvio.stream.test
+ 8883 u0_a322      20   0 1.7G 308M  46M S  0.0  18.4   0:08.67 Jit thread pool com.ipvio.stream.test
+ 8887 u0_a322      24   4 1.7G 308M  46M S  0.0  18.4   0:00.00 FinalizerWatchd com.ipvio.stream.test
+ 8886 u0_a322      24   4 1.7G 308M  46M S  0.0  18.4   0:00.03 FinalizerDaemon com.ipvio.stream.test
+ 8885 u0_a322      24   4 1.7G 308M  46M S  0.0  18.4   0:05.96 ReferenceQueueD com.ipvio.stream.test

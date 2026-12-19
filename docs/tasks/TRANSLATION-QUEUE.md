@@ -659,3 +659,33 @@ Count: 614 unique texts (455 short labels, 159 long descriptions)
 ## T-212b style tab (translated into all app languages in `DictT212.kt`; native review open)
 
 The 12 rows of `DictT212` in `app/src/main/java/com/ipvio/stream/DictT212.kt` (English: "Style", "Minimal", "Modern dark", the three style descriptions, "Changes: {0}", "This style is set.", "Home screen settings apply to all profiles.", the tab hint, "Style "{0}" applied", "Card picture"). The German keys are listed only in that file (CLAUDE.md section 4).
+
+## T-222 playback tuning (written by the assistant, native review open)
+
+The 10 rows of `DictT222` in `app/src/main/java/com/ipvio/stream/DictT222.kt` (English: "Automatic retries", "Fewer – give up sooner", "More – keep trying longer", the retries hint, "Live preview on the home screen" and its hint, "Live TV: other quality on stutter" and its hint, "Connection lost – retrying ({#0}/{#1})", "Connection stalled – trying again ({#0}/{#1})"). Translated into tr, bs, hr, sr, es, fr, it, nl, ar, pl, zh, pt, he; Ukrainian falls back to English. The German keys are listed only in that file (CLAUDE.md section 4).
+
+Review follow-up: the hint of "Live TV: other quality on stutter" got one sentence ("The better quality returns only after you switch channels.") in all 15 languages; the German key changed with it (the row is new in T-222, never released).
+
+## T-262b Sports Hub Overview (written by the assistant, native review open)
+
+The 2 rows of `DictT262` in `app/src/main/java/com/ipvio/stream/DictT262.kt` (English: "Your leagues", "{0} live · {1} today"), translated into tr, bs, hr, sr, es, fr, it. Missing: nl, ar, pl, zh, pt, he, uk (they show the English text). The German keys are listed only in that file (CLAUDE.md section 4).
+
+## T-262c Sports Hub Live (written by the assistant, native review open)
+
+1 new row in `DictT262` (`app/src/main/java/com/ipvio/stream/DictT262.kt`), English: "No channel". Translated into tr, bs, hr, sr, es, fr, it. Missing: nl, ar, pl, zh, pt, he, uk (they show the English text).
+
+## T-262e Sports Hub Leagues and Teams (written by the assistant, native review open)
+
+1 new row in `DictT262` (`app/src/main/java/com/ipvio/stream/DictT262.kt`), English: "Other competitions". Translated into tr, bs, hr, sr, es, fr, it. Missing: nl, ar, pl, zh, pt, he, uk (they show the English text).
+
+## T-262f Sports Hub Favorites and Channels (written by the assistant, native review open)
+
+The rows of `DictT262f` in `app/src/main/java/com/ipvio/stream/DictT262f.kt` (English: "Next games of your teams and leagues", "Sports channels now", "All sports channels", "Upcoming broadcasts", "1 channel", "{#0} channels", "vs", "at", "No teams for this sport", "Reminder", "Reminder set", "Reminder removed", "Hide results", its hint and the Schedule key hint), translated into all 15 other languages. The test `DictT262fTest` checks every row in every language. Native review open.
+
+## T-262g Sports Hub Archive tab (written by the assistant, native review open)
+
+The 4 rows of `DictT262g` in `app/src/main/java/com/ipvio/stream/DictT262g.kt` (English: "OK: play from the start · Only games on channels with an archive", "No games in the archive", "Finished games appear here when their broadcast is listed in the TV guide of a channel with an archive. Whether there is an archive and how far back it goes is decided by your provider.", "Searching the archive …"), in all 16 languages (de, en, tr, bs, hr, sr, es, fr, it, nl, ar, pl, zh, pt, he, uk). Native review open, ar, he, zh, uk first. The tab name, the badge, "Hide results", "Today", "Yesterday" and "No channel with archive" reuse existing keys.
+
+## T-262h Sports Hub quick settings panel (written by the assistant, native review open)
+
+The 5 rows of `DictT262h` in `app/src/main/java/com/ipvio/stream/DictT262h.kt` (English: "Quick settings", "For the whole Sports Hub · Back closes", "Reminder for games you marked", "Alert shortly before kick-off, even when the alerts for your teams are off", "All Sports Hub settings") exist in all 16 languages; they are not yet checked by native speakers. The other rows of the panel reuse existing keys.

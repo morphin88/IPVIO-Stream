@@ -61,13 +61,17 @@ fun EpgPickerHost(modifier: Modifier = Modifier) {
     val multi = remember(all) { all?.let { EpgOverrideLogic.mixesSources(it) } == true }
     val current = Xmltv.manualFor(ch)
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(100); runCatching { first.requestFocus() } }
-    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(100)) { runCatching { first.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
+    // T-224e (L7): on touch the scrim closes the picker and the card swallows taps
+    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).touchScrim { close() }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.width(720.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(DS.RadiusPanel)).background(Surf.copy(alpha = 0.98f)).padding(20.dp),
+            Modifier.width(720.dp).fillMaxHeight(0.9f).touchCard().clip(RoundedCornerShape(DS.RadiusPanel)).background(Surf.copy(alpha = 0.98f)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("TV-Guide wählen", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            if (isTouch()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("TV-Guide wählen", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                PillButton("Schließen") { close() }   // T-224e (L7): no Back key on touch needed
+            } else Text("TV-Guide wählen", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text(raw = true, text = ch.title, color = Accent2, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("Wähle den Sender aus deinem TV-Guide, dessen Programm und Logo dieser Sender zeigen soll. Der Name darf anders sein.", color = Muted, fontSize = 15.sp)
             Field(query, { query = it }, Lang.tr("Sender im TV-Guide suchen"))
@@ -92,7 +96,7 @@ private fun EpgPickRow(title: String, sub: String, icon: String?, selected: Bool
     val shape = RoundedCornerShape(DS.RadiusCard)
     Row(
         modifier.fillMaxWidth().clip(shape).background(if (f) DS.FocusFill else Color.Transparent)
-            .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+            .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick).touchTarget().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

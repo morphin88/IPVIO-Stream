@@ -57,18 +57,24 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
     var retryTick by remember { mutableIntStateOf(0) }
     // small = tile of the multi view: lowest load (small picture, small buffer), because up to four players run at once
     val p = remember {
+        PlayerHandover.releaseKept("second player")   // T-342b (b4): no other player while one is kept
         runCatching {
             val http = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(10_000)
                 .setReadTimeoutMs(15_000)
+            // T-222: PiP and split get a byte limit on low-RAM boxes (PreviewBufferLogic); the same values as before elsewhere
+            val bp = PreviewBufferLogic.secondStream(Mem.tier(ctx), small)
             val lc = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(if (small) 3_000 else 4_000, if (small) 12_000 else 15_000, 1_000, 2_000)
-                .apply { if (small) setTargetBufferBytes(4 * 1024 * 1024) }
+                .setBufferDurationsMs(bp[0], bp[1], bp[2], bp[3])
+                .apply { if (bp[4] > 0) setTargetBufferBytes(bp[4]) }
+                // T-222: PiP/split on a low-RAM box always fills its minimum seconds first, so a high bitrate does not leave
+                // a cushion of 2 s under the byte limit; above the minimum the byte limit applies
+                .apply { if (PreviewBufferLogic.secondStreamTimeFirst(Mem.tier(ctx), small)) setPrioritizeTimeOverSizeThresholds(true) }
                 .build()
             ExoPlayer.Builder(ctx, SoftAudio.factory(ctx))
                 .setLoadControl(lc)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http))))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http)))))
                 .build()
                 .also {
                     it.addListener(object : Player.Listener {

@@ -1,0 +1,59 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 996204355 Realtime: 996204355
+
+** MEMINFO in pid 12579 [com.ipvio.stream.test] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    15391    13484     1876    19609    15696    34924    28183     6740
+  Dalvik Heap   189282    33520   155708     5164   189680   219330   194754    24576
+ Dalvik Other    12515     7292     1404       64    16612                           
+        Stack      740      616      124      448      740                           
+       Ashmem        2        0        0        0       16                           
+    Other dev       18        8        8        0      288                           
+     .so mmap     4370      136     1720       65    18784                           
+    .jar mmap     4406        0     1528        0    20352                           
+    .apk mmap      400        0      356       76      820                           
+    .ttf mmap       84        0       84        0       84                           
+    .dex mmap    14690     5112     9576    33596    14700                           
+    .oat mmap       71        0        0        0      968                           
+    .art mmap     4071     2520      908     3250    10892                           
+   Other mmap       25        4       16        0      560                           
+    GL mtrack    80377    80377        0        0    80377                           
+      Unknown      115      100       12      248      164                           
+        TOTAL   389077   143169   173320    62520   370733   254254   222937    31316
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    36948                         200572
+         Native Heap:    13484                          15696
+                Code:    19092                          63972
+               Stack:      616                            740
+            Graphics:    80377                          80377
+       Private Other:   165972
+              System:    72588
+             Unknown:                                    9376
+ 
+           TOTAL PSS:   389077            TOTAL RSS:   370733       TOTAL SWAP PSS:    62520
+ 
+ Objects
+               Views:        7         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:        7        AssetManagers:        0
+       Local Binders:       19        Proxy Binders:       41
+       Parcel memory:       12         Parcel count:       47
+    Death Recipients:        1      OpenSSL Sockets:        2
+            WebViews:        0
+ 
+ SQL
+         MEMORY_USED:     3661
+  PAGECACHE_OVERFLOW:     2727          MALLOC_SIZE:      390
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b)          cache  Dbname
+         4      104            105       52/89/23  /data/user/0/com.ipvio.stream.test/no_backup/androidx.work.workdb
+         4        8                         0/0/0    (attached) temp
+         4      104             77         7/19/4  /data/user/0/com.ipvio.stream.test/no_backup/androidx.work.workdb (3)
+         4    95532            109      498/22/15  /data/user/0/com.ipvio.stream.test/files/pl_-1405676130.db
+         4       40             76       19/60/10  /data/user/0/com.ipvio.stream.test/databases/exoplayer_internal.db

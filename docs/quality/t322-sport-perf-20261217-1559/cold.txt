@@ -1,0 +1,9 @@
+SportPerf feed +0ms leagues=21 peeked=0 games=0 sportCh=true
+SportPerf build#1 +8ms ms=4 games=0 checked=0 chMs=0 sportCh=true
+SportPerf shown +477ms games=0 builds=1
+SportPerf first-league +1217ms league=soccer/esp.1 fetch=1206 games=0
+SportPerf all-leagues +3788ms n=21 slowest=golf/pga ms=3755 ok=true
+SportPerf build#2 +8204ms ms=6636 games=4 checked=4 chMs=6618 sportCh=true
+SportPerf build#3 +9550ms ms=7084 games=19 checked=16 chMs=7067 sportCh=true
+SportPerf build#4 +9594ms ms=7478 games=12 checked=12 chMs=7435 sportCh=true
+SportPerf guide-slots +11937ms ms=11933 slots=34137

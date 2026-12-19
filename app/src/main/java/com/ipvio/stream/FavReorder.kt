@@ -2,6 +2,7 @@ package com.ipvio.stream
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,14 @@ object FavFocus {
 
     fun consume(itemId: String) { if (id == itemId) id = null }
 
+    /** T-227: focus requesters of the favorite cards composed right now, by item id (main thread only, composition effects). */
+    private val cards = HashMap<String, FocusRequester>()
+    fun register(itemId: String, fr: FocusRequester) { cards[itemId] = fr }
+    fun unregister(itemId: String, fr: FocusRequester) { if (cards[itemId] === fr) cards.remove(itemId) }
+
+    /** T-227: focuses the card of [itemId] at once; false when it is not composed or cannot take the focus. */
+    fun request(itemId: String): Boolean = cards[itemId].takeFocus()
+
     private const val FRESH_MS = 2000L
 }
 
@@ -36,6 +45,7 @@ object FavFocus {
 @Composable
 fun Modifier.followFav(itemId: String): Modifier {
     val fr = remember { FocusRequester() }
+    DisposableEffect(itemId, fr) { FavFocus.register(itemId, fr); onDispose { FavFocus.unregister(itemId, fr) } }
     LaunchedEffect(itemId) {
         snapshotFlow { FavFocus.id }.collect { target ->
             if (target == itemId && FavFocus.isFresh()) {
@@ -73,6 +83,14 @@ fun FavReorderMenu(item: Item, shown: List<Item>, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val acts = ArrayList<Triple<String, AIcon?, () -> Unit>>()
     acts.addAll(favMoveActions(ctx, item, shown))
-    acts.add(Triple("Aus Favoriten entfernen", AIcon.Star) { Library.toggleFav(ctx, item.id) })
+    acts.add(Triple("Aus Favoriten entfernen", AIcon.Star) {
+        // T-227 (audit B4): the lists have no keys, so the next card moves into the freed slot and keeps the cursor; only the
+        // last card loses it: move the cursor to the card before it first (at once, and once more after the menu is closed)
+        FocusRemoveLogic.targetKeys(shown.map { it.id }, item.id, slotKeeps = true)?.firstOrNull()?.let { prev ->
+            FavFocus.request(prev)
+            FavFocus.follow(prev)
+        }
+        Library.toggleFav(ctx, item.id)
+    })
     OptionPopup(acts.map { it.first }, -1, onClose, acts.map { it.second }) { i -> onClose(); acts[i].third() }
 }

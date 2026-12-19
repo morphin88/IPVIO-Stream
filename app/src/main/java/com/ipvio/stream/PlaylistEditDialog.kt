@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -87,7 +86,7 @@ internal fun PlaylistEditDialog(ctx: Context, index: Int, scope: CoroutineScope,
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // Focus into the window at once: without it the remote could not reach the fields (OK and D-pad did nothing)
-        LaunchedEffect(Unit) { delay(50); runCatching { first.requestFocus() } }
+        LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(50)) { runCatching { first.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
         // Never taller than the screen: the middle part scrolls, title and the "Apply" / "Cancel" row always stay visible
         // (on a phone in landscape and on a 1080p TV a fixed 420 dp middle part pushed the buttons off the screen)
         val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 24).coerceAtLeast(240).dp

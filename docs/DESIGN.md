@@ -55,6 +55,7 @@ The tokens live in `object DS` in `Ui.kt` and in `Look.kt`. New UI code uses the
 
 | Token | Value | Used for |
 |---|---|---|
+| `RadiusHub` | 4.5 dp | Sports Hub tab bar, sport chips and bar buttons only (T-321b; draft 6 px on 1280 px) |
 | `RadiusCard` | 6 dp | posters, live tiles, episode pictures, popups, settings tiles, notices |
 | `RadiusField` | 12 dp | input fields, sidebar items |
 | `RadiusPanel` | 22 dp | dialogs, toggle and select rows |
@@ -105,6 +106,7 @@ These rules apply to every focusable element.
 | Focus on pictures (poster, live tile, episode) | 4 dp white border | 3 dp highlight border + shadow |
 | Focus on input fields | White ring with a small gap around the field | highlight border |
 | Scale | 1.04 | 1.07 |
+| Zoom and the focus node | The zoom of a focusable element is drawn inside its focus node: the D-pad search and touch use the real size, the zoom is only drawn | T-229: `Modifier.focusZoom { s }` (`FocusZoom.kt`) in place of `graphicsLayer { scaleX = s; scaleY = s }`; `.claude/scripts/focus-check.py` reports a `graphicsLayer` zoom before `clickable` / `focusable`; open: player buttons |
 | Duration | 160 ms, ease out, **no overshoot** | 200 ms |
 | Shadow / glow | none | dark shadow (glow removed in round 14) |
 | Screen change | hard cut, no animation | short settle (T-093) |
@@ -155,6 +157,7 @@ These rules apply to every focusable element.
 |---|---|
 | Kicker (small label above banner and detail titles: kind, New, quality) | text only, in colour 2 (`Accent2`), no bar in front (T-213) |
 | Meta line under a title | text with dividers ("2019 \| 2 h 4 min \| 16+"), the year in accent |
+| Rating row on the detail page | IMDb, Rotten Tomatoes and the optional MDBList ratings in one row, all as text with their English brand labels (T-240); no brand logos |
 | Section header | see 2.2 |
 | Settings groups | heading plus one line of explanation |
 | Key hints | grey text at the bottom with dividers |
@@ -215,6 +218,36 @@ The player is a protected area (CLAUDE.md section 5). These are design targets o
 | Next episode | glass card at the bottom right, picture and countdown, OK starts at once |
 | Technical info | compact, monospace digits |
 | Subtitle search | grouped by language |
+
+### 4.8 Touch (tablet and phone, T-224a)
+
+On tablet and phone nothing is focused and the remote is missing, so two rules apply. TV layouts and keys never change:
+every helper below returns the TV value on TV.
+
+**Size.** Every tappable control is at least 48 *real* dp on touch. `App()` scales the density by `ThemeMath.uiFactor`
+(phone in landscape: 0.72), so 48 app dp would be only about 35 real dp. Use these helpers (`Ui.kt`), never `48.dp`:
+
+| Helper | Use |
+|---|---|
+| `touchMin(): Dp` | 48 real dp in app dp (`SizeClassLogic.touchMinAppDp`, phone about 67 dp), `0.dp` on TV |
+| `touchHeight(h): Dp` | a fixed height that grows to `touchMin()` on touch: `Modifier.height(touchHeight(dpx(42)))` |
+| `Modifier.touchTarget()` | `defaultMinSize(touchMin())` for controls sized by padding and text; put it before the padding |
+| `isTouch(): Boolean` | tablet or phone |
+
+The shared controls already use them: `PillButton`, `SmallPill` (also `compact`), `FocusButton`, `ListButton`, `HeroButton`,
+`DetailPill`, `FilterPill`, `FilterTile`, `ActiveChip`, `OptionRow`, `StepButton`, `TopTab`, the header buttons and tabs,
+`SideItem`. The player controls follow too (T-224h: `PRoundButton`, `PSkipPill`, `PSeekBar`). On touch `App()` also sets Compose's
+`minimumTouchTargetSize` to the same value, so taps just outside a small target still hit it (**unverified**, device test).
+
+**Long press.** Long OK and the Menu key have a touch twin: `Modifier.tapOrHold(onLong, onClick)` (`Keys.kt`). Use it in place
+of `clickable(onClick)` wherever an element has `favKeys` or `menuKeys`, and pass the same action:
+
+```kotlin
+Modifier.favKeys { toggle() }.tapOrHold(onLong = { toggle() }, onClick = open)
+```
+
+On touch a long press runs `onLong` (`combinedClickable`); on TV, or with `onLong = null`, it is the plain `clickable`, and the
+long OK stays with `favKeys` / `menuKeys`.
 
 ## 5. Logo
 

@@ -92,7 +92,8 @@ val LocalRowFocus = compositionLocalOf { false }
 @OptIn(ExperimentalFoundationApi::class)
 class PivotSpec(private val pivot: Float, private val list: () -> androidx.compose.foundation.lazy.LazyListState) : BringIntoViewSpec {
     @Suppress("OVERRIDE_DEPRECATION")
-    override val scrollAnimationSpec = tween<Float>(ThemeMath.pivotScrollMs(Look.motion), easing = FastOutSlowInEasing)
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
+        get() = if (BbSwitch.off(BillboardPerfLogic.SCROLL_CUT)) androidx.compose.animation.core.snap() else tween<Float>(ThemeMath.pivotScrollMs(Look.motion), easing = FastOutSlowInEasing)
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         if (size >= containerSize * 0.45f) return SmoothSpec.calculateScrollDistance(offset, size, containerSize)
         val d = offset - containerSize * pivot
@@ -105,39 +106,65 @@ class PivotSpec(private val pivot: Float, private val list: () -> androidx.compo
     }
 }
 
-/** Full-screen background with the scene image of the title; without an image a gradient from the title color. */
+/**
+ * Full-screen background with the scene image of the title; without an image a gradient from the title color.
+ * T-294: by default the picture, the theme background, the reading shade, the fade from the bottom and the darkening are baked into
+ * one opaque bitmap per title ([BakedBackdrop]); the bit NO_BAKE of the measurement mask (T-292) brings back the old drawing way.
+ */
 @Composable
-fun BillboardBackdrop(item: Item?, modifier: Modifier = Modifier, dim: Float = 0f, trailerOn: Boolean = false, liveOn: Boolean = false, calmFade: () -> Float = { 0f }, cinema: Boolean = false, readShade: Boolean = false) {
+fun BillboardBackdrop(item: Item?, modifier: Modifier = Modifier, dim: Float = 0f, trailerOn: Boolean = false, liveOn: Boolean = false, calmFade: () -> Float = { 0f }, cinema: Boolean = false, readShade: Boolean = false, fade: (() -> Float)? = null) {
+    // T-295: [fade] is the fade-in and fade-out of the whole billboard (before: a graphicsLayer alpha in the caller's modifier)
+    if (BbSwitch.off(BillboardPerfLogic.NO_BAKE)) LegacyBackdrop(item, if (fade == null) modifier else modifier.graphicsLayer { alpha = fade() }, dim, trailerOn, liveOn, calmFade, cinema, readShade)
+    else BakedBackdrop(item, modifier, dim, trailerOn, liveOn, calmFade, cinema, readShade, fade)
+}
+
+/**
+ * Picture of a title for the full-screen background: the landscape picture (TMDB w780, or the full size in the cinema view), else the
+ * poster, else the provider's cover. Same rule as before T-294 (it was written inside [LegacyBackdrop]).
+ */
+internal fun backdropUrl(item: Item, m: Meta?, cinema: Boolean): String? {
+    // Full-screen picture: the poster fallback keeps the card size w342 also with "Weak device" (T-070)
+    // T-103: without TMDB pictures the provider's cover (before: a dark placeholder, e.g. titles TMDB does not know)
+    // T-107 cinema view: the full picture size, the whole screen
+    return m?.backdrop?.let { b -> if (cinema) b else cardBackdrop(b) } ?: m?.poster?.let { p -> DevicePerfLogic.cardPoster(p, false) }
+        ?: item.logo?.takeIf { item.kind != Kind.LIVE && it.isNotBlank() }
+}
+
+/** T-104: a live channel in the background: its logo where the video will be, the muted preview on top once it plays. */
+@Composable
+internal fun LiveBackdropBox(it0: Item, liveOn: Boolean) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).aspectRatio(16f / 9f).background(Bg)) {
+            // T-105: the last picture seen of the channel until the preview plays; without one the logo
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val still = remember(it0.id, LiveStills.version) { LiveStills.model(ctx, it0) }
+            if (BbSwitch.off(BillboardPerfLogic.NO_BB_PIC)) { /* T-320b: no still, no logo */ }
+            else if (still != null) AsyncImage(still, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else it0.logo?.let { l -> AsyncImage(l, null, Modifier.align(Alignment.Center).fillMaxWidth(0.34f).aspectRatio(16f / 9f), contentScale = ContentScale.Fit) }
+            if (!BbSwitch.off(BillboardPerfLogic.NO_LIVE_PREVIEW)) LivePreview(it0, liveOn, Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** The drawing way before T-294 (several layers). Kept for the measurement switch and as the reference for the baked way. */
+@Composable
+private fun LegacyBackdrop(item: Item?, modifier: Modifier, dim: Float, trailerOn: Boolean, liveOn: Boolean, calmFade: () -> Float, cinema: Boolean, readShade: Boolean) {
     // While a trailer plays under the page (TrailerPreview), the background leaves a hole and the picture steps aside
     val hole = trailerOn && TrailerHole.rect != null
     Box(modifier.holeBackground(Bg)) {
         // 17c: calm picture (no constant zoom), medium image size (w780) instead of full resolution – saves memory and computing time
-        Crossfade(item, animationSpec = tween(if (Look.motion == 0) 0 else 600), label = "bb") { it0 ->
+        Crossfade(item, animationSpec = tween(if (BbSwitch.off(BillboardPerfLogic.NO_BB_FADE)) 0 else BillboardSettleLogic.fadeMs(Look.motion, 600)), label = "bb") { it0 ->
             if (it0 != null && it0.kind == Kind.LIVE) {
-                // T-104: a live channel: its logo where the video will be, the muted preview on top once it plays
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).aspectRatio(16f / 9f).background(Bg)) {
-                        // T-105: the last picture seen of the channel until the preview plays; without one the logo
-                        val ctx = androidx.compose.ui.platform.LocalContext.current
-                        val still = remember(it0.id, LiveStills.version) { LiveStills.model(ctx, it0) }
-                        if (still != null) AsyncImage(still, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else it0.logo?.let { l -> AsyncImage(l, null, Modifier.align(Alignment.Center).fillMaxWidth(0.34f).aspectRatio(16f / 9f), contentScale = ContentScale.Fit) }
-                        LivePreview(it0, liveOn, Modifier.fillMaxSize())
-                    }
-                }
+                LiveBackdropBox(it0, liveOn)
             } else if (it0 != null) {
                 val m = rememberMeta(it0)
-                // Full-screen picture: the poster fallback keeps the card size w342 also with "Weak device" (T-070)
-                // T-103: without TMDB pictures the provider's cover (before: a dark placeholder, e.g. titles TMDB does not know)
-                // T-107 cinema view: the full picture size, the whole screen
-                val url = m?.backdrop?.let { b -> if (cinema) b else cardBackdrop(b) } ?: m?.poster?.let { p -> DevicePerfLogic.cardPoster(p, false) }
-                    ?: it0.logo?.takeIf { it0.kind != Kind.LIVE && it.isNotBlank() }
+                val url = backdropUrl(it0, m, cinema)
                 if (url != null) AsyncImage(url, null, Modifier.fillMaxSize().graphicsLayer { alpha = if (hole) 0f else 1f }, contentScale = ContentScale.Crop, alignment = if (cinema) Alignment.Center else Alignment.TopEnd)
                 else ArtPlaceholder(it0, Modifier.fillMaxSize(), showTitle = false)
             }
         }
         // Home screen option: the selected title's trailer after 2 s behind the picture (not for live channels)
-        if (trailerOn && item != null && item.kind != Kind.LIVE) {
+        if (trailerOn && !BbSwitch.off(BillboardPerfLogic.NO_TRAILER) && item != null && item.kind != Kind.LIVE) {
             val m = rememberFullMeta(item, rememberMeta(item))
             TrailerPreview(m?.trailerKey, active = true, trailerLang = m?.trailerLang,
                 // T-107: the trailer uses the whole screen, centred and not cut (largest 16:9 picture that fits)
@@ -145,16 +172,12 @@ fun BillboardBackdrop(item: Item?, modifier: Modifier = Modifier, dim: Float = 0
         }
         // T-220 (DESIGN.md 4.6): reading shade from the left in the theme background, behind title, meta line and description;
         // it fades out with the calm trailer like the text does
-        if (readShade) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }
+        if (readShade && !BbSwitch.off(BillboardPerfLogic.NO_READ_SHADE)) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }
             .background(Brush.horizontalGradient(*BillboardLogic.READ_SHADE.map { (x, a) -> x to Bg.copy(alpha = a) }.toTypedArray())))
         // T-115 (DESIGN.md 4.6): the picture is free above; one fade from the bottom only, into the background (rows)
         // T-107: the calm trailer fades the gradient out too, so the video is seen as it is
-        if (cinema) {
-            // Cinema view: the cover fills the screen; only a soft shade at the bottom
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Transparent, 0.62f to Bg.copy(alpha = .6f), 1f to Bg.copy(alpha = .85f))))
-        } else {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(Brush.verticalGradient(0f to Color.Transparent, 0.38f to Color.Transparent, 0.58f to Bg.copy(alpha = .82f), 0.78f to Bg)))
-        }
+        // Cinema view: the cover fills the screen; only a soft shade at the bottom (stops: BillboardLogic.verticalFade)
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }.background(BillboardShades.verticalBrush(Bg, cinema)))
         // Optional extra darkening (search): white text stays readable on bright scene images
         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
     }

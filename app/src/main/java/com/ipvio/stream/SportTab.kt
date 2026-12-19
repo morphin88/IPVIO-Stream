@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +58,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 import androidx.compose.ui.platform.LocalContext
+/** No sports channels (yet): one shared object, so the screen's remember keys stay stable (T-278). */
+private val NO_SPORT_CHANNELS: List<Item> = emptyList()
+
 /**
  * Sports Hub (1.2): sports on the left, next to them games with results (ESPN, can be switched off) and what is running on your channels.
  * Without a results source the area stays as before: shows from playlist and TV guide. OK on a game starts the channel
@@ -69,7 +72,13 @@ fun SportTab(live: List<Item>, onPlay: (Item, List<Item>) -> Unit) {
     val ctx = LocalContext.current
     SportFavs.init(ctx)
     SportLeagues.init(ctx)
-    val channels = remember(live) { live.filter { SportLogic.isSportChannel(it) } }
+    // T-278 (ANR): the sports filter (patterns over every channel) runs in the background, once per list and shared with the
+    // hub's prewarm and "Watch live" (SportWatch). The result carries its list; until it is ready no sports channel shows.
+    val channelsFor by produceState<Pair<Any, List<Item>>?>(SportWatch.readySportChannels(live)?.let { live to it }, IdentityKey(live)) {
+        value = live to withContext(Dispatchers.IO) { SportWatch.sportChannelsInBackground(live) }   // T-337: waits for the filter lock, so not on the Default pool
+    }
+    val channelsReady: List<Item>? = ListWorkLogic.forInput(channelsFor, live) ?: SportWatch.readySportChannels(live)
+    val channels: List<Item> = channelsReady ?: NO_SPORT_CHANNELS
     var tick by remember { mutableLongStateOf(0L) }
     var matchPool by remember { mutableStateOf<List<SportLogic.Slot>>(emptyList()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); tick++ } }
@@ -190,7 +199,8 @@ fun SportTab(live: List<Item>, onPlay: (Item, List<Item>) -> Unit) {
     val hasAnything = channels.isNotEmpty() || allNow.isNotEmpty() || allSoon.isNotEmpty() || games.isNotEmpty()
 
     Box(Modifier.fillMaxSize()) {
-        if (!hasAnything && slots != null && (gamesLoaded || !General.sportLive)) {
+        // T-278: "no sports channels" only once the sports filter has finished
+        if (!hasAnything && channelsReady != null && slots != null && (gamesLoaded || !General.sportLive)) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 EmptyState(AIcon.Live, "Keine Sportsender gefunden", "Sportsender werden an Kategorie und Namen erkannt (z. B. „Sport“, „DAZN“, „Eurosport“). Sport-Sendungen erscheinen, sobald der TV-Guide geladen ist.")
                 Spacer(Modifier.height(dpx(16)))
@@ -382,7 +392,8 @@ private fun HubSportRow(label: String, count: Int, selected: Boolean, modifier: 
     // T-116: white focus with dark ink; the chosen sport keeps its accent line (a mark, not a focus)
     val bgC by animateColorAsState(if (f) DS.FocusFill else if (selected) DS.Overlay3 else DS.Overlay1, focusTween(), label = "hsr")
     Row(
-        modifier.fillMaxWidth().height(dpx(52)).clip(shape)
+        modifier.fillMaxWidth().height(touchHeight(dpx(52))).clip(shape)   // T-224k (T5)
+            
             .background(bgC)
             .border(if (selected && !f) DS.Border else 0.dp, AccentMark, shape)
             .onFocusChanged { f = it.isFocused }
@@ -405,7 +416,7 @@ private fun GameCard(g: SportData.Game, chans: List<Item>, modifier: Modifier, o
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "gameb")
     val shape = RoundedCornerShape(DS.RadiusCard)
     Column(
-        modifier.width(dpx(330)).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
+        modifier.width(dpx(330)).focusZoom { sc }.clip(shape)
             .background(DS.Overlay1)
             .border(DS.Line, DS.Hairline, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
@@ -473,7 +484,7 @@ private fun SportCard(s: SportLogic.Slot, modifier: Modifier, onClick: () -> Uni
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "sportb")
     val shape = RoundedCornerShape(DS.RadiusCard)
     Column(
-        modifier.width(dpx(330)).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
+        modifier.width(dpx(330)).focusZoom { sc }.clip(shape)
             .background(DS.Overlay1)
             .border(DS.Line, DS.Hairline, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
@@ -512,7 +523,7 @@ private fun SportChannelTile(c: Item, modifier: Modifier, onClick: () -> Unit) {
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "sportchb")
     val shape = RoundedCornerShape(DS.RadiusCard)
     Column(
-        modifier.width(dpx(170)).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
+        modifier.width(dpx(170)).focusZoom { sc }.clip(shape)
             .background(DS.Overlay1)
             .border(DS.Line, DS.Hairline, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
@@ -542,6 +553,7 @@ private fun FixRow(label: String, modifier: Modifier, onClick: () -> Unit) {
             .border(DS.Line, if (f) DS.FocusFill else DS.Hairline, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
+            .heightIn(min = touchMin())   // T-224k (T5)
             .padding(horizontal = dpx(12), vertical = dpx(10))
     ) {
         Text(label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(16), maxLines = 1, overflow = TextOverflow.Ellipsis, raw = true)

@@ -1,0 +1,1 @@
+ls: /sdcard/Android/data/com.ipvio.stream.test/files/: Permission denied

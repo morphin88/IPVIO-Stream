@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -32,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -66,6 +69,10 @@ object LiveHold {
     @Volatile var lastStep = 0L
 }
 
+/** T-265: held-key throttle of the Live channel list and of the Live category column (own trackers: the lists do not share timing). */
+internal val liveChanHeld = HeldKeyLogic.Tracker()
+internal val liveCatHeld = HeldKeyLogic.Tracker()
+
 /**
  * While Up/Down is held, the list jumps to the focused row at once instead of animating every step: the scroll animation of
  * one step takes longer than the pause between two held steps, so the list was animating without a break while new rows
@@ -82,12 +89,17 @@ internal suspend fun holdJump(state: LazyListState, index: Int) {
 
 /** T-069: filtered channel lists of the last visit (playlist filter, private categories); emptied by [ScreenCaches]. */
 internal object LiveListCache {
-    val live = LastResults<List<Item>>(max = 1)
-    val groups = LastResults<Map<String, List<Item>>>(max = 1)
+    // T-264: three entries (as many as the source filters of [GroupIndex]): stepping through the playlist sources and back finds the lists again
+    val live = LastResults<List<Item>>(max = 3)
+    /** T-264: the provider groups of the home data as an index; it keeps the source-filtered group maps of that list ([GroupIndex.forSources]). */
+    val groups = LastResults<GroupIndex<Item>>(max = 1)
     /** Channels by id, only built when an own channel list needs it */
     val byId = LastResults<Map<String, Item>>(max = 1)
     fun clear() { live.clear(); groups.clear(); byId.clear() }
 }
+
+/** No genre rows (yet): one shared object, so identity keys further down stay stable (T-277). */
+private val NO_GENRES: Map<String, List<Item>> = emptyMap()
 
 /** Last read recordings (session only), shown while the folder is read again in the background. */
 private object LiveRecCache {
@@ -104,6 +116,9 @@ private fun FocusedNowPanel(focused: State<Item?>, fallback: Item?, compact: Boo
 @Composable
 fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: List<Item>, onOpen: (Item) -> Unit, onPlayNow: (Item) -> Unit = onOpen) {
     val ctx = LocalContext.current
+    // T-286: U3, the first channels are drawn (once per app process); counted from the moment the tab was opened
+    val openedAt = remember { SpeedLog.now() }
+    LaunchedEffect(liveAll.isNotEmpty()) { if (liveAll.isNotEmpty()) SpeedLog.milestone("U3", liveAll.size, "channels", openedAt) }
     // Several playlists: switch source with one press (All → Playlist 1 → Playlist 2 → …)
     val srcNames = PlaylistStore.sourceNames
     var plOpen by remember { mutableStateOf(false) }
@@ -119,18 +134,24 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     // T-069: the filtered lists come from LiveListCache, so every visit of Live TV gets the same list objects back: the genre
     // rows (LiveGenre.split, a pass with patterns over all channels) and the bundles are then found in their caches instead of
     // being computed again on the main thread each time the tab opens with a playlist filter or private categories.
-    val live = remember(liveAll, srcK, PrivateCats.version) {
+    // T-264: identity keys for the big lists: a list key is compared by content (Item is a data class), which walks every channel
+    // on every recomposition whenever a rebuilt list equals the remembered one but is another object
+    val live = remember(IdentityKey(liveAll), srcK, PrivateCats.version) {
         LiveListCache.live.get(liveAll, srcK to PrivateCats.version) { PrivateCats.filter(if (srcK.isEmpty()) liveAll else liveAll.filter { it.src in srcK }) }
     }
-    val groups = remember(groupsAll, srcK) {
-        if (srcK.isEmpty()) groupsAll else LiveListCache.groups.get(groupsAll, srcK) {
-            LinkedHashMap<String, List<Item>>().also { m ->
-                for ((g, l) in groupsAll) { val f = l.filter { it.src in srcK }; if (f.isNotEmpty()) m[g] = f }
-            }
-        }
+    // T-264: one index per group map; a playlist source filter is computed once per source set and kept (before: one entry, so
+    // stepping All > 1 > 2 > All filtered every group of every channel again)
+    val groups = remember(IdentityKey(groupsAll), srcK) {
+        if (srcK.isEmpty()) groupsAll else LiveListCache.groups.get(groupsAll) { GroupIndex.of(groupsAll) }.forSources(srcK) { it.src }
     }
     // Genres (sports, movies, documentary, kids, news, music) – detected by category and channel name
-    val genres = remember(live) { LiveGenre.split(live) }
+    // T-277 (ANR 01, 08, 10): the genre pass (patterns over every channel) runs in the background, never while composing.
+    // The result carries the list it was made from, so after a source or playlist change no genre row of the previous list
+    // shows; until the new one is ready the genre rows are left out (first time: no genre rows).
+    val genresFor by produceState<Pair<Any, Map<String, List<Item>>>?>(LiveGenre.cached(live)?.let { live to it }, IdentityKey(live)) {
+        value = live to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveGenre.split(live) }
+    }
+    val genres: Map<String, List<Item>> = ListWorkLogic.forInput(genresFor, live) ?: LiveGenre.cached(live) ?: NO_GENRES
     val favs = remember(favsAll, srcK) { if (srcK.isEmpty()) favsAll else favsAll.filter { it.src in srcK } }
     CatFavs.init(ctx)
     ChannelLists.init(ctx)
@@ -156,10 +177,9 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     val searchReq = remember { FocusRequester() }
     // First key of the on-screen keyboard shown in the search (right side)
     val kbFirst = remember { FocusRequester() }
-    val favCats = CatFavs.list.filter { it in groups && it !in HiddenCats.list }
     val myLists = ChannelLists.lists.toList()
     // Only built when an own channel list needs it (thousands of channels, not needed for opening the tab)
-    val byIdLazy = remember(live) { lazy { LiveListCache.byId.get(live) { live.associateBy { it.id } } } }
+    val byIdLazy = remember(IdentityKey(live)) { lazy { LiveListCache.byId.get(live) { live.associateBy { it.id } } } }
     // Order: favorites, own channel lists, "New channel list", all channels, categories
     // Recordings (round 20): own category as soon as there are any
     // Reading the recordings folder (also USB storage) is file I/O: done in the background, the last result shows meanwhile
@@ -169,11 +189,26 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     }
     remember { LiveSettings.init(ctx); 0 }   // #96: switch for the automatic genre categories
     // T-077: genre rows take part in the category order (they can be moved); default order unchanged: genres, favourites, providers
-    val genreKeys = LiveGenreLogic.visible(genres.keys, HiddenCats.list, LiveSettings.genres)
-    val liveOrderKeys = (genreKeys + favCats + groups.keys.toList()).distinct()
+    // T-264: the rows of the category column are built once and reused while the highlight moves (the tab recomposes for every
+    // highlighted category; sorting and de-duplicating all groups each time was the work of a held Down key). Built again when
+    // one of its inputs changes: the groups, the genre rows, the favourite / hidden categories, own lists, the order (CatOrder.version).
+    val hiddenNow = HiddenCats.list.toList()
+    val favCatsNow = CatFavs.list.toList()
+    val ownListKeys = myLists.map { ChannelListLogic.key(it) }
+    val multiPl = PlaylistStore.lists.size > 1
+    val hasRecs = recs.isNotEmpty()
+    val genresOn = LiveSettings.genres
+    val orderVer = CatOrder.version
+    val layout = remember(IdentityKey(groups), IdentityKey(genres), IdentityKey(groupsAll), hiddenNow, favCatsNow, ownListKeys, multiPl, hasRecs, genresOn, orderVer) {
+        LiveCatLayoutLogic.build(
+            genres.keys, genresOn, favCatsNow, hiddenNow, groups, groupsAll.keys, ownListKeys, multiPl, hasRecs
+        ) { CatOrder.sorted(CatOrder.LIVE, it) }
+    }
+    val liveOrderKeys = layout.orderKeys
     // Every move saves the whole own order: include hidden categories and genre rows, or they would be dropped (T-077)
-    val liveMoveKeys = (liveOrderKeys + groupsAll.keys.toList()).distinct()
-    val names = (if (PlaylistStore.lists.size > 1) listOf("PL") else emptyList()) + listOf("HOME", "GUIDE", "SEARCH", "MULTI", FAV_CAT) + (if (recs.isNotEmpty()) listOf("REC") else emptyList()) + myLists.map { ChannelListLogic.key(it) } + listOf("NEW", "ALL") + CatOrder.sorted(CatOrder.LIVE, liveOrderKeys).filter { it !in HiddenCats.list } + (if (HiddenCats.list.any { it in groups || it in genres }) listOf("HIDDEN") else emptyList())
+    // (moveKeys = liveOrderKeys + groupsAll.keys.toList(), de-duplicated: see LiveCatLayoutLogic)
+    val liveMoveKeys = layout.moveKeys
+    val names = layout.names
     val catKeys = remember(names) { val seen = HashSet<String>(); names.mapIndexed { i, n -> if (seen.add(n)) n else "$n#$i" } }
     val curList = ChannelLists.byKey(sel)
     // Own list currently being filled (OK on a channel adds it); declared early because bundling depends on it
@@ -202,8 +237,18 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     }
     // Quality variants of one channel as a single row (not in favorites, own lists, recordings or while filling a list)
     val bundleOn = General.bundleLive && sel != FAV_CAT && sel != "REC" && curList == null && addTo == null
-    val bundled = remember(rawList, bundleOn) { if (bundleOn) LiveBundleLogic.bundle(rawList) else null }
+    // T-277: a small list is bundled at once; a big one (all channels, a big genre) in the background, and until it is ready
+    // the unbundled channels of the same list show. The result carries its list, so no row of the previous category stays.
+    val bundleNow = remember(IdentityKey(rawList), bundleOn) {
+        if (!bundleOn) null else if (rawList.size <= LiveBundleLogic.CACHE_MIN) LiveBundleLogic.bundle(rawList) else LiveBundleLogic.cached(rawList)
+    }
+    val bundledFor by produceState<Pair<Any, LiveBundleLogic.Result>?>(bundleNow?.let { rawList to it }, IdentityKey(rawList), bundleOn) {
+        if (bundleOn && bundleNow == null) value = rawList to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveBundleLogic.bundle(rawList) }
+    }
+    val bundled = if (!bundleOn) null else bundleNow ?: ListWorkLogic.forInput(bundledFor, rawList)
     val list = bundled?.list ?: rawList
+    // T-230 (audit C1): stable row keys of an own channel list (the channel id; a repeated id gets "#2", "#3" ...)
+    val ownKeys = remember(list, curList != null) { if (curList != null) FocusSwapLogic.uniqueKeys(list.map { it.id }) else emptyList() }
     val variantsOf = bundled?.variants.orEmpty()
     // requestFocus() returns false (no exception) when the row is not composed (scrolled away). Check that result,
     // otherwise runCatching reports success and no retry happens.
@@ -278,7 +323,8 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     }
     // Focus is in the channel list: BACK goes to the chosen category like Left does, instead of opening the sidebar.
     // Not while an own list is being filled (there BACK finishes adding, see BackHandler below).
-    androidx.activity.compose.BackHandler(enabled = inChannels && addTo == null) { backToCategory() }
+    // T-224e (L8): on touch there is no focus to move, so Back leaves the Live tab at once
+    androidx.activity.compose.BackHandler(enabled = LiveTouchLogic.backToCategory(isTouch(), inChannels, addTo != null)) { backToCategory() }
     // Floating category: Back puts it down (does not leave the tab)
     androidx.activity.compose.BackHandler(enabled = floatingCat != null) { floatingCat = null }
     // Keep the floating category in view while it moves (moving to the top or bottom jumps far)
@@ -338,15 +384,20 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
             }
             LazyColumn(
                 Modifier.width(270.dp).fillMaxHeight().padding(start = 24.dp, end = 8.dp).onPreviewKeyEvent { e ->
+                    // T-265: a held Up/Down is throttled (not while a category is being moved)
+                    val code = e.nativeKeyEvent.keyCode
+                    if (e.type == KeyEventType.KeyUp && HeldKeyLogic.isDpad(code)) { liveCatHeld.release(code, android.os.SystemClock.uptimeMillis()); false }
                     // Edge wrap only when no category is being moved (a moved category uses Up/Down itself)
-                    if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount == 0 && floatingCat == null &&
+                    else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && !liveCatHeld.isRepeat(code, e.nativeKeyEvent.repeatCount, android.os.SystemClock.uptimeMillis()) && floatingCat == null &&
                         GuideWrapLogic.wrapTarget(catFocusIdx, names.size, e.key == Key.DirectionDown)?.let { wrapCat(it) } != null) true
-                    else false
+                    else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && floatingCat == null) {
+                        liveCatHeld.press(code, e.nativeKeyEvent.repeatCount, android.os.SystemClock.uptimeMillis())
+                    } else false
                 },
                 state = catState, verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Stable keys: after moving a category, focus and menu state move with the row (duplicates get an index suffix)
-                itemsIndexed(names, key = { i, n -> catKeys.getOrElse(i) { "$n#$i" } }) { i, n ->
+                itemsIndexed(names, key = { i, n -> catKeys.getOrElse(i) { "$n#$i" } }, contentType = { _, _ -> "cat" }) { i, n ->
                     val ml = ChannelLists.byKey(n)
                     // Edge wrap targets: the first and the last row must carry their focus requester whatever kind of row they are
                     // (the first row can be the playlist chooser, the last one the "hidden" row; before, only plain rows had them)
@@ -477,11 +528,13 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                         // Menu of a provider category: favorite on/off, hide, move, sorting of all categories
                         var sortMenu by remember { mutableStateOf(false) }
                         // Menu of a genre category (Sports, Movies, ...): hide
-                        if (genMenu && LiveGenre.isGenreKey(n)) OptionPopup(
-                            listOf("Kategorie ausblenden", "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben"), -1, { genMenu = false }
-                        ) { i ->
+                        if (genMenu && LiveGenre.isGenreKey(n)) {
+                        // T-224e (L2): on touch "Mit Hoch/Runter verschieben" (needs the D-pad) is left out; up, down, top and bottom stay
+                        val genAll = listOf("Kategorie ausblenden", "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben")
+                        val genKeep = LiveTouchLogic.menuIndices(genAll.size, 1, isTouch())
+                        OptionPopup(genKeep.map { genAll[it] }, -1, { genMenu = false }) { j ->
                             genMenu = false
-                            when (i) {
+                            when (genKeep[j]) {
                                 0 -> { if (sel == n) sel = "ALL"; HiddenCats.hide(ctx, n) }
                                 1 -> floatingCat = n
                                 2 -> CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, -1)
@@ -490,16 +543,18 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                                 else -> CatOrder.toBottom(ctx, CatOrder.LIVE, liveMoveKeys, n)
                             }
                         }
-                        if (catMenu && plainCat) OptionPopup(
-                            listOf(
-                                if (n in CatFavs.list) "Aus Favoriten entfernen" else "Zu Favoriten hinzufügen", "Kategorie ausblenden",
-                                if (PrivateCats.isPrivate(Kind.LIVE, n)) "Nicht mehr privat" else "Privat machen",
-                                "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben", "Kategorien sortieren …"
-                            ), -1, { catMenu = false }
-                        ) { i ->
+                        }
+                        if (catMenu && plainCat) {
+                        val catAll = listOf(
+                            if (n in CatFavs.list) "Aus Favoriten entfernen" else "Zu Favoriten hinzufügen", "Kategorie ausblenden",
+                            if (PrivateCats.isPrivate(Kind.LIVE, n)) "Nicht mehr privat" else "Privat machen",
+                            "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben", "Kategorien sortieren …"
+                        )
+                        val catKeep = LiveTouchLogic.menuIndices(catAll.size, 3, isTouch())   // T-224e (L2): no key-only move on touch
+                        OptionPopup(catKeep.map { catAll[it] }, -1, { catMenu = false }) { j ->
                             catMenu = false
                             val all = liveMoveKeys
-                            when (i) {
+                            when (catKeep[j]) {
                                 0 -> CatFavs.toggle(ctx, n)
                                 1 -> { if (sel == n) sel = "ALL"; HiddenCats.hide(ctx, n) }
                                 2 -> privateToggle(ctx, Kind.LIVE, n)
@@ -510,6 +565,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                                 7 -> CatOrder.toBottom(ctx, CatOrder.LIVE, all, n)
                                 else -> sortMenu = true
                             }
+                        }
                         }
                         if (sortMenu) OptionPopup(listOf("Anbieter-Reihenfolge", "A–Z", "Eigene Reihenfolge"), CatOrder.mode(CatOrder.LIVE), { sortMenu = false }) { i ->
                             sortMenu = false
@@ -530,21 +586,35 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
             } else {
             Column(Modifier.weight(0.9f).fillMaxHeight().padding(end = 24.dp)) {
                 // Own list: rename and delete clearly visible above the channels (before only via long OK on the list)
-                if (curList != null) Row(
-                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AppIcon(AIcon.Lists, AccentMark, size = 22.dp)
-                    Text(raw = true, text = curList.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    PillButton("Sender hinzufügen", if (list.isEmpty()) Modifier.focusRequester(firstChan) else Modifier, icon = AIcon.Plus) { addTo = curList.id; query = ""; sel = "SEARCH"; addFocusTick++ }
-                    PillButton("Umbenennen", icon = AIcon.Edit) { ask = NameAsk("Liste umbenennen", curList.name) { ChannelLists.rename(ctx, curList.id, it) } }
-                    Box {
-                        PillButton("Liste löschen", icon = AIcon.Close) { askDelete = true }
-                        if (askDelete) OptionPopup(listOf("Löschen", "Abbrechen"), -1, { askDelete = false }, listOf(AIcon.Close, AIcon.Left)) { i ->
-                            askDelete = false
-                            if (i == 0) { ChannelLists.delete(ctx, curList.id); sel = "ALL"; LiveMemory.setSel(ctx, "ALL") }
+                if (curList != null) {
+                    // T-224e (L4): the three buttons are shared by the TV row and the touch layout
+                    val listButtons: @Composable () -> Unit = {
+                        PillButton("Sender hinzufügen", if (list.isEmpty()) Modifier.focusRequester(firstChan) else Modifier, icon = AIcon.Plus) { addTo = curList.id; query = ""; sel = "SEARCH"; addFocusTick++ }
+                        PillButton("Umbenennen", icon = AIcon.Edit) { ask = NameAsk("Liste umbenennen", curList.name) { ChannelLists.rename(ctx, curList.id, it) } }
+                        Box {
+                            PillButton("Liste löschen", icon = AIcon.Close) { askDelete = true }
+                            if (askDelete) OptionPopup(listOf("Löschen", "Abbrechen"), -1, { askDelete = false }, listOf(AIcon.Close, AIcon.Left)) { i ->
+                                askDelete = false
+                                if (i == 0) { ChannelLists.delete(ctx, curList.id); sel = "ALL"; LiveMemory.setSel(ctx, "ALL") }
+                            }
                         }
+                    }
+                    if (isTouch()) Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Touch: the name on its own line, the buttons below scroll sideways instead of being cut off
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AppIcon(AIcon.Lists, AccentMark, size = 22.dp)
+                            Text(raw = true, text = curList.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) { listButtons() }
+                    } else Row(
+                        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AppIcon(AIcon.Lists, AccentMark, size = 22.dp)
+                        Text(raw = true, text = curList.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        listButtons()
                     }
                 }
                 if (addList != null) Row(
@@ -552,7 +622,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AppIcon(AIcon.Plus, AccentMark, size = 22.dp)
-                    Text(raw = true, text = Lang.tr("Zu „") + addList.name + Lang.tr("“ hinzufügen: OK auf einem Sender fügt ihn hinzu bzw. entfernt ihn wieder"),
+                    Text(raw = true, text = Lang.tr("Zu „") + addList.name + Lang.tr(if (isTouch()) "“ hinzufügen: Tippe auf einen Sender, um ihn hinzuzufügen oder wieder zu entfernen" else "“ hinzufügen: OK auf einem Sender fügt ihn hinzu bzw. entfernt ihn wieder"),
                         color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     PillButton("Fertig", light = true) { finishAdd() }
                 }
@@ -561,8 +631,9 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     if (sel == FAV_CAT) "Noch keine Favoriten" else if (sel == "SEARCH") (if (query.isBlank()) "Sender suchen" else "Keine Treffer") else if (curList != null) "Diese Liste ist noch leer" else "Keine Sender",
                     when {
                         sel == "SEARCH" -> "Tippe rechts mit der Tastatur. Gesucht wird im Sendernamen und in der Kategorie."
-                        sel == FAV_CAT -> "Auf einem Sender OK gedrückt halten und „Zu Favoriten“ wählen."
-                        curList != null -> "In „Alle Sender“ oder einer Kategorie auf einem Sender OK gedrückt halten und „Zu …“ wählen."
+                        // T-224e (L1): touch wording ("touch and hold" instead of "hold OK")
+                        sel == FAV_CAT -> if (isTouch()) "Einen Sender lange berühren und „Zu Favoriten“ wählen." else "Auf einem Sender OK gedrückt halten und „Zu Favoriten“ wählen."
+                        curList != null -> if (isTouch()) "In „Alle Sender“ oder einer Kategorie einen Sender lange berühren und „Zu …“ wählen." else "In „Alle Sender“ oder einer Kategorie auf einem Sender OK gedrückt halten und „Zu …“ wählen."
                         // The whole playlist has no live channels: most likely the content mode is "movies & series only"
                         live.isEmpty() -> "There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only."
                         else -> "In dieser Kategorie gibt es keine Sender. Links eine andere Kategorie wählen."
@@ -570,20 +641,25 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                 ) else LazyColumn(
                     state = chanState,
                     // Held Down/Up key: at most ~9 steps per second, so a weak box is not flooded with scroll animations and rebinds
+                    // T-265: the throttle is the shared held-key helper (HeldKeyLogic); the action keys above it run first
                     modifier = Modifier.onPreviewKeyEvent { e ->
+                        val code = e.nativeKeyEvent.keyCode
                         if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && e.nativeKeyEvent.repeatCount == 0 && backToCategory()) true
-                        else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount == 0 &&
+                        else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && !liveChanHeld.isRepeat(code, e.nativeKeyEvent.repeatCount, android.os.SystemClock.uptimeMillis()) &&
                             GuideWrapLogic.wrapTarget(chanFocusIdx, list.size, e.key == Key.DirectionDown)?.let { wrapChan(it) } != null) true
-                        else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount > 0) {
+                        else if (e.type == KeyEventType.KeyUp && HeldKeyLogic.isDpad(code)) { liveChanHeld.release(code, android.os.SystemClock.uptimeMillis()); false }
+                        else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp)) {
                             val now = android.os.SystemClock.uptimeMillis()
-                            LiveHold.lastRepeat = now
-                            if (now - LiveHold.lastStep < 110) true else { LiveHold.lastStep = now; false }
+                            if (liveChanHeld.isRepeat(code, e.nativeKeyEvent.repeatCount, now)) LiveHold.lastRepeat = now   // R-19: also remotes that send a held key as new presses
+                            liveChanHeld.press(code, e.nativeKeyEvent.repeatCount, now)
                         } else false
                     },
                     verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 40.dp)
                 ) {
-                    // In own lists the focus moves along with the channel when moving it (key = channel)
-                    itemsIndexed(list, key = if (curList != null) { ix, ch -> ch.id + "#" + ix } else null, contentType = { _, _ -> "ch" }) { i, ch ->
+                    // In own lists the focus moves along with the channel when moving it (key = channel).
+                    // T-230 (audit C1): the key is the channel id (ownKeys); the old "id#index" changed with every move, so the moved
+                    // channel was a new row and the focus did not follow it.
+                    itemsIndexed(list, key = if (curList != null) { ix, ch -> ownKeys.getOrElse(ix) { ch.id + "#" + ix } } else null, contentType = { _, _ -> "ch" }) { i, ch ->
                         ChannelLine(
                             ch, (if (i == 0) Modifier.focusRequester(firstChan) else Modifier)
                                 .then(if (ch.id == restoreId) Modifier.focusRequester(restoreReq) else Modifier)
@@ -613,7 +689,8 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     Box(Modifier.weight(1f).fillMaxWidth()) { FocusedNowPanel(focusedState, list.firstOrNull(), compact = true) }
                     Spacer(Modifier.height(10.dp))
                     // Setting "device keyboard" (Wishbox): a normal text field opens Gboard & co. (all languages, voice input)
-                    if (AppSettings.systemKeyboard) Field(
+                    // T-224e (L6): on touch always the device keyboard, so the TV keyboard does not take the column
+                    if (LiveTouchLogic.deviceKeyboard(AppSettings.systemKeyboard, isTouch())) Field(
                         query, { query = it.take(40) }, "Sender suchen",
                         Modifier.fillMaxWidth().padding(bottom = dpx(24)), inner = Modifier.focusRequester(kbFirst)
                     ) else {
@@ -639,6 +716,22 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     }
 }
 
+/**
+ * T-224e (L7): on touch a dark scrim takes the taps and closes its dialog (before, a tap next to the card reached the list below).
+ * Not on TV. Use [touchCard] on the card, so a tap inside it does not close the dialog.
+ */
+@Composable
+internal fun Modifier.touchScrim(onClose: () -> Unit): Modifier {
+    if (!isTouch()) return this
+    val close by rememberUpdatedState(onClose)
+    return this.pointerInput(Unit) { detectTapGestures { close() } }
+}
+
+/** T-224e: the card of a dialog swallows taps that no button took, on touch only (see [touchScrim]). */
+@Composable
+internal fun Modifier.touchCard(): Modifier =
+    if (isTouch()) this.pointerInput(Unit) { detectTapGestures { } } else this
+
 /** Small dialog: enter a name (on-screen keyboard), save or cancel. */
 @Composable
 private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
@@ -646,10 +739,10 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
     val fr = remember { FocusRequester() }
     androidx.activity.compose.BackHandler { onDismiss() }
     // Focus on "Save", not in the text field: otherwise the on-screen keyboard opens immediately and "Back" first closes it, only then the window
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(100); runCatching { fr.requestFocus() } }
-    Box(Modifier.fillMaxSize().background(DS.Scrim), contentAlignment = Alignment.Center) {
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(100)) { runCatching { fr.requestFocus() }.getOrDefault(false) } }   // T-230 (C2)
+    Box(Modifier.fillMaxSize().background(DS.Scrim).touchScrim(onDismiss), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.width(520.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Surf).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
+            Modifier.width(520.dp).touchCard().clip(RoundedCornerShape(DS.RadiusPanel)).background(Surf).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -676,14 +769,15 @@ private fun CatRow(
     val inkMuted by animateColorAsState(if (f && !floating) DS.FocusInk.copy(alpha = 0.7f) else Muted, focusTween(), label = "catMuted")
     Row(
         modifier.fillMaxWidth().clip(shape)
-            .graphicsLayer { if (floating) { scaleX = ThemeMath.FOCUS_SCALE_MAX; scaleY = ThemeMath.FOCUS_SCALE_MAX } }
+            .focusZoom { if (floating) ThemeMath.FOCUS_SCALE_MAX else 1f }
             .background(bgC)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight && e.nativeKeyEvent.repeatCount == 0) { onRight(); true } else false
             }
             .favKeys { onFav() }
-            .clickable(onClick = onClick)
+            .tapOrHold(onLong = { onFav() }, onClick = onClick)   // T-224e (L2): long press on touch opens the category menu
+            .touchTarget()
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
     ) {
@@ -737,12 +831,12 @@ private fun ChannelLine(item: Item, modifier: Modifier, inList: ChList?, onNewLi
     val dims = ROW_DIMS[General.channelRowSize.coerceIn(0, 2)]
     Row(
         modifier.fillMaxWidth().height(dims.height)   // fixed height: rows no longer grow when guide data arrives, so the list never re-measures while scrolling
-            .graphicsLayer { scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+            .focusZoom(pivotX = 0f) { sc }
             .clip(shape)
             .background(bgC)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             .menuKeys(onMenu = { menu = true }, onLong = { menu = true })
-            .clickable(onClick = onClick)
+            .tapOrHold(onLong = { menu = true }, onClick = onClick)   // T-224e (L1): long press on touch = Menu key / long OK
             .padding(dims.pad),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -880,15 +974,17 @@ private fun LiveHome(live: List<Item>, genres: Map<String, List<Item>>, favs: Li
     if (favs.isNotEmpty()) rows.add("Favoriten" to favs.take(40))
     for ((k, l) in genres) rows.add((LiveGenre.byKey(k)?.label ?: k) to l.take(40))
     if (rows.isEmpty()) rows.add("Alle Sender" to live.take(40))
+    // T-266: row titles can repeat (a genre label equal to "Favoriten"): unique keys, a duplicate key would crash the list
+    val rowKeys = LazyKeysLogic.unique(rows.map { it.first })
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(rows, key = { _, r -> r.first }) { ri, r ->
+        itemsIndexed(rows, key = { i, _ -> rowKeys[i] }, contentType = { _, _ -> "row" }) { ri, r ->
             Column {
                 Text(r.first, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 12.dp))
                 androidx.compose.foundation.lazy.LazyRow(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    itemsIndexed(r.second, key = { i, c -> c.id + "#" + i }) { i, c ->
+                    itemsIndexed(r.second, key = { i, c -> c.id + "#" + i }, contentType = { _, _ -> "ch" }) { i, c ->
                         // W-009: in "Recently watched" a long OK removes the channel from the history (e.g. adult channels)
                         val onLong: (() -> Unit)? = if (r.second === recent) ({ removeRecent(ctx, c) }) else null
                         LiveCard(c, { onOpen(c, r.second) }, Modifier.width(260.dp).then(if (ri == 0 && i == 0) Modifier.focusRequester(firstReq) else Modifier), onLong)

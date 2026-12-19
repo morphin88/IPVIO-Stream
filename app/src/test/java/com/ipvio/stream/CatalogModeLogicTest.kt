@@ -187,4 +187,152 @@ class CatalogModeLogicTest {
         assertFalse(CatalogModeLogic.skipCheck(wantAsk = false, dbAllowed = true, gz = true, size = 563_000_000L, budget = budget))
         assertFalse(CatalogModeLogic.skipCheck(wantAsk = false, dbAllowed = true, gz = false, size = 563_000_000L, budget = 0L))
     }
+
+    // T-288: the small start window for lists of more than 60,000 movies and series
+
+    @Test
+    fun wholeWindowOnlyUpToTheLimit() {
+        assertTrue(CatalogModeLogic.wholeWindow(holdsAll = true, vodTotal = 60_000))
+        assertFalse(CatalogModeLogic.wholeWindow(holdsAll = true, vodTotal = 60_001))
+        assertFalse(CatalogModeLogic.wholeWindow(holdsAll = true, vodTotal = 242_000))
+        assertTrue(CatalogModeLogic.wholeWindow(holdsAll = true, vodTotal = 0))
+    }
+
+    @Test
+    fun wholeWindowKeepsTheOldRuleWhenTheTotalIsUnknown() {
+        assertTrue(CatalogModeLogic.wholeWindow(holdsAll = true, vodTotal = null))
+        assertFalse(CatalogModeLogic.wholeWindow(holdsAll = false, vodTotal = null))
+        assertFalse(CatalogModeLogic.wholeWindow(holdsAll = false, vodTotal = 100))
+    }
+
+    @Test
+    fun weakDeviceAlwaysGetsTheSmallStartWindow() {
+        assertTrue(CatalogModeLogic.smallStart(null, true))
+        assertTrue(CatalogModeLogic.smallStart(1_000, true))
+        assertFalse(CatalogModeLogic.wholeWindow(true, 1_000, true))
+        assertFalse(CatalogModeLogic.smallStart(null, false))
+        assertTrue(CatalogModeLogic.wholeWindow(true, 1_000, false))
+    }
+
+    @Test
+    fun weakWindowFollowsTierAndHeap() {
+        assertTrue(CatalogModeLogic.weakWindow(0, 512))
+        assertTrue(CatalogModeLogic.weakWindow(2, 256))
+        assertFalse(CatalogModeLogic.weakWindow(1, 512))
+    }
+
+    @Test
+    fun smallStartOnlyAboveTheLimit() {
+        assertFalse(CatalogModeLogic.smallStart(60_000))
+        assertTrue(CatalogModeLogic.smallStart(60_001))
+        assertFalse(CatalogModeLogic.smallStart(null))
+    }
+
+    @Test
+    fun smallListKeepsTheWholeBudgetAndBigListTheCappedOne() {
+        val budget = 300_000_000L
+        val heap = 512_000_000L
+        val whole = CatalogModeLogic.windowBudgetFor(CatalogModeLogic.wholeWindow(true, 50_000), budget, heap, CatalogModeLogic.smallStart(50_000))
+        val small = CatalogModeLogic.windowBudgetFor(CatalogModeLogic.wholeWindow(true, 220_000), budget, heap, CatalogModeLogic.smallStart(220_000))
+        assertEquals(budget * CatalogModeLogic.WHOLE_FACTOR, whole)
+        assertEquals(CatalogModeLogic.START_WINDOW_BUDGET, small)
+        // a list that does not fit memory and has at most 60,000 titles keeps the usual share as before
+        assertEquals(CatalogModeLogic.windowBudget(budget, heap),
+            CatalogModeLogic.windowBudgetFor(CatalogModeLogic.wholeWindow(false, 50_000), budget, heap, CatalogModeLogic.smallStart(50_000)))
+        // a small heap keeps room for the guide, below the cap
+        assertEquals(50L, CatalogModeLogic.windowBudgetFor(false, 100L, 268_000_000L, true))
+    }
+
+    @Test
+    fun startVodLimitIsFiveThousandWithTodaysShares() {
+        assertEquals(5_000, CatalogModeLogic.startVodLimit())
+    }
+
+    @Test
+    fun aStoredWindowIsShrunkOnlyWhenLargerThanTheStartWindowCanBe() {
+        val limit = CatalogModeLogic.startVodLimit()
+        assertTrue(CatalogModeLogic.shrinkStored(stored = 220_394, live = 56_632, refs = 120))
+        assertFalse(CatalogModeLogic.shrinkStored(stored = 56_632 + 120 + limit, live = 56_632, refs = 120))
+        assertTrue(CatalogModeLogic.shrinkStored(stored = 56_632 + 120 + limit + 1, live = 56_632, refs = 120))
+        assertFalse(CatalogModeLogic.shrinkStored(stored = 220_394, live = -1, refs = 0))
+    }
+
+    @Test
+    fun aListUpToTheLimitGetsItsWholeWindowBackAfterABuildThatMadeItSmall() {
+        // 200 live + 30,000 movies and series: the build 87e272c9 stored about 200 + 5,000 titles
+        assertTrue(CatalogModeLogic.growStored(stored = 5_200, live = 200, vodTotal = 30_000))
+        assertFalse(CatalogModeLogic.growStored(stored = 30_200, live = 200, vodTotal = 30_000))
+        assertFalse(CatalogModeLogic.growStored(stored = 28_000, live = 200, vodTotal = 30_000))
+        assertFalse(CatalogModeLogic.growStored(stored = 5_200, live = -1, vodTotal = 30_000))
+    }
+
+    @Test
+    fun smallWindowKeepsLiveChannelsAndEveryUserReference() {
+        // the small budget (a fraction of the memory budget) still keeps every live channel and every reference
+        val w = CatalogModeLogic.Window(budget = 1_000L, refs = setOf("m7", "s_3"))
+        val all = ArrayList<Item>()
+        for (i in 0 until 500) all.add(live(i))
+        for (i in 0 until 5_000) all.add(movie(i, added = i.toLong() + 1))
+        for (i in 0 until 5_000) all.add(series(i))
+        all.forEach { w.offer(it) }
+        val kept = w.items().map { it.id }.toSet()
+        assertEquals(500, kept.count { it.startsWith("l") })
+        assertTrue("m7" in kept)
+        assertTrue("s_3" in kept)
+        assertTrue(kept.size < all.size)
+    }
+
+    @Test
+    fun startAndSmallWindowLinesAreNumbersOnly() {
+        assertEquals("Start: window of 70000 titles read in 5100 ms", CatalogModeLogic.startWindowLine(70_000, 5_100))
+        assertEquals("Database mode: stored start window rewritten, 70000 titles (before 220394), 242000 rows read in 3000 ms",
+            CatalogModeLogic.smallWindowLine(220_394, 70_000, 242_000, 3_000))
+    }
+
+    // T-301
+    @Test
+    fun dropVodKeepsLiveAndRefsAndKeepsNoMoreVod() {
+        val w = CatalogModeLogic.Window(budget = 1L shl 40, refs = setOf("m5"))
+        for (i in 0 until 3) w.offer(live(i))
+        for (i in 0 until 10) w.offer(movie(i, added = i + 1L))
+        for (i in 0 until 5) w.offer(series(i))
+        assertTrue(w.dropVod())
+        assertTrue(w.vodOff)
+        // later titles: counted, not kept; a user reference is still kept
+        for (i in 10 until 20) w.offer(movie(i, added = i + 1L))
+        w.offer(live(9))
+        val ids = w.items().map { it.id }.toSet()
+        assertEquals(setOf("l0", "l1", "l2", "l9"), ids.filter { it.startsWith("l") }.toSet())
+        assertTrue(ids.none { it.startsWith("s") })
+        assertEquals(1, ids.count { it == "m5" })  // a user reference is pinned when offered, so the drop keeps it
+    }
+
+    @Test
+    fun dropVodKeepsReferenceOfferedAfterwards() {
+        val w = CatalogModeLogic.Window(budget = 1L shl 40, refs = setOf("m15"))
+        for (i in 0 until 10) w.offer(movie(i, added = i + 1L))
+        w.dropVod()
+        for (i in 10 until 20) w.offer(movie(i))
+        assertEquals(listOf("m15"), w.items().map { it.id })
+        assertEquals(10 + 9, w.dropped)
+        assertEquals(20, w.total[1])
+    }
+
+    @Test
+    fun dropVodTwiceOrWithNothingHeldReturnsFalse() {
+        val w = CatalogModeLogic.Window(budget = 1L shl 40, refs = emptySet())
+        w.offer(live(1))
+        assertFalse(w.dropVod())
+        assertFalse(w.dropVod())
+    }
+
+    @Test
+    fun leanLoadOnWeakDevices() {
+        assertTrue(CatalogModeLogic.leanLoad(0, 512))
+        assertTrue(CatalogModeLogic.leanLoad(1, 256))
+        assertFalse(CatalogModeLogic.leanLoad(1, 384))
+        assertFalse(CatalogModeLogic.leanLoad(2, 512))
+        // T-305: a load that continues after the app was ended is lean on every device
+        assertTrue(CatalogModeLogic.leanLoad(2, 512, resumedAfterEnd = true))
+    }
 }

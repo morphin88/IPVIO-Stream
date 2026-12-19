@@ -64,7 +64,7 @@ object PhoneImportLogic {
     }
 
     /** German text, otherwise translation from the app's dictionaries; if missing, the English text. */
-    private fun tr(li: Int, de: String, en: String): String = when (li) {
+    fun tr(li: Int, de: String, en: String): String = when (li) {
         0 -> de
         1 -> en
         else -> I18nCore.translate(de, li).takeIf { it != de } ?: en
@@ -151,27 +151,36 @@ button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;backg
 
     /** API keys typed on the phone: trimmed with [SubSearchLogic.cleanKey]; blank fields are left out (they keep the stored key). */
     fun toKeys(f: Map<String, String>): Map<String, String> =
-        listOf("tmdb", "omdb", "os", "sd").associateWith { SubSearchLogic.cleanKey(f[it].orEmpty()) }.filterValues { it.isNotEmpty() }
+        listOf("tmdb", "omdb", "os", "sd", "mdb").associateWith { if (it == "mdb") MdbListLogic.cleanKey(f[it].orEmpty()) else SubSearchLogic.cleanKey(f[it].orEmpty()) }.filterValues { it.isNotEmpty() }
 
     /** T-219: the stored keys with the ones the phone sent on top; a key the phone did not send keeps its stored value. */
     fun mergeKeys(stored: Map<String, String>, got: Map<String, String>): Map<String, String> =
-        stored + got.filterKeys { it in setOf("tmdb", "omdb", "os", "sd") }.filterValues { it.isNotEmpty() }
+        stored + got.filterKeys { it in setOf("tmdb", "omdb", "os", "sd", "mdb") }.filterValues { it.isNotEmpty() }
 
-    /** API keys: one form with the four keys, protected by the code like every other page. */
-    fun keysPage(li: Int): String {
+    /** T-326a: API keys, step 1. Only the code field is served; the keys form is served by [keysPage] after the code is checked. */
+    fun keysLoginPage(li: Int): String =
+        """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IPVIO Stream</title><style>$CSS</style></head><body>
+<h1>${tr(li, "API-Schlüssel", "API keys")}</h1>
+<form method="post" action="/keys/open"><p>Enter the four-digit code shown on the TV.</p>
+<input name="code" inputmode="numeric" maxlength="4" placeholder="${tr(li, "Code vom Fernseher", "Code from the TV")}" required><button type="submit">Open</button></form>
+</body></html>"""
+
+    /** API keys, step 2: one form with the four keys. Served only after the code was checked; the verified code travels as a hidden field (digits only), like the edit pages. */
+    fun keysPage(li: Int, code: String): String {
         fun t(a: String, b: String) = tr(li, a, b)
+        val verified = code.filter { it.isDigit() }.take(4)
         return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IPVIO Stream</title><style>$CSS</style></head><body>
 <h1>${t("API-Schlüssel", "API keys")}</h1>
 <p>${t("Füge die Schlüssel hier ein, z. B. aus der Zwischenablage. Leere Felder lassen den gespeicherten Schlüssel unverändert.", "Paste the keys here, e.g. from the clipboard. Empty fields keep the stored key.")}</p>
-<form method="post" action="/keys">
-<input name="code" inputmode="numeric" maxlength="4" placeholder="${t("Code vom Fernseher", "Code from the TV")}" required>
+<form method="post" action="/keys"><input type="hidden" name="code" value="$verified">
 <h2>TMDB</h2><input name="tmdb" placeholder="${t("TMDB API-Schlüssel (v3)", "TMDB API key (v3)")}" autocapitalize="off" autocomplete="off" spellcheck="false">
 <h2>OMDb</h2><input name="omdb" placeholder="${t("OMDb API-Schlüssel", "OMDb API key")}" autocapitalize="off" autocomplete="off" spellcheck="false">
 <h2>OpenSubtitles</h2><input name="os" placeholder="${t("OpenSubtitles API-Schlüssel", "OpenSubtitles API key")}" autocapitalize="off" autocomplete="off" spellcheck="false">
 <h2>SubDL</h2><input name="sd" placeholder="${t("SubDL API-Schlüssel", "SubDL API key")}" autocapitalize="off" autocomplete="off" spellcheck="false">
+<h2>MDBList</h2><input name="mdb" placeholder="${t("MDBList API-Schlüssel", "MDBList API key")}" autocapitalize="off" autocomplete="off" spellcheck="false">
 <button type="submit">${t("An den Fernseher senden", "Send to TV")}</button></form>
 <p>${t("Die Schlüssel gehören nur dir. Gib sie nicht weiter.", "The keys are yours alone. Do not share them.")}</p>
-<script>try{var c=sessionStorage.getItem('ipvio_code');if(c)document.querySelector('input[name=code]').value=c}catch(e){}</script></body></html>"""
+</body></html>"""
     }
 
     /** Transfer: download a backup (optionally with playlists) or restore a backup. */
@@ -271,6 +280,16 @@ button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;backg
 }
 
 /**
+ * T-324: what the phone page `/choose` needs from the TV. [names], [counts] and [langs] are the numbered categories; [current]
+ * gives what the TV keeps right now (numbers), [opened] is called when the phone page was opened with the right code, [done]
+ * with the numbers the phone keeps. All calls come from the server thread, so the callbacks post to the main thread themselves.
+ */
+class PhoneChoiceBridge(
+    val names: List<String>, val counts: List<Int>, val langs: List<String>,
+    val current: () -> Set<Int>, val opened: () -> Unit, val done: (Set<Int>) -> Unit
+)
+
+/**
  * Small server in the local network: the phone opens the displayed address and sends the playlist,
  * so nothing has to be typed on the TV. Runs only while the screen for it is open.
  * Protected by a four-digit code and a lock after 5 failed attempts.
@@ -313,6 +332,8 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
     var traktFinish: ((String, String) -> TraktAuth.Outcome)? = null
     /** T-082: playlists of the TV for editing on the phone (the /edit pages); set = the pages are active. */
     var playlistEdit: PhoneEditBridge? = null
+    /** T-324: the content choice of a new playlist on the phone (the /choose page); set = the page is active. */
+    @Volatile var choice: PhoneChoiceBridge? = null
 
     fun start(): Boolean {
         if (server != null) return true
@@ -353,8 +374,8 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         return Head(first[0], target.substringBefore('?'), q, len, lang)
     }
 
-    private fun readSmall(ins: InputStream, len: Long): String? {
-        if (len > 8192) return null
+    private fun readSmall(ins: InputStream, len: Long, max: Long = 8192): String? {
+        if (len > max) return null
         val body = ByteArray(len.toInt())
         var n = 0
         while (n < len) { val r = ins.read(body, n, len.toInt() - n); if (r < 0) break; n += r }
@@ -470,8 +491,17 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
                     else -> html(c, PhoneImportLogic.message(li, "lock"))
                 }
             }
-            // API keys typed on the phone (same code check as the other pages)
-            "GET /keys" -> if (onKeys != null) html(200, PhoneImportLogic.keysPage(li)) else html(404, PhoneImportLogic.message(li, "bad"))
+            // API keys typed on the phone. T-326a: GET shows only the code field; the keys form comes from POST /keys/open after the code check.
+            "GET /keys" -> if (onKeys != null) html(200, PhoneImportLogic.keysLoginPage(li)) else html(404, PhoneImportLogic.message(li, "bad"))
+            "POST /keys/open" -> {
+                val f = PhoneImportLogic.parseForm(readSmall(ins, h.len) ?: "")
+                if (onKeys == null) html(404, PhoneImportLogic.message(li, "bad"))
+                else when (val c = codeOk(f["code"])) {
+                    200 -> html(200, PhoneImportLogic.keysPage(li, f["code"].orEmpty()))
+                    403 -> html(403, PhoneImportLogic.message(li, "code"))
+                    else -> html(c, PhoneImportLogic.message(li, "lock"))
+                }
+            }
             // T-082: edit the playlists of the TV (the code is checked on every step)
             "GET /edit" -> html(200, PhoneEditLogic.loginPage())
             "POST /edit" -> {
@@ -498,6 +528,36 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
                     }
                     403 -> html(403, PhoneEditLogic.failedPage("Wrong code. Go back and try again."))
                     else -> html(c, PhoneEditLogic.failedPage("Too many attempts. Restart the edit on the TV."))
+                }
+            }
+            // T-324: choose the groups of a new playlist on the phone (the code is checked on every step)
+            "GET /choose" -> {
+                val b = choice
+                val given = h.query["code"]
+                if (b == null) html(404, PhoneImportLogic.message(li, "bad"))
+                else if (given == null) html(200, PhoneContentPage.codePage(I18nCore.CODES.getOrElse(li) { "en" }) { a, e -> PhoneImportLogic.tr(li, a, e) })
+                else when (val c = codeOk(given)) {
+                    200 -> {
+                        b.opened()
+                        html(200, PhoneContentPage.page(I18nCore.CODES.getOrElse(li) { "en" }, { a, e -> PhoneImportLogic.tr(li, a, e) }, code, b.names, b.counts, b.langs, b.current()))
+                    }
+                    403 -> html(403, PhoneImportLogic.message(li, "code"))
+                    else -> html(c, PhoneImportLogic.message(li, "lock"))
+                }
+            }
+            "POST /choose" -> {
+                val b = choice
+                val f = if (h.len in 1..PhoneContentPage.MAX_BODY) PhoneImportLogic.parseForm(readSmall(ins, h.len, PhoneContentPage.MAX_BODY) ?: "") else null
+                if (b == null) html(404, PhoneImportLogic.message(li, "bad"))
+                else if (f == null) html(413, PhoneImportLogic.message(li, "bad"))
+                else when (val c = codeOk(f["code"])) {
+                    200 -> {
+                        val keep = PhoneContentLogic.parseKeep(f["keep"], b.names.size)
+                        if (keep.isEmpty()) html(400, PhoneImportLogic.message(li, "bad"))
+                        else { b.done(keep); html(200, PhoneImportLogic.message(li, "ok")) }
+                    }
+                    403 -> html(403, PhoneImportLogic.message(li, "code"))
+                    else -> html(c, PhoneImportLogic.message(li, "lock"))
                 }
             }
             "POST /keys" -> {

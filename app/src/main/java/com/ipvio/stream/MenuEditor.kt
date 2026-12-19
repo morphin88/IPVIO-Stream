@@ -38,11 +38,12 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 internal fun MenuEditorPage(ctx: Context) {
-    Hint("OK: Eintrag greifen und ablegen. Hoch und Runter verschieben ihn. Rechts wählt „Gezeigt“ oder „Versteckt“.")
+    val mobile = MobilePrefs.isMobile(ctx)
+    // T-224l: on a phone or tablet (the "Up" / "Down" pills exist) the hint names taps, not OK
+    Hint(RestTouchLogic.menuHintKey(mobile, "OK: Eintrag greifen und ablegen. Hoch und Runter verschieben ihn. Rechts wählt „Gezeigt“ oder „Versteckt“."))
     var grabbed by remember { mutableStateOf<Int?>(null) }
     var focused by remember { mutableStateOf<Int?>(null) }
     BackHandler(enabled = grabbed != null) { grabbed = null }
-    val mobile = MobilePrefs.isMobile(ctx)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.weight(1f).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppSettings.menuOrder.toList().forEachIndexed { i, id ->
@@ -60,7 +61,8 @@ internal fun MenuEditorPage(ctx: Context) {
                 }
             }
         }
-        MenuPreview(grabbed ?: focused, Modifier.width(320.dp))
+        // T-224l (P14): no miniature on a phone, the rows get the whole width
+        if (RestTouchLogic.layoutPreviewShown(mobile)) MenuPreview(grabbed ?: focused, Modifier.width(320.dp))
     }
     ConfirmPill("Standard-Reihenfolge wiederherstellen") { grabbed = null; AppSettings.setMenuDefault(ctx) }
 }

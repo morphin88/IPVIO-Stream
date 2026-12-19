@@ -116,9 +116,13 @@ object MdbListLogic {
         return if (r.source == "trakt") "$txt%" else txt
     }
 
-    /** One line for the detail screen, e.g. "Metacritic 74 · Letterboxd 3.9 · Trakt 78%". Empty = show nothing. */
+    /** Label and value of each shown rating, in [SHOWN] order (T-240: drawn as chips in the rating row). */
+    fun chips(ratings: List<Rating>): List<Pair<String, String>> =
+        shown(ratings).map { r -> (SHOWN.first { it.first == r.source }.second) to format(r) }
+
+    /** One line, e.g. "Metacritic 74 · Letterboxd 3.9 · Trakt 78%". Empty = show nothing. */
     fun line(ratings: List<Rating>): String =
-        shown(ratings).joinToString(" · ") { r -> (SHOWN.first { it.first == r.source }.second) + " " + format(r) }
+        chips(ratings).joinToString(" · ") { (label, value) -> "$label $value" }
 
     // ---- Cache file ----
 

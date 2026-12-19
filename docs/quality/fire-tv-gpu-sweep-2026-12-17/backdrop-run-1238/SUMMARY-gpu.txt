@@ -1,0 +1,34 @@
+T-320a GPU sweep, CI run 50041582520, 2026-12-17 12:38
+device: AFTKM, Android 11
+key part top: Down and Up between the Hero and the first row; key part rows: Right and Left inside the rows; 30 s each, one key every 400 ms, wait 30 s after the start
+playlist added with the debug APK of run 50041582520 (exit code 1)
+build: CI run 50041582520, commit 8cdc490e4e2967cdb1cb63cb99e4ea3c1d648e60, bench (optimized, not debuggable)
+
+mask     name                       part   keys frames   p50   p95   p99 >=200ms mainP95 renderP95  gpuMed  gpuP95
+0        all on (default)           top      17    425    19    77   150      3     6,1     15,4    39,1    52,3
+0        all on (default)           rows     21   1069    10    85   113      0       4     10,7    18,2    73,4
+16384    billboard picture off      top      21    299     9    19    36      0     5,8        9     4,4    11,2
+16384    billboard picture off      rows     21    983     8    12    15      0     3,7      6,8    16,7    18,4
+4194304  live preview off           top      21    255    13    73    73      0     5,9     20,7    11,9    65,7
+4194304  live preview off           rows     21   1057    10    85   113      0     4,1       11    18,2    73,9
+8388608  trailer preview off        top      18    442    20    73   101      2     6,1     16,8    43,9    57,7
+8388608  trailer preview off        rows     21   1058    10    85   113      0     3,8     11,2    18,5    73,3
+16777216 backdrop picture off       top      17    671    21    73   105      1     5,1     16,4    48,8    58,2
+16777216 backdrop picture off       rows     21   1067     9    85   113      0     3,8     11,9      17    73,3
+33554432 backdrop cut (no fade)     top      17    680    21    77   113      3     5,4     16,8    48,6    57,8
+33554432 backdrop cut (no fade)     rows     21    845     9   101   113      0     4,4      9,3    17,4    85,4
+67108864 reading shade off          top      19    535    10    44   117      0       6     15,1    19,8    25,1
+67108864 reading shade off          rows     21   1112    10    57    77      0     3,7     13,4    18,4    46,2
+134217728 live preview late (3 s)    top      19    446    19    69   133      2       6     15,9    39,2    59,4
+134217728 live preview late (3 s)    rows     21   1058    10    85   113      0     3,7     11,4    18,2    72,7
+268435456 live preview stops on keys top      21    251    23    73   101      0     7,4     20,8    13,9      65
+268435456 live preview stops on keys rows     21   1056    10    85   113      0     4,2     11,7    18,1    72,9
+536870912 live preview in SurfaceView top      20    239    18    73    81      0     6,9     20,2    13,3    64,2
+536870912 live preview in SurfaceView rows     21   1057    10    85   113      0       4     11,5    18,2    74,2
+16       own layer for the picture  top      19    479    21    77   101      1     5,8     13,8    46,5    54,3
+16       own layer for the picture  rows     21    862     9   101   113      0       4      8,8    16,8    85,5
+973078528 all backdrop candidates    top      21    261    20    69    73      0     6,1     20,1    13,5    65,5
+973078528 all backdrop candidates    rows     21    845     9   101   113      0       4      8,6      17    83,9
+
+times in ms; p50/p95/p99 from gfxinfo of the whole part, main/render/GPU from framestats (the last 120 frames read every 8 s); GPU is empty before Android 8
+screenshots: shot-m<mask>-<part>.png (a switch that removes a drawing step may look wrong on purpose)

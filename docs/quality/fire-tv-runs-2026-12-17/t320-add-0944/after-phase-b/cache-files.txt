@@ -1,0 +1,6 @@
+total 20956
+drwx--S--- 3 u0_a321 u0_a321_cache     4096 2026-12-17 09:45 data
+drwx--S--- 2 u0_a321 u0_a321_cache    12288 2026-12-17 09:54 image_cache
+drwx--S--- 2 u0_a321 u0_a321_cache     4096 2026-12-17 09:53 live_stills
+-rw------- 1 u0_a321 u0_a321_cache   417594 2026-12-17 09:52 xmltv_channels.bin
+-rw------- 1 u0_a321 u0_a321_cache 21016296 2026-12-17 09:52 xmltv_guide.bin

@@ -209,7 +209,6 @@ object LiveTaps {
     private val taps = HashMap<Int, LiveTap>()
     private var next = 1
     private var leftoversCleared = false
-    const val UA = "IPVIOStream/1.0"
 
     @Synchronized fun get(id: Int): LiveTap? = taps[id]?.takeIf { !it.closed }
 
@@ -224,7 +223,9 @@ object LiveTaps {
         root.mkdirs()
         val budget = TapLogic.budget(LiveSettings.bufferMb, root.usableSpace)
         if (budget <= 0) return null
-        val t = LiveTap(next++, url, File(root, "t" + System.currentTimeMillis()), budget, UA)
+        // T-235: the channel's playlist identifier (PlayerUaLogic), as the player sends it; UA was used for every channel
+        val ua = PlayerUaLogic.forStream(url, PlayerUaHttp.sources(c), BuildConfig.VERSION_NAME)
+        val t = LiveTap(next++, url, File(root, "t" + System.currentTimeMillis()), budget, ua)
         taps[t.id] = t
         t.acquire()
         t.begin()

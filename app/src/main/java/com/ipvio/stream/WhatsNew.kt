@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Pure rules for the "What's new" popup after an update (W-004), without Android so they can be tested. */
@@ -192,7 +191,7 @@ fun WhatsNewHost() {
     // The list can be longer than the screen: Up/Down on the OK button scrolls it (texts cannot take the focus)
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { focus.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
     Dialog(onDismissRequest = { WhatsNew.dismiss(ctx) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
             Column(
@@ -216,7 +215,7 @@ fun WhatsNewHost() {
                             else -> false
                         }
                     }) { WhatsNew.dismiss(ctx) }
-                    if (scroll.maxValue > 0) Text("Hoch/Runter blättert", color = Muted, fontSize = 15.sp)
+                    if (scroll.maxValue > 0 && RestTouchLogic.whatsNewKeyHintShown(isTouch())) Text("Hoch/Runter blättert", color = Muted, fontSize = 15.sp)
                 }
             }
         }

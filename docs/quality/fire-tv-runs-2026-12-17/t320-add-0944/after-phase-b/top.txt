@@ -1,0 +1,25 @@
+Tasks: 310 total,   1 running, 293 sleeping,   0 stopped,  16 zombie
+  Mem:  1710032K total,  1650132K used,  61337600 free,   6963200 buffers
+ Swap:   819196K total,   626640K used,   192556K free,   364636K cached
+400%cpu  16%user 165%nice  84%sys 126%idle   0%iow   0%irq  10%sirq   0%host
+   PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+ 12579 u0_a321      10 -10 1.7G 364M  60M S  161  21.8   3:08.87 com.ipvio.stream.test
+ 13688 shell        20   0 9.1M 3.5M 2.8M R 22.5   0.2   0:00.07 top -b -n 1
+ 18905 system       18  -2 1.9G  93M  43M S 19.3   5.5 191:10.24 system_server
+   127 root         20   0    0    0    0 S 16.1   0.0  82:26.59 [kswapd0]
+ 13586 u0_a128      20   0 1.2G 101M  78M S 12.9   6.0   0:01.41 com.amazon.bueller.photos
+ 18953 audioserver  20   0  91M 6.3M 3.7M S  6.4   0.3 742:44.14 fireos.hardware.audio.service
+  3118 u0_a144      20   0 1.7G  64M  34M S  3.2   3.8   1:25.61 com.amazon.firebat
+ 19197 root         10 -10    0    0    0 S  3.2   0.0  50:23.49 [main_thread]
+   234 lmkd         -2   0 8.5M 2.8M 2.3M S  3.2   0.1   1:55.83 lmkd
+    40 root         25   5    0    0    0 S  3.2   0.0 236:06.27 [ksmd]
+    22 root         20   0    0    0    0 S  3.2   0.0   0:32.89 [ksoftirqd/2]
+    12 root         20   0    0    0    0 I  3.2   0.0  31:27.96 [rcu_preempt]
+ 13654 root          0 -20    0    0    0 I  0.0   0.0   0:00.00 [kworker/u9:2-osd_reclaim_cmdq_pkt_wq]
+ 13171 root         20   0    0    0    0 I  0.0   0.0   0:00.03 [kworker/1:5-pm]
+ 12777 root         20   0    0    0    0 I  0.0   0.0   0:00.10 [kworker/0:0-events]
+ 12554 u0_a125      20   0 1.1G  48M  36M S  0.0   2.8   0:00.91 com.amazon.ceviche
+ 12515 u0_a212      20   0 1.1G  34M  25M S  0.0   2.0   0:00.13 com.amazon.wirelessmetrics.service
+ 12489 u0_a116      20   0 1.1G  54M  39M S  0.0   3.2   0:01.45 com.amazon.aca
+ 12469 root         20   0    0    0    0 I  0.0   0.0   0:00.00 [kworker/3:4-events]
+ 12468 root         20   0    0    0    0 I  0.0   0.0   0:00.00 [kworker/3:3]

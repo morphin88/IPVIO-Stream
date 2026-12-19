@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -48,7 +49,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.State
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
@@ -131,6 +133,8 @@ object DS {
     val RadiusXl = 24.dp
     /** T-113 radius scale (docs/DESIGN.md 2.3): posters, live tiles, popups, notices. */
     val RadiusCard = 6.dp
+    /** T-321b: corner of the Sports Hub tab bar, sport chips and bar buttons (draft: 6 px on a 1280 px screen = 4.5 dp). Hub only. */
+    val RadiusHub = 4.5.dp
     /** T-113: input fields, sidebar items. */
     val RadiusField = 12.dp
     /** T-113: dialogs, toggle and select rows. */
@@ -184,7 +188,10 @@ object DS {
     /** T-212c: the tone a quick tile uses under the active style: its own hue, or [TileNeutral]. */
     fun tileTone(hue: TileTone): TileTone = if (Look.style.neutralTiles) TileNeutral else hue
 
-    /** T-140: smallest touch target on tablet and phone (48 dp). Not applied on TV, the focus ring marks the target there. */
+    /**
+     * T-140: smallest touch target on tablet and phone (48 dp). Not applied on TV, the focus ring marks the target there.
+     * T-224a: this is 48 *app* dp, about 35 real dp on a phone; for real 48 dp use [touchMin] / [touchHeight] / [touchTarget].
+     */
     val TouchMin = SizeClassLogic.TOUCH_MIN_DP.dp
 
     // Layers above the background (white with opacity)
@@ -237,13 +244,45 @@ fun buttonColors(focused: Boolean, primary: Boolean): ButtonColors =
 
 /**
  * T-140: the device class this screen is drawn for (TV, tablet, phone), see [SizeClassLogic]. Read from the device and the
- * smallest screen width, which does not change when the device is rotated. Nothing uses it yet; screens adopt it one by one.
+ * smallest screen width, which does not change when the device is rotated. Screens adopt it one by one (T-224a: [isTouch],
+ * [touchMin], [tapOrHold]).
  */
 @Composable
 fun currentSizeClass(): SizeClass {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val sw = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
     return remember(sw) { SizeClassLogic.of(MobilePrefs.isMobile(ctx), sw) }
+}
+
+/**
+ * T-224a: the factor `App()` scales the density with ([ThemeMath.uiFactor]; phone in landscape 0.72). Provided by `App()`;
+ * 1 outside it. Read it through [touchMin], not directly.
+ */
+val LocalUiFactor = androidx.compose.runtime.staticCompositionLocalOf { 1f }
+
+/** T-224a: true on tablet and phone (taps are the main input), false on TV. */
+@Composable
+fun isTouch(): Boolean = SizeClassLogic.isTouch(currentSizeClass())
+
+/**
+ * T-224a: smallest touch target that is 48 *real* dp on screen, in the app dp the UI is laid out in
+ * ([SizeClassLogic.touchMinAppDp]). 0.dp on TV, so a TV layout never changes.
+ */
+@Composable
+fun touchMin(): Dp = SizeClassLogic.touchMinAppDp(currentSizeClass(), LocalUiFactor.current).dp
+
+/** T-224a: [h] on TV; on touch at least [touchMin]. For controls with a fixed height (`Modifier.height(touchHeight(dpx(42)))`). */
+@Composable
+fun touchHeight(h: Dp): Dp = maxOf(h, touchMin())
+
+/**
+ * T-224a: on touch the element is at least [touchMin] wide and high (`defaultMinSize`); on TV the modifier is unchanged.
+ * For controls whose size comes from padding and text. Put it before the padding so the minimum covers the whole control.
+ */
+@Composable
+fun Modifier.touchTarget(): Modifier {
+    val t = touchMin()
+    return if (t == 0.dp) this else this.defaultMinSize(minWidth = t, minHeight = t)
 }
 
 /** T-113: the animation of every focus change (scale, colour): [ThemeMath.FOCUS_MS] ms, ease out, no overshoot. */
@@ -265,12 +304,13 @@ fun FocusButton(text: String, modifier: Modifier = Modifier, primary: Boolean = 
     val c = buttonColors(f, primary)
     Box(
         modifier
-            .graphicsLayer { scaleX = s; scaleY = s }
+            .focusZoom { s }
             .clip(shape)
             .background(c.bg)
             .border(DS.Line, c.line, shape)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
+            .touchTarget()   // T-224a
             .padding(horizontal = if (compact) 20.dp else 28.dp, vertical = if (compact) 9.dp else 14.dp),
         contentAlignment = Alignment.Center
     ) { Text(text, color = c.text, fontSize = if (compact) 16.sp else DS.TextLead, fontWeight = FontWeight.SemiBold) }
@@ -294,11 +334,11 @@ fun ListButton(
     val fill = if (f) DS.FocusFill else if (primary) Accent1 else DS.Overlay1
     val ink = if (f) DS.FocusInk else if (primary) OnAccent else Color.White
     androidx.compose.foundation.layout.Row(
-        modifier.graphicsLayer { scaleX = sc; scaleY = sc }
+        modifier.focusZoom { sc }
             .clip(shape).background(fill)
             .onFocusChanged { f = it.isFocused }
             .clickable(onClick = onClick)
-            .heightIn(min = DS.ButtonHeight)
+            .heightIn(min = touchHeight(DS.ButtonHeight))   // T-224a: 48 real dp on touch
             .padding(horizontal = if (center) 12.dp else 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (center) androidx.compose.foundation.layout.Arrangement.Center else androidx.compose.foundation.layout.Arrangement.SpaceBetween
@@ -327,7 +367,12 @@ fun Field(
     /** Height of the field (default 62 dp; the search screen uses a smaller one, #101). */
     height: Dp = 62.dp,
     /** T-140: small control at the right end inside the field (e.g. the eye of a password); it has its own focus. */
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    /** T-321f: small icon at the start inside the field (Sports Hub Teams search); the text moves right by [LEADING_SPACE]. */
+    leading: (@Composable () -> Unit)? = null,
+    /** T-321f: text and hint size (default 20 sp as before) and inner start padding (default 20 dp as before). */
+    textSize: TextUnit = 20.sp,
+    padStart: Dp = 20.dp
 ) {
     var f by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(autoOpen) }
@@ -355,7 +400,7 @@ fun Field(
             .fieldRing(f)
             .clip(shape).background(DS.Overlay1)
             .border(DS.Line, if (f) Color.White else DS.GlassLine, shape)
-            .padding(horizontal = 20.dp),
+            .padding(start = padStart, end = 20.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         // Focus target while not editing; OK / tap starts editing
@@ -367,7 +412,7 @@ fun Field(
         )
         BasicTextField(
             value = value, onValueChange = onChange, singleLine = true, enabled = editing,
-            textStyle = TextStyle(color = Color.White, fontSize = 20.sp),
+            textStyle = TextStyle(color = Color.White, fontSize = textSize),
             cursorBrush = SolidColor(Accent2),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done)
@@ -378,7 +423,7 @@ fun Field(
                 returnToBox = true
                 editing = false
             }),
-            modifier = Modifier.fillMaxWidth().padding(end = if (trailing != null) 48.dp else 0.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = if (leading != null) LEADING_SPACE else 0.dp, end = if (trailing != null) 48.dp else 0.dp)
                 .focusRequester(textReq)
                 .onFocusChanged {
                     if (it.isFocused) { hadFocus = true; f = true }
@@ -393,10 +438,14 @@ fun Field(
                     } else false
                 }
         )
-        if (value.isEmpty()) Text(hint, color = Muted, fontSize = 20.sp)
+        if (leading != null) Box(Modifier.align(Alignment.CenterStart)) { leading() }
+        if (value.isEmpty()) Text(hint, color = Muted, fontSize = textSize, modifier = Modifier.padding(start = if (leading != null) LEADING_SPACE else 0.dp))
         if (trailing != null) Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
 }
+
+/** T-321f: space the optional leading icon of [Field] takes (18 dp icon + 12 dp gap). */
+private val LEADING_SPACE = 30.dp
 
 /** T-113: white ring with a gap around a focused input field, drawn outside the bounds (no layout change). */
 private fun Modifier.fieldRing(focused: Boolean): Modifier = focusRing(focused, DS.RadiusField)
@@ -415,12 +464,48 @@ internal fun Modifier.focusRing(focused: Boolean, radius: Dp): Modifier = drawWi
     )
 }
 
-/** Plain loading circle (replaces the one from material3). */
+/**
+ * T-310: position 0..1 of an endless loop. [LoopAnimLogic.mode] decides: nothing with "Motion: off", steps on a device with
+ * little memory, the continuous infinite transition otherwise. Read the value only in a draw or layer lambda.
+ */
+@Composable
+fun rememberLoopPhase(
+    periodMs: Int, reverse: Boolean = false, stepMs: Long = LoopAnimLogic.STEP_MS, easing: androidx.compose.animation.core.Easing = LinearEasing
+): State<Float> {
+    val mode = LoopAnimLogic.mode(Look.motion, DevicePerf.profile.smallImages)
+    androidx.compose.runtime.DisposableEffect(mode) {
+        if (mode != LoopAnimLogic.Mode.OFF) LoopAnimCount.active.incrementAndGet()
+        onDispose { if (mode != LoopAnimLogic.Mode.OFF) LoopAnimCount.active.decrementAndGet() }
+    }
+    return when (mode) {
+        LoopAnimLogic.Mode.SMOOTH -> {
+            val t = rememberInfiniteTransition(label = "loop")
+            t.animateFloat(
+                0f, 1f,
+                infiniteRepeatable(tween(periodMs, easing = easing), if (reverse) androidx.compose.animation.core.RepeatMode.Reverse else androidx.compose.animation.core.RepeatMode.Restart),
+                label = "loopP"
+            )
+        }
+        LoopAnimLogic.Mode.STEPPED -> {
+            val s = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            LaunchedEffect(periodMs, reverse, stepMs) {
+                val start = android.os.SystemClock.elapsedRealtime()
+                while (true) {
+                    s.floatValue = LoopAnimLogic.phase(android.os.SystemClock.elapsedRealtime() - start, periodMs, stepMs, reverse)
+                    kotlinx.coroutines.delay(stepMs)
+                }
+            }
+            s
+        }
+        LoopAnimLogic.Mode.OFF -> remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    }
+}
+
+/** Plain loading circle (replaces the one from material3). Still with "Motion: off", in steps on a weak device (T-310). */
 @Composable
 fun Spinner(color: Color, modifier: Modifier = Modifier) {
-    val t = rememberInfiniteTransition(label = "spin")
-    val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "spinA")
-    Canvas(modifier.rotate(if (Look.motion > 0) a else 0f)) {
+    val p = rememberLoopPhase(1100)
+    Canvas(modifier.graphicsLayer { rotationZ = p.value * 360f }) {
         val w = size.minDimension * 0.09f
         val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
         val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
@@ -429,18 +514,43 @@ fun Spinner(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Alpha of a loading placeholder as a state (T-310). Read it in a draw lambda so the pulse does not recompose anything.
+ * Share one state between placeholders that are drawn together.
+ */
+@Composable
+fun rememberShimmerAlpha(): State<Float> {
+    val mode = LoopAnimLogic.mode(Look.motion, DevicePerf.profile.smallImages)
+    val p = rememberLoopPhase(900, reverse = true, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    return remember(mode) { androidx.compose.runtime.derivedStateOf { LoopAnimLogic.shimmerAlpha(mode, p.value) } }
+}
+
+/**
+ * T-310: alpha for one of many placeholders in a lazy list (cards of database pages not read yet). Pulses only on a strong device;
+ * with "Motion: off" or on a weak device it stands still, so dozens of cards do not each run their own loop.
+ */
+@Composable
+fun rememberItemShimmerAlpha(): State<Float> =
+    if (LoopAnimLogic.mode(Look.motion, DevicePerf.profile.smallImages) == LoopAnimLogic.Mode.SMOOTH) rememberShimmerAlpha()
+    else remember { androidx.compose.runtime.mutableFloatStateOf(LoopAnimLogic.shimmerAlpha(LoopAnimLogic.Mode.OFF, 0f)) }
+
 /** Placeholder color that pulses gently (loading skeleton instead of a spinner). Calm with "Motion: off". */
 @Composable
 fun shimmerColor(): Color {
-    val t = rememberInfiniteTransition(label = "sk")
-    val a by t.animateFloat(0.05f, 0.12f, infiniteRepeatable(tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "ska")
-    return Color.White.copy(alpha = if (Look.motion > 0) a else 0.08f)
+    val a by rememberShimmerAlpha()
+    return Color.White.copy(alpha = a)
 }
 
 /** Gray placeholder in the shape of the later content. */
 @Composable
 fun SkeletonBox(modifier: Modifier, color: Color = shimmerColor(), shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(DS.RadiusXs)) {
     Box(modifier.clip(shape).background(color))
+}
+
+/** T-310: placeholder that reads the shared [alpha] only while drawing (no recomposition per frame, one animation for many boxes). */
+@Composable
+fun SkeletonBox(modifier: Modifier, alpha: State<Float>, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(DS.RadiusXs)) {
+    Box(modifier.clip(shape).drawBehind { drawRect(Color.White, alpha = alpha.value) })
 }
 
 /**

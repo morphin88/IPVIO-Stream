@@ -92,6 +92,8 @@ fun ArchivePage(live: List<Item>, onPlay: (Item, EpgEntry, List<Item>) -> Unit) 
                         ChannelRow(c, c.id == ch.id,
                             if (c.id == ch.id) Modifier.trackFocus(ContentFocus.req) else Modifier.trackFocus(),
                             onFocus = { if (it) focusedId = c.id },
+                            // T-224l (M22): on touch a tap selects the channel at once (nothing is focused); the shows follow
+                            onSelect = if (RestTouchLogic.archiveTapSelects(isTouch())) ({ selId = c.id; ArchiveMemory.channel = c.id }) else null,
                             toShows = { runCatching { showsReq.requestFocus() }.getOrDefault(false) })
                     }
                 }
@@ -103,19 +105,19 @@ fun ArchivePage(live: List<Item>, onPlay: (Item, EpgEntry, List<Item>) -> Unit) 
 }
 
 @Composable
-private fun ChannelRow(c: Item, selected: Boolean, modifier: Modifier, onFocus: (Boolean) -> Unit, toShows: () -> Boolean) {
+private fun ChannelRow(c: Item, selected: Boolean, modifier: Modifier, onFocus: (Boolean) -> Unit, onSelect: (() -> Unit)?, toShows: () -> Boolean) {
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusField)
     val ink = if (f) DS.FocusInk else Color.White
     val days = Catchup.of(c)?.days ?: 0
     Row(
-        modifier.fillMaxWidth().height(dpx(60)).clip(shape)
+        modifier.fillMaxWidth().height(touchHeight(dpx(60))).clip(shape)
             .background(if (f) DS.FocusFill else if (selected) DS.Overlay2 else Color.Transparent)
             .drawBehind { if (selected && !f) drawRect(AccentMark, Offset.Zero, Size(3.dp.toPx(), size.height)) }
             .onFocusChanged { f = it.isFocused; onFocus(it.isFocused) }
             // Right and OK go to the shows; Left is left to the sidebar
             .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight && toShows() }
-            .clickable { toShows() }
+            .clickable { if (onSelect != null) onSelect() else toShows() }
             .padding(horizontal = dpx(14)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))
     ) {
@@ -152,7 +154,9 @@ private fun ChannelShows(ch: Item, channels: List<Item>, showsReq: FocusRequeste
                     items(shows, key = { it.start }) { e ->
                         ShowRow(e,
                             if (e === shows.first()) Modifier.trackFocus(showsReq) else Modifier.trackFocus(),
-                            onFocus = { if (it) focusedShow = e }) { onPlay(ch, e, channels) }
+                            onFocus = { if (it) focusedShow = e },
+                            // T-224l (M22): a long press shows the description of the show (touch has no focus); a tap plays it
+                            onHold = if (RestTouchLogic.archiveHoldShowsInfo(isTouch())) ({ focusedShow = e }) else null) { onPlay(ch, e, channels) }
                     }
                 }
                 // Description of the focused show
@@ -170,16 +174,16 @@ private fun ChannelShows(ch: Item, channels: List<Item>, showsReq: FocusRequeste
 }
 
 @Composable
-private fun ShowRow(e: EpgEntry, modifier: Modifier, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
+private fun ShowRow(e: EpgEntry, modifier: Modifier, onFocus: (Boolean) -> Unit, onHold: (() -> Unit)?, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusField)
     val ink = if (f) DS.FocusInk else Color.White
     val soft = if (f) DS.FocusInk else Muted
     Row(
-        modifier.fillMaxWidth().height(dpx(60)).clip(shape)
+        modifier.fillMaxWidth().height(touchHeight(dpx(60))).clip(shape)
             .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused; onFocus(it.isFocused) }
-            .clickable(onClick = onClick)
+            .tapOrHold(onLong = onHold, onClick = onClick)
             .padding(horizontal = dpx(16)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(18))
     ) {

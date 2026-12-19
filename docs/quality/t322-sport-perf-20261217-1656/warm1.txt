@@ -1,0 +1,11 @@
+SportPerf feed +0ms leagues=21 peeked=21 games=48 sportCh=true
+SportPerf build#1 +7ms ms=1 games=0 checked=0 chMs=0 sportCh=true
+SportPerf shown +288ms games=0 builds=1
+SportPerf first-league +289ms league=soccer/uefa.europa fetch=279 games=0
+SportPerf build#2 +372ms ms=84 games=48 checked=38 chMs=18 sportCh=true
+SportPerf build#3 +392ms ms=68 games=48 checked=38 chMs=11 sportCh=true
+SportPerf build#4 +481ms ms=69 games=48 checked=38 chMs=2 sportCh=true
+SportPerf build#5 +1189ms ms=62 games=48 checked=38 chMs=11 sportCh=true
+SportPerf all-leagues +1250ms n=21 slowest=cricket ms=1232 ok=true
+SportPerf build#6 +1336ms ms=32 games=48 checked=38 chMs=1 sportCh=true
+SportPerf guide-slots +8141ms ms=8139 slots=33611

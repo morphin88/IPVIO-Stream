@@ -1,0 +1,42 @@
+T-320a GPU sweep, CI run 50005316174, 2026-12-17 09:44
+device: AFTKM, Android 11
+key part top: Down and Up between the Hero and the first row; key part rows: Right and Left inside the rows; 30 s each, one key every 400 ms, wait 30 s after the start
+playlist added with the debug APK of run 50005316174 (exit code 1)
+build: CI run 50005316174, commit 6703a5124acee660da087511cd4903bce4d215e1, bench (optimized, not debuggable)
+
+mask     name                       part   keys frames   p50   p95   p99 >=200ms mainP95 renderP95  gpuMed  gpuP95
+0        all on (default)           top      19    482    21    73   150      2     5,8     15,3    45,6    53,3
+0        all on (default)           rows     21   1072    10    85   113      0     4,1     10,3    18,4    73,6
+256      Hero picture off           top      19    504    20    69   105      2     6,2     14,8    45,9    53,3
+256      Hero picture off           rows     21   1060    10    85   113      0     3,9     11,2    18,3    72,9
+512      Hero text off              top      21    265    15    69    73      0     6,2       21    14,1    64,8
+512      Hero text off              rows     21   1063    10    85   117      0     3,9     11,5    18,4    73,4
+1024     focus zoom off             top      19    312    22    73   109      0     7,1     19,1    48,8    65,4
+1024     focus zoom off             rows     21   1060    10    85   113      0       4     10,5    18,4    74,4
+2048     list layer off             top      19    477    21    73   113      1     5,6     15,4    44,7    54,6
+2048     list layer off             rows     20   1003    10    85   113      0     3,7     11,9    18,5    73,5
+4096     list clip off              top      19    468    21    73   105      1     6,4     17,6    42,8      54
+4096     list clip off              rows     21   1060    11    85   113      0     3,9     13,1    16,9    73,1
+8192     billboard info off         top      15    470    21    65   121      0     5,4     15,5    47,8    53,2
+8192     billboard info off         rows     21   1051    10    81   113      0     2,4     12,3    18,6    73,2
+16384    billboard picture off      top      21    293     9    19    36      0     5,8      8,9     4,6    11,7
+16384    billboard picture off      rows     18    843     8    12    15      0     3,8      6,7    16,9    18,4
+32768    Hero half resolution       top      18    474    21    73   117      1     6,2     17,1    44,5    55,3
+32768    Hero half resolution       rows     19    949    10    89   117      0     3,9      8,2    18,5    20,6
+65536    Hero cut (no fade)         top      18    457    21    69    93      1     5,7     18,3    45,1    62,5
+65536    Hero cut (no fade)         rows     20   1001    10    85   113      0     3,9     12,5    18,3    72,9
+131072   slideshow waits for keys   top      19    469    20    69    97      2     5,8     16,8    43,7    55,1
+131072   slideshow waits for keys   rows     21   1056    10    85   117      0     4,5     11,7    18,3    72,9
+262144   wide card zoom off         top      19    496    21    65   109      1     6,2     15,6    44,2      54
+262144   wide card zoom off         rows     20    997    10    89   113      0     3,8     12,6    18,3    73,2
+524288   parallax off               top      19    469    21    65    93      0     5,8     15,7    43,3    53,5
+524288   parallax off               rows     21   1060    10    85   117      0     3,9       12    18,2    72,1
+1048576  Hero layer off             top      18    696    21    73   150      1     4,5     15,7    48,5    58,3
+1048576  Hero layer off             rows     21   1057    10    85   113      0     3,9     11,3    18,2    73,3
+2097152  scroll cut                 top      19    478    20    73   121      2       6     15,3    42,4    54,4
+2097152  scroll cut                 rows     21   1054    10    81   117      0     3,9     10,8    18,4    73,2
+4161536  all candidate fixes        top      19    483    20    69   101      0     5,2     14,9    44,8    53,1
+4161536  all candidate fixes        rows     21   1060    10    85   113      0     3,8     11,1    18,4    74,8
+
+times in ms; p50/p95/p99 from gfxinfo of the whole part, main/render/GPU from framestats (the last 120 frames read every 8 s); GPU is empty before Android 8
+screenshots: shot-m<mask>-<part>.png (a switch that removes a drawing step may look wrong on purpose)

@@ -49,11 +49,11 @@ object Profiles {
     const val MAX = 5
     const val META = "ipvio_profiles"
 
-    /** Files that are separate per profile. */
+    /** Files that are separate per profile (cleared when a profile is deleted). T-275c: `ipvio_discover` (Discover settings and profile). */
     private val SCOPED = listOf(
         "ipvio_settings", "ipvio_lib", "ipvio_quality", "ipvio_hist", "ipvio_watch", "ipvio_catfavs",
         "ipvio_variants", "ipvio_guide", "ipvio_browse", "ipvio_cat", "ipvio_general", "ipvio_lang",
-        "ipvio_chlists", "ipvio_tracks", "ipvio_eprog"
+        "ipvio_chlists", "ipvio_tracks", "ipvio_eprog", DiscoverPrefsLogic.FILE
     )
 
     val list = mutableStateListOf<Profile>()
@@ -153,6 +153,8 @@ object Profiles {
         if (id == 0 || id == active) return false
         if (!list.removeAll { it.id == id }) return false
         SCOPED.forEach { c.applicationContext.getSharedPreferences(scopedName(it, id), Context.MODE_PRIVATE).edit().clear().commit() }
+        // T-285c: the id is given to the next new profile; its home snapshot must not show this profile's rows
+        runCatching { PlaylistStore.deleteProfileHomeFiles(c.applicationContext, id) }
         save(c)
         return true
     }

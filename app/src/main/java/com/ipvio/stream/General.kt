@@ -29,7 +29,7 @@ object General {
     /** T-160c: binding per colour key, press and hold (8 slots, all empty at first, see [ColourKeyLogic]); stored as "colour_keys". */
     var colourKeys by mutableStateOf(ColourKeyLogic.DEFAULTS)
     /** #95: keep the screen awake while the app is open, not only during playback (default off = as before). */
-    var keepAwakeBrowse by mutableStateOf(false)
+    var keepAwakeBrowse by mutableStateOf(true)
     /** Detail page: the trailer starts behind the header after 2 s, like Prime Video (default on). */
     var trailerPreview by mutableStateOf(true)
     /** Home screen: the trailer of the selected title plays behind the big picture (default off). */
@@ -140,7 +140,10 @@ object General {
         resumeVod = p.getBoolean("resume_vod", false)
         confirmExit = p.getBoolean("confirm_exit", true)
         colourKeys = ColourKeyLogic.parse(p.getString("colour_keys", null))
-        keepAwakeBrowse = p.getBoolean("keep_awake_browse", false)
+        // T-339: on for everyone once (new key marks it done), a later choice of the user stays
+        val awake = KeepAwakeDefaultLogic.resolve(p.getBoolean(KeepAwakeDefaultLogic.DONE_KEY, false), if (p.contains("keep_awake_browse")) p.getBoolean("keep_awake_browse", true) else null)
+        keepAwakeBrowse = awake.value
+        if (awake.writeNow) p.edit().putBoolean("keep_awake_browse", true).putBoolean(KeepAwakeDefaultLogic.DONE_KEY, true).apply()
         trailerPreview = p.getBoolean("trailer_preview", true)
         // T-103: on unless switched off (before: off unless switched on). A stored choice stays; "Weak device" has no
         // big preview at all, so no trailer there either

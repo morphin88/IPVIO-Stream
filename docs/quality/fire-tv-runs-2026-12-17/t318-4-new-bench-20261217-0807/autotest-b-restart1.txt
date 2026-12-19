@@ -1,0 +1,35 @@
+IPVIO Stream automatic device test, phase b
+RESULT: PASS (3 checks)
+  ok    restart: list shown — 61632 titles after 5 s
+  ok    restart: no new download
+  ok    restart: guide there, not cut — 2742 channels, cut=false
+Version: 1.5.7 (23)
+Titles shown: 61632; guide: 2742 channels, cut=false
+Heap: 402 MB max
+
+Log since the phase started:
+08:09:06  Speed S1: trending titles received (since app start) 538 ms, 0 titles
+08:09:06  Start: refreshMode=2 skipDownload=true dbMode=true listMode=0 contentChoice=false mergeSeasons=true hidden=[~merge]
+08:09:06  Download engine started: 0 known downloads, folder downloads
+08:09:06  Opened Tab 0: 283 ms
+08:09:06  Start: database checked in 165 ms (valid)
+08:09:06  Start: database readable before the stored list (home clicks, Show all)
+08:09:06  Start: late init after 399 ms, took 3 ms
+08:09:06  Speed S1: first big picture found (since app start) 919 ms
+08:09:06  Speed U1: home rows shown (since app start) 1156 ms, 164 titles (snapshot)
+08:09:07  cache: live=56632 movies=3000 series=2000 liveCategories=927 first="4K| 24/7 ᵁᴴᴰ ³⁸⁴⁰ᴾ" last="WT| WORLD CRICKET" hidden=[~merge]
+08:09:08  Home (database): Top lists from 6 titles with metadata (6 entries), 0 trending titles in 23 ms
+08:09:09  Memory after Home: heap 71.4 MB of 384.0 MB, native 178.9 MB, total PSS 293.1 MB, window 61,632 titles, slim index 0 entries, image cache 2.7 MB of 49.9 MB, bak
+08:09:10  Start: stored list 61632 items read in 1112 ms, shown in 3042 ms, translations 19 ms registered, 0 ms parsed in the background
+08:09:10  Start: window of 61632 titles read in 1112 ms
+08:09:10  Speed S1: app start to first titles 4900 ms, 61632 titles
+08:09:12  Guide: reading the stored copy (21 MB, ONLY_CACHE)
+08:09:13  Guide: stored copy used, 2742 channels, read in 1279 ms, 6 min old
+08:09:16  Frames: n=78 >16ms=77 >50ms=47 max=516ms
+08:09:18  Category counts (database): started after Home, waited 2 ms
+08:09:28  Category counts (database): 447 categories of movie counted in 8817 ms
+08:09:29  Category counts (database): 382 categories of series counted in 1234 ms
+08:10:15  KEYTEST-END early-1 tab=0
+08:10:16  Frames: n=839 >16ms=588 >50ms=466 max=591ms windows=6
+08:10:20  Speed S7: home snapshot written 53 ms, 158 titles
+

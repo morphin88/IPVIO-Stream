@@ -29,6 +29,16 @@ object LiveRecoverLogic {
         return when (n) { 1 -> 250L; 2 -> 1_000L; else -> minOf(1_500L * (n - 1), 10_000L) }
     }
 
+    /** Live answers 401 or 403 that are retried (many providers answer so while the old connection of the login is still counted). */
+    const val LIMIT_TRIES = 4
+
+    /** Retry a live 401 or 403 after [retries] earlier tries: only live, only a few times, so a real wrong login still ends with its message. */
+    fun limitRetry(live: Boolean, status: Int, retries: Int): Boolean =
+        live && (status == 401 || status == 403) && retries < LIMIT_TRIES
+
+    /** Pause before try [attempt] (1 = first) after a live 401 or 403: 3, 5, 8, 12 s (about 28 s in all, the time a provider needs to free the connection). */
+    fun limitDelayMs(attempt: Int): Long = when (attempt.coerceAtLeast(1)) { 1 -> 3_000L; 2 -> 5_000L; 3 -> 8_000L; else -> 12_000L }
+
     /** Whether attempt [attempt] shows the "Connection lost" message. Live: not for the first quiet tries, never for a jump back to the live edge. */
     fun showMessage(live: Boolean, attempt: Int, errorCode: Int): Boolean =
         !live || (errorCode != BEHIND_LIVE_WINDOW && attempt > SILENT_TRIES)

@@ -3,8 +3,11 @@ package com.ipvio.stream
 import java.net.URLEncoder
 
 /** Own error message when loading the playlist (text is meant for the user and never contains the address). */
-/** Wrong/failed load. [incomplete] = the provider answered, but a whole part of the list (e.g. all films) is missing. */
-class PlaylistError(msg: String, val incomplete: Boolean = false) : Exception(msg)
+/**
+ * Wrong/failed load. [incomplete] = the provider answered, but a whole part of the list (e.g. all films) is missing.
+ * [status] = HTTP status of the answer that caused it, 0 = not an HTTP answer (R-17: a refused login is not asked again).
+ */
+class PlaylistError(msg: String, val incomplete: Boolean = false, val status: Int = 0) : Exception(msg)
 
 /** Validation of playlist inputs and understandable error texts (without Android, testable). */
 object PlaylistLogic {
@@ -73,6 +76,19 @@ object PlaylistLogic {
         is javax.net.ssl.SSLException -> false
         is java.net.ConnectException -> false
         else -> e is java.io.IOException && !noSpace(e)
+    }
+
+    /**
+     * #282: some Xtream providers reset the connection for get.php while player_api.php works. Is the API worth
+     * trying after [e]? Only while there is nothing of the list to resume ([hasData] false: get.php was reset before
+     * or right after the headers). A list cut off in the middle keeps the retry with resume. Not when the server
+     * cannot be reached or trusted (the API is on the same server) or the storage is full.
+     */
+    fun apiAfterNoData(e: java.io.IOException, hasData: Boolean): Boolean = when {
+        hasData || noSpace(e) -> false
+        e is java.net.UnknownHostException || e is java.net.ConnectException -> false
+        e is javax.net.ssl.SSLHandshakeException || e is javax.net.ssl.SSLPeerUnverifiedException -> false
+        else -> true
     }
 
     /** First place inside the app in the stack trace of [e] (or its cause), e.g. "XtreamApi.kt:104". */

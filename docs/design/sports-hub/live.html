@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sports Hub – Live</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+.si{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:12px;color:#A0A6B8}
+.si:hover{background:#FFFFFF;color:#0B0F19}
+.si.on{background:rgba(255,255,255,.13);color:#F4F6FB}
+
+
+body{margin:0}
+.tab{display:flex;align-items:center;gap:7px;height:50px;padding:0 11px;color:#A0A6B8;text-decoration:none;font:600 20px Inter,sans-serif;border-bottom:3px solid transparent;box-sizing:border-box;white-space:nowrap}
+.tab.on{color:#F4F6FB;border-bottom-color:#4ADE80}
+.tab:hover,.tab:focus-visible{background:#FFFFFF;color:#0B0F19;border-bottom-color:#FFFFFF;border-radius:6px 6px 0 0;outline:none}
+.ib{display:flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:6px;color:#D3D7E2;border:1px solid rgba(255,255,255,.15);box-sizing:border-box}
+.ib:hover{background:#FFFFFF;color:#0B0F19}
+.sp{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);color:#D3D7E2;font:600 20px Inter,sans-serif;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.sp.on{background:rgba(74,222,128,.14);border:1.5px solid #4ADE80;color:#F4F6FB}
+.sp:hover{background:#FFFFFF;border-color:#FFFFFF;color:#0B0F19}
+.n{color:#A0A6B8;font-weight:500}.sp:hover .n{color:#0B0F19}
+
+
+body{margin:0;background:#0B0F19}
+a{color:#A0A6B8;text-decoration:none}
+.crest{border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-family:Outfit,sans-serif;font-weight:700;color:#F4F6FB;flex:none}
+.dd{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 22px;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#F4F6FB;font:600 20px Inter,sans-serif;box-sizing:border-box}
+.dd:hover{background:#fff;color:#0B0F19}
+.row{display:grid;grid-template-columns:180px minmax(0,1fr) 100px minmax(0,1fr) 76px 136px;align-items:center;gap:14px;height:56px;padding:0 18px;border-radius:6px;background:rgba(255,255,255,.05);color:#F4F6FB;font:600 21px Inter,sans-serif}
+.row.foc,.row:hover{background:#FFFFFF;color:#0B0F19;transform:scale(1.02)}
+.row.foc .crest,.row:hover .crest{color:#0B0F19;background:rgba(11,15,25,.06);border-color:rgba(11,15,25,.25)}
+.row.foc .sub,.row:hover .sub,.row.foc .ch,.row:hover .ch{color:#0B0F19}
+.sub{color:#A0A6B8;font-size:20px}
+.ch.none{color:#A0A6B8}
+.ch{color:#86EFAC;display:flex;align-items:center;gap:6px;font-size:20px;justify-content:flex-end}
+.min{border:1.5px solid currentColor;border-radius:6px;padding:1px 8px;font:700 20px Inter,sans-serif;justify-self:center}
+.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+body{margin:0}</style>
+</head>
+<body>
+
+<div style="width: 1280px; height: 720px; background: #0B0F19; display: flex; font-family: Inter, sans-serif; color: #F4F6FB; overflow: hidden">
+  
+<aside style="width: 80px; height: 720px; box-sizing: border-box; padding: 28px 0; background: #0B0F19; border-right: 1px solid rgba(255,255,255,.10); display: flex; flex-direction: column; align-items: center; gap: 14px">
+  <svg width="30" height="44" viewBox="22 0 56 100" role="img" aria-label="IPVIO"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ADE80"></stop><stop offset="1" stop-color="#2DD4BF"></stop></linearGradient></defs><rect x="28" y="5" width="44" height="90" rx="22" fill="url(#lg)"></rect><circle cx="50" cy="34" r="14" fill="#0B0F19"></circle><path d="M46 27v14l11-7z" fill="#FFFFFF"></path><rect x="42" y="56" width="16" height="5.5" rx="2.75" fill="#0B0F19"></rect><rect x="42" y="66" width="16" height="5.5" rx="2.75" fill="#0B0F19"></rect><circle cx="50" cy="81" r="3" fill="#0B0F19"></circle></svg>
+  <div style="height: 18px"></div>
+  <a href="#" class="si" aria-label="Home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg></a>
+  <a href="#" class="si" aria-label="Live TV"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 3l4 4 4-4"></path></svg></a>
+  <a href="#" class="si" aria-label="Movies"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"></path></svg></a>
+  <a href="#" class="si" aria-label="Series"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg></a>
+  <a href="overview.html" class="si on" aria-label="Sports Hub"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7l4 3-1.5 4.5h-5L8 10z"></path><path d="M12 3v4M16 10l4.5-1.5M14.5 14.5l2.5 4M9.5 14.5L7 18.5M8 10L3.5 8.5"></path></svg></a>
+  <a href="#" class="si" aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></a>
+  <div style="flex: 1"></div>
+  <a href="#" class="si" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></a>
+</aside>
+
+  <div style="flex: 1; min-width: 0; padding: 0 64px; display: flex; flex-direction: column">
+    
+<div style="width: 100%; height: 140px; display: flex; flex-direction: column; font-family: Inter, sans-serif; background: #0B0F19">
+  <nav aria-label="Sports Hub" style="height: 76px; display: flex; align-items: center; gap: 2px">
+    <a href="overview.html" class="tab "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Overview</a>
+    <a href="live.html" class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg>Live</a>
+    <a href="schedule.html" class="tab "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg>Schedule</a>
+    <a href="archive.html" class="tab "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg>Archive</a>
+    <a href="leagues.html" class="tab "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"></path></svg>Leagues</a>
+    <a href="teams.html" class="tab "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Teams</a>
+    <a href="favorites.html" class="tab "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"></path></svg>Favorites</a>
+    <a href="channels.html" class="tab "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 3l4 4 4-4"></path></svg>Channels</a>
+    <div style="flex: 1"></div>
+    <a href="quick-settings.html" class="ib" aria-label="Quick settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+  </nav>
+  <div role="toolbar" aria-label="Sport" style="height: 52px; display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(255,255,255,.10); padding-top: 10px">
+    
+      <a href="#" class="sp on">All <span class="n">42</span></a>
+    
+      <a href="#" class="sp ">Football <span class="n">28</span></a>
+    
+      <a href="#" class="sp ">Basketball <span class="n">6</span></a>
+    
+      <a href="#" class="sp ">Ice hockey <span class="n">4</span></a>
+    
+      <a href="#" class="sp ">Tennis <span class="n">2</span></a>
+    
+      <a href="#" class="sp ">More <span class="n">2</span></a>
+    
+    <div style="flex: 1"></div>
+    <a href="#" class="sp "><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"></path></svg>Favorites only</a>
+  </div>
+</div>
+
+    <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px">
+      <h1 style="margin: 0 12px 0 0; font: 700 34px Outfit, sans-serif; display: flex; align-items: center; gap: 12px">Live games <span style="width: 10px; height: 10px; border-radius: 50%; background: #FF6B6B"></span><span style="font: 600 20px Inter, sans-serif; color: #A0A6B8">6</span></h1>
+      <div style="flex: 1"></div>
+      
+      <a href="#" class="dd">Competition: All<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></a>
+      
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 12px">
+      
+        <a href="overview.html" class="row foc">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0"><div class="crest" style="width: 30px; height: 30px; font-size: 10px">BL</div><span class="sub nm">Bundesliga</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; justify-content: flex-end; min-width: 0"><span class="nm">Bayern Munich</span><div class="crest" style="width: 40px; height: 40px; font-size: 13px">FCB</div></div>
+          <div style="text-align: center; font: 700 28px Outfit, sans-serif">2 : 0</div>
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div class="crest" style="width: 40px; height: 40px; font-size: 13px">BVB</div><span class="nm">Dortmund</span></div>
+          <span class="min" style="color: #0B0F19">41'</span>
+          <span class="ch "><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>2 channels</span>
+        </a>
+      
+        <a href="overview.html" class="row ">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0"><div class="crest" style="width: 30px; height: 30px; font-size: 10px">PL</div><span class="sub nm">Premier League</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; justify-content: flex-end; min-width: 0"><span class="nm">Man City</span><div class="crest" style="width: 40px; height: 40px; font-size: 13px">MCI</div></div>
+          <div style="text-align: center; font: 700 28px Outfit, sans-serif">1 : 0</div>
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div class="crest" style="width: 40px; height: 40px; font-size: 13px">ARS</div><span class="nm">Arsenal</span></div>
+          <span class="min" style="color: #86EFAC">34'</span>
+          <span class="ch "><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>2 channels</span>
+        </a>
+      
+        <a href="overview.html" class="row ">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0"><div class="crest" style="width: 30px; height: 30px; font-size: 10px">LL</div><span class="sub nm">LaLiga</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; justify-content: flex-end; min-width: 0"><span class="nm">Real Madrid</span><div class="crest" style="width: 40px; height: 40px; font-size: 13px">RMA</div></div>
+          <div style="text-align: center; font: 700 28px Outfit, sans-serif">0 : 0</div>
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div class="crest" style="width: 40px; height: 40px; font-size: 13px">FCB</div><span class="nm">Barcelona</span></div>
+          <span class="min" style="color: #86EFAC">12'</span>
+          <span class="ch "><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>1 channel</span>
+        </a>
+      
+        <a href="overview.html" class="row ">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0"><div class="crest" style="width: 30px; height: 30px; font-size: 10px">SA</div><span class="sub nm">Serie A</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; justify-content: flex-end; min-width: 0"><span class="nm">Inter</span><div class="crest" style="width: 40px; height: 40px; font-size: 13px">INT</div></div>
+          <div style="text-align: center; font: 700 28px Outfit, sans-serif">1 : 1</div>
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div class="crest" style="width: 40px; height: 40px; font-size: 13px">MIL</div><span class="nm">Milan</span></div>
+          <span class="min" style="color: #86EFAC">27'</span>
+          <span class="ch "><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>3 channels</span>
+        </a>
+      
+        <a href="overview.html" class="row ">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0"><div class="crest" style="width: 30px; height: 30px; font-size: 10px">L1</div><span class="sub nm">Ligue 1</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; justify-content: flex-end; min-width: 0"><span class="nm">Paris SG</span><div class="crest" style="width: 40px; height: 40px; font-size: 13px">PSG</div></div>
+          <div style="text-align: center; font: 700 28px Outfit, sans-serif">1 : 0</div>
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div class="crest" style="width: 40px; height: 40px; font-size: 13px">ASM</div><span class="nm">Monaco</span></div>
+          <span class="min" style="color: #86EFAC">19'</span>
+          <span class="ch none">no channel</span>
+        </a>
+      
+        <a href="overview.html" class="row ">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0"><div class="crest" style="width: 30px; height: 30px; font-size: 10px">NBA</div><span class="sub nm">NBA</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; justify-content: flex-end; min-width: 0"><span class="nm">LA Lakers</span><div class="crest" style="width: 40px; height: 40px; font-size: 13px">LAL</div></div>
+          <div style="text-align: center; font: 700 28px Outfit, sans-serif">58 : 61</div>
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0"><div class="crest" style="width: 40px; height: 40px; font-size: 13px">BOS</div><span class="nm">Boston</span></div>
+          <span class="min" style="color: #86EFAC">Q3</span>
+          <span class="ch none">no channel</span>
+        </a>
+      
+    </div>
+    <div style="margin-top: auto; padding-bottom: 30px; display: flex; gap: 14px; color: #A0A6B8; font: 500 20px Inter, sans-serif">
+      <span>OK: start channel</span><span style="color: rgba(255,255,255,.25)">|</span><span>Long OK: Match Center</span><span style="color: rgba(255,255,255,.25)">|</span><span>Menu: Remind me, Favorite</span>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

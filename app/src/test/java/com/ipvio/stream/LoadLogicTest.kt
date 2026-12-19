@@ -200,6 +200,16 @@ http://h/x
         assertEquals(setOf("drama"), g.series)
     }
 
+    @Test fun resumedAttemptsRunLean() {
+        val first = LoadLogic.started(null, "http://h/a", false)
+        assertFalse(LoadLogic.leanResume(first.attempts))
+        val second = LoadLogic.started(first, "http://h/a", true)
+        assertEquals(2, second.attempts)
+        assertTrue(LoadLogic.leanResume(second.attempts))
+        // a start by hand counts anew
+        assertFalse(LoadLogic.leanResume(LoadLogic.started(second, "http://h/a", false).attempts))
+    }
+
     @Test fun partialVodListIsDetectedByCategories() {
         val api = listOf("Action", "Drama", "Comedy", "Horror", "Kids", "Docu")
         assertTrue(LoadLogic.missingCategories(api, setOf("action", "drama")))

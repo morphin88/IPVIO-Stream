@@ -39,4 +39,22 @@ object HomeDbLogic {
      * whole list; the database mode counts the whole list ([dbTotal], the playlist's real counts), not the window.
      */
     fun genresAllowed(windowCount: Int, dbTotal: Int?, max: Int): Boolean = (dbTotal ?: windowCount) <= max
+
+    /**
+     * T-291c: a list with more than [max] movies and series ([dbTotal], the playlist's real counts) has no automatic genres over
+     * its in-memory titles (the start window is small); its genres are built from the database ([genreGroups]) instead. False
+     * outside the database mode ([dbTotal] null) and for lists up to [max], which stay on the in-memory path.
+     */
+    fun genresFromDatabase(dbTotal: Int?, max: Int): Boolean = dbTotal != null && dbTotal > max
+
+    /**
+     * T-291c: the automatic genre groups of [kind] in the database mode: [withMeta] = the complete groups of the titles that have
+     * metadata ([Catalog.byMks], filtered as the in-memory list, playlist order). The same Home steps as the Top lists ([rows]),
+     * then [GenreLogic.groupsOfDetected]: titles without a genre are left out, there is no "Sonstige" group.
+     */
+    fun genreGroups(
+        withMeta: List<Item>, kind: Kind, private: (List<Item>) -> List<Item>, pref: List<String>,
+        noAdult: Boolean, isAdult: (Item) -> Boolean, categoriesOf: (Item) -> List<String>
+    ): Map<String, List<Item>> =
+        GenreLogic.groupsOfDetected(rows(withMeta.filter { it.kind == kind }, kind == Kind.MOVIE, private, pref, noAdult, isAdult), categoriesOf)
 }

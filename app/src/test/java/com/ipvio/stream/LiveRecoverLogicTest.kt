@@ -57,4 +57,20 @@ class LiveRecoverLogicTest {
             assertTrue(ends <= LiveRecoverLogic.MAX_ENDS)
         }
     }
+
+    @Test fun limit_liveUnauthorizedIsRetriedFourTimesThenGivesUp() {
+        for (r in 0..3) assertTrue(LiveRecoverLogic.limitRetry(true, 401, r))
+        assertFalse(LiveRecoverLogic.limitRetry(true, 401, 4))
+        assertTrue(LiveRecoverLogic.limitRetry(true, 403, 0))
+    }
+
+    @Test fun limit_notForMoviesOrOtherCodes() {
+        assertFalse(LiveRecoverLogic.limitRetry(false, 401, 0))
+        assertFalse(LiveRecoverLogic.limitRetry(true, 404, 0))
+        assertFalse(LiveRecoverLogic.limitRetry(true, 0, 0))
+    }
+
+    @Test fun limit_pausesGrowToAboutHalfAMinute() {
+        assertEquals(28_000L, (1..LiveRecoverLogic.LIMIT_TRIES).sumOf { LiveRecoverLogic.limitDelayMs(it) })
+    }
 }

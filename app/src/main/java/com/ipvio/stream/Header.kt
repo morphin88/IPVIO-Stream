@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -78,18 +78,27 @@ fun HeaderBar(
     showSearch: Boolean = true
 ) {
     Row(
-        modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(36), top = dpx(14)).height(dpx(52)),
+        // T-224a: on touch the row grows so its buttons reach 48 real dp, plus the 2 px frame of the bell group
+        // (touchMin is 0 on TV, so the row stays 52 design px there)
+        modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(36), top = dpx(14)).height(maxOf(dpx(52), touchMin() + dpx(4))),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Left group with weight: a weighted child is measured after the fixed ones, so playlist, clock, bell and profile
         // keep their size. Before, a long playlist name squeezed the profile circle until it was almost invisible.
-        Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
+        // T-224d (M24): on touch the left group scrolls sideways, so the last tab is never cut off and unreachable
+        Row(
+            Modifier.weight(1f).clipToBounds().then(if (isTouch()) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (showSearch) SearchPill(if (tabs.isEmpty()) 467 else 330, onSearch, onLeftEdge)
             if (tabs.isNotEmpty()) {
                 Spacer(Modifier.width(dpx(22)))
-                Row(horizontalArrangement = Arrangement.spacedBy(dpx(8)), verticalAlignment = Alignment.CenterVertically) {
+                // T-230 (audit B7): Up from the content into the tabs goes to the last focused tab, not to the nearest one.
+                // HeaderFocus.returnTo (a direct request) keeps its own target.
+                val tabChoice = remember { FocusChoice() }
+                Row(Modifier.enterRemembered(tabChoice), horizontalArrangement = Arrangement.spacedBy(dpx(8)), verticalAlignment = Alignment.CenterVertically) {
                     tabs.forEachIndexed { i, t ->
-                        NavTab(t, if (i == 0) (if (firstIsContent) ContentFocus.req else HeaderFocus.firstTab) else null)
+                        NavTab(t, if (i == 0) (if (firstIsContent) ContentFocus.req else HeaderFocus.firstTab) else null, tabChoice)
                     }
                 }
             }
@@ -140,7 +149,7 @@ private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean) {
         // from the right edge, so the focus jumped to the profile circle.
         Modifier.onPreviewKeyEvent { e ->
             e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && SidebarPrefs.pos == SidebarPrefs.LEFT && onLeft()
-        }.width(dpx(w)).height(dpx(50)).clip(shape)
+        }.width(dpx(w)).height(touchHeight(dpx(50))).clip(shape)   // T-224a
             .background(if (f) DS.FocusFill else Color.Black.copy(alpha = 0.8f))
             .border(1.dp, if (f) DS.FocusFill else DS.GlassLine, shape)
             .onFocusChanged { f = it.isFocused }
@@ -157,7 +166,7 @@ private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean) {
 
 /** Tab: calm (text and icon on a light surface), selected: white surface with dark text. */
 @Composable
-private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
+private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?, choice: FocusChoice? = null) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "navtab")
     val shape = RoundedCornerShape(DS.RadiusPillPercent)
@@ -173,11 +182,11 @@ private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
         }
     }
     Row(
-        Modifier.graphicsLayer { scaleX = s; scaleY = s }.height(dpx(44)).clip(shape)
+        Modifier.focusZoom { s }.height(touchHeight(dpx(44))).clip(shape)   // T-224a
             // T-113: glass pill with a hairline at rest, white on focus (docs/DESIGN.md 4.1)
             .background(if (f) DS.FocusFill else DS.Overlay1)
             .border(DS.Line, if (f) DS.FocusFill else DS.GlassLine, shape)
-            .onFocusChanged { f = it.isFocused }
+            .onFocusChanged { f = it.isFocused; if (it.isFocused) choice?.target = back }   // T-230: remembered by the tab row
             .trackFocus(back)
             .clickable { HeaderFocus.returnTo = t.id; t.onClick() }
             .padding(horizontal = dpx(18)),
@@ -193,7 +202,7 @@ private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?) {
 private fun RoundHeaderButton(icon: AIcon, modifier: Modifier = Modifier, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
     var f by remember { mutableStateOf(false) }
     Box(
-        modifier.size(dpx(48)).clip(CircleShape)
+        modifier.size(touchHeight(dpx(48))).clip(CircleShape)   // T-224a: 48 real dp on touch
             // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
             .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
@@ -211,7 +220,7 @@ private fun RoundHeaderButton(icon: AIcon, modifier: Modifier = Modifier, onClic
 private fun TextHeaderButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     Box(
-        modifier.height(dpx(48)).clip(CircleShape)
+        modifier.height(touchHeight(dpx(48))).clip(CircleShape)   // T-224a
             // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
             .background(if (f) DS.FocusFill else Color.Transparent)
             .onFocusChanged { f = it.isFocused }
@@ -282,7 +291,7 @@ private fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier, onC
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
     Row(
-        modifier.height(dpx(42)).clip(shape)
+        modifier.height(touchHeight(dpx(42))).clip(shape)   // T-224a
             .background(if (f) DS.FocusFill else if (selected) AccentMark.copy(alpha = .22f) else DS.Overlay1)
             .border(1.dp, if (f) DS.FocusFill else if (selected) AccentMark else Color.Transparent, shape)
             .onFocusChanged { f = it.isFocused }

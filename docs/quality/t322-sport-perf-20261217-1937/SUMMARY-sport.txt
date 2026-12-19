@@ -1,0 +1,14 @@
+T-322 step 0: Sports Hub timing, 2026-12-17 19:37
+device: AFTKM, Android 11
+CI run 50125275066 (branch claude/gifted-planck-togyk5)
+debug APK installed over the test app (playlist kept)
+
+times in ms after the hub's feed start; '-' = no such line
+opening    shown     full   1st-lg   all-lg  games    guide   builds  maxBuild   maxChMs  peeked
+cold         386     3347      656     4034     42    11070        5       425       401       0
+warm1        267     2067      336     1127     42        -        2       903       880      21
+warm2        231      259      233      995     42        -        4        39         8      21
+
+shown = first Overview model (may be empty); full = end of the first build with the most games (games column)
+guide = TV guide sports scan (ms); sports channel filter lines, if any, are in the raw files
+maxChMs = longest time one Overview build spent matching channels; the raw lines are in cold.txt and warm*.txt

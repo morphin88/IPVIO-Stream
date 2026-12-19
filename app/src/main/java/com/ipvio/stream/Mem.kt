@@ -52,12 +52,13 @@ object Mem {
         else -> intArrayOf(30_000, 60_000, 1_500, 8_000, -1)
     }
 
-    fun loadControl(ctx: Context): DefaultLoadControl {
+    /** T-269: the [DefaultLoadControl] inside [OnDemandLoadControl]; the player screen tells it whether a stream is on demand. */
+    fun loadControl(ctx: Context): OnDemandLoadControl {
         val p = BufferLogic.scale(bufferPlan(tier(ctx)), BufferLogic.level(AppSettings.bufferMode, AppSettings.bufferLearned))
         val b = DefaultLoadControl.Builder().setBufferDurationsMs(p[0], p[1], p[2], p[3])
         val bytes = BufferLogic.byteLimit(p[4], Runtime.getRuntime().maxMemory())
         if (bytes > 0) b.setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false)
-        return b.build()
+        return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes)
     }
 
     /** True if the app's Java memory is used by more than [limit] (background work then stops instead of crashing). */
@@ -77,6 +78,8 @@ object Mem {
         runCatching { MetaRepo.trim() }
         runCatching { Epg.trim(); EpgFull.trim(); CreditsRepo.trim() }
         runCatching { ScreenCaches.clear() }
+        PlayerHandover.releaseKept("trim")   // T-342b (b4): the kept player is not worth memory on a shortage
+        BillboardBake.clear()   // T-294: the baked billboard pictures (made again on the next title)
     }
 }
 
@@ -100,8 +103,14 @@ object ScreenCaches {
  */
 object CrashLog {
     private const val PREFS = "ipvio_crash"
+    private val once = InstallOnce()
 
+    /** One handler per process: later calls (activity recreation) do nothing (T-317). */
     fun install(ctx: Context) {
+        once.runOnce { installHandler(ctx) }
+    }
+
+    private fun installHandler(ctx: Context) {
         val app = ctx.applicationContext
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->

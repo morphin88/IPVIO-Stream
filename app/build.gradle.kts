@@ -36,8 +36,8 @@ android {
         minSdk = 24
         targetSdk = 37
         // Raise both for every release; the GitHub release tag must match versionName (e.g. tag "v1.1").
-        versionCode = 23
-        versionName = "1.5.7"
+        versionCode = 24
+        versionName = "1.5.8"
         // Name under the icon; the debug build overrides it (see buildTypes)
         manifestPlaceholders["appLabel"] = "IPVIO Stream"
 
@@ -83,11 +83,12 @@ android {
                 enable = true
             }
         }
-        // T-134: fast test build. Optimized like the release (R8, not debuggable, baseline profile used), but signed with the
-        // debug key and with the test app ID, so it installs next to the normal app without the release key. BuildConfig.DEBUG
-        // is false, so it behaves like the app for users (database mode only for lists too big for memory, no test probes,
-        // no automatic device test). Used to measure the real load time; never published as a release.
-        create("fasttest") {
+        // T-318a: local measurement build. Optimized like the release (R8, not debuggable, baseline profile used), but signed with
+        // the debug key and with the test app ID, so it installs next to the normal app and over the debug test app of the same CI
+        // run (same debug key). BuildConfig.DEBUG is false, so it behaves like the app for users (database mode only for lists too
+        // big for memory, no main-thread database guard); only the test hooks accept it (TestBuildLogic: automatic device test,
+        // load profile, billboard mask). Used to measure the real start time; never published as a release.
+        create("bench") {
             initWith(getByName("release"))
             applicationIdSuffix = ".test"
             manifestPlaceholders["appLabel"] = "IPVIO Stream"

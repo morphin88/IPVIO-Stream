@@ -1,6 +1,6 @@
 # Features
 
-Feature register for version 1.5.7 (`versionName` in `app/build.gradle.kts`). Version and task references were updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
+Feature register for version 1.5.8 (`versionName` in `app/build.gradle.kts`). Version and task references were updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
 
 This file is the contract for what the app must keep doing. A feature is removed or hidden only after a decision by the maintainer, and the pull request must say so (see CLAUDE.md, section 6).
 
@@ -56,6 +56,20 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Demo mode ("Continue without playlist") | `DemoMode.kt` | yes | no | Memory only, nothing saved |
 | Live quality bundles, reminders, screen-edge calibration | `Live.kt`, `FitCalibration.kt` | yes | unknown | |
 
+## Discover
+
+Branch `claude/t-275-discover` (T-275a to T-275h), not in `dev` yet. Plan: `docs/tasks/T-275-ipvio-discover-PLAN.md` on `claude/upbeat-darwin-bldxit`. Storage: [ADR 0011](adr/0011-discover-storage.md).
+
+| Feature | Code anchor | Code present | Device tested | Notes |
+|---|---|---|---|---|
+| Menu entry "Discover" (shown, dimmed with "Off", or hidden) | `DiscoverMenuLogic.kt`, `MenuLogic.kt` (area 13, in front of Settings), `Sidebar.kt` | yes (`DiscoverMenuLogicTest`) | no | T-275e, B-364. Existing users with a working TMDB key see it after the update (D3 reading, to be confirmed) |
+| Discover screen: no-key and off states, picker "Mood" / "Time" / "Type", up to five suggestions with "Play", "More like this", "Not interested", "My list", "Next" | `DiscoverScreen.kt`, `DiscoverScreenLogic.kt`, `DiscoverLogic.kt` | yes (`DiscoverScreenLogicTest`, `DiscoverLogicTest`) | no | T-275f, B-360. Only titles of the shown playlist with TMDB metadata; low coverage is shown as a note. "Start genre detection" from that note is not built |
+| Candidate pool (cache per playlist, at most 12,000 titles) | `DiscoverPool.kt`, `DiscoverPoolLogic.kt` | yes (`DiscoverPoolLogicTest`) | no | T-275c. Build time and heap on a Fire TV not measured |
+| Settings > Discover (eight switches, "Reset recommendation profile", "Clear recommendation history") | `DiscoverSettingsPage.kt`, `DiscoverSettingsLogic.kt`, `DiscoverStore.kt`, `DiscoverPrefsLogic.kt` | yes (`DiscoverSettingsLogicTest`, `DiscoverPrefsLogicTest`) | no | T-275d, B-363. "Update automatically" is stored but not wired yet |
+| First-run intro and setup step for new users ("Turn on Discover", "Customize", "Skip for now") | `DiscoverIntro.kt`, `DiscoverIntroLogic.kt`, `MainActivity.kt` | yes (`DiscoverIntroLogicTest`) | no | T-275g, B-361. "Skip for now" = off, "Customize" = on; "new user" = fresh install (confirmed 17 Dec 2026) |
+| Discover settings and profile in the backup, Wi-Fi transfer and Google Drive backup | `Backup.kt` (`NAMES`: `ipvio_discover`), `SyncLogic.kt` | yes (`DiscoverBackupTest`) | no | T-275h, B-362, decision D5. Restored with "Settings, profiles and hidden items"; the pool cache is not backed up; not part of the live sync |
+| Texts in 15 languages | `DictT275.kt` | yes | no | Not reviewed by native speakers |
+
 ## Sports
 
 | Feature | Code anchor | Code present | Device tested | Notes |
@@ -73,7 +87,7 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Certificate consent for plain HTTP (TLS fallback) | `TlsFallback.kt`, `TlsFallbackLogic.kt` | yes | no | Open security item: silent HTTPS-to-HTTP downgrade, see `docs/SECURITY.md` |
 | Phone import, transfer, crash report | `PhoneImport.kt` | yes | unknown | Ports 8765-8775. Plain HTTP on the local network |
 | Phone remote and phone search | `RemoteHub.kt`, `RemoteLogic.kt`, `RemoteUi.kt`, `RemoteMore.kt`, `RemoteNav.kt`, `RemoteBrowse.kt`, `RemoteKeyLogic.kt` | yes | unknown | Routes `/r` and `/b/CODE` are protected (CLAUDE.md, section 5). T-160: tabs Remote, Search, Setup; D-pad and keys (`key`); browsing with posters (`browse`, `info`); colour key labels (`ckeys`). `/b/CODE` is not in the code (T-037, T-160) |
-| Color keys (press and hold) | `ColourKeyLogic.kt`, `RemoteNav.kt`, `MainActivity.kt` (`dispatchKeyEvent`), `SettingsHub.kt` (`ColourKeysSection`), `General.kt` (`colour_keys`) | yes (`ColourKeyLogicTest`) | unknown | T-160c, B-153 |
+| Color keys (press and hold) | `ColourKeyLogic.kt`, `RemoteNav.kt`, `MainActivity.kt` (`dispatchKeyEvent`), `General.kt` (`colour_keys`) | yes (`ColourKeyLogicTest`) | unknown | T-160c, B-153 |
 | List import (Letterboxd, MAL, Trakt) | `ListImport.kt`, `ListImportUi.kt`, `ListImportApply.kt` | yes | unknown | |
 | Trakt sync | `ListImportApply.kt`, `HomeScreen.kt`, `SettingsHub.kt` | yes | no | T-030 and T-031. **Unverified** how far the sync goes |
 | TMDB / OMDb metadata | `Meta.kt`, `Config.kt` | yes | unknown | Only with the user's own keys. IMDb values come through OMDb |
@@ -84,7 +98,7 @@ This file is the contract for what the app must keep doing. A feature is removed
 
 | Feature | Code anchor | Code present | Device tested | Notes |
 |---|---|---|---|---|
-| Backup and restore (`ipvio_backup.json`) | `Backup.kt` | yes | unknown | Backup JSON keys are protected (CLAUDE.md, section 5) |
+| Backup and restore (`ipvio_backup.json`) | `Backup.kt` | yes | unknown | Backup JSON keys are protected (CLAUDE.md, section 5). Since T-275h also `ipvio_discover` (Discover, B-362) |
 | Google Drive backup and sync | `DriveSync.kt` (329 lines), `DriveLogic.kt`, `DriveUi.kt` | yes | no | Back in the code since 1.4.2 according to CLAUDE.md. Scope `drive.file`. See [GOOGLE_DRIVE.md](GOOGLE_DRIVE.md) |
 | Updates via GitHub Releases | `AppUpdate.kt`, `Updater.kt`, `UpdateCard.kt`, `UpdateVerify.kt` | yes | unknown | Verified by Android signature. No hash check |
 | Update card on first start (no longer shown since T-140; code kept, not mounted) | `UpdateCard.kt`, `UpdateCardLogic.kt` | no | unknown | T-014, T-025, T-140 |
@@ -93,7 +107,7 @@ This file is the contract for what the app must keep doing. A feature is removed
 
 | Feature | Code anchor | Code present | Device tested | Notes |
 |---|---|---|---|---|
-| UI languages | `I18nCore.kt`, `Dict*.kt` | yes | unknown | 12 codes: de, en, tr, bs, hr, sr, es, fr, it, nl, ar, pl. Arabic with right-to-left layout (T-029) |
+| UI languages | `I18nCore.kt`, `Dict*.kt` | yes | unknown | 16 codes: de, en, tr, bs, hr, sr, es, fr, it, nl, ar, pl, zh, pt, he, uk. Arabic with right-to-left layout (T-029) |
 
 ## Removed or not in the repository
 

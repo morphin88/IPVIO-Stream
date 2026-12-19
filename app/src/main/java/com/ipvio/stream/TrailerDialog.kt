@@ -76,7 +76,7 @@ fun TrailerDialog(key: String?, onClose: () -> Unit, onOpenExternal: () -> Unit 
         // On Android TV the remote only reaches Compose views that have focus: the WebView must not take it,
         // and the "Im YouTube öffnen" button gets focus when the dialog opens (19 Nov feedback: button not clickable)
         val buttonFocus = remember { FocusRequester() }
-        LaunchedEffect(key) { delay(200); runCatching { buttonFocus.requestFocus() } }
+        LaunchedEffect(key) { focusSoon(FocusSwapLogic.waitMs(200)) { runCatching { buttonFocus.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
         LaunchedEffect(Unit) { reportDeviceForTrailer() }
         // No sign of playback in time: next way, or outside the app after the last one
         LaunchedEffect(key, attempt) {

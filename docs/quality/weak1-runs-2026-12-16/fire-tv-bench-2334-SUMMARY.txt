@@ -1,0 +1,34 @@
+build: CI run 49888224342, commit 253060f65ee2d405f5808922c8be9175b24daa12
+build type: bench (optimized, not debuggable)
+peak PSS of the app: 308 MB (memory-samples.csv)
+
+Start and responsiveness (measured by the script):
+  cold start to the first frame (am start -W): 991 ms
+  cold start, app not compiled yet (first start after the install): 1775 ms; the line above is after 'cmd package compile -m speed-profile -f'
+  arrow keys 'early-1' (39 keys in 60 s): 2022 frames, janky 24.78 %, frame time p50 9 / p90 28 / p95 65 / p99 89 ms, frames of 200 ms or more: 2
+      split (median / p95 ms, 839 frames sampled): main thread 1,2 / 7,5, render thread 5,7 / 18, GPU 18,2 / 65
+  arrow keys 'settled' (42 keys in 60 s): 133 frames, janky 0.00 %, frame time p50 9 / p90 10 / p95 11 / p99 11 ms, frames of 200 ms or more: 0
+      split (median / p95 ms, 133 frames sampled): main thread 2,2 / 3,4, render thread 4,5 / 6, GPU 6 / 6,3
+  (split: main thread = input to sync queued, render thread = sync to swap buffers, GPU = swap to GPU done, empty before Android 8; thread CPU at 5, 15, 30 s: threads-*.txt)
+  (60 Hz: a frame over 16 ms is late; p95 over 50 ms feels laggy. 'early' = right after the start, 'settled' = all loaded)
+
+Key numbers (copied from the app's log):
+
+FAIL in-app autotest phase b  TIMEOUT
+PASS T-300 (not an Xtream login: not applicable)  skipped
+PASS T-301 at most one 'list read and parsed' per load (first load)  0 line(s) in phase 1 (reloads in phase 1 add lines: judge by hand if > 1)
+PASS T-301 no 'memory tight with every language' repeat  
+PASS no 'load failed'  
+FAIL T-299/T-307a 'Device memory' line  
+FAIL T-307a 'Memory after Home' line  (appears a few seconds after Home; may be missing in a headless autotest)
+FAIL app took the weak-device path  (by RAM, heap or the low-RAM flag)
+FAIL weak profile in effect (app heap at most 256 MB + 10 %)  app heap  MB
+PASS T-312 no profiler output in the autotest log  0 line(s)
+PASS T-311 'Frames:' lines do not fill the log (phase 1)  0 line(s)
+FAIL T-310 idle check ran  gfxinfo not read and fewer than 3 'Frames:' lines
+PASS no crash or OutOfMemory in logcat  0 line(s), see logcat-problems.txt
+PASS process not ended by the system during the run  0 restart(s)
+
+WARN  bench: no 'stored list ... read in' / 'Speed U1' line: the test app probably holds no playlist (see the note at the install step)
+Hand-judged: 'Memory after Home' numbers, 'Previous end' lines, T-305 loop after a low-memory end, picture sharpness (T-307c/d), live preview (T-307g).
+Files: autotest-a.txt, autotest-b.txt (Diagnostics log of each phase), memory-samples.csv, logcat.txt, logcat-problems.txt, exit-info.txt, device.txt, run.log
