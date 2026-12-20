@@ -94,7 +94,7 @@ fun main() = application {
     }
     Window(
         alwaysOnTop = pip,
-        onCloseRequest = { player.getOrNull()?.release(); exitApplication() },
+        onCloseRequest = { quitNow { player.getOrNull()?.release() } },
         title = "IPVIO Stream Desktop",
         icon = painterResource(R.drawable.ic_brand_mark),
         state = winState
@@ -480,7 +480,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                                 Chip("■ Stop", false) { vlc?.stop() }
                                 current?.let { c -> Chip(if (c.url in favs) "★ Favorite" else "☆ Favorite", c.url in favs) { toggleFav(c) } }
                                 Chip("⤢ Full screen", false) { if (current != null) screen = 2 }
-                                BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
+                                BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 4)
                             }
                         }
                     },
@@ -706,4 +706,14 @@ private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNex
             if (seekable) BasicText("Ends at " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(System.currentTimeMillis() + (len - time))), style = DIM)
         }
     }
+}
+
+
+/**
+ * Closing the window: libVLC can block for a long time while it frees a stalled stream, and the window then freezes grey.
+ * The player is freed on its own thread; the process ends when that is done, or after two seconds at the latest.
+ */
+fun quitNow(freePlayer: () -> Unit) {
+    Thread { try { Thread.sleep(2000) } finally { Runtime.getRuntime().halt(0) } }.apply { isDaemon = true }.start()
+    Thread { try { freePlayer() } catch (_: Throwable) {} finally { Runtime.getRuntime().halt(0) } }.apply { isDaemon = true }.start()
 }
