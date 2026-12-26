@@ -23,6 +23,9 @@ object TlsFallback {
 
 /** Logins the shared code looks up by key (StalkerApi finds the portal data of a "stalker://" address here). */
 object PlaylistStore {
+    /** Same text as the TV app (the shared Stalker code throws it when a list arrives incomplete). */
+    const val MSG_INCOMPLETE = "Die Playlist kam nur unvollständig an. Bitte später erneut versuchen."
+
     class PL(val url: String, val name: String = url)
 
     val lists: MutableList<PL> = CopyOnWriteArrayList()
