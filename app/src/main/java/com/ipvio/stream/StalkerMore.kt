@@ -2,6 +2,10 @@ package com.ipvio.stream
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SnapshotMutationPolicy
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.CancellationException
@@ -41,8 +45,21 @@ object StalkerMore {
     /** Titles loaded on demand per category (oldest first), for the preview in the category list. */
     val added = mutableStateMapOf<String, List<Item>>()
 
+    /** T-605: rises whenever a portal total may have changed, so the category pages keep a total until then. */
+    var changes by mutableStateOf(0, CountUp)
+        private set
+
+    /** Two snapshots that both count up (a load and a new list at once) merge instead of failing. */
+    private object CountUp : SnapshotMutationPolicy<Int> {
+        override fun equivalent(a: Int, b: Int) = a == b
+        override fun merge(previous: Int, current: Int, applied: Int) = maxOf(current, applied) + 1
+    }
+
+    /** T-358: ids of all titles loaded on demand (they are in memory only, not in the database). */
+    fun addedIds(): Set<String> = added.values.flatMapTo(HashSet()) { l -> l.map { it.id } }
+
     /** New list loaded: forget the stored state. */
-    fun reset() { synchronized(lock) { refs.clear(); failedAt.clear() }; Snapshot.withMutableSnapshot { added.clear() } }
+    fun reset() { synchronized(lock) { refs.clear(); failedAt.clear() }; Snapshot.withMutableSnapshot { added.clear(); changes++ } }
 
     /** Titles of a category including those loaded on demand (oldest first). */
     fun withAdded(group: String, loaded: List<Item>): List<Item> {
@@ -82,6 +99,9 @@ object StalkerMore {
     }
 
     private fun refKey(r: StalkerLogic.CatRef) = r.type + "\t" + r.id
+
+    /** T-356: categories of playlist [u] that still have titles on the portal that were not loaded. */
+    fun pending(c: Context, u: String): List<StalkerLogic.CatRef> = synchronized(lock) { refsOf(c, u).values.toList() }
 
     private fun refsOf(c: Context, u: String): MutableMap<String, StalkerLogic.CatRef> = synchronized(lock) {
         refs.getOrPut(u) {
@@ -153,6 +173,7 @@ object StalkerMore {
         val sameGroup = fresh.filter { it.group == group }
         Snapshot.withMutableSnapshot {
             added[group] = sameGroup + (added[group] ?: emptyList())
+            changes++
             if (state != null && mine.isNotEmpty()) state.req = state.req.copy(items = mine + state.req.items)
         }
         // Portion brought nothing visible (e.g. only series in the movie view): try the next one right away

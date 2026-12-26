@@ -82,7 +82,8 @@ object Config {
         save(c, m["tmdb"].orEmpty(), m["omdb"].orEmpty())
         saveSubs(c, m["os"].orEmpty(), m["sd"].orEmpty())
         // T-354: the MDBList key from the phone goes to its own store (encrypted, never in the keys above)
-        got["mdb"]?.let { MdbListApi.init(c); MdbListApi.saveKey(c, it) }
+        // T-602: encrypting and writing it must not hold up the main thread
+        got["mdb"]?.let { key -> Thread({ runCatching { MdbListApi.init(c); MdbListApi.saveKey(c, key) } }, "mdb-key").start() }
     }
 
     /** Entered key (for the input field); keys from secrets.properties are not shown. */

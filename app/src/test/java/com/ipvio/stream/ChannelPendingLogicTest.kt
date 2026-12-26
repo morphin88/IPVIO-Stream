@@ -17,11 +17,4 @@ class ChannelPendingLogicTest {
     @Test fun notSettled_whileFilterAndIndexAreStillRunning() {
         assertFalse(ChannelPendingLogic.settled(indexReady = false, tried = false))
     }
-
-    @Test fun showNone_onlyForAFinishedSearchWithZeroChannels() {
-        assertTrue(ChannelPendingLogic.showNone(0, pending = false))
-        assertFalse(ChannelPendingLogic.showNone(0, pending = true))    // still searching: no final-sounding text
-        assertFalse(ChannelPendingLogic.showNone(2, pending = false))   // channels found: the "N channels" label shows instead
-        assertFalse(ChannelPendingLogic.showNone(2, pending = true))
-    }
 }

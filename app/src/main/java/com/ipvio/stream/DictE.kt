@@ -88,7 +88,6 @@ ansehen¦watch¦izle¦gledaj¦gledaj¦gledaj¦ver¦regarder¦guarda
 schließen¦close¦kapat¦zatvori¦zatvori¦zatvori¦cerrar¦fermer¦chiudi
 JETZT¦NOW¦ŞİMDİ¦SADA¦SADA¦SADA¦AHORA¦MAINTENANT¦ORA
 BEENDET¦ENDED¦BİTTİ¦ZAVRŠENO¦ZAVRŠENO¦ZAVRŠENO¦TERMINADO¦TERMINÉ¦TERMINATO
-Speicher¦Memory¦Bellek¦Memorija¦¦¦Memoria¦Mémoire¦Memoria
 Letzter Absturz¦Last crash¦Son çökme¦Zadnji pad¦¦¦Último cierre inesperado¦Dernier plantage¦Ultimo arresto anomalo
 wenig¦low¦düşük¦malo¦¦¦poca¦faible¦poca
 mittel¦medium¦orta¦srednje¦¦¦media¦moyenne¦media

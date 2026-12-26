@@ -14,11 +14,11 @@ internal const val STALKER_NO_ADDRESS = "Das Portal hat keine Abspiel-Adresse ge
 
 internal val SLEEP_MIN = listOf(0, 15, 30, 45, 60, 90, 120)
 
-internal enum class Panel { NONE, TRACKS, SUBSEARCH, SUBSTYLE, QUALITY, SPEED, ASPECT, MENU, STEP, EPISODES, SLEEP, ARCHIVE, CLOCK, ENDOV, SUBDELAY, AVDELAY }
+internal enum class Panel { NONE, TRACKS, SUBSEARCH, SUBSTYLE, QUALITY, SPEED, ASPECT, MENU, STEP, EPISODES, SLEEP, ARCHIVE, CLOCK, ENDOV, SUBDELAY, AVDELAY, SECOND }
 
 internal class Flash(val icon: PIcon?, val text: String?)
 
-internal class MenuEntry(val id: Int, val label: String, val trailing: String?, val chevron: Boolean)
+internal class MenuEntry(val id: Int, val label: String, val trailing: String?, val chevron: Boolean, val on: Boolean = false)
 
 internal val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 internal val ASPECTS get() = General.ASPECT_NAMES

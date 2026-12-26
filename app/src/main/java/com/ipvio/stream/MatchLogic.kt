@@ -89,6 +89,85 @@ object MatchLogic {
         return rest
     }
 
+    /** T-539: one more search for a title TMDB does not know by its full name; [half] = one side of a two-language name. */
+    data class Retry(val title: String, val year: Int?, val half: Boolean = false)
+
+    private fun isArabic(c: Char) = c in '\u0621'..'\u064A' || c in '\u066E'..'\u06D3'
+
+    /** A Latin letter, accented ones included (Turkish names). */
+    private fun isLatin(c: Char) = c.isLetter() && c <= '\u024F'
+
+    // "dubbed" / "subtitled" at the end of an Arabic playlist name, with the words that usually follow it
+    private val DUB_NOTE = Regex(
+        """(?<!\p{L})(?:غير\s+)?(?:مترجم|مترجمة|مدبلج|مدبلجة|دبلجة)""" +
+            """(?:\s+(?:بالعامية|بالعاميه|العامية|للعامية|بالفصحى|بالفصحي|فصحى|فصحي|مصري|المصرية|للمصرية|باللهجة|السعودية|""" +
+            """السورية|اللبنانية|بالانجليزية|بالإنجليزية|بالعربية|بالعربي|للعربية|عربي|نسخة|سبيستون|كارتون|نتورك|كاملة))*""" +
+            """[\s\-–|.)\]]*$"""
+    )
+    private val EDGES = charArrayOf(' ', '-', '–', '—', '|', ':', '/', '(', '[')
+
+    /** "squid game - مترجم" gives "squid game". A title that is only such a note stays. */
+    fun withoutDubNote(title: String): String = title.replace(DUB_NOTE, "").trim(*EDGES).ifEmpty { title }
+
+    /**
+     * The two sides of a name in Latin and Arabic letters ("mr. magoo -السيد ماجو"), Latin first. Only when the script changes
+     * exactly once: a name that mixes them more often is one name, not two. Empty otherwise.
+     */
+    fun halves(title: String): List<String> {
+        var first: Boolean? = null   // true = Arabic
+        var cut = -1
+        for ((x, c) in title.withIndex()) {
+            val arabic = if (isArabic(c)) true else if (isLatin(c)) false else continue
+            if (first == null) first = arabic
+            else if (cut < 0) { if (arabic != first) cut = x }
+            else if (arabic == first) return emptyList()
+        }
+        if (cut < 0) return emptyList()
+        val a = title.substring(0, cut).trim(*EDGES)
+        val b = title.substring(cut).trim(*EDGES)
+        if (a.count { it.isLetter() } < 2 || b.count { it.isLetter() } < 2) return emptyList()
+        return if (first == true) listOf(b, a) else listOf(a, b)
+    }
+
+    /**
+     * T-539 (#373): what to search after the full title found nothing, in this order: the name without its dubbed or subtitled
+     * note, then each side of a two-language name. Only for names with Arabic letters.
+     */
+    fun retries(title: String): List<Retry> {
+        val full = searchTitle(title)
+        if (full.none(::isArabic)) return emptyList()
+        val outer = trailingYear(full)
+        val noYear = outer?.first ?: full
+        val cleaned = withoutDubNote(noYear)
+        val out = ArrayList<Retry>()
+        if (cleaned != noYear) {
+            out.add(Retry(cleaned, outer?.second))
+            trailingYear(cleaned)?.let { (base, y) -> out.add(Retry(base, y)) }
+        }
+        for (h in halves(cleaned)) {
+            val own = trailingYear(h)
+            out.add(Retry(own?.first ?: h, own?.second ?: outer?.second, half = true))
+        }
+        return out.distinct()
+    }
+
+    /**
+     * The hit for a retry. One side of a two-language name is a weaker clue than a whole name, so there only a hit called
+     * like one of the two sides counts; null = try the next one.
+     */
+    fun pickRetry(all: List<Retry>, retry: Retry, year: Int?, results: List<Candidate>): Candidate? {
+        val sides = all.filter { it.half }.map { it.title }
+        val fit = if (!retry.half) results else results.filter { c -> sides.any { sameTitle(it, c.name, c.original) } }
+        return pick(retry.title, retry.year ?: year, fit)
+    }
+
+    /**
+     * Does a stored "not found" still count? Yes when it is from the current search, or from the one before and the current
+     * search would ask nothing new for it (so only titles with a [retries] entry are searched again). [key] = [Item.mk].
+     */
+    fun missStands(key: String, version: Int, current: Int): Boolean =
+        version >= current || (version == current - 1 && retries(key.substringAfter('|').substringBeforeLast('|')).isEmpty())
+
     /**
      * Best hit: exactly the same name (for movies with a matching year preferred), among several equal ones the one with the most
      * votes. Without a hit of the same name the first TMDB hit (as before).

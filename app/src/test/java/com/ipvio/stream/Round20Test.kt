@@ -138,6 +138,11 @@ class SportLogicTest {
         assertTrue(SportLogic.isSportChannel(ch("Kanal X", "DE | Sport")))
         assertTrue(SportLogic.isSportChannel(ch("beIN SPORTS 3", "TR")))
         assertFalse(SportLogic.isSportChannel(ch("Transport TV", "DE")))
+        // T-378: a number right after the word, and brands written as one word
+        for (n in listOf("DE: SPORT1 HD", "Sport1+", "Sportdigital1+ HD", "MagentaSport", "Magenta Sport 1", "SportTV1", "Sportitalia", "Sportsnet ONE", "Motorvision TV"))
+            assertTrue(n, SportLogic.isSportChannel(ch(n, "DE")))
+        for (n in listOf("Transport 2", "Passport TV", "Airport 24"))
+            assertFalse(n, SportLogic.isSportChannel(ch(n, "DE")))
         assertFalse(SportLogic.isSportChannel(ch("Das Erste", "DE | Vollprogramm")))
     }
 

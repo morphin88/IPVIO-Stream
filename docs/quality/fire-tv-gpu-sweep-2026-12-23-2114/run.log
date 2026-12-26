@@ -1,0 +1,19 @@
+20:56:24  masks: 0, 16384, 0-b32, CI run 51416735524. Keep the TV on and showing the stick; do not use the remote.
+20:56:24  step 1: adding the playlist with the debug APK of run 51416735524 (weak1-autotest.ps1, about 5 minutes)
+21:08:03    playlist step ended with exit code 1 (folder t320-add-20261223-2056)
+21:08:03  step 2: bench APK of run 51416735524
+21:08:17    installed; first start, then compile (cmd package compile -m speed-profile -f)
+21:09:04    compile: Success
+21:09:04  mask 1 of 3: 0 (all on (default))
+21:09:10    cold start to the first frame: 1383 ms; waiting 30 s
+21:10:21    top: 18 keys, 473 frames, p50 11 / p95 53 / p99 200 ms, >=200 ms: 5, main p95 9,1, render p95 15,2, GPU median 21,6 / p95 30,5
+21:11:02    rows: 21 keys, 1252 frames, p50 9 / p95 16 / p99 19 ms, >=200 ms: 0, main p95 3, render p95 7, GPU median 16,5 / p95 18,8
+21:11:02  mask 2 of 3: 16384 (billboard picture off)
+21:11:08    cold start to the first frame: 799 ms; waiting 30 s
+21:12:14    top: 21 keys, 304 frames, p50 10 / p95 19 / p99 44 ms, >=200 ms: 0, main p95 6,5, render p95 8,6, GPU median 8,5 / p95 12,2
+21:12:54    rows: 21 keys, 988 frames, p50 8 / p95 12 / p99 16 ms, >=200 ms: 0, main p95 3,4, render p95 6,8, GPU median 15,9 / p95 17,5
+21:12:54  mask 3 of 3: 0-b32 (still pieces drawn every frame)
+21:12:59    cold start to the first frame: 662 ms; waiting 30 s
+21:14:07    top: 18 keys, 700 frames, p50 22 / p95 77 / p99 150 ms, >=200 ms: 4, main p95 4,2, render p95 17, GPU median 48,5 / p95 56,9
+21:14:51    rows: 21 keys, 1239 frames, p50 9 / p95 12 / p99 17 ms, >=200 ms: 0, main p95 3,1, render p95 7,1, GPU median 16,6 / p95 18,8
+21:14:51  summary: <repo>\t320-gpu-sweep-20261223-2056\SUMMARY-gpu.txt

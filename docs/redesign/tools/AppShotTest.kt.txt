@@ -1,0 +1,152 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/** The whole app in demo mode: start tab, then key presses. Copy a class at the end for other pages. */
+abstract class AppShotBase {
+    protected val L = KeyEvent.KEYCODE_DPAD_LEFT; protected val R = KeyEvent.KEYCODE_DPAD_RIGHT
+    protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val D = KeyEvent.KEYCODE_DPAD_DOWN
+    protected val OK = KeyEvent.KEYCODE_DPAD_CENTER; protected val BACK = KeyEvent.KEYCODE_BACK; protected val MENU = KeyEvent.KEYCODE_MENU
+    /** A page that requests a frame without end keeps the paused clock from advancing: give up after 100 s, the pictures so far are kept. */
+    private val main = Thread.currentThread()
+    /** More time for a run with many steps, on top of the 100 s. */
+    @Volatile protected var moreMs = 0L
+    /** Runs before the keys of a step, for example to open the next page. */
+    protected var onStep: (String) -> Unit = {}
+    private val watchdog = kotlin.concurrent.thread(isDaemon = true) {
+        Thread.sleep(94_000); if (moreMs > 0) Thread.sleep(moreMs)
+        // Where the main thread is while it never comes to rest
+        repeat(6) { System.err.println("SHOT stack: " + main.stackTrace.filter { it.className.startsWith("com.ipvio") || "foundation" in it.className || "animation" in it.className }.take(6).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }); Thread.sleep(1_000) }
+        System.err.println("SHOT gave up: the page never comes to rest"); Runtime.getRuntime().halt(3)
+    }
+    /** Off = the old behaviour, to see whether something depends on it. */
+    protected var layoutEachFrame = true
+    private var page: android.app.Activity? = null
+    /**
+     * On a device every frame ends with a layout, so an effect that asks for the focus finds the new page already laid out. Robolectric lays out only
+     * while a picture is taken; without this callback a page opened by a key had no cursor in the pictures (categories, movie page), although the app
+     * was right. The delay puts it behind the callback of Compose in the same frame.
+     */
+    private val layout = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(t: Long) {
+            val a = page ?: return
+            views(a.window.decorView).forEach { (it as? androidx.compose.ui.node.RootForTest)?.measureAndLayoutForTest() }
+            android.view.Choreographer.getInstance().postFrameCallbackDelayed(this, 12)
+        }
+    }
+    private fun pump(n: Int) = repeat(n) { Thread.sleep(25); ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS) }
+
+    /** Invented pictures, descriptions and programme for the demo titles, so that rows, banner and channel rows are filled. */
+    @Suppress("UNCHECKED_CAST")
+    private fun seed() {
+        val art = "file://" + java.io.File("../shot-art/art").canonicalPath
+        val prov = MetaRepo::class.java.getDeclaredField("provMem").apply { isAccessible = true }.get(MetaRepo) as LruCache<String, Meta>
+        val plot = "Eine Lotsin meldet ein Schiff, das im Hafen niemand erwartet. An Bord brennt Licht, aber niemand antwortet auf den Funk."
+        val shows = listOf("Nebel über Halvern", "Küche ohne Strom", "Lage am Abend", "Wer zuletzt kocht", "Suppe um Mitternacht")
+        val epg = Epg::class.java.getDeclaredField("cache").apply { isAccessible = true }.get(Epg) as LruCache<String, Pair<Long, List<EpgEntry>>>
+        val now = System.currentTimeMillis()
+        DemoMode.items().forEachIndexed { i, it ->
+            if (it.kind == Kind.LIVE) {
+                // Channel 6 stays without a programme
+                if (i != 5) epg[it.id] = (now + 3_600_000) to (0..2).map { k -> val s = now / 1000 - 600L * (i % 5 + 1) + k * 3600L; EpgEntry(shows[(i + k) % 5], plot, s, s + 3600) }
+            } else prov["P|" + it.mk] = Meta(1000 + i, it.kind == Kind.SERIES, "$art${i % 4}.png", "$art${(i + 1) % 4}.png", plot, 6.0 + i % 4, "2024", listOf("Drama"), runtime = 112, extended = true, ageChecked = true)
+        }
+    }
+
+    /** A tap for a list of keys, in dp of the screen (touch). */
+    protected fun tap(x: Int, y: Int): Int = 1_000_000 + x * 1000 + y
+    /** Finger down without up: the pressed look. Last step of a run. */
+    protected fun press(x: Int, y: Int): Int = 10_000_000 + x * 1000 + y
+
+    /** Keys and taps go to the open dialog window (for example the quick settings panel), else to the page. */
+    private fun send(a: android.app.Activity, k: Int) {
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        if (k < 1_000_000) {
+            for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) KeyEvent(e, k).let { if (dialog != null) dialog.dispatchKeyEvent(it) else a.dispatchKeyEvent(it) }
+            return
+        }
+        val d = a.resources.displayMetrics.density
+        val hold = k >= 10_000_000
+        val x = (k - if (hold) 10_000_000 else 1_000_000) / 1000 * d; val y = k % 1000 * d
+        val t = android.os.SystemClock.uptimeMillis()
+        for (e in listOfNotNull(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP.takeIf { !hold })) {
+            val m = android.view.MotionEvent.obtain(t, t + 40, e, x, y, 0)
+            if (dialog != null) dialog.dispatchTouchEvent(m) else a.dispatchTouchEvent(m)
+        }
+    }
+
+    protected fun app(tab: Int, touch: Boolean, vararg steps: Pair<String, List<Int>>, weak: Boolean = false, items: List<Item>? = null, before: (android.content.Context) -> Unit = {}) {
+        val app = RuntimeEnvironment.getApplication()
+        // 60 frames per second instead of 1000 (the Robolectric default)
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        val pm = Shadows.shadowOf(app.packageManager)
+        pm.setSystemFeature("android.software.leanback", !touch)
+        pm.setSystemFeature("android.hardware.touchscreen", touch)
+        System.setProperty("shot.tab", tab.toString())
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(touch)
+        seed()
+        if (weak) DevicePerf.set(app, DevicePerfLogic.WEAK)
+        before(app)
+        DemoMode.enter()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        DemoMode.enter()
+        items?.let { PlaylistStore.showDemo(it) }   // own channels instead of the demo titles
+        val a = c.get()
+        c.windowFocusChanged(true)
+        // Frames only when the test moves the clock. Otherwise an endless-looking loop: frames follow each other without a layout in between
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        if (layoutEachFrame) { page = a; android.view.Choreographer.getInstance().postFrameCallback(layout) }
+        pump(60)
+        views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.requestFocus()
+        pump(40)
+        // The page is laid out and focusable only after a first picture; keys before it are lost
+        captureScreenRoboImage("build/shots/first-${javaClass.simpleName}.png"); pump(40)
+        for ((name, keys) in steps) {
+            onStep(name); pump(3)
+            for (k in keys) { send(a, k); pump(10) }
+            captureScreenRoboImage("build/shots/$name.png")
+        }
+        page = null
+        c.pause().stop().destroy()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class AppHomeTest : AppShotBase() {
+    @Test fun shot() = app(0, false, "home0" to emptyList(), "home1" to listOf(R), "home2" to listOf(D), "home3" to listOf(D))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class AppTab1Test : AppShotBase() {
+    @Test fun shot() = app(1, false, "tab1a" to emptyList(), "tab1b" to listOf(R), "tab1c" to listOf(D))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class AppPhoneTest : AppShotBase() {
+    @Test fun shot() = app(0, true, "phone0" to emptyList())
+}
+
+/** Settings pages: SettingsNav.openPage = page number. 2, 3, 4 and 17 open the Appearance studio. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class AppStudioTest : AppShotBase() {
+    @Test fun shot() = app(5, false, "studio0" to emptyList(), "studio1" to listOf(D), before = { SettingsNav.openPage = 17 })
+}

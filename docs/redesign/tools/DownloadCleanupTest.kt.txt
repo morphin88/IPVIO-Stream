@@ -1,0 +1,172 @@
+package com.ipvio.stream
+
+import android.app.Application
+import android.net.Uri
+import android.os.Looper
+import androidx.media3.common.MimeTypes
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.exoplayer.offline.DefaultDownloadIndex
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** T-478: the automatic deletion of downloads with the real Media3 engine and a local server (invented data). */
+@androidx.media3.common.util.UnstableApi
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [36])
+class DownloadCleanupTest {
+    private val c: Application = RuntimeEnvironment.getApplication()
+    private val day = 24L * 60 * 60 * 1000
+    private lateinit var server: HttpServer
+    private lateinit var base: String
+
+    @Before fun start() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { x ->
+            val body = if (x.requestURI.path.endsWith(".m3u8"))
+                ("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n" + x.requestURI.path.removeSuffix(".m3u8") + "-1.ts\n#EXTINF:4,\n" +
+                    x.requestURI.path.removeSuffix(".m3u8") + "-2.ts\n#EXT-X-ENDLIST\n").toByteArray()
+            else ByteArray(64 * 1024) { 7 }
+            x.sendResponseHeaders(200, body.size.toLong()); x.responseBody.use { it.write(body) }
+        }
+        server.start()
+        base = "http://127.0.0.1:${server.address.port}"
+    }
+
+    // the store is one object for all tests of the class: a new engine for each
+    @After fun stop() { release(); server.stop(0) }
+
+    private fun release() = DownloadStore::class.java.getDeclaredMethod("release").apply { isAccessible = true }.invoke(DownloadStore)
+
+    private fun pump(ms: Long = 1500, until: () -> Boolean = { false }) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end && !until()) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /**
+     * The engine, after it has set up its table. A second index ([index]) on a new database checks the table version on its own
+     * and drops and creates the table: whichever of the two comes last removes the rows of the other.
+     */
+    private fun engine() = DownloadStore.manager(c).also { m -> pump(20_000) { m.isInitialized }; assertTrue(m.isInitialized) }
+
+    private fun index() = DefaultDownloadIndex(StandaloneDatabaseProvider(c))
+    private fun stored(id: String) = index().getDownload(id)
+    private fun prefs() = c.getSharedPreferences("ipvio_vod", 0)
+    private fun listed() = DownloadStore.entries(c).map { it.id }.sorted()
+
+    /** Bytes the cache still holds for [path]. */
+    private fun cached(path: String): Long {
+        val f = DownloadStore::class.java.getDeclaredField("store").apply { isAccessible = true }
+        val cache = f.get(DownloadStore) as androidx.media3.datasource.cache.SimpleCache
+        return cache.keys.filter { it.contains(path) }.sumOf { cache.getCachedBytes(it, 0, Long.MAX_VALUE) }
+    }
+
+    private fun download(name: String, ageDays: Int) {
+        val hls = name.endsWith(".m3u8")
+        val b = DownloadRequest.Builder("vod:$name", Uri.parse("$base/$name")).setData(name.toByteArray())
+        if (hls) b.setMimeType(MimeTypes.APPLICATION_M3U8)
+        val m = engine()
+        m.requirements = androidx.media3.exoplayer.scheduler.Requirements(0)   // no network state on this machine
+        m.addDownload(b.build()); m.resumeDownloads()
+        pump(20_000) { stored("vod:$name")?.state == Download.STATE_COMPLETED && DownloadStore.progress["vod:$name"] == DownloadStore.DONE }
+        val d = stored("vod:$name")!!
+        assertEquals(Download.STATE_COMPLETED, d.state)
+        val then = System.currentTimeMillis() - ageDays * day
+        index().putDownload(Download(d.request, Download.STATE_COMPLETED, then, then, d.contentLength, 0, 0))
+        prefs().edit().putLong("used_vod:$name", then).commit()
+    }
+
+    private fun restart() {
+        release()
+        DownloadStore.manager(c)
+        pump()
+    }
+
+    @Test fun oldGoesNewStays() {
+        download("old.mp4", 40); download("new.mp4", 2); download("series.m3u8", 40)
+        DownloadStore.setAutoDeleteDays(c, 30)
+        pump(8000) { stored("vod:old.mp4") == null && stored("vod:series.m3u8") == null }
+        pump()
+        assertNull(stored("vod:old.mp4")); assertNull(stored("vod:series.m3u8"))
+        assertEquals(listOf("vod:new.mp4"), listed())
+        assertEquals(0L, cached("/old.mp4")); assertEquals(0L, cached("/series"))
+        assertEquals(64L * 1024, cached("/new.mp4"))
+        assertNull(DownloadStore.progress["vod:old.mp4"])
+        assertEquals(false, prefs().contains("used_vod:old.mp4"))
+    }
+
+    @Test fun afterAStartTheStoredSettingApplies() {
+        download("old.mp4", 40); download("new.mp4", 2)
+        prefs().edit().putInt("auto_days", 30).commit()
+        restart()
+        pump(8000) { stored("vod:old.mp4") == null }
+        pump()
+        assertNull(stored("vod:old.mp4"))
+        assertEquals(listOf("vod:new.mp4"), listed())
+    }
+
+    @Test fun offRemovesNothing() {
+        download("old.mp4", 400)
+        DownloadStore.setAutoDeleteDays(c, 0); restart()
+        prefs().edit().putString("auto_days", "nonsense").commit(); restart()
+        assertEquals(listOf("vod:old.mp4"), listed())
+        assertEquals(64L * 1024, cached("/old.mp4"))
+    }
+
+    @Test fun nothingGoesWhilePlayingAndAWaitingOneStays() {
+        download("old.mp4", 40)
+        DownloadStore.manager(c).addDownload(DownloadRequest.Builder("vod:paused.mp4", Uri.parse("$base/paused.mp4")).build(), 1)
+        pump()
+        prefs().edit().putLong("used_vod:paused.mp4", System.currentTimeMillis() - 90 * day).commit()
+        AppNav.playing = true
+        DownloadStore.setAutoDeleteDays(c, 14)
+        pump(3000)
+        assertEquals(Download.STATE_COMPLETED, stored("vod:old.mp4")?.state)
+        AppNav.playing = false
+        pump(15_000) { stored("vod:old.mp4") == null }
+        assertNull(stored("vod:old.mp4"))
+        assertEquals(Download.STATE_STOPPED, stored("vod:paused.mp4")?.state)
+    }
+
+    @Test fun removingAFinishedHlsDownloadByHandLeavesNothing() {
+        download("series.m3u8", 1)
+        DownloadStore.removeId(c, "vod:series.m3u8")
+        // the download service does not run here: what it would do
+        DownloadStore.manager(c).removeDownload("vod:series.m3u8")
+        pump(8000) { stored("vod:series.m3u8") == null }
+        pump()
+        assertEquals(0L, cached("/series"))
+    }
+
+    @Test fun aFinishedDownloadMissingInTheOwnListIsFoundAgain() {
+        download("old.mp4", 1)
+        prefs().edit().remove("done_list").commit()
+        restart()
+        assertEquals(listOf("vod:old.mp4"), listed())
+        assertEquals("$base/old.mp4", DownloadStore.localUrlFor(c, Item("old.mp4", Kind.MOVIE, "x", null, "", null, "g")))
+    }
+
+    /** The engine's index is shared by all profiles: a download whose files are not in this folder is left alone. */
+    @Test fun aDownloadWithoutFilesInThisFolderStays() {
+        engine()
+        val then = System.currentTimeMillis() - 400 * day
+        val r = DownloadRequest.Builder("vod:other", Uri.parse("$base/other.mp4")).build()
+        index().putDownload(Download(r, Download.STATE_COMPLETED, then, then, 1, 0, 0))
+        prefs().edit().putLong("used_vod:other", then).commit()
+        DownloadStore.setAutoDeleteDays(c, 14)
+        pump(3000)
+        assertEquals(Download.STATE_COMPLETED, stored("vod:other")?.state)
+    }
+}

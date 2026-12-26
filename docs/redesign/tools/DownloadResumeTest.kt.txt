@@ -1,0 +1,179 @@
+package com.ipvio.stream
+
+import android.app.Application
+import android.net.Uri
+import android.os.Looper
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** T-613: the queue goes on after a start, with the real Media3 engine and the real download service (invented data). */
+@androidx.media3.common.util.UnstableApi
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [36])
+class DownloadResumeTest {
+    private val c: Application = RuntimeEnvironment.getApplication()
+    private lateinit var server: HttpServer
+    private lateinit var base: String
+    private val size = 64 * 1024
+    /** The server breaks off in the middle of the file. */
+    @Volatile private var cut = false
+
+    @Before fun start() {
+        DownloadService.clearDownloadManagerHelpers()
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { x ->
+            x.sendResponseHeaders(200, size.toLong())
+            if (cut) { x.responseBody.write(ByteArray(size / 2) { 7 }); x.responseBody.flush(); runCatching { x.close() } }
+            else x.responseBody.use { it.write(ByteArray(size) { 7 }) }
+        }
+        server.start()
+        base = "http://127.0.0.1:${server.address.port}"
+        c.getSharedPreferences("ipvio_profiles", 0).edit().putString("ids", "0,1").commit()
+        profile(0)
+        Reminders.foreground = true; AppNav.playing = false
+    }
+
+    @After fun stop() { Reminders.foreground = false; AppNav.playing = false; release(); profile(0); c.getSharedPreferences("ipvio_profiles", 0).edit().clear().commit(); server.stop(0) }
+
+    private fun set(n: String, v: Any) = Profiles::class.java.getDeclaredField(n).apply { isAccessible = true }.set(Profiles, v)
+    private fun release() = DownloadStore::class.java.getDeclaredMethod("release").apply { isAccessible = true }.invoke(DownloadStore)
+
+    /** A profile switch: the process ends, the next one opens the engine again. */
+    private fun profile(id: Int) {
+        release()
+        set("ready", true); set("active", id)
+    }
+
+    private fun pump(ms: Long = 1500, until: () -> Boolean = { false }) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end && !until()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); Thread.sleep(20) }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun engine(): DownloadManager = DownloadStore.manager(c).also { it.requirements = Requirements(0); pump(5_000) { it.isInitialized } }
+    private fun stored(id: String) = engine().downloadIndex.getDownload(id)
+    private fun item(name: String) = Item(name, Kind.MOVIE, name, null, "", null, "g")
+    private fun request(id: String, name: String) = DownloadRequest.Builder(id, Uri.parse("$base/$name")).setData(name.toByteArray()).build()
+
+    /** Gives the engine what the app sent to the download service, which does not run here. */
+    private fun deliver(m: DownloadManager) {
+        pump(200)
+        @Suppress("DEPRECATION")
+        generateSequence { shadowOf(c).nextStartedService }.forEach { i ->
+            when (i.action) {
+                DownloadService.ACTION_ADD_DOWNLOAD -> m.addDownload(i.getParcelableExtra(DownloadService.KEY_DOWNLOAD_REQUEST)!!)
+                DownloadService.ACTION_REMOVE_DOWNLOAD -> m.removeDownload(i.getStringExtra(DownloadService.KEY_CONTENT_ID)!!)
+                DownloadService.ACTION_SET_STOP_REASON -> m.setStopReason(i.getStringExtra(DownloadService.KEY_CONTENT_ID), i.getIntExtra(DownloadService.KEY_STOP_REASON, 0))
+            }
+        }
+        pump(500)
+    }
+
+    /** The app is closed and opened again: a new engine, nothing started yet. */
+    private fun restart(id: Int = 0): DownloadManager {
+        DownloadService.clearDownloadManagerHelpers()
+        profile(id)
+        @Suppress("DEPRECATION")
+        generateSequence { shadowOf(c).nextStartedService }.count()
+        return engine().also { pump(1_500) }
+    }
+
+    /** The intents with which the app asked for the download service since the last call. */
+    private fun starts(ms: Long = 300): List<android.content.Intent> {
+        pump(ms)
+        @Suppress("DEPRECATION")
+        return generateSequence { shadowOf(c).nextStartedService }.filter { it.component?.className == VodDownloadService::class.java.name }.toList()
+    }
+
+    private fun queue(name: String) {
+        assertNull(DownloadStore.enqueue(c, item(name), "$base/$name")); deliver(engine())
+    }
+
+    @Test fun aQueuedDownloadStartsTheServiceAndLoads() {
+        engine(); queue("a.mp4")
+        val m = restart()
+        assertTrue("the engine starts paused", m.downloadsPaused)
+        val i = starts().single()
+        assertEquals(DownloadService.ACTION_INIT, i.action)
+        Robolectric.buildService(VodDownloadService::class.java, i).create().startCommand(0, 1)
+        pump(15_000) { DownloadStore.progress["vod:a.mp4"] == DownloadStore.DONE }
+        assertEquals(Download.STATE_COMPLETED, stored(DownloadOwnerLogic.engineId("vod:a.mp4", 0))!!.state)
+    }
+
+    /** Running when the process ended: the engine reads it as queued. */
+    @Test fun aDownloadInterruptedWhileLoadingStartsAgain() {
+        engine(); queue("a.mp4")
+        cut = true
+        engine().resumeDownloads(); pump(300)
+        cut = false
+        restart()
+        assertEquals(1, starts().size)
+    }
+
+    @Test fun pausedDownloadsStartNothing() {
+        engine(); queue("a.mp4")
+        DownloadStore.pause(c, "vod:a.mp4"); deliver(engine())
+        restart()
+        assertEquals(0, starts(2_500).size)
+        assertEquals(1, stored(DownloadOwnerLogic.engineId("vod:a.mp4", 0))!!.stopReason)
+    }
+
+    @Test fun nothingQueuedStartsNothing() {
+        engine()
+        restart()
+        assertEquals(0, starts(2_500).size)
+    }
+
+    @Test fun downloadsOfAnotherProfileStartNothing() {
+        engine(); queue("a.mp4")
+        restart(1)
+        assertEquals(0, starts(2_500).size)
+        restart(0)
+        assertEquals("back in its profile (it was held)", 1, starts().size)
+    }
+
+    @Test fun itWaitsUntilTheAppIsInFrontAndNothingPlays() {
+        engine(); queue("a.mp4")
+        Reminders.foreground = false
+        restart()
+        assertEquals(0, starts(2_500).size)
+        Reminders.foreground = true; AppNav.playing = true
+        assertEquals(0, starts(2_500).size)
+        AppNav.playing = false
+        assertEquals(1, starts(2_500).size)
+    }
+
+    /** Wi-Fi only without Wi-Fi: the service runs, the engine holds the download back. */
+    @Test fun wifiOnlyStaysInForce() {
+        engine(); queue("a.mp4")
+        DownloadStore.setWifiOnly(c, true)
+        val info = c.getSystemService(android.net.ConnectivityManager::class.java)
+        shadowOf(info).setActiveNetworkInfo(null)
+        DownloadService.clearDownloadManagerHelpers(); profile(0)
+        val m = DownloadStore.manager(c); pump(5_000) { m.isInitialized }
+        Robolectric.buildService(VodDownloadService::class.java, starts().single()).create().startCommand(0, 1)
+        pump(3_000)
+        assertTrue(m.notMetRequirements != 0)
+        assertFalse("the service lifted the pause of the start", m.downloadsPaused)
+        assertEquals(Download.STATE_QUEUED, m.downloadIndex.getDownload(DownloadOwnerLogic.engineId("vod:a.mp4", 0))!!.state)
+        DownloadStore.setWifiOnly(c, false)
+    }
+}

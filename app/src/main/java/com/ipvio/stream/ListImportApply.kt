@@ -1,11 +1,13 @@
 package com.ipvio.stream
 
 import android.content.Context
-import android.widget.Toast
+import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -58,16 +60,19 @@ object ImportedLists {
     fun title(source: String, status: ListImportLogic.Status) =
         source + " · " + if (status == ListImportLogic.Status.WATCHED) "Gesehen" else "Merkliste"
 
-    /** All non-empty imported lists as categories for [kind] (movies or series), in a stable order. */
+    /**
+     * All non-empty imported lists as categories for [kind] (movies or series), in a stable order. S16-12: titles of private
+     * categories are left out here, the stored lists keep them.
+     */
     fun groups(c: Context, kind: Kind, byId: Map<String, Item>): Map<String, List<Item>> {
         val out = LinkedHashMap<String, List<Item>>()
         for (src in SOURCES) for (st in ListImportLogic.Status.values()) {
-            val l = ids(c, src, st).mapNotNull { byId[it] }.filter { it.kind == kind }
+            val l = ids(c, src, st).mapNotNull { byId[it] }.filter { it.kind == kind }.let(PrivateCats::filter)
             if (l.isNotEmpty()) out[title(src, st)] = l
         }
         // T-211: MDBList lists after the existing sources, in the order they were added
         for (r in MdbListLists.refs(c)) {
-            val l = listIds(c, MdbListListsLogic.storeKey(r)).mapNotNull { byId[it] }.filter { it.kind == kind }
+            val l = listIds(c, MdbListListsLogic.storeKey(r)).mapNotNull { byId[it] }.filter { it.kind == kind }.let(PrivateCats::filter)
             if (l.isNotEmpty()) out[MdbListListsLogic.categoryTitle(r)] = l
         }
         return out
@@ -85,35 +90,61 @@ object ImportedLists {
     }
 }
 
-/** Applies an imported list file: matches titles against the loaded playlist and stores them as their own lists. Runs on the main thread. */
+/**
+ * Applies an imported list file: matches titles against the loaded playlist and stores them as their own lists. Called on the
+ * main thread; reading, parsing and matching run in the background (S16-11), one import after the other.
+ */
 object ListImportApply {
+    private val dbScope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
+    private val order = Mutex()
+
     fun run(ctx: Context, name: String, bytes: ByteArray) {
-        val rows = runCatching { ListImportLogic.parse(name, bytes) }.getOrDefault(emptyList())
-        // T-108e (E20): database mode: matched against every title of the database in the background (memory holds the window)
-        if (PlaylistStore.dbKey != null) {
-            val app = ctx.applicationContext
-            dbScope.launch {
-                // Same titles as the in-memory list: shown languages, parental control, broken titles, ignored categories
-                val hits = runCatching { DbMatch.hits(app)?.let { ListImportLogic.pairs(rows, it(rows)) } }.getOrNull()
-                    ?: ListImportLogic.match(rows, PlaylistStore.channels)
-                withContext(Dispatchers.Main) { apply(app, rows, hits, bytes) }
-            }
-            return
-        }
-        apply(ctx, rows, ListImportLogic.match(rows, PlaylistStore.channels), bytes)
+        val app = ctx.applicationContext
+        dbScope.launch { order.withLock { store(app, name, bytes) } }
     }
 
-    private val dbScope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
+    /** A file from the device's file picker. [onRead] (main thread): true = read, false = not readable or too large. */
+    fun pick(ctx: Context, uri: Uri, onRead: (Boolean) -> Unit) {
+        val app = ctx.applicationContext
+        dbScope.launch {
+            order.withLock {
+                val bytes = runCatching { app.contentResolver.openInputStream(uri)?.use { BackupCheckLogic.readLimited(it, ListImportLogic.MAX_BYTES) } }.getOrNull()
+                withContext(Dispatchers.Main) { onRead(bytes != null) }
+                if (bytes != null) store(app, ImportFiles.displayName(app, uri) ?: "list", bytes)
+            }
+        }
+    }
 
-    private fun apply(ctx: Context, rows: List<ListImportLogic.Row>, hits: List<Pair<Item, ListImportLogic.Status>>, bytes: ByteArray) {
+    private suspend fun store(app: Context, name: String, bytes: ByteArray) {
+        val rows = runCatching { ListImportLogic.parse(name, bytes) }.getOrDefault(emptyList())
+        var compared = false
+        // T-108e (E20): database mode: matched against every title of the database (memory holds the window). Same titles as
+        // the in-memory list: shown languages, parental control, broken titles, ignored categories
+        val hits = if (rows.isEmpty()) emptyList() else runCatching { DbMatch.hits(app)?.let { ListImportLogic.pairs(rows, it(rows)) } }.getOrNull()?.also { compared = true }
+            ?: PlaylistStore.channels.let { all ->
+                compared = PlaylistStore.dbKey == null && all.isNotEmpty()
+                ListImportLogic.match(rows, ListImportLogic.privateLast(all, if (PrivateCats.active) PrivateCats::isPrivate else null))
+            }
         val source = ImportedLists.sourceOf(bytes)
+        withContext(Dispatchers.Main) { apply(app, source, rows, hits, compared) }
+    }
+
+    private fun apply(ctx: Context, source: String, rows: List<ListImportLogic.Row>, hits: List<Pair<Item, ListImportLogic.Status>>, compared: Boolean) {
+        when (ListImportLogic.outcome(rows.size, hits.size, compared)) {
+            ListImportLogic.Outcome.NO_TITLES -> { AppToast.show(ctx, Lang.tr(LIST_UNREADABLE), true); return }
+            ListImportLogic.Outcome.NO_PLAYLIST -> {
+                AppToast.show(ctx, Lang.tr(if (PlaylistStore.loading) "Die Playlist wird noch geladen." else "Erst eine Playlist laden, dann synchronisieren."), true)
+                return
+            }
+            ListImportLogic.Outcome.STORE -> Unit
+        }
         // Own collections only: history and "My list" stay untouched
         for (st in ListImportLogic.Status.values()) {
             ImportedLists.set(ctx, source, st, hits.filter { it.second == st }.map { it.first.id }.distinct())
         }
         AppToast.show(
             ctx,
-            Lang.tr("Liste importiert") + ": " + rows.size + " " + Lang.tr("Titel gelesen") + ", " + hits.size + " " + Lang.tr("in deiner Playlist gefunden") +
+            Lang.tr("Liste importiert") + ": " + rows.size + " " + Lang.tr("Titel gelesen") + ", " + hits.count { !PrivateCats.isPrivate(it.first) } + " " + Lang.tr("in deiner Playlist gefunden") +
                 " · " + Lang.tr("Kategorien") + " > " + source,
             true
         )

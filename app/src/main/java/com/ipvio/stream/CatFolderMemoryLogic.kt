@@ -10,11 +10,14 @@ object CatFolderMemoryLogic {
 
     /**
      * Folder to open when the page starts: the remembered one, only if a title of its list was opened from it
-     * ([restore] flag set) and the folder still exists. Otherwise null (the parent group opens, as before).
+     * ([restore] flag set) or, T-360 (#433), one of its subgroups was opened as a list ([picked]), and the folder still
+     * exists. Otherwise null (the parent group opens, as before).
      */
-    fun folderToRestore(pageTitle: String, remembered: String?, restore: Map<String, Boolean>, existing: Collection<String>): String? {
+    fun folderToRestore(
+        pageTitle: String, remembered: String?, restore: Map<String, Boolean>, existing: Collection<String>, picked: Boolean = false
+    ): String? {
         val p = remembered ?: return null
-        if (restore[listTitle(pageTitle, p)] != true) return null
+        if (!picked && restore[listTitle(pageTitle, p)] != true) return null
         return p.takeIf { it in existing }
     }
 }

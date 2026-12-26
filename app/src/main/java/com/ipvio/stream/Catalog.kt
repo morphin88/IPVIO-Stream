@@ -3,6 +3,7 @@ package com.ipvio.stream
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.os.Looper
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +53,8 @@ class Catalog private constructor(
     private var closed = false
     private val pool = StringPool()
     @Volatile private var keys: SearchKeysLogic.Keys? = null
+    /** T-570: when the last rebuild of the key file failed (null = none), see [KeysRebuildLogic.mayTry]. */
+    private var rebuildFailed: Long? = null
 
     private fun prefix(id: Int): String? = prefixes.getOrNull(id)
     private fun groupName(id: Int): String? = groups.getOrNull(id)?.name
@@ -204,6 +207,20 @@ class Catalog private constructor(
     fun sameTitle(mk: String): List<Item> {
         val (key, kind) = CatalogLogic.mergeKeyOfMk(mk) ?: return emptyList()
         return query(CatalogLogic.VERSIONS_SQL, arrayOf(key, kind.toString()), ::rowOf).mapNotNull { item(it) }
+    }
+
+    /** T-369: every entry of [kind] with the provider's TMDB id [tmdb] (all languages and qualities) in playlist order, no episodes. */
+    fun sameTmdb(tmdb: Int, kind: Kind): List<Item> {
+        if (tmdb <= 0 || !CatalogLogic.paged(kind)) return emptyList()
+        return query(CatalogLogic.TMDB_VERSIONS_SQL, arrayOf(tmdb.toString(), CatalogLogic.kindCode(kind).toString()), ::rowOf).mapNotNull { item(it) }
+    }
+
+    /** T-276d: title keys ([Item.mk]) of the entries of [kind] whose provider TMDB id is in [ids]. */
+    fun mksByTmdb(ids: Collection<Int>, kind: Kind): Set<String> {
+        val out = HashSet<String>()
+        for (chunk in CatalogLogic.chunks(ids.map { it.toString() }))
+            query(CatalogLogic.byTmdbSql(chunk.size), (chunk + CatalogLogic.kindCode(kind).toString()).toTypedArray(), ::rowOf).forEach { r -> item(r)?.let { out.add(it.mk) } }
+        return out
     }
 
     /** T-108 (E20): titles with the title key [hash] ([CatalogLogic.libHash]) of [kind] in playlist order, no episodes. */
@@ -482,10 +499,43 @@ class Catalog private constructor(
     fun search(q: String): SearchKeysLogic.Hits {
         offMain()
         if (stamp == 0L) return SearchKeysLogic.Hits(LongArray(0), LongArray(0))
-        val k = keys ?: synchronized(this) {
-            keys ?: (SearchKeysLogic.open(keysFile, stamp, MAPPED_KEYS) ?: SearchKeysLogic.open(keysFile, stamp, false))?.also { keys = it }
-        } ?: return SearchKeysLogic.Hits(LongArray(0), LongArray(0))
+        val k = keys ?: synchronized(this) { keys ?: openKeys()?.also { keys = it } } ?: return SearchKeysLogic.Hits(LongArray(0), LongArray(0))
         return k.find(q)
+    }
+
+    private fun readKeys(): SearchKeysLogic.Keys? = SearchKeysLogic.open(keysFile, stamp, MAPPED_KEYS) ?: SearchKeysLogic.open(keysFile, stamp, false)
+
+    /**
+     * The key file, made again when it cannot be used (T-368: a file of an older version has another folding). T-570: after a
+     * failed rebuild the searches of the next minutes do not try again. Called under the lock of [search].
+     */
+    private fun openKeys(): SearchKeysLogic.Keys? {
+        if (!KeysRebuildLogic.mayTry(rebuildFailed, SystemClock.elapsedRealtime())) return null
+        val k = readKeys() ?: if (rebuildKeys()) readKeys() else null
+        rebuildFailed = if (k == null) SystemClock.elapsedRealtime() else null
+        return k
+    }
+
+    /**
+     * T-368: writes the key file again from the movie and series titles of this database (the folding of the keys changed, so a
+     * file of an older version cannot be used). Row order, folding and stamp as [CatalogWriter]; made in its own temporary files
+     * and renamed into place ([KeysRebuildLogic], T-570). Streams the rows (no list of titles in memory). false = not made (the
+     * search then finds nothing, as with a missing key file, until a later try or the next full load).
+     */
+    private fun rebuildKeys(): Boolean {
+        return KeysRebuildLogic.rebuild(
+            keysFile, stamp,
+            titles = { add ->
+                lock.read {
+                    check(!closed) { "closed" }
+                    db.rawQuery("SELECT rowid, kind, title FROM item WHERE kind IN (1, 2) ORDER BY rowid", null).use { c ->
+                        while (c.moveToNext()) add(c.getInt(1), c.getInt(0), c.getString(2))
+                    }
+                }
+            },
+            whileOpen = { put -> lock.read { !closed && put() } },
+            failed = { e -> Diag.note("Search keys not made again: " + e.javaClass.simpleName) }
+        )
     }
 
     private fun close() {
@@ -507,6 +557,27 @@ class Catalog private constructor(
         private val open = HashMap<String, Entry>()
         private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
         private val reported = HashSet<Int>()
+        private val damaged = DamagedDbLogic.Files()
+
+        /**
+         * T-581 (S5-03): SQLite found [f] damaged. Any thread, and it can hold locks of a read: this only notes it and lets
+         * [PlaylistStore.repairDb] build the file again in the background. The damaged file stays until then ([clearDamaged]).
+         */
+        private fun noteDamaged(c: Context, key: Int, f: File) {
+            if (!damaged.note(f)) return
+            Diag.note("Playlist database is damaged")
+            PlaylistStore.repairDb(c, key)
+        }
+
+        /** T-581: deletes the database of [key] when it is still the damaged one (no new one took its place). Under the load lock. */
+        fun clearDamaged(c: Context, key: Int) {
+            val f = CatalogDb.file(c, key)
+            synchronized(open) {
+                if (!damaged.has(f)) return
+                open.remove(f.path)?.catalog?.close()
+                for (x in CatalogDb.filesOf(f)) x.delete()
+            }
+        }
 
         /** Database file of the playlist with [key] and its packed search keys. */
         fun keysFile(c: Context, key: Int): File = File(c.filesDir, "pl_$key.keys")
@@ -525,11 +596,13 @@ class Catalog private constructor(
             offMain()
             val f = CatalogDb.file(c, key)
             synchronized(open) {
+                // T-581: closed by the error handler, every further read of it would fail; a new file in its place is opened
+                if (damaged.has(f)) { open.remove(f.path)?.catalog?.close(); return null }
                 open[f.path]?.let { cur ->
                     if (f.exists() && f.lastModified() == cur.opened) return cur.catalog
                     open.remove(f.path); cur.catalog.close()
                 }
-                val cat = openFile(f) ?: return null
+                val cat = openFile(c.applicationContext, key, f) ?: return null
                 open[f.path] = Entry(cat, f.lastModified())
                 return cat
             }
@@ -543,10 +616,15 @@ class Catalog private constructor(
             synchronized(open) { open.remove(f.path) }?.catalog?.close()
         }
 
-        private fun openFile(f: File): Catalog? {
+        private fun openFile(c: Context, key: Int, f: File): Catalog? {
             if (!f.isFile) return null
             val db = try {
-                SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+                SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS) { db ->
+                    // T-581: called for damage found while opening and by every later read. Android's own handler closes the
+                    // database and deletes the file at once; here the file goes when the new one is complete, or in [clearDamaged]
+                    noteDamaged(c, key, f)
+                    if (db.isOpen) runCatching { db.close() }
+                }
             } catch (e: Exception) {
                 Diag.note("Database not opened: " + e.javaClass.simpleName)
                 return null
@@ -578,6 +656,7 @@ class Catalog private constructor(
             } catch (e: Exception) {
                 runCatching { db.close() }
                 Diag.note("Database not opened: " + e.javaClass.simpleName)
+                if (e is SQLiteDatabaseCorruptException) noteDamaged(c, key, f)   // preparing a query does not call the handler
                 null
             }
         }

@@ -61,9 +61,6 @@ object TlsFallback {
         return false
     }
 
-    /** https address -> same address over http (default port 443 becomes 80, a special port stays). null = not applicable. */
-    fun downgradeUrl(url: String): String? = TlsFallbackLogic.downgrade(url)
-
     /**
      * The http address to use at once for a host the user has agreed to (no failing https attempt first), else null.
      * Without this every request and every video segment first failed over https and then retried over http.

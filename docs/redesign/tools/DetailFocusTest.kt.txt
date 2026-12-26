@@ -1,0 +1,273 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/**
+ * T-588: remote keys on the detail page and the person page alone, next to a stand-in for the sidebar. TMDB and MDBList are a
+ * small local server whose answers the test can hold back. Prints where the cursor is ("SHOT ... -> element @x,y").
+ */
+abstract class DetailFocusBase {
+    protected val R = KeyEvent.KEYCODE_DPAD_RIGHT; protected val L = KeyEvent.KEYCODE_DPAD_LEFT; protected val D = KeyEvent.KEYCODE_DPAD_DOWN
+    protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val OK = KeyEvent.KEYCODE_DPAD_CENTER
+    private val watchdog = thread(isDaemon = true) { Thread.sleep(200_000); System.err.println("SHOT gave up"); Runtime.getRuntime().halt(3) }
+    protected lateinit var a: ComponentActivity
+    protected val paths = CopyOnWriteArrayList<String>()
+    /** Requests that contain this text wait. */
+    @Volatile protected var hold: (String) -> Boolean = { false }
+    /** null = HTTP 404 */
+    protected open fun answer(p: String): String? = "{}"
+
+    private fun serve(): String {
+        val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon = true) { while (true) { val s = socket.accept(); thread(isDaemon = true) { runCatching { s.use {
+            val r = it.getInputStream().bufferedReader()
+            val path = generateSequence { r.readLine()?.takeIf { l -> l.isNotEmpty() } }.toList()[0].split(' ')[1]
+            paths.add(path)
+            while (hold(path)) Thread.sleep(5)
+            val body = answer(path); val b = (body ?: "{}").toByteArray()
+            it.getOutputStream().apply { write("HTTP/1.1 ${if (body == null) 404 else 200} X\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(b); flush() }
+        } } } } }
+        return "http://127.0.0.1:${socket.localPort}"
+    }
+
+    private var base = ""
+    /** Requests stay with the local server, also after one was cancelled or failed. */
+    private fun local() {
+        // the app sets the groups of its playlists again while it starts
+        HostFailover.setGroups(listOf(listOf("https://api.themoviedb.org/3", "$base/3"), listOf("https://api.mdblist.com", "$base/mdb")))
+        HostFailover.markWorking("$base/3/x"); HostFailover.markWorking("$base/mdb/x")
+    }
+
+    protected fun pump(n: Int) = repeat(n) {
+        local(); Thread.sleep(15); ShadowLooper.idleMainLooper(48, TimeUnit.MILLISECONDS)
+        views(a.window.decorView).forEach { (it as? androidx.compose.ui.node.RootForTest)?.measureAndLayoutForTest() }
+    }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    private fun nodes() = views(a.window.decorView).firstNotNullOfOrNull { it as? androidx.compose.ui.node.RootForTest }?.let { all(it.semanticsOwner.unmergedRootSemanticsNode) }.orEmpty()
+    private fun texts(n: SemanticsNode) = all(n).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { x -> x.text } + it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+    protected fun focus(): String {
+        val f = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true } ?: return "NOTHING"
+        val b = f.boundsInRoot
+        return texts(f).joinToString("/").take(60) + " @" + b.left.toInt() + "," + b.top.toInt()
+    }
+    protected fun shown(part: String) = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { x -> x.text } }.filter { part in it }.distinct()
+    protected fun key(vararg ks: Int, n: Int = 10) { for (k in ks) { Calm.onKey(); for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) a.dispatchKeyEvent(KeyEvent(e, k)); pump(n) } }
+    protected fun say(s: String) = System.err.println("SHOT $s -> " + focus())
+    protected fun note(s: String) = System.err.println("SHOT $s")
+    protected fun shot(n: String) = captureScreenRoboImage("build/shots/$n.png")
+    private var open by mutableStateOf(false)
+    /** The page opens after a button elsewhere had the cursor, as in the app. */
+    protected fun open(wait: Int = 60) { open = true; pump(wait) }
+
+    protected fun run(before: () -> Unit = {}, page: @Composable () -> Unit, body: () -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.software.leanback", true)
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.hardware.touchscreen", false)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        base = serve()
+        local()
+        com.ipvio.stream.Config.save(app, "tmdbkey", "")
+        Library.init(app); WatchStore.init(app)
+        before()
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        a = c.get()
+        val factor = ThemeMath.uiFactor(Look.uiScale, 960, 540)
+        Design.k = 960f / factor / Design.WIDTH
+        a.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor, androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SmoothSpec) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.size(60.dp).clickable {}) { Text(raw = true, text = "SIDEBAR") }
+                    if (open) Box(Modifier.fillMaxSize()) { page() } else Box(Modifier.size(200.dp).clickable {}) { Text(raw = true, text = "CARD") }
+                }
+            }
+        }
+        c.windowFocusChanged(true)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        pump(20)
+        views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.requestFocus()
+        pump(5); key(R)
+        say("${javaClass.simpleName} before the page")
+        body()
+        c.pause().stop().destroy()
+    }
+
+    protected fun eps(season: Int, n: Int) = (1..n).map { Episode(season, it, "Part $it", "http://example.invalid/$season/$it") }
+    protected fun series(id: String, episodes: List<Episode>) = Item(id, Kind.SERIES, "Nebula", 2024, "", null, "Drama", episodes)
+    protected val movies = (1..12).map { Item("m:$it", Kind.MOVIE, "Alpha film $it", 2000, "http://example.invalid/m$it", null, "Drama") }
+    protected fun person(titles: List<String>) = """{"id":5,"name":"Ada Brock","known_for_department":"Acting","combined_credits":{"cast":[""" +
+        titles.mapIndexed { i, t -> """{"id":${900 + i},"media_type":"movie","title":"$t","release_date":"2000-01-01","character":"X","popularity":${50 - i}}""" }.joinToString() + "]}}"
+    protected fun seasonJson(n: Int) = """{"episodes":[""" + (1..n).joinToString { """{"episode_number":$it,"name":"TMDB part $it","overview":"text"}""" } + "]}"
+    protected val search = """{"results":[{"id":7,"name":"Nebula","title":"Nebula","first_air_date":"2024-01-01","vote_count":5}]}"""
+    protected fun cast(n: Int) = """"credits":{"cast":[""" + (1..n).joinToString { """{"id":${100 + it},"name":"Actor $it","character":"Y"}""" } + "]}"
+}
+
+private const val TV = "w960dp-h540dp-land-television-xhdpi"
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusPersonSlowTest : DetailFocusBase() {
+    override fun answer(p: String) = if ("/person/" in p) person(listOf("Alpha film 3", "Unknown one", "Alpha film 4")) else "{}"
+    @Test fun slow() { hold = { "/person/" in it }; run(page = { PersonScreen(PersonRef(5, "Ada Brock", null, null), movies, {}, {}) }) {
+        open(6); say("1a 0.3 s, still loading"); pump(60); say("1b 3 s, still loading"); shot("p1")
+        hold = { false }; pump(60); say("1c titles there, first one is in the playlist"); shot("p2") } }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusPersonMovedTest : DetailFocusBase() {
+    override fun answer(p: String) = if ("/person/" in p) person(listOf("Alpha film 3", "Unknown one", "Alpha film 4")) else "{}"
+    @Test fun moved() { hold = { "/person/" in it }; run(page = { PersonScreen(PersonRef(5, "Ada Brock", null, null), movies, {}, {}) }) {
+        open(); say("2a loading"); key(L); say("2b Left"); key(L); say("2c Left"); hold = { false }; pump(60); say("2d titles there, the user has moved") } }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusPersonNoneTest : DetailFocusBase() {
+    override fun answer(p: String) = if ("/person/" in p) person(listOf("Unknown one", "Unknown two")) else "{}"
+    @Test fun none() = run(page = { PersonScreen(PersonRef(5, "Ada Brock", null, null), movies, {}, {}) }) {
+        open(); say("3a no title in the playlist"); shot("p3"); key(D); say("3b Down") }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusPersonFailTest : DetailFocusBase() {
+    override fun answer(p: String): String? = if ("/person/" in p) null else "{}"
+    @Test fun fail() = run(page = { PersonScreen(PersonRef(5, "Ada Brock", null, null), movies, {}, {}) }) { open(); say("4a no answer"); key(D); say("4b Down") }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusPersonFastTest : DetailFocusBase() {
+    override fun answer(p: String) = if ("/person/" in p) person(listOf("Alpha film 3", "Unknown one", "Alpha film 4")) else "{}"
+    @Test fun fast() = run(before = { runBlocking { CreditsRepo.person(5) } }, page = { PersonScreen(PersonRef(5, "Ada Brock", null, null), movies, {}, {}) }) {
+        val seen = ArrayList<String>(); open(0); repeat(40) { pump(1); focus().let { f -> if (seen.lastOrNull() != f) seen.add(f) } }
+        note("5 stored person, cursor over time: $seen") }
+}
+
+/** A series known to TMDB as number 7, with two seasons. */
+abstract class DetailFocusSeriesBase : DetailFocusBase() {
+    protected open val item by lazy { series("s:1", eps(1, 6) + eps(2, 6)) }
+    protected open val tmdbSeasons = listOf(6, 6)
+    override fun answer(p: String): String? = when {
+        "/search/" in p -> search
+        "/season/" in p -> seasonJson(6)
+        p.startsWith("/mdb") -> """{"title":"Nebula","ratings":[{"source":"metacritic","value":70,"score":70}]}"""
+        "credits,recommendations" in p || "credits%2C" in p -> "{" + cast(8) + "}"
+        "/3/tv/7" in p -> """{"name":"Nebula","overview":"text","number_of_seasons":${tmdbSeasons.size},"external_ids":{"imdb_id":"tt1234567"},"seasons":[""" +
+            tmdbSeasons.mapIndexed { i, n -> """{"season_number":${i + 1},"episode_count":$n,"name":"Season ${i + 1}"}""" }.joinToString() + "]}"
+        else -> "{}"
+    }
+    protected val page: @Composable () -> Unit = { DetailScreen(item, listOf(item) + movies, { _, _, _ -> }, {}, {}, {}) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusSeasonTest : DetailFocusSeriesBase() {
+    @Test fun season() = run(page = page) {
+        open(); say("6a opened"); note("6b " + shown("pisode")); DetailReturn.set(item.id, 1, 2); pump(40); say("6c episode 2")
+        hold = { "/season/2" in it }; key(R); say("6d Right: season 2"); note("6e " + shown("nfo") + shown("Episodes"))
+        key(L); say("6f Left: season 1"); pump(20); note("6g " + shown("nfo") + shown("Episodes")); hold = { false }; pump(30)
+        note("6h answer there " + shown("nfo") + shown("Episodes")); key(R); pump(20); note("6i season 2 again " + shown("nfo") + shown("Episodes") + shown("TMDB part")) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusJumpTest : DetailFocusSeriesBase() {
+    @Test fun jump() = run(page = page) {
+        open(); DetailReturn.set(item.id, 1, 1); pump(40); say("7a episode 1"); key(U); say("7b Up"); key(OK); pump(30); say("7c field")
+        key(KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_9); say("7d typed"); key(KeyEvent.KEYCODE_ENTER); pump(30); say("7e done, no such episode")
+        key(OK); pump(30); say("7f field again"); key(KeyEvent.KEYCODE_ENTER); pump(30); say("7g empty, done"); key(OK); pump(30); key(KeyEvent.KEYCODE_BACK); pump(30); say("7h Back"); key(KeyEvent.KEYCODE_BACK); pump(30); say("7i Back again")
+        key(OK); pump(30); key(KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_ENTER); pump(30); say("7j episode 4") }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusMdbTest : DetailFocusSeriesBase() {
+    @Test fun mdb() = run(before = {
+        val app = RuntimeEnvironment.getApplication()
+        val o = MdbListApi
+        MdbListApi::class.java.getDeclaredField("inited").apply { isAccessible = true }.setBoolean(o, true)
+        MdbListApi::class.java.getDeclaredField("key").apply { isAccessible = true }.set(o, "k")
+        @Suppress("UNCHECKED_CAST")
+        (MdbListApi::class.java.getDeclaredField("hasKey\$delegate").apply { isAccessible = true }.get(o) as androidx.compose.runtime.MutableState<Boolean>).value = true
+        runBlocking { MetaRepo.basic(app, item) }
+    }, page = page) {
+        note("8a short entry: imdb " + MetaRepo.cached(item)?.imdbId); hold = { "append_to_response=external" in it || "videos" in it }; open()
+        note("8b details still loading, MDBList asked: " + paths.filter { it.startsWith("/mdb") }.map { it.substringBefore('?') })
+        hold = { false }; pump(60); note("8c details there, MDBList asked: " + paths.filter { it.startsWith("/mdb") }.map { it.substringBefore('?') } + " chips " + shown("70")) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusGoneTest : DetailFocusSeriesBase() {
+    @Test fun gone() = run(before = { DetailFocus.last[item.id] = "c:9999" }, page = page) {
+        open(30); say("9a the person is no longer in the cast"); key(R); say("9b Right"); key(R); say("9c Right"); Thread.sleep(5_000); pump(20); say("9d after 5 s") }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusGone2Test : DetailFocusSeriesBase() {
+    @Test fun gone() = run(before = { DetailFocus.last[item.id] = "c:9999" }, page = page) { open(30); say("10a no key pressed"); Thread.sleep(5_000); pump(20); say("10b after 5 s") }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusBackTest : DetailFocusSeriesBase() {
+    @Test fun back() = run(before = { DetailFocus.last[item.id] = "c:106" }, page = page) { open(); say("11a back from actor 6"); shot("b1"); Thread.sleep(5_000); pump(20); say("11b after 5 s") }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusSectionTest : DetailFocusSeriesBase() {
+    override val item by lazy { series("s:2", eps(1, 120)) }
+    override val tmdbSeasons = listOf(61, 16, 43)
+    /** The request for the seasons is the one without the extra parts. */
+    private fun seasons(p: String) = "/3/tv/7?" in p && "append_to_response" !in p
+    @Test fun sections() { hold = ::seasons; run(before = { DetailReturn.set(item.id, 1, 58) }, page = page) {
+        open(); say("12a episode 58, sections of 40"); note("12b " + shown("–")); shot("e1")
+        hold = { false }; pump(60); say("12c the TMDB seasons arrived"); note("12d " + shown("–")); shot("e2"); key(D); say("12e Down") } }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusSection2Test : DetailFocusSeriesBase() {
+    override val item by lazy { series("s:2", eps(1, 120)) }
+    override val tmdbSeasons = listOf(61, 16, 43)
+    private fun seasons(p: String) = "/3/tv/7?" in p && "append_to_response" !in p
+    @Test fun sections() { hold = ::seasons; run(before = { DetailReturn.set(item.id, 1, 79) }, page = page) {
+        open(); say("13a episode 79, second section"); note("13b " + shown("–"))
+        hold = { false }; pump(60); say("13c the TMDB seasons arrived, 79 is in the third"); note("13d " + shown("–")); key(D); say("13e Down") } }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class DetailFocusSection3Test : DetailFocusSeriesBase() {
+    override val item by lazy { series("s:2", eps(1, 120)) }
+    override val tmdbSeasons = listOf(61, 16, 43)
+    private fun seasons(p: String) = "/3/tv/7?" in p && "append_to_response" !in p
+    @Test fun sections() { hold = ::seasons; run(before = { }, page = page) {
+        open(); say("14a on Play"); hold = { false }; pump(60); say("14b the TMDB seasons arrived, still there"); note("14c " + shown("–")) } }
+}

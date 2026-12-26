@@ -265,7 +265,7 @@ Das Laden wurde mehrmals unterbrochen. Deine Angaben sind gespeichert – drück
 Meine Sprache zeigen¦إظهار لغتي
 Welche Inhalte möchtest du sehen?¦ما المحتوى الذي تريد مشاهدته؟
 Diese Playlist ist sehr groß: {#0} Titel in {#1} Sprachen.¦قائمة التشغيل هذه كبيرة جدًا: {#0} عنوانًا في {#1} لغة.
-Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Sprachen.¦اختر اللغات التي تتحدثها — وسيعرض لك التطبيق فقط الأفلام والمسلسلات والقنوات بهذه اللغات. سيكون التحميل أسرع بكثير ويحتاج ذاكرة أقل. يمكنك تغيير ذلك في أي وقت من الإعدادات > اللغات.
+Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Playlists > Sprachen der Inhalte.¦اختر اللغات التي تتحدثها — وسيعرض لك التطبيق فقط الأفلام والمسلسلات والقنوات بهذه اللغات. سيكون التحميل أسرع بكثير ويحتاج ذاكرة أقل. يمكنك تغيير ذلك في أي وقت من الإعدادات > قوائم التشغيل > لغات المحتوى.
 Alles laden¦تحميل الكل
 „Alles laden“ lädt alle {#0} Titel. Das kann einige Minuten dauern.¦«تحميل الكل» يحمّل جميع العناوين الـ {#0}. قد يستغرق ذلك بضع دقائق.
 Markiere die Sprachen, deren Titel du sehen möchtest. Erkannt wird die Kennzeichnung deines Anbieters (z. B. „DE |“ oder „[TR]“) – bei IPTV ist das die Sprache der Tonspur, nicht das Herkunftsland.¦حدّد اللغات التي تريد رؤية عناوينها. يتم التعرف عليها من تسمية مزوّدك (مثل «DE |» أو «[TR]») — لدى IPTV، هذه هي لغة المسار الصوتي، لا بلد الإنتاج.

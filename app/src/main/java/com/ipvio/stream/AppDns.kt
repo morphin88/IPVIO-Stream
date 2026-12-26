@@ -25,6 +25,7 @@ object AppDns : Dns {
     private val cache = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
     /** For the HTTPS servers: a client with the system DNS (it must not resolve through itself). */
     private val doh: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).build() }
+    private val questions = DnsQueryLogic { server, host, type -> ask(server, host, type) }
     private var nextId = (System.nanoTime() and 0x7FFF).toInt()
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("ipvio_dns", Context.MODE_PRIVATE)
@@ -39,7 +40,7 @@ object AppDns : Dns {
         apply(text.trim())
     }
 
-    private fun apply(text: String) { raw = text; servers = DnsLogic.parseServers(text); cache.clear() }
+    private fun apply(text: String) { raw = text; servers = DnsLogic.parseServers(text); cache.clear(); questions.clear() }
 
     override fun lookup(hostname: String): List<InetAddress> {
         val list = servers
@@ -47,7 +48,7 @@ object AppDns : Dns {
         val now = System.currentTimeMillis()
         cache[hostname]?.let { if (it.first > now) return it.second }
         for (s in list) {
-            val r = try { query(s, hostname) } catch (e: Exception) { null } ?: continue
+            val r = try { questions.query(s, hostname) } catch (e: Exception) { null } ?: continue
             cache[hostname] = (now + r.ttlSec * 1000L) to r.addresses
             return r.addresses
         }
@@ -55,15 +56,7 @@ object AppDns : Dns {
     }
 
     /** Looks [host] up through [server] only (used by the test button); null = no answer. */
-    fun test(server: String, host: String): List<InetAddress>? = try { query(server, host)?.addresses } catch (e: Exception) { null }
-
-    private fun query(server: String, host: String): DnsLogic.Answer? {
-        val a = ask(server, host, DnsLogic.TYPE_A)
-        val aaaa = ask(server, host, DnsLogic.TYPE_AAAA)
-        val all = (a?.addresses.orEmpty() + aaaa?.addresses.orEmpty())
-        if (all.isEmpty()) return null
-        return DnsLogic.Answer(all, minOf(a?.ttlSec ?: Int.MAX_VALUE, aaaa?.ttlSec ?: Int.MAX_VALUE).coerceIn(30, 3600))
-    }
+    fun test(server: String, host: String): List<InetAddress>? = try { questions.query(server, host)?.addresses } catch (e: Exception) { null }
 
     @Synchronized private fun id(): Int { nextId = (nextId + 1) and 0xFFFF; return nextId }
 

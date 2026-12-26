@@ -1,6 +1,6 @@
 package com.ipvio.stream
 
-// Ukrainian translations, part 6 (German key¦Ukrainian). Boomer mode, home page, sports hub, Trakt and imports,
+// Ukrainian translations, part 6 (German key¦Ukrainian). Simple mode, home page, sports hub, Trakt and imports,
 // subtitles, Stalker, update, reset, Google Drive sync and restore, colour and figure names.
 // Machine-drafted; not reviewed by a native speaker yet. Placeholders {0}, {#0} are kept as in the key.
 val DictUk6 = """
@@ -19,19 +19,14 @@ Was möchtest du sehen?¦Що хочеш подивитися?
 Die Inhalte werden geladen …¦Вміст завантажується …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Тут ще нічого не видно. Будь ласка, налаштуй екран.
 Zum Beenden weiter halten …¦Утримуй, щоб вийти …
-Boomer Mode beenden¦Вийти з режиму Boomer
 Gib die PIN ein.¦Введи PIN-код.
 Dieser Sender ist gerade nicht verfügbar¦Цей канал зараз недоступний
 Du kommst gleich wieder zur Auswahl.¦Незабаром ти знову повернешся до вибору.
 So sieht es aus¦Так це виглядає
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Режим Boomer захищено PIN-кодом батьківського контролю.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Для режиму Boomer потрібен 4-значний PIN-код. Він також захищає батьківський контроль.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Дуже проста оболонка для батьків і бабусь з дідусями: великі плитки із зображеннями, без меню, пошуку й налаштувань. Усе налаштовуєш ти, людина перед телевізором лише обирає.
-Boomer Mode jetzt starten¦Запустити режим Boomer зараз
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦Застосунок одразу перейде до простої оболонки. Налаштуй усе заздалегідь. Щоб повернутися до звичайного застосунку, утримуй кнопку «Назад» 10 секунд, потім PIN-код.
 Automatischer Start nach dem Einschalten: bereit¦Автозапуск після увімкнення: готово
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Автозапуск: бракує дозволу «Відображення поверх інших застосунків»
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦У режимі Boomer IPVIO Stream відкривається сам, щойно вмикається телевізор або приставка. Деякі пристрої (наприклад, окремі моделі Fire TV) все одно це блокують.
 Was der Bildschirm zeigt¦Що показує екран
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦Вмикай і вимикай ряди та переміщуй їх кнопками «Вгору» і «Вниз». Ряди без вмісту лишаються прихованими автоматично.
 Sender auswählen¦Вибрати канали

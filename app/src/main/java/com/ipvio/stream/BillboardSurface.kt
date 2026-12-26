@@ -55,8 +55,6 @@ object BillboardSurface {
         activity.window.setFormat(PixelFormat.UNKNOWN)
     }
 
-    val attached: Boolean get() = view != null
-
     /** Asks for [img] on the layer (null: none). Main thread. Drawn as soon as the surface has the right size. */
     fun show(img: ImageBitmap?) {
         wanted = img

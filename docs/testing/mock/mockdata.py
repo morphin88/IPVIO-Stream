@@ -17,6 +17,8 @@ What the data is built to exercise (screen or feature -> data):
   a family of "Night Guardian" titles for search, "added" dates spread over 120 days for "Recently added".
 - Series: 46 series, 1 to 12 seasons, specials (season 0), one series with an episode gap.
 - Scale: config "live_extra" adds N filler channels in 80 groups (10,000+ channel lists).
+- Provider size: config "profile": "large" adds build_large() on top: ~5,200 channels in 68 groups, ~40,000 movies in
+  36 categories, ~45,000 series in 54 categories ("ENGLISH | TV SHOWS" alone 15,844), titles in several scripts.
 """
 import random
 
@@ -61,7 +63,16 @@ class Movie:
 class Series:
     def __init__(self, sid, title, group, genre, rating, plot, seasons, year, adult=False):
         self.id, self.title, self.group, self.genre, self.rating = sid, title, group, genre, rating
-        self.plot, self.seasons, self.year, self.adult = plot, seasons, year, adult   # seasons: {season: [episode numbers]}
+        self.plot, self._seasons, self.year, self.adult = plot, seasons, year, adult
+        self.lazy = seasons is None   # large catalogue: episodes made on demand, left out of the plain M3U
+
+    @property
+    def seasons(self):
+        """{season: [episode numbers]}. Series of the large catalogue get theirs on first use (made from the id)."""
+        if self._seasons is None:
+            r = random.Random(self.id)
+            self._seasons = {s: list(range(1, r.choice([4, 6, 8, 10, 13, 22]) + 1)) for s in range(1, r.choice([1, 1, 1, 2, 3, 5, 8]) + 1)}
+        return self._seasons
 
 
 ADJ = ["Silent", "Last", "Broken", "Golden", "Hidden", "Crimson", "Frozen", "Endless", "Electric", "Distant", "Burning",
@@ -90,7 +101,15 @@ def _person(r):
     return r.choice(FIRST) + " " + r.choice(LAST)
 
 
-def build(live_extra=0):
+def build(live_extra=0, profile="small"):
+    """The catalogue: (channels, movies, series). [profile] "large" adds a provider-sized catalogue on top (see build_large)."""
+    ch, mv, se = build_small(live_extra)
+    if profile == "large":
+        build_large(ch, mv, se)
+    return ch, mv, se
+
+
+def build_small(live_extra=0):
     r = random.Random(SEED)
     ch, cid = [], [1000]
 
@@ -211,6 +230,10 @@ def build(live_extra=0):
     for n in range(1, 13):
         movie("Fresh Release %02d" % n, 2026, "EN | LATEST", r.choice(list(GENRE_PLOT)), added=now - (13 - n) * 3600 * 7)
 
+    # T-531: one movie in categories that write the language out, one with the subtitle language behind it, one with a short tag
+    for grp in ["URDU | MOVIES", "MALAYALAM | LATEST", "BANGLA | MOVIES", "PUNJABI | ENG SUBTITLE", "HI | BOLLYWOOD"]:
+        movie("Four Rivers", 2022, grp, "Drama")
+
     # Series
     series, sid = [], [8000]
 
@@ -234,7 +257,123 @@ def build(live_extra=0):
     show("Single Pilot", "EN | DRAMA SERIES", "Drama", {1: [1]})
     show("Night Guardian: The Series", "EN | DRAMA SERIES", "Action", {1: list(range(1, 11)), 2: list(range(1, 11))})
     show("Adult Series", "XXX | ADULT SERIES", "Adult", {1: [1, 2]}, adult=True)
+    # T-530: a movie and a series in several languages, each an entry of its own; the English movie also in 4K
+    for grp in ["EN | ACTION", "DE | FILME", "FR | FILMS", "HI | BOLLYWOOD", "TR | FILMLER", "ES | PELICULAS"]:
+        movie("Seven Tongues", 2021, grp, "Action")
+    movie("Seven Tongues", 2021, "EN | ACTION", "Action", video="uhd_crop")
+    for grp, last in [("EN | DRAMA SERIES", 8), ("DE | SERIEN", 8), ("FR | SERIES", 4)]:
+        show("Border Radio", grp, "Drama", {1: list(range(1, last + 1))})
+        series[-1].year = 2022
     return ch, movies, series
+
+
+# Large catalogue ------------------------------------------------------------------------------------------------------
+# Shaped like a big Stalker/Xtream provider: category names in "LANGUAGE | KIND" style, a few huge categories and many
+# small ones, the same show in more than one category, titles in several scripts. Sizes of the first series categories
+# follow a real portal seen in testing (December 2026); all titles are invented.
+LARGE_SERIES = [("ENGLISH | TV SHOWS", 15844), ("ENGLISH | K-DRAMAS", 108), ("DOCUMENTARIES | SERIES", 1638),
+                ("DOCUMENTARIES | MOVIES", 7145), ("KIDS | TV SHOWS", 1146), ("ANIME | SERIES", 671),
+                ("HINDI | TV SHOWS", 1417), ("HINDI | WEB SERIES", 2072), ("HINDI | WEB SERIES (18+)", 743),
+                ("HINDI DUB | ENG SERIES", 764), ("HINDI DUB | KOREAN SERIES", 322), ("HINDI DUB | TURKISH SERIES", 94)]
+LARGE_SERIES_MORE = ["ARABIC | SERIES", "ARABIC | RAMADAN", "TURKISH | DIZI", "SPANISH | SERIES", "LATINO | NOVELAS",
+                     "FRENCH | SÉRIES", "GERMAN | SERIEN", "ITALIAN | SERIE TV", "PORTUGUESE | SÉRIES", "POLISH | SERIALE",
+                     "RUSSIAN | СЕРИАЛЫ", "GREEK | ΣΕΙΡΕΣ", "PUNJABI | WEB SERIES", "TAMIL | WEB SERIES", "TELUGU | WEB SERIES",
+                     "MALAYALAM | WEB SERIES", "URDU | DRAMAS", "PAKISTANI | DRAMAS", "BANGLA | WEB SERIES",
+                     "KOREAN | DRAMAS", "CHINESE | DRAMAS", "JAPANESE | DRAMAS", "FILIPINO | SERIES", "PERSIAN | SERIES",
+                     "KURDISH | SERIES", "ALBANIAN | SERIES", "EX-YU | SERIJE", "ROMANIAN | SERIALE", "HUNGARIAN | SOROZATOK",
+                     "DUTCH | SERIES", "NORDIC | SERIES", "AFRICAN | SERIES", "CARIBBEAN | SERIES", "ENGLISH | REALITY TV",
+                     "ENGLISH | SITCOMS", "ENGLISH | CLASSIC TV", "ENGLISH | MINISERIES", "ENGLISH | CRIME SERIES",
+                     "ENGLISH | SCI-FI SERIES", "ENGLISH | TALK SHOWS", "SPORTS | DOCUSERIES", "4K | SERIES"]
+LARGE_MOVIES = [("ENGLISH | MOVIES", 12480), ("ENGLISH | 4K MOVIES", 2310), ("ENGLISH | NEW RELEASES", 214),
+                ("HINDI | MOVIES", 6532), ("HINDI DUB | ENG MOVIES", 1890), ("DOCUMENTARIES | MOVIES", 845),
+                ("KIDS | MOVIES", 1322), ("ANIME | MOVIES", 402)]
+LARGE_MOVIES_MORE = ["ARABIC | MOVIES", "TURKISH | FILMLER", "SPANISH | PELÍCULAS", "FRENCH | FILMS", "GERMAN | FILME",
+                     "ITALIAN | FILM", "PORTUGUESE | FILMES", "PUNJABI | MOVIES", "TAMIL | MOVIES", "TELUGU | MOVIES",
+                     "MALAYALAM | MOVIES", "KANNADA | MOVIES", "MARATHI | MOVIES", "BANGLA | MOVIES", "URDU | MOVIES",
+                     "KOREAN | MOVIES", "CHINESE | MOVIES", "JAPANESE | MOVIES", "PERSIAN | MOVIES", "RUSSIAN | ФИЛЬМЫ",
+                     "ENGLISH | CHRISTMAS", "ENGLISH | HORROR", "ENGLISH | COMEDY", "ENGLISH | ACTION", "ENGLISH | CLASSICS",
+                     "ENGLISH | WESTERN", "ENGLISH | STAND-UP", "XXX | ADULT MOVIES (LARGE)"]
+LARGE_LIVE = ["UK | ENTERTAINMENT", "UK | SPORTS", "UK | NEWS", "UK | KIDS", "UK | MOVIES", "UK | DOCUMENTARIES",
+              "US | ENTERTAINMENT", "US | SPORTS", "US | NEWS", "US | LOCALS", "US | MOVIES", "CA | ENTERTAINMENT",
+              "CA | SPORTS", "CA | NEWS", "IN | HINDI", "IN | PUNJABI", "IN | TAMIL", "IN | TELUGU", "IN | MALAYALAM",
+              "IN | SPORTS", "IN | NEWS", "PK | ENTERTAINMENT", "PK | NEWS", "AR | MBC STYLE", "AR | NEWS", "AR | SPORTS",
+              "AR | KIDS", "TR | ULUSAL", "TR | SPOR", "DE | VOLLPROGRAMM", "DE | SPORT", "FR | GÉNÉRALISTES", "FR | SPORT",
+              "ES | GENERALISTAS", "ES | DEPORTES", "IT | GENERALISTI", "PT | GENERALISTAS", "NL | ALGEMEEN", "PL | OGÓLNE",
+              "RO | GENERALE", "EX-YU | KANALI", "GR | ΓΕΝΙΚΑ", "RU | ОБЩИЕ", "KR | DRAMA", "CN | 综合", "JP | 総合",
+              "PH | ENTERTAINMENT", "AF | ENTERTAINMENT", "CARIBBEAN | CHANNELS", "LATINO | CANALES",
+              "SPORTS | NFL GAME PASS", "SPORTS | NBA LEAGUE PASS", "SPORTS | NHL CENTRE ICE", "SPORTS | MLB EXTRA",
+              "SPORTS | PPV EVENTS", "SPORTS | CRICKET", "SPORTS | RUGBY", "SPORTS | MOTORSPORT", "SPORTS | BOXING & UFC",
+              "SPORTS | TENNIS", "SPORTS | GOLF", "MUSIC | 24/7", "RADIO | STATIONS", "RELIGIOUS | CHANNELS",
+              "24/7 | SERIES", "24/7 | MOVIES", "4K | UHD CHANNELS", "XXX | ADULT LIVE"]
+LIVE_KIND = {"SPORT": "sport", "NEWS": "news", "KIDS": "kids", "MOVIES": "movies", "DOCUMENT": "doc", "MUSIC": "music",
+             "XXX": "adult"}
+SUFFIX = ["Chronicles", "Files", "Diaries", "Nights", "Stories", "Club", "Academy", "Project", "Legacy", "Hospital",
+          "Detectives", "Kitchen", "Island", "Station", "Brothers", "Sisters", "Family", "Squad", "Agency", "Hotel", ""]
+SCRIPT_TITLES = {"ARABIC": ["الحارة", "باب الشمس", "ليالي الصيف"], "HINDI": ["सपनों का घर", "रिश्ते", "नई सुबह"],
+                 "RUSSIAN": ["Тихая гавань", "Северный ветер"], "GREEK": ["Το σπίτι", "Καλοκαίρι"],
+                 "KOREAN": ["봄날의 약속", "푸른 바다"], "CHINESE": ["长安之夜", "春风"], "JAPANESE": ["夏の終わり", "東京物語"],
+                 "PERSIAN": ["خانه ما"], "URDU": ["محبت", "نئی راہ"], "TURKISH": ["Gönül Dağı", "Yalı Çapkını Mock"]}
+
+
+def _sizes(r, names, total_rest):
+    """Sizes for [names]: a long tail (most small, a few in the hundreds) adding up to about [total_rest]."""
+    w = [r.paretovariate(1.3) for _ in names]
+    s = sum(w)
+    return [max(3, int(total_rest * x / s)) for x in w]
+
+
+def build_large(ch, mv, se):
+    """Adds the provider-sized catalogue to the small one: ~5,200 channels, ~40,000 movies, ~45,000 series."""
+    r = random.Random(SEED + 1)
+    now = 1794880000
+
+    def title(lang_group, n):
+        lang = lang_group.split(" |")[0].split(" ")[0]
+        if lang in SCRIPT_TITLES and n % 3 == 0:
+            return "%s %d" % (r.choice(SCRIPT_TITLES[lang]), n)
+        t = "%s %s %s" % (r.choice(ADJ), r.choice(NOUN), r.choice(SUFFIX))
+        return t.strip() + ("" if n % 7 else " (%d)" % r.randint(1960, 2026))
+
+    # Live: 68 groups, 40-110 channels each, some with HD/FHD/4K variants, guide ids for about a third
+    cid = 60000
+    for g in LARGE_LIVE:
+        kind = next((v for k, v in LIVE_KIND.items() if k in g), "generic")
+        for n in range(r.randint(40, 110)):
+            cid += 1
+            base = "%s %s %d" % (g.split(" | ")[0], r.choice(NOUN).upper(), n + 1)
+            q = r.choice([None, None, "HD", "FHD", "4K"]) if kind != "adult" else None
+            ch.append(Channel(cid, base + (" " + q if q else ""), g, ("l%d.mock" % cid) if n % 3 == 0 and kind != "adult" else None,
+                              r.choice([0, 0, 0, 2, 7]) if kind in ("sport", "news") else 0, None, n % 9 != 0, kind, q))
+
+    # Movies: the fixed big categories, then a long tail
+    mid = 100000
+    named = LARGE_MOVIES + list(zip(LARGE_MOVIES_MORE, _sizes(r, LARGE_MOVIES_MORE, 14000)))
+    genres = list(GENRE_PLOT)
+    for g, size in named:
+        adult = g.startswith("XXX")
+        for n in range(size):
+            mid += 1
+            genre = "Adult" if adult else r.choice(genres)
+            mv.append(Movie(mid, title(g, n), r.randint(1950, 2026), g, genre, round(r.uniform(2.5, 9.3), 1),
+                            GENRE_PLOT.get(genre, GENRE_PLOT["Drama"]), _person(r), [_person(r) for _ in range(3)],
+                            r.choice([84, 92, 101, 109, 118, 126, 142, 171]), now - r.randint(0, 3650) * 86400,
+                            r.choice(["fhd", "fhd", "hd", "wide"]) if "4K" not in g else "uhd_crop",
+                            r.choice(["mp4", "mp4", "mkv"]), r.random() > 0.08, adult))
+
+    # Series: the portal's 12 categories, then 42 more; 1 in 25 shows also sits in a second category (same title)
+    sid = 20000
+    named = LARGE_SERIES + list(zip(LARGE_SERIES_MORE, _sizes(r, LARGE_SERIES_MORE, 13000)))
+    for g, size in named:
+        adult = "18+" in g
+        for n in range(size):
+            sid += 1
+            genre = r.choice(genres)
+            se.append(Series(sid, title(g, n), g, genre, round(r.uniform(3.0, 9.5), 1), GENRE_PLOT.get(genre, GENRE_PLOT["Drama"]),
+                             None, r.randint(1970, 2026), adult))
+    first = [s for s in se if s.group == "ENGLISH | TV SHOWS"]
+    for s in first[::25][:400]:
+        sid += 1
+        se.append(Series(sid, s.title, "HINDI DUB | ENG SERIES", s.genre, s.rating, s.plot, None, s.year))
 
 
 # TV guide -------------------------------------------------------------------------------------------------------------

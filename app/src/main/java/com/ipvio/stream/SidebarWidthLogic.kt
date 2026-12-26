@@ -10,9 +10,9 @@ import kotlin.math.max
  */
 object SidebarWidthLogic {
     /** Left and right padding of the bar (design px). */
-    const val BAR_PAD = 16f
-    /** Left padding inside each entry (design px). */
-    const val ITEM_PAD = 17f
+    const val BAR_PAD = 10f
+    /** Left padding inside each entry (design px): the icon of the closed bar stands in its middle. */
+    const val ITEM_PAD = 11f
     /** Icon size of an entry (design px). */
     const val ICON = 26f
     /** Gap between icon and text (design px). */
@@ -37,6 +37,9 @@ object SidebarWidthLogic {
 
     /** Languages laid out right to left (the same codes as the layout direction in MainActivity). */
     fun isRtl(langCode: String): Boolean = langCode == "ar" || langCode == "he"
+
+    /** T-396: stops of a shade that starts at the side of the text (position 0..1 to value); mirrored where the text stands on the right. */
+    fun <T> sideStops(stops: List<Pair<Float, T>>, rtl: Boolean): List<Pair<Float, T>> = if (!rtl) stops else stops.reversed().map { (x, v) -> 1f - x to v }
 
     /**
      * Labels whose width sets the open bar (issue #331). Right-to-left languages show translated labels,

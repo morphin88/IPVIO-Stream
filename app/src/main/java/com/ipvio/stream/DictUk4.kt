@@ -299,5 +299,5 @@ Das Laden wurde mehrmals unterbrochen. Deine Angaben sind gespeichert – drück
 Meine Sprache zeigen¦Показувати мою мову
 Welche Inhalte möchtest du sehen?¦Який вміст ти хочеш дивитися?
 Diese Playlist ist sehr groß: {#0} Titel in {#1} Sprachen.¦Цей плейлист дуже великий: {#0} фільмів {#1} мовами.
-Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Sprachen.¦Обери мови, якими ти говориш, – тоді застосунок показуватиме лише фільми, серіали й канали цими мовами. Завантаження значно швидше й потребує менше пам’яті. Змінити це можна будь-коли в Налаштування > Мови.
+Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Playlists > Sprachen der Inhalte.¦Обери мови, якими ти говориш, – тоді застосунок показуватиме лише фільми, серіали й канали цими мовами. Завантаження значно швидше й потребує менше пам’яті. Змінити це можна будь-коли в Налаштування > Плейлисти > Мови контенту.
 """

@@ -21,28 +21,17 @@ object AreaSource {
     private const val PREFS = "ipvio_section"
     /** Result of [sources] when every playlist is unticked: no title belongs to source -1. */
     val NO_SOURCE: Set<Int> = setOf(-1)
-    private val keys = HashMap<Int, Set<Int>>()
-    private var loaded = false
+    private val choice = SectionChoiceLogic(1..3)
 
-    private fun load(c: Context) {
-        if (loaded) return
-        loaded = true
-        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        for (t in 1..3) {
-            keys[t] = SectionSourceLogic.decode(runCatching { p.getString("sec_$t", null) }.getOrNull())
-        }
-    }
+    private fun stored(c: Context, tab: Int): Set<Int> =
+        SectionSourceLogic.decode(runCatching { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("sec_$tab", null) }.getOrNull())
 
     /** Playlist keys selected for the section [tab]; empty = all playlists. */
-    fun selectedKeys(c: Context, tab: Int): Set<Int> {
-        load(c)
-        return keys[tab] ?: emptySet()
-    }
+    fun selectedKeys(c: Context, tab: Int): Set<Int> = choice.get(tab) { stored(c, it) }
 
     /** Saves the selection of the section [tab] (playlist keys; empty = all playlists). */
     fun setKeys(c: Context, tab: Int, newKeys: Set<Int>) {
-        load(c)
-        keys[tab] = newKeys
+        choice.set(tab, newKeys) { stored(c, it) }
         runCatching {
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString("sec_$tab", SectionSourceLogic.encode(newKeys)).apply()

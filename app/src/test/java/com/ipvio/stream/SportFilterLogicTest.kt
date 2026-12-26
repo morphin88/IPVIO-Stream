@@ -10,7 +10,7 @@ import org.junit.Test
 class SportFilterLogicTest {
     private data class G(val sport: String, val fav: Boolean = false)
     private val games = listOf(G("soccer", true), G("soccer"), G("basketball"), G("tennis", true))
-    private fun f(sport: String?, favOnly: Boolean) = SportFilterLogic.filter(games, sport, favOnly, { it.sport }, { it.fav })
+    private fun f(sport: String?, favOnly: Boolean) = SportFilterLogic.filter(games, listOfNotNull(sport).toSet(), favOnly, { it.sport }, { it.fav })
     private fun c(favOnly: Boolean) = SportFilterLogic.counts(games, favOnly, { it.sport }, { it.fav })
 
     @Test fun noChoiceShowsEverything() = assertEquals(games, f(null, false))
@@ -21,13 +21,9 @@ class SportFilterLogicTest {
     @Test fun countsPerSport() = assertEquals(mapOf("soccer" to 2, "basketball" to 1, "tennis" to 1), c(false))
     @Test fun countsFollowFavoritesOnly() = assertEquals(mapOf("soccer" to 1, "tennis" to 1), c(true))
     @Test fun chipsOnlyForSportsWithGamesInOrder() =
-        assertEquals(listOf("soccer", "tennis"), SportFilterLogic.chips(listOf("soccer", "basketball", "tennis"), mapOf("soccer" to 2, "tennis" to 1), null))
+        assertEquals(listOf("soccer", "tennis"), SportFilterLogic.chips(listOf("soccer", "basketball", "tennis"), mapOf("soccer" to 2, "tennis" to 1), emptySet()))
     @Test fun chosenSportKeepsItsChipWithoutGames() =
-        assertEquals(listOf("basketball", "tennis"), SportFilterLogic.chips(listOf("soccer", "basketball", "tennis"), mapOf("tennis" to 1), "basketball"))
-    @Test fun barOnOverviewLiveScheduleLeaguesAndTeams() {
-        assertTrue(SportFilterLogic.usesBar(0)); assertTrue(SportFilterLogic.usesBar(1)); assertTrue(SportFilterLogic.usesBar(2))
-        assertFalse(SportFilterLogic.usesBar(8)); assertFalse(SportFilterLogic.usesBar(-1))
-    }
+        assertEquals(listOf("basketball", "tennis"), SportFilterLogic.chips(listOf("soccer", "basketball", "tennis"), mapOf("tennis" to 1), setOf("basketball")))
 
     // T-262b: Overview helpers
     private data class M(val id: Int, val state: Int, val start: Long, val fav: Boolean, val league: String = "L")
@@ -130,32 +126,8 @@ class SportFilterLogicTest {
     @Test fun teamSearchMatchesAbbreviation() = assertEquals(listOf("Bayern"), v("fcb"))
     @Test fun blankSearchShowsAllTeams() = assertEquals(4, v("   ").size)
     @Test fun searchWithoutHitGivesNothing() = assertTrue(v("xyz").isEmpty())
-    @Test fun barTabsIncludeLeaguesAndTeams() {
-        assertTrue(SportFilterLogic.usesBar(3)); assertTrue(SportFilterLogic.usesBar(4))
-    }
 
     // ───────── T-262f: Favorites and Channels ─────────
-    @Test fun barTabsIncludeFavoritesAndChannelsButNotTheReservedArchive() {
-        assertTrue(SportFilterLogic.usesBar(5)); assertTrue(SportFilterLogic.usesBar(6)); assertTrue(SportFilterLogic.usesBar(7))
-        assertEquals((0..7).toSet(), SportFilterLogic.BAR_TABS)
-    }
-    @Test fun outcomeOfAScore() {
-        assertEquals(1, SportFilterLogic.outcome(2, 1)); assertEquals(-1, SportFilterLogic.outcome(0, 3)); assertEquals(0, SportFilterLogic.outcome(1, 1))
-    }
-    @Test fun outcomeWithoutScoreIsNull() { assertEquals(null, SportFilterLogic.outcome(null, 1)); assertEquals(null, SportFilterLogic.outcome(1, null)) }
-    @Test fun scoreNumberReadsPlainNumbersOnly() {
-        assertEquals(3, SportFilterLogic.scoreNumber(" 3 ")); assertEquals(null, SportFilterLogic.scoreNumber("2 (4)")); assertEquals(null, SportFilterLogic.scoreNumber(null)); assertEquals(null, SportFilterLogic.scoreNumber(""))
-    }
-    private data class R(val start: Long, val out: Int?)
-    private fun form(l: List<R>, n: Int = 5) = SportFilterLogic.form(l, { it.start }, { it.out }, n)
-    @Test fun formListsTheLatestFiveOldestFirst() {
-        val l = (1L..7L).map { R(it, if (it % 2 == 0L) 1 else -1) }   // 1 L, 2 W, 3 L, 4 W, 5 L, 6 W, 7 L
-        assertEquals(listOf(-1, 1, -1, 1, -1), form(l))   // games 3..7
-    }
-    @Test fun formIsIndependentOfTheInputOrder() = assertEquals(form(listOf(R(1, 1), R(2, 0), R(3, -1))), form(listOf(R(3, -1), R(1, 1), R(2, 0))))
-    @Test fun formSkipsGamesWithoutOutcome() = assertEquals(listOf(1, 0), form(listOf(R(1, 1), R(2, null), R(3, 0))))
-    @Test fun formOfNoGamesIsEmpty() = assertTrue(form(emptyList()).isEmpty())
-    @Test fun formRespectsTheCount() = assertEquals(2, form((1L..9L).map { R(it, 1) }, 2).size)
     @Test fun sameTeamByIdWhenBothKnown() {
         assertTrue(SportFilterLogic.sameTeam("12", "A", "12", "B")); assertFalse(SportFilterLogic.sameTeam("12", "A", "13", "A"))
     }
@@ -164,8 +136,8 @@ class SportFilterLogicTest {
     }
     @Test fun blankNamesNeverMatch() = assertFalse(SportFilterLogic.sameTeam("", "", "", ""))
     @Test fun unknownSportStaysVisible() {
-        assertTrue(SportFilterLogic.matchesSport("soccer", null)); assertTrue(SportFilterLogic.matchesSport(null, "tennis"))
-        assertTrue(SportFilterLogic.matchesSport("soccer", "soccer")); assertFalse(SportFilterLogic.matchesSport("soccer", "tennis"))
+        assertTrue(SportFilterLogic.matchesSport(setOf("soccer"), null)); assertTrue(SportFilterLogic.matchesSport(emptySet(), "tennis"))
+        assertTrue(SportFilterLogic.matchesSport(setOf("soccer"), "soccer")); assertFalse(SportFilterLogic.matchesSport(setOf("soccer"), "tennis"))
     }
     @Test fun guideCategoriesMapToSportKeys() {
         assertEquals("soccer", SportFilterLogic.sportKeyOfCat("Fußball")); assertEquals("nfl", SportFilterLogic.sportKeyOfCat("American Football"))
@@ -214,7 +186,8 @@ class SportFilterLogicTest {
     @Test fun shortFinalStatusFillsTheBadge() { val l = SportFilterLogic.scheduleLead(2, "Finished")!!; assertEquals("Finished", l.badge); assertNull(l.note) }
     @Test fun longFinalStatusBecomesFtWithANote() { val l = SportFilterLogic.scheduleLead(2, "Kuwait won by 5 runs")!!; assertEquals("FT", l.badge); assertEquals("Kuwait won by 5 runs", l.note) }
     @Test fun longPostponedAndCancelledGetCodes() { assertEquals("PPD", SportFilterLogic.scheduleLead(3, "Postponed - rain")!!.badge); assertEquals("CANC", SportFilterLogic.scheduleLead(4, "Cancelled - weather")!!.badge) }
-    @Test fun statusOfExactlyEightCharactersFitsTheBadge() { assertNull(SportFilterLogic.scheduleLead(2, "Finished")!!.note); assertNotNull(SportFilterLogic.scheduleLead(2, "Finished!")!!.note) }
+    // T-390: ten characters, so "Postponed" stays readable instead of a code
+    @Test fun statusOfUpToTenCharactersFitsTheFirstColumn() { assertNull(SportFilterLogic.scheduleLead(3, "Postponed")!!.note); assertNotNull(SportFilterLogic.scheduleLead(2, "Finished!!!")!!.note) }
     @Test fun headingNamesYesterdayTodayAndTomorrow() {
         assertEquals("Today – Saturday, 19 April", SportFilterLogic.dayHeading(0, "Today", "Saturday, 19 April"))
         assertEquals("Yesterday – Friday, 18 April", SportFilterLogic.dayHeading(-1, "Yesterday", "Friday, 18 April"))
@@ -235,33 +208,18 @@ class SportFilterLogicTest {
     @Test fun leagueLineWithoutDotIsAllSecondPart() = assertEquals("" to "2 live", SportFilterLogic.splitLeagueLine("2 live"))
 
     // T-321e: Archive row
-    @Test fun archiveScoreShowsTheResult() = assertEquals("2 – 1", SportFilterLogic.archiveScore(false, 2, "2", "1"))
-    @Test fun archiveScoreIsHiddenWithHideResults() = assertEquals(SportFilterLogic.HIDDEN_SCORE, SportFilterLogic.archiveScore(true, 2, "2", "1"))
-    @Test fun archiveGameWithoutScoreShowsThePlaceholder() = assertEquals("– : –", SportFilterLogic.archiveScore(false, 2, null, null))
-    @Test fun archiveScoreWithOneSideMissingKeepsADash() = assertEquals("3 – –", SportFilterLogic.archiveScore(false, 2, "3", null))
-    @Test fun archiveCricketScoreGoesUnderTheNames() = assertTrue(SportFilterLogic.archiveScoreBelow(false, 2, "277/5 (63.4 ov)", "220/9"))
-    @Test fun archiveCricketScoreStaysHiddenWithHideResults() = assertFalse(SportFilterLogic.archiveScoreBelow(true, 2, "277/5 (63.4 ov)", "220/9"))
-    @Test fun archiveShortScoreStaysInTheMiddle() = assertFalse(SportFilterLogic.archiveScoreBelow(false, 2, "2", "1"))
-    @Test fun archiveBadgeIsInCapitals() { assertEquals("ARCHIVE", SportFilterLogic.archiveBadge("Archive")); assertEquals("ARCHIV", SportFilterLogic.archiveBadge(" Archiv ")) }
 
     // T-321f: Leagues table
     @Test fun standingsColumnsAreWiderWithFourOrFewer() { assertEquals(39, SportFilterLogic.standingsColDp(3)); assertEquals(39, SportFilterLogic.standingsColDp(4)) }
     @Test fun standingsColumnsGetNarrowerWithFiveOrMore() { assertEquals(34, SportFilterLogic.standingsColDp(5)); assertEquals(34, SportFilterLogic.standingsColDp(6)) }
-    @Test fun standingsFontShrinksWithFiveOrMoreColumns() { assertEquals(15f, SportFilterLogic.standingsFontSp(4)); assertEquals(14f, SportFilterLogic.standingsFontSp(6)) }
     @Test fun singleGroupShowsNoGroupName() = assertFalse(SportFilterLogic.showGroupName(1, "2026-27 English Premier"))
     @Test fun severalGroupsShowTheGroupName() = assertTrue(SportFilterLogic.showGroupName(2, "Eastern Conference"))
     @Test fun blankGroupNameIsNeverShown() = assertFalse(SportFilterLogic.showGroupName(3, "  "))
 
     // T-321g: Favorites and Channels
-    @Test fun favBadgeShowsTheMinuteAfterLive() = assertEquals("LIVE 34'", SportFilterLogic.favLiveBadge("34'"))
-    @Test fun favBadgeOfALongStatusIsJustLive() = assertEquals("LIVE", SportFilterLogic.favLiveBadge("Second half extra time"))
     @Test fun favWhenTodayUsesTheWord() = assertEquals("Today 21:00", SportFilterLogic.favWhen(true, "Today", "Tue 22", "21:00", true))
     @Test fun favWhenOtherDayInAListHasADot() = assertEquals("Tue 22 · 21:00", SportFilterLogic.favWhen(false, "Today", "Tue 22", "21:00", true))
     @Test fun favWhenOtherDayOnACardHasNoDot() = assertEquals("Tue 21:00", SportFilterLogic.favWhen(false, "Today", "Tue", "21:00", false))
-    @Test fun favSubIsHiddenWhenEveryTeamFits() { assertNull(SportFilterLogic.favSub(3, 3, "{0} of {1}", "Right: more")); assertNull(SportFilterLogic.favSub(3, 0, "{0} of {1}", "Right: more")) }
-    @Test fun favSubNamesTheShownAndTheTotal() = assertEquals("3 of 5 · Right: more", SportFilterLogic.favSub(3, 5, "{0} of {1}", "Right: more"))
-    @Test fun favCardWidthSharesTheRowBetweenThreeCards() = assertEquals(229f, SportFilterLogic.favCardWidth(804f, 90f, 9f), 0.01f)
-    @Test fun favCardWidthHasAFloor() = assertEquals(120f, SportFilterLogic.favCardWidth(200f, 90f, 9f), 0.01f)
 
     // T-321i: Team Center
     @Test fun teamResultWinAsHomeTeam() = assertEquals('W', SportFilterLogic.teamResult("9", "9", "7", "2", "1"))
@@ -288,5 +246,53 @@ class SportFilterLogicTest {
         assertEquals("Record W · D · L", SportFilterLogic.recordLabel("Record", listOf("W", "D", "L"), 3))
         assertEquals("Record W · L", SportFilterLogic.recordLabel("Record", listOf("W", "L"), 2))
         assertEquals("Record", SportFilterLogic.recordLabel("Record", listOf("W", "D", "L"), 0))
+    }
+
+    // ───────── T-390: filter button, aligned scores, channel column ─────────
+
+    private fun label(sport: String?, fav: Boolean) = SportFilterLogic.filterLabel(listOfNotNull(sport), fav, "All sports", "Sports", "Favorites only", "Favorites")
+    @Test fun filterButtonNamesTheActiveChoice() {
+        assertEquals("All sports", label(null, false))
+        assertEquals("Favorites only", label(null, true))
+        assertEquals("Football", label("Football", false))
+        assertEquals("Football · Favorites", label("Football", true))
+    }
+
+    @Test fun scoreColumnsOfARow() {
+        assertEquals("2" to "1", SportFilterLogic.scoreParts(false, 1, "2", "1"))
+        assertEquals("112" to "–", SportFilterLogic.scoreParts(false, 1, "112", null))
+        assertNull(SportFilterLogic.scoreParts(false, 0, "0", "0"))                    // not started: a dash, no score
+        assertNull(SportFilterLogic.scoreParts(false, 1, "277/5 (63.4 ov)", "10"))   // stands under the names
+    }
+
+    @Test fun hiddenResultsNeverReachTheScoreColumns() {
+        assertEquals("–" to "–", SportFilterLogic.scoreParts(true, 2, "2", "1"))
+        assertEquals("–" to "–", SportFilterLogic.scoreParts(true, 2, "277/5 (63.4 ov)", "10"))
+        assertEquals("2" to "1", SportFilterLogic.scoreParts(true, 1, "2", "1"))      // a running game always shows its score
+    }
+
+    @Test fun channelColumnNamesTheFirstChannelAndCountsTheRest() {
+        assertEquals("", SportFilterLogic.channelText(emptyList()))
+        assertEquals("Arena 1", SportFilterLogic.channelText(listOf("Arena 1")))
+        assertEquals("Arena 1 +2", SportFilterLogic.channelText(listOf("Arena 1", "Arena 2", "Goal TV")))
+    }
+
+    @Test fun periodColumnsFitNineInnings() {
+        assertTrue(SportFilterLogic.periodColDp(9) * 9 <= 400)
+        assertTrue(SportFilterLogic.periodColDp(4) > SportFilterLogic.periodColDp(12))
+    }
+
+    // T-403: several sports at once
+    @Test fun severalSportsShowTheGamesOfEachOfThem() {
+        val sports = games.map { it.sport }.distinct().take(2).toSet()
+        assertEquals(games.filter { it.sport in sports }, SportFilterLogic.filter(games, sports, false, { it.sport }, { it.fav }))
+    }
+    @Test fun theFilterButtonNamesOneSportAndCountsSeveral() {
+        fun label(names: List<String>, fav: Boolean = false) = SportFilterLogic.filterLabel(names, fav, "All sports", "Sports", "Favorites only", "Favorites")
+        assertEquals("All sports", label(emptyList()))
+        assertEquals("Favorites only", label(emptyList(), true))
+        assertEquals("Football", label(listOf("Football")))
+        assertEquals("Sports · 3", label(listOf("Football", "Golf", "Tennis")))
+        assertEquals("Sports · 2 · Favorites", label(listOf("Football", "Golf"), true))
     }
 }

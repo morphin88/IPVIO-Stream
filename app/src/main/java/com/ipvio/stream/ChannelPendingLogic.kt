@@ -11,6 +11,4 @@ object ChannelPendingLogic {
      */
     fun settled(indexReady: Boolean, tried: Boolean): Boolean = indexReady || tried
 
-    /** A "no channel" text (hero hint, "no channel" label in the rows) is shown only for a finished search with zero channels. */
-    fun showNone(channels: Int, pending: Boolean): Boolean = channels <= 0 && !pending
 }

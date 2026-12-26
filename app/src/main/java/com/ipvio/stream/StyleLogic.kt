@@ -4,7 +4,8 @@ package com.ipvio.stream
  * T-212a (issue #300, plan `docs/design/issue-300-themes-plan.md`): selectable styles.
  *
  * A style is a named bundle of settings that already exist (background, menu position and text, home screen mode, banner,
- * trailer on the home screen, card picture, preview on highlight) plus two style treatments (quick tile tone, kicker bar).
+ * trailer on the home screen, card picture, preview on highlight, card size) plus treatments that only the style carries
+ * (T-430: corner shape, header search as icon, flat without motion, quick tile tone). Nothing of a treatment is stored.
  * The colour theme (accent) is never part of a style: it stays the user's own choice.
  *
  * Stored as `look_style` (Int) in `ipvio_settings` (per profile). A missing or unknown value means [IPVIO], today's look,
@@ -18,6 +19,10 @@ object StyleLogic {
     const val IPVIO = 0
     const val MINIMAL = 1
     const val MODERN_DARK = 2
+    const val CINEMA = 3
+    const val COMPACT = 4
+    const val SOFT = 5
+    const val WEAK = 6
 
     /** Same values as `SidebarPrefs.LEFT` / `SidebarPrefs.TOP` (stored as `pos` in `ipvio_side`). */
     const val MENU_LEFT = 0
@@ -27,6 +32,10 @@ object StyleLogic {
     const val BG_DEEP_BLUE = LookDefaultsLogic.NEW_DEFAULT_BG
     const val BG_GRAPHITE = 3
     const val BG_OLED_BLACK = 2
+    /** T-430: Backgrounds "Vampire" (purple grey), "Ice box" (slate blue) and "Embers" (warm brown). */
+    const val BG_PURPLE = 5
+    const val BG_SLATE = 6
+    const val BG_EMBERS = 9
 
     /**
      * The settings a style writes. Defaults are the app's defaults (`General.init`, `SidebarPrefs.init`) with the
@@ -48,25 +57,59 @@ object StyleLogic {
         /** `card_art` (`ipvio_general`, device-wide): 0 = Cover, 1 = Still image. */
         val cardArt: Int = 0,
         /** `preview_style` (`ipvio_general`, device-wide): 0 = Info on the poster, 1 = Wide scene image. */
-        val previewStyle: Int = 0
+        val previewStyle: Int = 0,
+        /** `card_size` (`ipvio_general`, device-wide): the density of the rows and grids. */
+        val cardSize: Int = CardSizeLogic.DEFAULT
     )
 
     /** One setting a style can change; [deviceWide] settings apply to all profiles (stored in `ipvio_general`). */
     enum class Setting(val deviceWide: Boolean) {
         BACKGROUND(false), MENU_POSITION(false), MENU_LABELS(false),
-        HOME(true), BANNER(true), TRAILER(true), CARD_PICTURE(true), PREVIEW(true)
+        HOME(true), BANNER(true), TRAILER(true), CARD_PICTURE(true), PREVIEW(true), CARD_SIZE(true)
     }
 
+    /** Corner radii in dp: posters and cards, keys and rows, input fields and menu entries, windows, badges. */
+    data class Shape(val card: Int, val key: Int, val field: Int, val capsule: Int, val badge: Int)
+
+    /** The corners of the app as it always was ([IPVIO]). */
+    val SHAPE_DEFAULT = Shape(card = 6, key = 9, field = 12, capsule = 14, badge = 6)
+
     /**
-     * A style: the [values] it writes, and its treatment: [neutralTiles] draws the home quick tiles in the theme's surface
-     * instead of their own hues. (T-213 removed the kicker bar for every style, so there is no kicker treatment any more.)
+     * A style: the [values] it writes and its treatments. [neutralTiles] draws the home quick tiles in the theme's surface
+     * instead of their own hues, [shape] rounds cards and buttons, [compactSearch] shows the header search as a magnifier only,
+     * [flat] draws no key edge or shadow and no motion (the style for weak devices).
      */
-    class Style(val id: Int, val values: Values, val neutralTiles: Boolean)
+    class Style(
+        val id: Int, val values: Values, val neutralTiles: Boolean, val shape: Shape = SHAPE_DEFAULT,
+        val compactSearch: Boolean = false, val flat: Boolean = false
+    )
 
     val STYLES: List<Style> = listOf(
         Style(IPVIO, Values(), neutralTiles = false),
-        Style(MINIMAL, Values(bg = BG_GRAPHITE, homeClassic = true, heroSec = 0, trailerHome = false), neutralTiles = true),
-        Style(MODERN_DARK, Values(bg = BG_OLED_BLACK, menuPos = MENU_TOP, cardArt = 1, previewStyle = 1), neutralTiles = true)
+        Style(
+            MINIMAL, Values(bg = BG_GRAPHITE, homeClassic = true, heroSec = 0, trailerHome = false), neutralTiles = true,
+            shape = Shape(card = 2, key = 3, field = 4, capsule = 6, badge = 2), compactSearch = true
+        ),
+        Style(
+            MODERN_DARK, Values(bg = BG_OLED_BLACK, menuPos = MENU_TOP, cardArt = 1, previewStyle = 1), neutralTiles = true,
+            shape = Shape(card = 12, key = 14, field = 14, capsule = 18, badge = 8)
+        ),
+        Style(
+            CINEMA, Values(bg = BG_EMBERS, heroSec = 15, cardArt = 1, previewStyle = 1, cardSize = CardSizeLogic.LARGE), neutralTiles = true,
+            shape = Shape(card = 4, key = 24, field = 24, capsule = 16, badge = 4), compactSearch = true
+        ),
+        Style(
+            COMPACT, Values(bg = BG_SLATE, menuPos = MENU_TOP, homeClassic = true, heroSec = 6, trailerHome = false, cardSize = CardSizeLogic.SMALL),
+            neutralTiles = false, shape = Shape(card = 3, key = 5, field = 6, capsule = 8, badge = 3), compactSearch = true
+        ),
+        Style(
+            SOFT, Values(bg = BG_PURPLE, menuLabels = true), neutralTiles = false,
+            shape = Shape(card = 18, key = 24, field = 22, capsule = 24, badge = 10)
+        ),
+        Style(
+            WEAK, Values(bg = BG_OLED_BLACK, homeClassic = true, heroSec = 0, trailerHome = false, cardSize = CardSizeLogic.LARGE),
+            neutralTiles = true, shape = Shape(card = 0, key = 0, field = 0, capsule = 0, badge = 0), flat = true
+        )
     )
 
     /** Stored value -> style id; missing, negative or unknown values fall back to [IPVIO]. */
@@ -86,6 +129,7 @@ object StyleLogic {
             if (current.trailerHome != t.trailerHome) add(Setting.TRAILER)
             if (current.cardArt != t.cardArt) add(Setting.CARD_PICTURE)
             if (current.previewStyle != t.previewStyle) add(Setting.PREVIEW)
+            if (current.cardSize != t.cardSize) add(Setting.CARD_SIZE)
         }
     }
 

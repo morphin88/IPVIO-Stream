@@ -9,7 +9,7 @@ package com.ipvio.stream
  *
  * Stored value of `xt_api_<key>` (existing key, new meaning of a missing value):
  * - `true`: the API is the known-good path (as before T-300).
- * - `false` (new value): the API delivered an incomplete list and `get.php` worked; this login stays on `get.php`.
+ * - `false` (new value): the API delivered an incomplete list or refused with HTTP 401/403 and `get.php` worked; this login stays on `get.php`.
  * - missing: not decided yet; API first (before T-300 a missing key meant `get.php` first).
  *
  * Origin of the "nothing would be lost" idea: VesperTV `PlaylistManager._switchToXtream` / `xtreamSwitchBlocker`
@@ -46,11 +46,30 @@ object XtreamFirstLogic {
     }
 
     /**
-     * After an API-first load failed: may the marker `false` be written once `get.php` has worked? Only when the API answered with
-     * an incomplete list (the provider's API is the problem, not the network) and nothing was decided meanwhile.
+     * After an API-first load failed: may the marker `false` be written once `get.php` has worked? Only when the provider's API is
+     * the problem, not the network (incomplete list or [apiBlocked]), and nothing was decided meanwhile.
      */
-    fun markListAfterFallback(apiIncomplete: Boolean, markerPresent: Boolean): Boolean = apiIncomplete && !markerPresent
+    fun markListAfterFallback(apiProblem: Boolean, markerPresent: Boolean): Boolean = apiProblem && !markerPresent
 
-    /** The provider refused the login: the same refusal would follow on `get.php`, so no fallback (some panels block after a few tries). */
-    fun isRefusal(message: String?): Boolean = message?.startsWith("Zugang abgelehnt") == true
+    /**
+     * The login itself was refused (`user_info` says so): the same refusal would follow on `get.php`, so no fallback (some panels
+     * block after a few tries). An HTTP 401 or 403 ([status] not 0) is not that: some providers block only `player_api.php` and
+     * still serve `get.php` (#478), so `get.php` is tried.
+     */
+    fun isRefusal(message: String?, status: Int): Boolean = status == 0 && message?.startsWith("Zugang abgelehnt") == true
+
+    /** The API answered HTTP 401 or 403. Once `get.php` has worked, this login stays on it (see [markListAfterFallback]). */
+    fun apiBlocked(status: Int): Boolean = status == 401 || status == 403
+
+    /**
+     * S2-17: a login known to load through the API ([Way.API_KNOWN]) was answered with [status]. `get.php` is tried then too,
+     * unless it has refused this login already ([listRefused]).
+     */
+    fun triesListAfterBlock(status: Int, listRefused: Boolean): Boolean = apiBlocked(status) && !listRefused
+
+    /**
+     * S2-17: may the answer of `get.php` replace what this login loaded through the API? It must be a list ([isList]), and one
+     * without movies and series ([hasVod] false) must not replace a stored copy: the block may pass.
+     */
+    fun takesListAfterBlock(isList: Boolean, hasVod: Boolean, hasStored: Boolean): Boolean = isList && (hasVod || !hasStored)
 }

@@ -1,0 +1,39 @@
+package com.ipvio.stream
+
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36])
+class SpikeShotTest {
+    private fun shot(name: String, touch: Boolean, tab: Int) {
+        val app = RuntimeEnvironment.getApplication()
+        val pm = org.robolectric.Shadows.shadowOf(app.packageManager)
+        pm.setSystemFeature("android.software.leanback", !touch)
+        pm.setSystemFeature("android.hardware.touchscreen", touch)
+        val wm = System.getProperty("x")
+        fun pump(n: Int) = repeat(n) { Thread.sleep(50); ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        System.setProperty("shot.tab", tab.toString())
+        DemoMode.enter()
+        val c = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup()
+        DemoMode.enter()
+        pump(50)
+        captureScreenRoboImage("build/shots/$name-$tab.png")
+        c.pause()
+    }
+    private val T = "w960dp-h540dp-land-television-xhdpi"
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tv0() = shot("tv", false, 0)
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tv1() = shot("tv", false, 1)
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tv2() = shot("tv", false, 2)
+    @Test @Config(qualifiers = "w392dp-h850dp-port-xhdpi") fun ph0() = shot("phone", true, 0)
+    @Test @Config(qualifiers = "w392dp-h850dp-port-xhdpi") fun ph1() = shot("phone", true, 1)
+    @Test @Config(qualifiers = "w392dp-h850dp-port-xhdpi") fun ph2() = shot("phone", true, 2)
+}

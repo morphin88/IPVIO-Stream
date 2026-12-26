@@ -65,6 +65,6 @@ class DictT222Test {
             "Live-Vorschau auf der Startseite", "Live TV: bei Ruckeln andere Qualität",
             "Verbindung unterbrochen – neuer Versuch ({#0}/{#1})", "Verbindung hängt – neuer Versuch ({#0}/{#1})"
         ).forEach { assertTrue("missing key: $it", it in keys) }
-        assertEquals(10, keys.size)
+        assertEquals(9, keys.size)
     }
 }

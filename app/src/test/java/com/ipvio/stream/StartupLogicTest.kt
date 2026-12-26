@@ -95,4 +95,49 @@ class StartupLogicTest {
     @Test fun otherDevicesStartTheIndexAtOnce() {
         assertFalse(StartupLogic.indexKeepsWaiting(weak = false, listRead = false, waitedMs = 0))
     }
+
+    // ---- T-548 (#367): the stored whole list after a failed download, the start after a late keystore ----
+
+    private fun afterFailure(message: String, adding: Boolean = false, shown: Boolean = false, read: Boolean = false) =
+        StartupLogic.readStoredAfterFailure(adding, shown, read, message)
+
+    @Test fun withoutNetworkTheStoredListIsRead() {
+        for (e in listOf(java.net.UnknownHostException("x"), java.net.ConnectException(), java.net.SocketTimeoutException(), java.io.IOException("reset")))
+            assertTrue(e.toString(), afterFailure(PlaylistLogic.friendlyError(e)))
+    }
+    @Test fun aServerInTroubleDoesNotEmptyTheApp() {
+        for (code in listOf(404, 429, 500, 502, 520)) assertTrue("$code", afterFailure(PlaylistLogic.httpError(code)))
+        assertTrue(afterFailure("Das Portal antwortet nicht richtig (no connection). Adresse und MAC-Adresse prüfen."))
+        assertTrue(afterFailure("Das Portal antwortet nicht richtig (HTTP 502). Adresse und MAC-Adresse prüfen."))
+        assertTrue(afterFailure(PlaylistStore.MSG_INCOMPLETE))
+    }
+    @Test fun aRefusedLoginIsStillShown() {
+        for (code in listOf(401, 403)) assertFalse("$code", afterFailure(PlaylistLogic.httpError(code)))
+        assertFalse(afterFailure("Zugang abgelehnt. Benutzername, Passwort oder Abo prüfen."))
+        assertFalse(afterFailure("Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen."))
+        assertFalse(afterFailure("Das Portal antwortet nicht richtig (HTTP 403). Adresse und MAC-Adresse prüfen."))
+        assertFalse(afterFailure("Das Portal antwortet nicht richtig (Authorization failed). Adresse und MAC-Adresse prüfen."))
+        assertFalse(afterFailure("Das Portal hat keine Sender geliefert. MAC-Adresse und Abo beim Anbieter prüfen."))
+    }
+    @Test fun aCancelOrAFullMemoryIsStillShown() {
+        assertFalse(afterFailure(PlaylistStore.MSG_CANCEL))
+        assertFalse(afterFailure(PlaylistStore.MSG_TOO_BIG))
+        assertFalse(afterFailure(PlaylistLogic.TOO_BIG_HINT))
+    }
+    @Test fun theStoredListIsReadOnlyOnceAndOnlyForAnEmptyScreen() {
+        val net = PlaylistLogic.friendlyError(java.net.ConnectException())
+        assertFalse("it was read before the download", afterFailure(net, read = true))
+        assertFalse("a list is on screen", afterFailure(net, shown = true))
+        assertFalse("the form shows the error", afterFailure(net, adding = true))
+    }
+
+    @Test fun recoveredPlaylistsContinueTheStart() {
+        assertTrue(StartupLogic.startAfterRecovery(adding = true, used = false, loading = false, listShown = false))
+        assertTrue(StartupLogic.startAfterRecovery(adding = false, used = true, loading = false, listShown = false))
+    }
+    @Test fun recoveredPlaylistsDoNotDisturbTheViewer() {
+        assertFalse("somebody is adding a playlist", StartupLogic.startAfterRecovery(adding = true, used = true, loading = false, listShown = false))
+        assertFalse("a playlist sent from the phone loads", StartupLogic.startAfterRecovery(adding = true, used = false, loading = true, listShown = false))
+        assertFalse("a list is shown", StartupLogic.startAfterRecovery(adding = false, used = false, loading = false, listShown = true))
+    }
 }

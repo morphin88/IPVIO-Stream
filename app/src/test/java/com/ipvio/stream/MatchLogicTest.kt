@@ -107,4 +107,65 @@ class MatchLogicTest {
         val res = listOf(c(1, "The Godfather Part II", year = "1974"), c(238, "The Godfather", year = "1972", votes = 9000))
         assertEquals(238, MatchLogic.pick("The Godfather DE", null, res)!!.id)
     }
+
+    // T-539 (#373): names with Arabic letters that TMDB does not know as a whole
+
+    private fun names(t: String) = MatchLogic.retries(t).map { it.title }
+
+    @Test fun dubbedOrSubtitledNoteIsLeftOut() {
+        assertEquals(listOf("squid game"), names("squid game - مترجم بالانجليزية"))
+        assertEquals(listOf("the thundermans: undercover"), names("the thundermans: undercover غير مترجم"))
+        assertEquals(listOf("gülperi"), names("gülperi-مدبلج"))
+    }
+
+    @Test fun twoLanguageNamesAreSearchedSideBySideLatinFirst() {
+        assertEquals(listOf("mr. magoo -السيد ماجو", "mr. magoo", "السيد ماجو"), names("mr. magoo -السيد ماجو مدبلج"))
+        assertEquals(
+            listOf("öyle bir geçer zaman ki", "علي مر الزمان"),
+            names("علي مر الزمان - öyle bir geçer zaman ki")
+        )
+        assertEquals(listOf("saber rider", "حماه الكواكب"), names("saber rider حماه الكواكب"))
+        assertEquals(listOf("yakamoz s-245", "الغواصة"), MatchLogic.halves("yakamoz s-245 - الغواصة"))
+    }
+
+    @Test fun aYearGoesWithEveryRetry() {
+        val r = MatchLogic.retries("the jungle book - كتاب الأدغال مدبلج 1967")
+        assertEquals(MatchLogic.Retry("the jungle book", 1967, half = true), r[1])
+        assertTrue(r.all { it.year == 1967 })
+        // a year before the note, or a number that belongs to the name: the whole name is tried first
+        assertEquals(
+            listOf(MatchLogic.Retry("wonder woman 1984", null), MatchLogic.Retry("wonder woman", 1984)),
+            MatchLogic.retries("wonder woman 1984 مدبلج")
+        )
+    }
+
+    @Test fun otherNamesGetNoRetry() {
+        assertTrue(MatchLogic.retries("Stranger Things").isEmpty())
+        assertTrue(MatchLogic.retries("Dune 2021").isEmpty())
+        assertTrue(MatchLogic.retries("الزوجة الأولى").isEmpty())
+        assertTrue(MatchLogic.retries("الزوبعة 1977").isEmpty())
+        assertTrue(MatchLogic.retries("مترجم").isEmpty())                        // never empty
+        assertTrue(MatchLogic.halves("دورة html5 وcss3 للمبتدئين").isEmpty())    // the script changes more than once
+    }
+
+    @Test fun oneSideNeedsAHitOfItsOwnName() {
+        val all = MatchLogic.retries("oscar 2025 - حفل توزيع جوائز الأوسكار")
+        val latin = all.first { it.half }
+        assertNull(MatchLogic.pickRetry(all, latin, null, listOf(c(1, "Oscar and Lucinda", votes = 50))))
+        assertEquals(2, MatchLogic.pickRetry(all, latin, null, listOf(c(1, "Oscar and Lucinda"), c(2, "Oscar")))!!.id)
+        // the other side's name counts too (TMDB may answer in that language)
+        val two = MatchLogic.retries("mr. magoo -السيد ماجو")
+        assertEquals(3, MatchLogic.pickRetry(two, two.first { it.half }, null, listOf(c(3, "السيد ماجو")))!!.id)
+        // the name without its note is a whole name: the first hit is taken as for any title
+        val whole = MatchLogic.retries("squid game - مترجم")
+        assertEquals(4, MatchLogic.pickRetry(whole, whole[0], null, listOf(c(4, "Something Else")))!!.id)
+    }
+
+    @Test fun storedMissIsSearchedAgainOnlyWhenThereIsSomethingNewToAsk() {
+        assertTrue(MatchLogic.missStands("SERIES|stranger things|0", version = 2, current = 3))
+        assertTrue(MatchLogic.missStands("SERIES|الزوجة الأولى|0", version = 2, current = 3))
+        assertFalse(MatchLogic.missStands("SERIES|squid game - مترجم|0", version = 2, current = 3))
+        assertTrue(MatchLogic.missStands("SERIES|squid game - مترجم|0", version = 3, current = 3))
+        assertFalse(MatchLogic.missStands("SERIES|stranger things|0", version = 1, current = 3))
+    }
 }

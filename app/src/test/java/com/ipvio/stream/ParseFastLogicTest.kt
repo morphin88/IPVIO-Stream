@@ -228,7 +228,10 @@ class ParseFastLogicTest {
     @Test
     fun searchKeyOfPlainTextIsUnchanged() {
         val marks = Regex("""\p{Mn}+""")
+        // T-368: the earlier folding (lower case, accents, ß) followed by the new step: "&" as "and", everything else that is not a letter, digit or mark left out
+        val rest = Regex("""[^\p{L}\p{Nd}\p{Mc}\p{Me}]+""")
         fun old(t: String) = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(marks, "").replace("ß", "ss")
+            .replace("&", "and").replace(rest, "")
         val r = Random(20)
         val alphabet = "AaZz09 .-|:[]()&'\t\u007FÉéßÜ\u0301"
         repeat(40_000) { val s = random(r, alphabet, 12); assertEquals("'$s'", old(s), SearchIndex.norm(s)) }

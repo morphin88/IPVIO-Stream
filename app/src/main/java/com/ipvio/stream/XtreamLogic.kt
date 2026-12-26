@@ -14,11 +14,15 @@ import java.net.URLEncoder
  */
 object XtreamLogic {
     /** Login with plain-text user and password; [base] = address before "/get.php" or "/player_api.php". */
-    data class Acct(val base: String, val user: String, val pass: String)
+    data class Acct(val base: String, val user: String, val pass: String) {
+        private var path: String? = null
+
+        /** "/user/password/" as in every stream address; made once per login instead of once per entry of a list (T-573). */
+        internal fun loginPath(): String = path ?: "/${pathPart(user)}/${pathPart(pass)}/".also { path = it }
+    }
 
     private val GET = Regex("""^(https?://[^?#]+?)/(?:get|player_api)\.php\?(.*)$""", RegexOption.IGNORE_CASE)
     private val SAFE = Regex("""^[A-Za-z0-9._~-]+$""")
-    private val EXT = Regex("""^[A-Za-z0-9]{1,5}$""")
     private val YEAR_IN_NAME = Regex("""[\(\[](?:19|20)\d{2}[\)\]]""")
     private val YEAR = Regex("""^(?:19|20)\d{2}""")
 
@@ -65,11 +69,14 @@ object XtreamLogic {
     fun api(a: Acct, action: String? = null, extra: String = ""): String =
         "${a.base}/player_api.php?username=${qEnc(a.user)}&password=${qEnc(a.pass)}" + (if (action != null) "&action=$action" else "") + extra
 
-    private fun ext(s: String?, def: String): String = s?.trim()?.trimStart('.')?.takeIf { EXT.matches(it) } ?: def
+    private fun ext(s: String?, def: String): String = s?.trim()?.trimStart('.')?.takeIf { isExt(it) } ?: def
 
-    fun liveUrl(a: Acct, id: String): String = "${a.base}/live/${pathPart(a.user)}/${pathPart(a.pass)}/$id.ts"
-    fun movieUrl(a: Acct, id: String, ext: String?): String = "${a.base}/movie/${pathPart(a.user)}/${pathPart(a.pass)}/$id.${ext(ext, "mp4")}"
-    fun episodeUrl(a: Acct, id: String, ext: String?): String = "${a.base}/series/${pathPart(a.user)}/${pathPart(a.pass)}/$id.${ext(ext, "mp4")}"
+    /** 1 to 5 letters or digits (ASCII); without a regular expression, because it runs for every movie (T-573). */
+    private fun isExt(s: String): Boolean = s.length in 1..5 && s.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
+
+    fun liveUrl(a: Acct, id: String): String = "${a.base}/live${a.loginPath()}$id.ts"
+    fun movieUrl(a: Acct, id: String, ext: String?): String = "${a.base}/movie${a.loginPath()}$id.${ext(ext, "mp4")}"
+    fun episodeUrl(a: Acct, id: String, ext: String?): String = "${a.base}/series${a.loginPath()}$id.${ext(ext, "mp4")}"
 
     /** Value for an attribute of the #EXTINF line (without quotes and line breaks). */
     fun attr(s: String?): String = (s ?: "").replace('"', '\'').replace('\r', ' ').replace('\n', ' ').trim()
@@ -108,8 +115,10 @@ object XtreamLogic {
     fun movieEntry(a: Acct, f: Map<String, String>, cats: Map<String, String>): String? {
         val id = idOf(f, "stream_id") ?: return null
         var n = name(f["name"]).ifEmpty { return null }
-        if (!YEAR_IN_NAME.containsMatchIn(n)) {
-            val y = (f["year"] ?: f["releaseDate"] ?: f["release_date"])?.trim()?.let { YEAR.find(it)?.value }
+        // T-573: the regular expressions only run where they can match: a bracket in the name, "19" or "20" at the start of the date
+        if ((n.indexOf('(') < 0 && n.indexOf('[') < 0) || !YEAR_IN_NAME.containsMatchIn(n)) {
+            val y = (f["year"] ?: f["releaseDate"] ?: f["release_date"])?.trim()
+                ?.takeIf { it.startsWith("19") || it.startsWith("20") }?.let { YEAR.find(it)?.value }
             if (y != null) n = "$n ($y)"
         }
         val sb = StringBuilder(160).append("#EXTINF:-1")
@@ -151,8 +160,10 @@ object XtreamLogic {
         sb.append(" group-title=\"").append(attr(s.group)).append('"')
         // T-227d: the provider's TMDB id (digits only), read back by the parser into the series item
         if (s.tmdb > 0) sb.append(" tmdb=\"").append(s.tmdb).append('"')
+        // T-368 (#434): get_series has no "added" field; its "last_modified" is the only date of a series, so "Recently added" can sort by it
+        if (s.lastMod > 0) sb.append(" added=\"").append(s.lastMod).append('"')
         sb.append(',').append(s.name).append(" S01E01")
-        return sb.append('\n').append("${a.base}/series/${pathPart(a.user)}/${pathPart(a.pass)}/${s.id}.$LAZY_EXT").toString()
+        return sb.append('\n').append("${a.base}/series${a.loginPath()}${s.id}.$LAZY_EXT").toString()
     }
 
     private val LAZY_URL = Regex("""^(https?://.+?)/series/([^/]+)/([^/]+)/(\d+)\.$LAZY_EXT$""")

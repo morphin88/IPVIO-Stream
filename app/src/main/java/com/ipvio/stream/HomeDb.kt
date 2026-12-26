@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import android.content.Context
+import java.lang.ref.WeakReference
 
 /**
  * T-108 (E19/E20): the features that used to see only the in-memory window in the database mode, now over the whole playlist
@@ -46,14 +47,28 @@ internal object DbMatch {
 
     /**
      * [ListImportLogic.hitsChunks] over the whole database (Trakt sync, list import): one pass over every title in parts, in
-     * playlist order, filtered as the in-memory list. Null outside the database mode.
+     * playlist order, filtered as the in-memory list. Null outside the database mode. S16-12: a private title is taken only
+     * where no other one fits; the callers keep it out of sight.
      */
     fun hits(c: Context): ((List<ListImportLogic.Row>) -> Array<Item?>)? {
         if (PlaylistStore.dbKey == null) return null
         val cat = PlaylistStore.catalog(c) ?: return null
         val shown = PlaylistStore.shownFilter()
-        return { rows -> ListImportLogic.hitsChunks(rows, cat.allInParts().map { it.filter(shown) }) }
+        val priv: ((Item) -> Boolean)? = if (PrivateCats.active) PrivateCats::isPrivate else null
+        return { rows -> ListImportLogic.hitsChunks(rows, cat.allInParts().map { it.filter(shown) }, priv) }
     }
+}
+
+/**
+ * T-498: what decides which titles may be shown at all. Rows computed under other values are never kept on screen, also not
+ * while they are out of sight.
+ */
+internal object ViewFilters {
+    fun now(noAdult: Boolean): List<Any?> = listOf(
+        Profiles.active, PlaylistStore.dbKey, noAdult, Parental.hideAdult, PrivateCats.version, IgnoredGroups.version, HubHide.version,
+        PlaylistStore.hiddenNow, LangVersions.pref(), DeadLinks.hide, DeadLinks.version,
+        System.identityHashCode(PlaylistStore.channels)   // another or refreshed playlist
+    )
 }
 
 /** T-108 (E19): the Top lists and the trending row of Home over the whole database (see [HomeDbLogic]). */
@@ -72,6 +87,7 @@ internal object HomeDb {
      * (the same database order as [BrowseDb.open] for a whole kind, sort 0). With dates: the first [NEW_ROW] shown titles
      * in that order. Without dates: spread over the provider categories ([RecentSortLogic.roundRobin]). Filters as the
      * in-memory row: shown languages, parental control ([noAdult]), private categories. Null without a database.
+     * T-571: only the cards that can be in the row are read ([HomeNewestLogic]).
      */
     fun newest(kind: Kind, noAdult: Boolean): List<Item>? {
         if (PlaylistStore.dbKey == null) return null
@@ -88,58 +104,74 @@ internal object HomeDb {
         val shown = PlaylistStore.shownFilter()
         val priv = PrivateCats.active
         val keep: (Item) -> Boolean = { i ->
-            shown(i) && !(noAdult && ParentalLogic.isAdult(i.group, i.title)) && !(priv && PrivateCats.filter(listOf(i)).isEmpty())
+            shown(i) && !HubHide.hides(i) && !(noAdult && ParentalLogic.isAdult(i.group, i.title)) && !(priv && PrivateCats.filter(listOf(i)).isEmpty())
         }
-        // Display order: dated titles first. The first kept title tells which case this list is.
-        val out = ArrayList<Item>(NEW_ROW)
-        val undated = ArrayList<Item>()
-        var dated: Boolean? = null
-        var from = 0
-        while (from < ids.size) {
-            val to = minOf(from + 500, ids.size)
-            val part = LongArray(to - from) { ids[from + it].toLong() }
-            val got = cat.cardsByRow(part)
-            for (r in part) {
-                val x = got[r] ?: continue
-                if (!keep(x)) continue
-                if (dated == null) dated = x.added > 0L
-                if (dated == true) {
-                    out.add(x)
-                    if (out.size >= NEW_ROW) return out
-                } else undated.add(x)
-            }
-            from = to
+        // T-571: a category whose name alone hides all its titles (the same rules as above, asked without a title)
+        val hiddenCat: (String) -> Boolean = { name ->
+            val probe = listOf(CatPlaceholder.of(kind, name))
+            ((noAdult || Parental.hideAdult) && ParentalLogic.isAdult(name, "")) || IgnoredGroups.filter(probe).isEmpty() || (priv && PrivateCats.filter(probe).isEmpty())
         }
-        if (dated == true) return out
-        return RecentSortLogic.roundRobin(undated, NEW_ROW) { it.group }
+        val lanes = {
+            HomeNewestLogic.lanes(ids, cat.categories(kind), { it.name }, hiddenCat) { g -> cat.browseIds(kind, g.id).let { it.rowid.copyOf(it.size) } }
+        }
+        val read = { rows: IntArray ->
+            val got = cat.cardsByRow(LongArray(rows.size) { rows[it].toLong() })
+            rows.map { got[it.toLong()] }
+        }
+        return HomeNewestLogic.row(ids, NEW_ROW, lanes, read, keep) { it.added }
     }
 
-    @Volatile private var last: Pair<Any, Lists>? = null
+    /**
+     * [data]: the Home data the lists were made for, held weakly (T-578: it holds the whole list, also that of the playlist before);
+     * [filters]: see [ViewFilters]; [inputs]: everything [lists] reads; [newFor]: what the two "Recently added" rows belong to (T-571).
+     */
+    private class Entry(val data: WeakReference<Any>, val filters: List<Any?>, val inputs: List<Any?>, val lists: Lists, val newFor: List<Any?>?)
+    @Volatile private var last: Entry? = null
+    private val builds = HomeWorkLogic.OneAtATime()
 
     /** The lists last computed for the Home data [key] (same object), so a recomposed Home shows them at once. */
-    fun cached(key: Any): Lists? = last?.takeIf { it.first === key }?.second
+    fun cached(key: Any): Lists? = last?.takeIf { it.data.get() === key }?.lists
+
+    /** T-498: the lists computed last for this database, as long as nothing may be shown that could not be then. */
+    fun latest(noAdult: Boolean): Lists? = last?.takeIf { it.filters == ViewFilters.now(noAdult) }?.lists
 
     /**
      * The lists for the current state: [trend] = trending titles ([Trending.titles]), [noAdult] = no adult titles on Home,
      * [top] = Home's Top list step (one entry per TMDB title, best rated first). Null outside the database mode.
+     * T-578: one run at a time; a run for inputs that are no longer asked for ends between its parts.
      */
-    fun lists(key: Any, trend: Set<String>, noAdult: Boolean, genres: Boolean = false, top: (List<Item>) -> List<Item>): Lists? {
+    suspend fun lists(key: Any, trend: Set<String>, noAdult: Boolean, genres: Boolean = false, top: (List<Item>) -> List<Item>): Lists? {
         if (PlaylistStore.dbKey == null) return null
         val cat = PlaylistStore.catalogNow() ?: return null
+        return builds.runKept(listOf(cat, ViewFilters.now(noAdult), trend, genres, Classifier.version)) { step -> build(cat, key, trend, noAdult, genres, step, top) }
+    }
+
+    private suspend fun build(cat: Catalog, key: Any, trend: Set<String>, noAdult: Boolean, genres: Boolean, step: suspend () -> Unit, top: (List<Item>) -> List<Item>): Lists? {
+        step()
+        // T-498: the lists do not depend on the smart collections. A new Home data object with the same inputs keeps them.
+        val keys = MetaRepo.knownKeys()
+        val filters = ViewFilters.now(noAdult)
+        val inputs = listOf(cat, filters, trend, genres, keys.size, Classifier.version)
+        last?.takeIf { it.inputs == inputs }?.let {
+            last = Entry(WeakReference(key), filters, inputs, it.lists, it.newFor)
+            return it.lists
+        }
+        val newFor = HomeNewestLogic.keptFor(cat, filters, hubRule = HubHide.active, brokenHidden = DeadLinks.hide)
         val t0 = SpeedLog.now()
         val shown = PlaylistStore.shownFilter()
         val pref = LangVersions.pref()
-        val priv: (List<Item>) -> List<Item> = { PrivateCats.filter(it) }
+        val priv: (List<Item>) -> List<Item> = { HubHide.filter(PrivateCats.filter(it)) }   // T-276i
         val adult: (Item) -> Boolean = { ParentalLogic.isAdult(it.group, it.title) }
         fun rows(l: List<Item>, kind: Kind) = HomeDbLogic.rows(l.filter { it.kind == kind }, kind == Kind.MOVIE, priv, pref, noAdult, adult)
         // Top lists: only titles with metadata can be in them; their whole groups are read
-        val keys = MetaRepo.knownKeys()
         val withMeta = cat.byMks(keys).filter(shown)
+        step()
         // T-291c: the automatic genres of a list above 60,000 titles come from the same titles (one read for both)
         val genM = if (genres) genreGroups(withMeta, Kind.MOVIE, noAdult) else null
         val genS = if (genres) genreGroups(withMeta, Kind.SERIES, noAdult) else null
         val topM = top(rows(withMeta, Kind.MOVIE))
         val topS = top(rows(withMeta, Kind.SERIES))
+        step()
         // Trending: the titles of the trending names (title key), then their whole groups
         val mks = HashSet<String>()
         for (n in trend) for (tv in listOf(false, true)) {
@@ -150,15 +182,20 @@ internal object HomeDb {
         Diag.note("Home (database): Top lists from ${keys.size} titles with metadata (${withMeta.size} entries), " +
             "${trendItems.size} trending titles in ${SpeedLog.now() - t0} ms")
         // #219: "Recently added" rows read the database like the "Recently added" page
-        val newM = newest(Kind.MOVIE, noAdult) ?: emptyList()
-        val newS = newest(Kind.SERIES, noAdult) ?: emptyList()
-        return Lists(topM, topS, trendItems, newM, newS, genM, genS).also { last = key to it }
+        // T-571: they do not depend on found genres or the trending list, so the rows of the same database and filters stay
+        step()
+        val keptNew = newFor?.let { f -> last?.takeIf { it.newFor == f }?.lists }
+        val newM = if (keptNew != null) keptNew.newM else newest(Kind.MOVIE, noAdult)
+        step()
+        val newS = if (keptNew != null) keptNew.newS else newest(Kind.SERIES, noAdult)
+        return Lists(topM, topS, trendItems, newM ?: emptyList(), newS ?: emptyList(), genM, genS)
+            .also { last = Entry(WeakReference(key), filters, inputs, it, newFor.takeIf { newM != null && newS != null }) }
     }
 
     /** T-291c: the genre groups of [kind] over the titles with metadata ([withMeta]), as the Home steps of the Top lists. */
     private fun genreGroups(withMeta: List<Item>, kind: Kind, noAdult: Boolean): Map<String, List<Item>> =
         HomeDbLogic.genreGroups(
-            withMeta, kind, { PrivateCats.filter(it) }, LangVersions.pref(), noAdult, { ParentalLogic.isAdult(it.group, it.title) }
+            withMeta, kind, { HubHide.filter(PrivateCats.filter(it)) }, LangVersions.pref(), noAdult, { ParentalLogic.isAdult(it.group, it.title) }
         ) { item -> MetaRepo.cached(item)?.let { Genres.categoriesOf(it) } ?: emptyList() }
 
     /**

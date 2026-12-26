@@ -29,8 +29,31 @@ class XtreamFirstLogicTest {
         assertFalse(XtreamFirstLogic.markListAfterFallback(true, true))
     }
     @Test fun refusal_is_recognised() {
-        assertTrue(XtreamFirstLogic.isRefusal("Zugang abgelehnt (401)"))
-        assertFalse(XtreamFirstLogic.isRefusal("timeout"))
-        assertFalse(XtreamFirstLogic.isRefusal(null))
+        assertTrue(XtreamFirstLogic.isRefusal("Zugang abgelehnt. Benutzername, Passwort oder Abo prüfen.", 0))
+        assertFalse(XtreamFirstLogic.isRefusal("timeout", 0))
+        assertFalse(XtreamFirstLogic.isRefusal(null, 0))
+    }
+    @Test fun an_http_403_of_the_api_falls_back_to_get_php() {
+        // #478: the provider blocks player_api.php but serves get.php
+        for (code in listOf(401, 403)) {
+            assertFalse(XtreamFirstLogic.isRefusal(PlaylistLogic.httpError(code), code))
+            assertTrue(XtreamFirstLogic.apiBlocked(code))
+        }
+        assertFalse(XtreamFirstLogic.apiBlocked(0))
+        assertFalse(XtreamFirstLogic.apiBlocked(500))
+    }
+    @Test fun a_known_api_login_that_is_blocked_tries_get_php_once() {
+        for (code in listOf(401, 403)) assertTrue(XtreamFirstLogic.triesListAfterBlock(code, listRefused = false))
+        // get.php refused as well: no further request to it
+        assertFalse(XtreamFirstLogic.triesListAfterBlock(403, listRefused = true))
+        // a refused login (user_info, status 0) and other answers
+        assertFalse(XtreamFirstLogic.triesListAfterBlock(0, false))
+        assertFalse(XtreamFirstLogic.triesListAfterBlock(500, false))
+    }
+    @Test fun the_list_after_a_block_must_not_lose_the_movies_of_the_stored_one() {
+        assertTrue(XtreamFirstLogic.takesListAfterBlock(isList = true, hasVod = true, hasStored = true))
+        assertTrue(XtreamFirstLogic.takesListAfterBlock(isList = true, hasVod = false, hasStored = false))
+        assertFalse(XtreamFirstLogic.takesListAfterBlock(isList = true, hasVod = false, hasStored = true))
+        assertFalse(XtreamFirstLogic.takesListAfterBlock(isList = false, hasVod = false, hasStored = false))
     }
 }

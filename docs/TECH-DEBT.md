@@ -1,24 +1,27 @@
 # Technical debt
 
-Source: refactoring audit of 2026-11-11, section 6 (state at commit `b65e838`, tag `V1.3`), plus findings from sections 1, 3 and 5. Counts were updated on 2026-11-30 (T-091) from the code on `main` 1.5.3; the audit numbers are kept in the text where they differ. File references are to `app/src/main/java/com/ipvio/stream/`.
+Source: refactoring audit of 2026-11-11, section 6 (state at commit `b65e838`, tag `V1.3`), plus findings from sections 1, 3 and 5. Line counts, file counts and the status of rows 1, 5, 13 and 15 were checked on 2026-12-24 (T-609) against the audit integration branch (version 1.5.8 plus the fixes of the December audit); the audit numbers are kept in the text where they differ. The other rows were not re-checked. File references are to `app/src/main/java/com/ipvio/stream/`.
 
 ## Large files
 
-Line counts measured on 2026-11-30 (audit value in brackets where it was known):
+Line counts measured on 2026-12-24 (audit value of 2026-11-11 in brackets where it was known). The dictionaries (`Dict*.kt`, up to 4,511 lines) are data and not listed.
 
 | File | Lines |
 |---|---|
-| `PlaylistStore.kt` | 2051 (audit 1185) |
-| `PlayerScreen.kt` | 2002 (audit 1870) |
-| `SettingsHub.kt` | 1832 (audit 1356) |
-| `HomeScreen.kt` | 1147 (audit 972) |
-| `HomeParts.kt` | 945 (audit 891) |
-| `DetailScreen.kt` | 915 (audit 813) |
-| `LiveTab.kt` | 877 (audit 622) |
-| `SportLeague.kt` | 857 (audit 857) |
-| `Store.kt` | 821 (audit 676) |
-| `Boomer.kt` | 680 (audit 679) |
-| `PlayerGuide.kt` | 690 (audit 617) |
+| `PlaylistStore.kt` | 4089 (audit 1185) |
+| `PlayerScreen.kt` | 2413 (audit 1870) |
+| `SettingsHub.kt` | 2309 (audit 1356) |
+| `HomeScreen.kt` | 1858 (audit 972) |
+| `DetailScreen.kt` | 1653 (audit 813) |
+| `MainActivity.kt` | 1313 |
+| `SearchScreen.kt` | 1292 |
+| `LiveTab.kt` | 1104 (audit 622) |
+| `Store.kt` | 1038 (audit 676) |
+| `HomeParts.kt` | 1005 (audit 891) |
+| `StalkerApi.kt` | 912 |
+| `PlayerGuide.kt` | 841 (audit 617) |
+| `SportLeague.kt` | 683 (audit 857) |
+| `Boomer.kt` | 562 (audit 679) |
 
 Planned split order (P5, each with tests and approval): `SettingsHub`, `LiveTab`, `HomeScreen`/`HomeParts`, `PlaylistStore`, `PlayerScreen` last.
 
@@ -26,21 +29,18 @@ Planned split order (P5, each with tests and approval): `SettingsHub`, `LiveTab`
 
 | # | Item | Detail | Planned |
 |---|---|---|---|
-| 1 | Layer boundary | `PlayerLogic.kt` imports Media3 (`PlayerLogic.kt:3-8`); `PlayerLogicTest`, `PlayerBufferTest`, `CoreLogicTest` are not plain JVM tests | before P5 |
 | 2 | Meaningless names | `Round17Logic.kt` contains `UpdateLogic`; tests `Round17Test` to `Round25Test` | P4 |
-| 3 | Scattered storage access | 32 own `prefs(c)` helpers; no central list of store names | later (see [ADR 0003](adr/0003-shared-prefs-no-database.md)) |
+| 3 | Scattered storage access | 58 lines declare or call an own `prefs(c)` / `sp(c)` helper (rough name search, 2026-12-24); no central list of store names | later (see [ADR 0003](adr/0003-shared-prefs-no-database.md)) |
 | 4 | ~~Incomplete backup~~ | Fixed in T-006: `ipvio_dual`, `ipvio_live`, `ipvio_newep`, `ipvio_importedlists`, `ipvio_resumelog` are now in `NAMES`. Still not in the backup: caches and secrets, and `ipvio_plmode` (content mode per playlist address, added in PR #41, not profile-scoped); whether it belongs in the backup is undecided | done (T-006) |
-| 5 | Outdated comment | "9 languages" (`PhoneImport.kt:40`); the app has 10 | P2 |
 | 6 | R8 keep rules in a clean-up folder | `app/src/main/_to_delete_keepRules/` is committed; see [ADR 0001](adr/0001-no-r8-for-now.md) | later |
-| 7 | German text outside UI strings | about 136 German comment lines in 44 files (many in tests); also `AndroidManifest.xml`, `app/build.gradle.kts:41, 60-61`, `gradle/libs.versions.toml:1`, `res/xml/file_paths.xml:2`; some test names (e.g. `handySeiteInDerSpracheDesHandys`). Heuristic count; full list comes in P4 | P2, P4 |
-| 8 | Global state | 288 top-level `object` declarations in 208 files (audit: 179 in 110; measured 2026-11-30 with a line-start grep, may include helper objects); global Compose states; no ViewModel, no DI | later (no change planned) |
-| 9 | Flat package | 332 Kotlin files directly in one package (audit: 162; measured 2026-11-30) | later (target structure in [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| 7 | German text outside UI strings | about 136 German comment lines in 44 files (counted 2026-11-30, not recounted; many in tests); also `AndroidManifest.xml`, `app/build.gradle.kts:41, 60-61`, `gradle/libs.versions.toml:1`, `res/xml/file_paths.xml:2`; some test names (e.g. `handySeiteInDerSpracheDesHandys`). Heuristic count; full list comes in P4 | P2, P4 |
+| 8 | Global state | 678 top-level `object` declarations in 559 files (audit: 179 in 110; measured 2026-12-24 with a line-start grep, includes helper and logic objects); global Compose states; no ViewModel, no DI | later (no change planned) |
+| 9 | Flat package | 865 Kotlin files (135,470 lines, 401 of them `*Logic.kt`) directly in one package (audit: 162 files; measured 2026-12-24) | later (target structure in [ARCHITECTURE.md](ARCHITECTURE.md)) |
 | 10 | Dependencies declared inline | versions in `app/build.gradle.kts`; version catalog holds only two plugins | later |
 | 11 | Undeclared direct use | `androidx.core` (FileProvider) and lifecycle are used without own declaration (`AppUpdate.kt:10`, `PlayerScreen.kt:74-75`) | later |
-| 12 | Media3 and FFmpeg decoder versions differ | 1.11.1 vs `1.9.0+1`, not tested on a device | later |
-| 13 | Unused BuildConfig fields | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (`app/build.gradle.kts:46-47`). Kept for 1.4 | none |
-| 14 | Lint check disabled | `UnsafeOptInUsageError` is off globally (`app/build.gradle.kts:85-87`) | later |
-| 15 | CI | actions pinned to `@v4`, not SHAs; Java 21 in CI vs toolchain 25; run status unknown (`build.yml:13-25`, `gradle-daemon-jvm.properties`) | later (approval needed) |
+| 12 | Media3 and FFmpeg decoder versions differ | 1.11.1 vs `1.9.0+1`, not tested on a device; since T-379c the report shows "FFmpeg audio: available / not available (reason)" at the first player build, so a device report answers whether it loads | later |
+| 14 | Lint check disabled | `UnsafeOptInUsageError` is off globally (`app/build.gradle.kts:109`) | later |
+| 15 | CI | Java 21 in CI (`build.yml:22`, `release.yml:25, 57`) vs toolchain 25 (`gradle-daemon-jvm.properties`). The actions of `build.yml` and `release.yml` are pinned to commit SHAs | later (approval needed) |
 | 16 | Lint findings | 9 errors (3 ByteOrderMark in `ListImport.kt:19, 38` and `XtreamLogic.kt:183`), 203 warnings, 10 hints (baseline 2026-11-11) | after baseline |
 | 17 | Read-ahead for large movies | multi-connection read-ahead for large movies (reference VesperTV `ReadAhead*`); not planned yet, player core, needs a plan and a device test | later |
 | 18 | Still frame on channel switch | keep the last picture visible while the next channel starts (reference VesperTV `ZapFrameCache`); a visible change, needs maintainer approval | later (approval needed) |
@@ -60,6 +60,10 @@ Planned split order (P5, each with tests and approval): `SettingsHub`, `LiveTab`
 
 ## Resolved since the audit
 
+- Layer boundary (was row 1): `PlayerLogic.kt` imports no Media3, and `PlayerLogicTest`, `PlayerBufferTest` and `CoreLogicTest` import none either.
+- Outdated "9 languages" comment in `PhoneImport.kt` (was row 5): gone.
+- "Unused BuildConfig fields" (was row 13): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are used by `DriveSync.kt`.
+- CI actions on `@v4` tags (part of row 15): pinned to commit SHAs in `build.yml` and `release.yml`.
 - Root recomposition through `AppContent`'s per-composition `states` list (was row 22): the list is remembered (T-266, B-281).
 - Documentation drift: `docs/REFACTORING-PROGRESS.md`, `docs/tasks/WORK_STATE.md` and `docs/SECURITY.md` did not exist; added in T-005.
 - `PhoneImportTest` expectation for 10 languages (T-001).

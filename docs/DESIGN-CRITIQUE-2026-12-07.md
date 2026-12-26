@@ -21,6 +21,8 @@ Method: design review only (detector not applicable, native Android platform). T
 
 # Critique: saved UI selection (rounds 1 to 8) against DESIGN.md and T-140
 
+> **Superseded (December 2026):** the look described here is not current. [DESIGN.md](DESIGN.md) is the binding design system.
+
 ## Sources read
 
 Picks read from the artifact databases (data, not text): round 1 `picks/current` (10), round 2 `picks/round2` (12), round 3 `picks/round3` (12), rounds 4 to 6 `picks/rounds4to6` (37), round 8 `picks/logoAndBase` (5, logo favourites ignored). 76 picks in total. Variant names were decoded from the page sources. Code facts checked: `Ui.kt` (`DS`, `ListButton`), `General.kt` (fonts), `res/font`, `PlayerLive.kt` (channel info gradient), `Look.kt` (`onAccent`).

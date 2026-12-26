@@ -101,12 +101,13 @@ object LiveCatLayoutLogic {
      * @param ownListKeys keys of the user's own channel lists, in their order
      * @param multiPlaylist more than one playlist: first row chooses the playlist
      * @param hasRecordings the recordings row exists
+     * @param hasNew there are channels the provider added (T-632)
      * @param sort the user's category order ([CatOrder.sorted] for Live TV)
      */
     fun build(
         genreKeys: Collection<String>, genresOn: Boolean, catFavs: List<String>, hidden: List<String>,
         groups: Map<String, Any?>, allGroupKeys: Collection<String>, ownListKeys: List<String>,
-        multiPlaylist: Boolean, hasRecordings: Boolean, sort: (List<String>) -> List<String>
+        multiPlaylist: Boolean, hasRecordings: Boolean, sort: (List<String>) -> List<String>, hasNew: Boolean = false
     ): Layout {
         val hiddenSet = HashSet(hidden)
         val genreRows = if (genresOn) genreKeys.filter { it !in hiddenSet } else emptyList()
@@ -116,6 +117,7 @@ object LiveCatLayoutLogic {
         val anyHiddenShown = hidden.any { it in groups || it in genreKeys }
         val names = (if (multiPlaylist) listOf("PL") else emptyList()) + listOf("HOME", "GUIDE", "SEARCH", "MULTI", FAV_CAT) +
             (if (hasRecordings) listOf("REC") else emptyList()) + ownListKeys + listOf("NEW", "ALL") +
+            (if (hasNew) listOf(NEW_CAT) else emptyList()) +
             sort(orderKeys).filter { it !in hiddenSet } + (if (anyHiddenShown) listOf("HIDDEN") else emptyList())
         return Layout(orderKeys, moveKeys, names, anyHiddenShown)
     }

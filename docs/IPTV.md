@@ -18,3 +18,14 @@ Only the parts that were checked against the code are listed here. Everything el
 - The end of the stream is only given after `write` returned, the list has entries and the series times are saved. Any producer or parse error, a refused start (language count, memory mode) or a database failure drops the new database file and the same load runs through the file path (`download*`, `build`) with its retries and questions. A cancel ends the load as before.
 - Sizes: `src.length()` is replaced by 12 times the stored list (`XtreamPipe.sizeEstimate`) for the storage check and the window size; the real size is not known while streaming. The loading screen shows the growing size without a percentage.
 - Movies and series are still fetched in parallel into temporary files and copied into the pipe after the channels: only the channel part overlaps with the parse. Rollback: `XtreamPipe.ENABLED = false`. Gain **not measured** (TECH-DEBT row 30).
+
+## M3U header tags (T-379a)
+
+The M3U parser (`Models.kt`, `entries()` with `StreamHeaderLogic.Collector`) reads these tags for the next address line and resets
+them after it: `#EXTVLCOPT:http-user-agent=`, `http-referrer=` / `http-referer=`, `http-origin=`;
+`#KODIPROP:inputstream.adaptive.stream_headers=` and `...common_headers=` (URL-encoded `k=v&k=v`); `#EXTHTTP:{flat json}`; the
+`#EXTINF` attributes `http-user-agent="..."`, `http-referrer="..."`; and a `|k=v&k=v` suffix on the address itself. Priority: suffix in
+the address, then the tag lines, then the `#EXTINF` attributes. Only User-Agent, Referer, Origin and Cookie are kept (values without
+control characters, at most 512 characters, at most 4 headers). They are stored with the address as a normalized suffix
+`url|User-Agent=<encoded>&Referer=<encoded>` (also in the playlist cache and in history). The item id is the hash of the address as the
+playlist wrote it, before the suffix is added, so favourites and history stay. Xtream and Stalker lists carry no such tags.

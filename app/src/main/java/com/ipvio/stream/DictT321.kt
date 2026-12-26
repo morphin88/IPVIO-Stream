@@ -26,7 +26,7 @@ Menü: Erinnern¦Menu: Remind me¦Menü: Hatırlat¦Meni: Podsjeti me¦Meni: Pod
 Im Archiv ansehen¦Watch in the archive¦Arşivde izle¦Gledaj u arhivi¦Gledaj u arhivi¦Гледај у архиви¦Ver en el archivo¦Voir dans les archives¦Guarda nell'archivio
 OK: von Anfang abspielen¦OK: play from the start¦OK: Baştan oynat¦OK: reproduciraj od početka¦OK: reproduciraj od početka¦OK: пусти од почетка¦OK: reproducir desde el principio¦OK : lire depuis le début¦OK: riproduci dall'inizio
 Nur Spiele auf Sendern mit Archiv¦Only games on channels with an archive¦Yalnızca arşivi olan kanallardaki maçlar¦Samo utakmice na kanalima s arhivom¦Samo utakmice na kanalima s arhivom¦Само утакмице на каналима са архивом¦Solo partidos en canales con archivo¦Uniquement les matchs sur des chaînes avec archive¦Solo partite sui canali con archivio
-Team suchen … (Handy-Tastatur funktioniert)¦Search team … (phone keyboard works)¦Takım ara … (telefon klavyesi çalışır)¦Traži tim … (tastatura telefona radi)¦Traži tim … (tipkovnica telefona radi)¦Тражи тим … (тастатура телефона ради)¦Buscar equipo … (el teclado del móvil funciona)¦Rechercher une équipe … (le clavier du téléphone fonctionne)¦Cerca squadra … (la tastiera del telefono funziona)
+Team suchen …¦Search team …¦Takım ara …¦Traži tim …¦Traži tim …¦Тражи тим …¦Buscar equipo …¦Rechercher une équipe …¦Cerca squadra …
 {0} von {1}¦{0} of {1}¦{0} / {1}¦{0} od {1}¦{0} od {1}¦{0} од {1}¦{0} de {1}¦{0} sur {1}¦{0} di {1}
 Rechts: mehr¦Right: more¦Sağ: daha fazla¦Desno: više¦Desno: više¦Десно: више¦Derecha: más¦Droite : plus¦Destra: altro
 Hinweis später, passend zum Stream¦Alert later, in step with the stream¦Uyarı daha geç, yayınla uyumlu¦Obavijest kasnije, usklađeno sa streamom¦Obavijest kasnije, usklađeno sa streamom¦Обавештење касније, усклађено са стримом¦Aviso más tarde, al ritmo del stream¦Alerte plus tard, en phase avec le flux¦Avviso più tardi, in linea con lo stream
@@ -48,7 +48,7 @@ Menü: Erinnern¦Menu: Herinneren
 Im Archiv ansehen¦Bekijk in het archief
 OK: von Anfang abspielen¦OK: vanaf het begin afspelen
 Nur Spiele auf Sendern mit Archiv¦Alleen wedstrijden op zenders met archief
-Team suchen … (Handy-Tastatur funktioniert)¦Team zoeken … (telefoontoetsenbord werkt)
+Team suchen …¦Team zoeken …
 {0} von {1}¦{0} van {1}
 Rechts: mehr¦Rechts: meer
 Hinweis später, passend zum Stream¦Melding later, in de pas met de stream
@@ -70,7 +70,7 @@ Menü: Erinnern¦القائمة: تذكير
 Im Archiv ansehen¦شاهد في الأرشيف
 OK: von Anfang abspielen¦OK: التشغيل من البداية
 Nur Spiele auf Sendern mit Archiv¦المباريات على القنوات ذات الأرشيف فقط
-Team suchen … (Handy-Tastatur funktioniert)¦ابحث عن فريق … (لوحة مفاتيح الهاتف تعمل)
+Team suchen …¦ابحث عن فريق …
 {0} von {1}¦{0} من {1}
 Rechts: mehr¦يمين: المزيد
 Hinweis später, passend zum Stream¦تنبيه لاحقاً، بما يتوافق مع البث
@@ -92,7 +92,7 @@ Menü: Erinnern¦Menu: Przypomnij mi
 Im Archiv ansehen¦Obejrzyj w archiwum
 OK: von Anfang abspielen¦OK: odtwórz od początku
 Nur Spiele auf Sendern mit Archiv¦Tylko mecze na kanałach z archiwum
-Team suchen … (Handy-Tastatur funktioniert)¦Szukaj drużyny … (klawiatura telefonu działa)
+Team suchen …¦Szukaj drużyny …
 {0} von {1}¦{0} z {1}
 Rechts: mehr¦W prawo: więcej
 Hinweis später, passend zum Stream¦Powiadomienie później, zgodnie ze streamem
@@ -114,7 +114,7 @@ Menü: Erinnern¦菜单：提醒我
 Im Archiv ansehen¦在存档中观看
 OK: von Anfang abspielen¦OK:从头播放
 Nur Spiele auf Sendern mit Archiv¦仅显示有回看的频道上的比赛
-Team suchen … (Handy-Tastatur funktioniert)¦搜索球队 …（手机键盘可用）
+Team suchen …¦搜索球队 …
 {0} von {1}¦{0}/{1}
 Rechts: mehr¦向右：更多
 Hinweis später, passend zum Stream¦稍后提示，与直播同步
@@ -136,7 +136,7 @@ Menü: Erinnern¦Menu: Lembrar
 Im Archiv ansehen¦Ver no arquivo
 OK: von Anfang abspielen¦OK: reproduzir desde o início
 Nur Spiele auf Sendern mit Archiv¦Apenas jogos em canais com arquivo
-Team suchen … (Handy-Tastatur funktioniert)¦Pesquisar time … (o teclado do celular funciona)
+Team suchen …¦Pesquisar time …
 {0} von {1}¦{0} de {1}
 Rechts: mehr¦Direita: mais
 Hinweis später, passend zum Stream¦Aviso mais tarde, em sintonia com a transmissão
@@ -158,7 +158,7 @@ Menü: Erinnern¦תפריט: הזכר לי
 Im Archiv ansehen¦צפה בארכיון
 OK: von Anfang abspielen¦OK: הפעלה מההתחלה
 Nur Spiele auf Sendern mit Archiv¦רק משחקים בערוצים עם ארכיון
-Team suchen … (Handy-Tastatur funktioniert)¦חיפוש קבוצה … (מקלדת הטלפון עובדת)
+Team suchen …¦חיפוש קבוצה …
 {0} von {1}¦{0} מתוך {1}
 Rechts: mehr¦ימינה: עוד
 Hinweis später, passend zum Stream¦התראה מאוחר יותר, בהתאם לשידור
@@ -180,7 +180,7 @@ Menü: Erinnern¦Меню: Нагадати
 Im Archiv ansehen¦Дивитися в архіві
 OK: von Anfang abspielen¦OK: відтворити з початку
 Nur Spiele auf Sendern mit Archiv¦Лише матчі на каналах з архівом
-Team suchen … (Handy-Tastatur funktioniert)¦Шукати команду … (клавіатура телефона працює)
+Team suchen …¦Шукати команду …
 {0} von {1}¦{0} з {1}
 Rechts: mehr¦Праворуч: більше
 Hinweis später, passend zum Stream¦Підказка пізніше, відповідно до трансляції

@@ -59,6 +59,15 @@ class SyncLogicTest {
         assertFalse(SyncLogic.deviceOnlyKey("ipvio_settings", "parental_hash"))
     }
 
+    /** T-482: no backup carries the parental PIN check value, for no profile; everything else stays in. */
+    @Test fun exportLeavesOutTheParentalPin() {
+        val all = mapOf("parental_hash" to "h", "parental_salt" to "s", "parental_hide" to true, "parental_home_hide" to false, "lang" to 1)
+        val expected = mapOf("parental_home_hide" to false, "lang" to 1)
+        assertEquals(expected, SyncLogic.exportable("ipvio_general", all))
+        assertEquals(expected, SyncLogic.exportable("ipvio_general_p3", all))
+        assertEquals(all, SyncLogic.exportable("ipvio_settings", all))
+    }
+
     @Test fun restoreSelection() {
         val onlyFav = setOf(SyncLogic.Category.FAVORITES)
         assertTrue(SyncLogic.shouldRestore("ipvio_catfavs_p1", onlyFav))

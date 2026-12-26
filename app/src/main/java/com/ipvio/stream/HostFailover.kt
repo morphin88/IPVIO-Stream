@@ -9,10 +9,13 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * Backup servers for Xtream logins. No Android dependencies, unit-tested.
@@ -156,6 +159,33 @@ object HostFailover {
         /** Answers that make the next server worth a try: login refused or address not found (#backup-server, 19 Nov). */
         private val FAILOVER_CODES = setOf(401, 403, 404)
 
+        /** How much of a refused answer is kept, and how long its text may take before the next server is asked. */
+        private const val REFUSAL_BYTES = 64 * 1024L
+        private const val REFUSAL_SECONDS = 1L
+
+        /**
+         * T-540: a copy of [resp] in memory (code, message, headers, start of the body); [resp] itself is closed. OkHttp allows
+         * no second request while an answer is open and throws an IllegalStateException, which callers do not expect.
+         */
+        private fun closedCopy(resp: okhttp3.Response): okhttp3.Response {
+            val start = Buffer()
+            val type = resp.body?.contentType()
+            resp.use { r ->
+                val src = r.body?.source() ?: return@use
+                val timeout = src.timeout()
+                try {
+                    timeout.deadline(REFUSAL_SECONDS, TimeUnit.SECONDS)
+                    var n = 0L
+                    while (n >= 0 && start.size < REFUSAL_BYTES) n = src.read(start, REFUSAL_BYTES - start.size)
+                } catch (e: IOException) {
+                    // Broken off, too slow or cancelled: the code is known, the text stays as far as it came
+                } finally {
+                    timeout.clearDeadline()
+                }
+            }
+            return resp.newBuilder().body(start.readByteArray().toResponseBody(type)).build()
+        }
+
         override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
             val req = chain.request()
             // Drop addresses OkHttp cannot parse up front, so a 5xx on the last usable server is returned as is
@@ -163,7 +193,7 @@ object HostFailover {
             val urls = candidates(req.url.toString()).mapNotNull { u -> u.toHttpUrlOrNull()?.let { u to it } }
             if (urls.size < 2) return chain.proceed(req)
             var last: IOException? = null
-            // The answer of the last server that responded with a refusal; returned if no other server works
+            // Closed copy of the last refusal; returned if no other server works
             var refusal: okhttp3.Response? = null
             for ((i, pair) in urls.withIndex()) {
                 val (u, target) = pair
@@ -172,13 +202,12 @@ object HostFailover {
                     // A backup is also tried when the address refuses the login or is not found (401/403/404)
                     if (resp.code >= 500 || resp.code in FAILOVER_CODES) {
                         markFailed(u)
-                        if (i < urls.lastIndex) { refusal?.close(); refusal = resp; continue }
-                        refusal?.close()
-                        return resp
+                        if (i == urls.lastIndex) return resp
+                        refusal = closedCopy(resp)
+                        continue
                     }
                     markWorking(u)
                     if (i > 0) Diag.report("Backup server used because the first one did not answer")
-                    refusal?.close()
                     return resp
                 } catch (e: IOException) {
                     if (chain.call().isCanceled()) throw e

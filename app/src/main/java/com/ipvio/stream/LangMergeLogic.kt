@@ -12,12 +12,6 @@ package com.ipvio.stream
  */
 object LangMergeLogic {
     /**
-     * T-227a: the group a title belongs to. A title with an identity key ([idKey], e.g. "movie:238") is in the group of that key,
-     * so "Der Pate" and "The Godfather" with the same TMDB id share one. A title without one is in the group of its title key
-     * [key] ("mk"); when another title with the same [key] has an identity key, it joins that group, so a language version
-     * without an id still merges with its siblings. Returns the group key and whether the group is identity based.
-     */
-    /**
      * T-227a: title key for grouping. Hyphen, en dash and em dash count as one dash and runs of spaces as one space, so
      * "Avatar - Der Herr der Elemente" and "Avatar – Der Herr der Elemente" are the same title. Only used for grouping;
      * `Item.mk`, ids and the database `merge_key` are not changed. No other name rule (subtitles, punctuation, years):
@@ -136,4 +130,26 @@ object LangMergeLogic {
 
     /** Preferred languages for the shown version: the app language. */
     fun pref(appLang: String): List<String> = listOf(appLang)
+
+    /**
+     * T-356: preferred languages for the shown version: the audio language, then the second audio language, then the app
+     * language. Empty settings ("Automatic", "None") are skipped, each language once. Before, only the app language counted,
+     * so a user with English audio and German menus got the first version in list order (often French or Hindi).
+     */
+    fun pref(audio: String, audio2: String, appLang: String): List<String> =
+        listOf(audio, audio2, appLang).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    /**
+     * T-356: cache key of one language version of a title. Series versions on a Stalker portal share their id (the id
+     * leaves the language out, so progress and lists are shared); their loaded episodes must not be.
+     */
+    fun versionKey(id: String, lang: String): String = if (lang.isEmpty()) id else "$id|$lang"
+
+    /**
+     * T-356: the language a series page switches to: the first preferred language ([pref]) one of its versions has, when
+     * the shown version ([shown]) is not in a preferred language. Null keeps the shown version, also when the user picked
+     * it by hand ([chosen]) or no version is in a preferred language.
+     */
+    fun preferredVersionLang(shown: String, versions: List<String>, pref: List<String>, chosen: Boolean): String? =
+        if (chosen || shown in pref) null else pref.firstOrNull { it != shown && it in versions }
 }

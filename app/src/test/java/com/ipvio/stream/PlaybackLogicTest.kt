@@ -126,4 +126,20 @@ class SegLogicTest {
         assertEquals("de", TrackLogic.guess("ger", "irgendwas"))
         assertEquals(null, TrackLogic.guess("und", "Track 2"))
     }
+
+    @Test fun subtitleFromSearchStaysOn() {
+        // T-379: attaching keeps the remembered audio language and stores the subtitle language (on next time)
+        assertEquals("en" to "de", TrackLogic.afterSubAttach("en" to null, "de", "German"))
+        assertEquals(null to "de", TrackLogic.afterSubAttach(null, "ger", ""))
+        assertEquals(null to "pt", TrackLogic.afterSubAttach(null, "pt-BR", "Portuguese (BR)"))
+        assertEquals(null to "fr", TrackLogic.afterSubAttach(null, "", "French"))
+        assertEquals(null to "und", TrackLogic.afterSubAttach(null, null, null))
+        // The automatic rule waits for known tracks and does not override a choice by hand
+        assertFalse(TrackLogic.autoSubsMayDecide(TrackLogic.SUB_FOREIGN, false, false, false))
+        assertTrue(TrackLogic.autoSubsMayDecide(TrackLogic.SUB_FOREIGN, false, false, true))
+        assertFalse(TrackLogic.autoSubsMayDecide(TrackLogic.SUB_FOREIGN, true, false, true))
+        assertFalse(TrackLogic.autoSubsMayDecide(TrackLogic.SUB_FOREIGN, false, true, true))
+        assertFalse(TrackLogic.autoSubsMayDecide(TrackLogic.SUB_ALWAYS, false, false, true))
+        assertFalse(TrackLogic.autoSubsMayDecide(TrackLogic.SUB_OFF, false, false, true))
+    }
 }

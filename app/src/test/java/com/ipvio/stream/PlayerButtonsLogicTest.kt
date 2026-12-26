@@ -48,4 +48,21 @@ class PlayerButtonsLogicTest {
         assertEquals(listOf("fav", "tracks", "rec"), PlayerButtonsLogic.move(l, "rec", 99))
         assertEquals(l, PlayerButtonsLogic.move(l, "backlive", 0))   // hidden: unchanged
     }
+
+    @Test
+    fun scoreOverlay_isOffUntilAdded() {
+        assertTrue(PlayerButtonsLogic.SCORE !in PlayerButtonsLogic.DEFAULT)
+        assertTrue(PlayerButtonsLogic.SCORE in PlayerButtonsLogic.ALL)
+        assertEquals(listOf("fav", "score"), PlayerButtonsLogic.toggle(listOf("fav"), PlayerButtonsLogic.SCORE))
+    }
+
+    @Test
+    fun resolve_keepsTheFormerChoiceWithoutTheScoreOverlay() {
+        assertEquals(PlayerButtonsLogic.DEFAULT, PlayerButtonsLogic.resolve(null, null))
+        assertEquals(listOf("tracks", "fav"), PlayerButtonsLogic.resolve(null, "tracks,score,fav"))
+        assertEquals(emptyList<String>(), PlayerButtonsLogic.resolve(null, ""))
+        // once stored under the new key, the former one no longer counts and the score overlay stays
+        assertEquals(listOf("score", "rec"), PlayerButtonsLogic.resolve("score,rec", "fav"))
+        assertEquals(emptyList<String>(), PlayerButtonsLogic.resolve("", "fav"))
+    }
 }

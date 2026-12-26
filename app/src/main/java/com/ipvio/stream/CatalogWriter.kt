@@ -185,6 +185,8 @@ class CatalogWriter private constructor(
             Catalog.drop(target)
             for (f in CatalogDb.filesOf(target).drop(1)) f.delete()
             if (!tmp.renameTo(target)) throw IllegalStateException("rename")
+            // T-570: a search may have opened the old file again just before the rename; closed, it cannot put old keys in place
+            Catalog.drop(target)
             File(tmp.path + "-journal").delete()
             // Keys after the database: a crash in between leaves old keys with another stamp, which the reader ignores
             if (!keysTmp.renameTo(keysTarget)) keysTarget.delete()
@@ -403,13 +405,16 @@ class CatalogWriter private constructor(
         fun start(c: Context, key: Int, dbMode: Boolean = false): CatalogWriter? {
             if (!CatalogSwitch.write && !dbMode) return null
             val tmp = CatalogDb.tmpFile(c, key)
+            var helper: CatalogDb? = null
             return try {
                 for (f in CatalogDb.filesOf(tmp)) f.delete()
                 if (!CatalogLogic.enoughSpace(c.filesDir.usableSpace)) { Diag.note("Database test write skipped: storage almost full"); return null }
-                val keysTmp = File(Catalog.keysFile(c, key).path + ".tmp")
-                for (f in listOf(keysTmp) + SearchKeysLogic.Writer.partsOf(keysTmp)) f.delete()
-                CatalogWriter(CatalogDb.file(c, key), tmp, CatalogDb(c, tmp, forWrite = true), Catalog.keysFile(c, key), keysTmp)
+                val keysTmp = SearchKeysLogic.loadTmp(Catalog.keysFile(c, key))
+                for (f in SearchKeysLogic.Writer.filesOf(keysTmp)) f.delete()   // T-570: not those of a running rebuild
+                helper = CatalogDb(c, tmp, forWrite = true)
+                CatalogWriter(CatalogDb.file(c, key), tmp, helper, Catalog.keysFile(c, key), keysTmp)
             } catch (e: Exception) {
+                runCatching { helper?.close() }   // T-570 (S5-12): preparing failed with the database open
                 for (f in CatalogDb.filesOf(tmp)) runCatching { f.delete() }
                 Diag.note("Database test write not started: " + e.javaClass.simpleName)
                 null

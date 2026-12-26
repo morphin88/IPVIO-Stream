@@ -9,6 +9,9 @@ object SeriesModLogic {
     /** Index of "Zuletzt geändert" in the Browse sort list (`SORTS` in `BrowseScreen.kt`): the last one, so stored indexes keep their meaning. */
     const val SORT_INDEX = 9
 
+    /** T-551: the sort a list opens with: movies have no "last modified" date, so the global default falls back to "Neu hinzugefügt", as in the categories ([CatSortLogic.effective]). */
+    fun sortFor(sort: Int, hasDates: Boolean): Int = if (sort == SORT_INDEX && !hasDates) CatSortLogic.NEWEST else sort
+
     /** Key of one series: server address + series ID (the same ID can exist on two servers). */
     fun key(base: String, seriesId: String): String = base.trimEnd('/') + "|" + seriesId
 
@@ -36,11 +39,21 @@ object SeriesModLogic {
     }
 
     /**
+     * The date "last modified" sorts by: the stored value ([mod]), else the provider's added date of the title. Lists loaded
+     * through the API carry "last_modified" as the added date (#434); the cards of the database mode have no address, so
+     * [SeriesMod.of] cannot look their series ID up there (#479).
+     */
+    fun sortDate(mod: Long, added: Long): Long = if (mod > 0) mod else added.coerceAtLeast(0L)
+
+    /**
      * Sort order "last modified": newest change first. Titles without a value keep the "recently added" order
      * of [RecentSortLogic.newestFirst] (provider's added date, else newest in the playlist first) behind the dated ones.
      */
-    fun <T> sortNewestFirst(items: List<T>, added: (T) -> Long, modOf: (T) -> Long): List<T> =
-        RecentSortLogic.newestFirst(items, added).sortedByDescending(modOf)
+    fun <T> sortNewestFirst(items: List<T>, added: (T) -> Long, modOf: (T) -> Long): List<T> {
+        // T-551: the date is looked up once per title, not on every comparison
+        val dated = RecentSortLogic.newestFirst(items, added).map { it to modOf(it) }
+        return dated.sortedByDescending { it.second }.map { it.first }
+    }
 
     /** "Server" part of the keys for series matched by name (playlists loaded via get.php have no series IDs). */
     const val BY_NAME = "#name"

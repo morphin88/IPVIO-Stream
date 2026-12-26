@@ -1,0 +1,136 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/** T-583: remote keys on the search screen alone; prints where the cursor is ("SHOT ... -> element @x,y" in the test results). */
+abstract class SearchFocusBase {
+    protected val R = KeyEvent.KEYCODE_DPAD_RIGHT; protected val L = KeyEvent.KEYCODE_DPAD_LEFT; protected val D = KeyEvent.KEYCODE_DPAD_DOWN
+    protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val BACK = KeyEvent.KEYCODE_BACK
+    private val watchdog = kotlin.concurrent.thread(isDaemon = true) { Thread.sleep(200_000); System.err.println("SHOT gave up"); Runtime.getRuntime().halt(3) }
+    protected lateinit var a: ComponentActivity
+    protected val list = LazyListState()
+    protected fun pump(n: Int) = repeat(n) {
+        Thread.sleep(15); ShadowLooper.idleMainLooper(48, TimeUnit.MILLISECONDS)
+        views(a.window.decorView).forEach { (it as? androidx.compose.ui.node.RootForTest)?.measureAndLayoutForTest() }
+    }
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    protected fun focus(): String {
+        val root = views(a.window.decorView).firstNotNullOfOrNull { it as? androidx.compose.ui.node.RootForTest } ?: return "no root"
+        val f = all(root.semanticsOwner.unmergedRootSemanticsNode).lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true } ?: return "NOTHING"
+        val t = all(f).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { x -> x.text } + it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        val b = f.boundsInRoot
+        return t.joinToString("/") + " @" + b.left.toInt() + "," + b.top.toInt()
+    }
+    protected fun key(vararg ks: Int, n: Int = 10) { for (k in ks) { for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) a.dispatchKeyEvent(KeyEvent(e, k)); pump(n) } }
+    protected fun say(s: String) = System.err.println("SHOT $s -> " + focus())
+    protected fun shot(n: String) = captureScreenRoboImage("build/shots/$n.png")
+    protected fun movies(p: String, n: Int, from: Int = 1) = (from until from + n).map { Item("m:$p$it", Kind.MOVIE, "$p film $it", 2000, "http://example.invalid/$p$it", null, "Drama") }
+    protected fun run(items: List<Item>, hist: List<String> = emptyList(), recent: List<String> = emptyList(), q: String = "", body: () -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.software.leanback", true)
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.hardware.touchscreen", false)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        DemoMode.enter(); PlaylistStore.showDemo(items)
+        History.ids.clear(); History.ids.addAll(hist)
+        recent.forEach { AppSettings.addSearch(app, it) }
+        SearchState.query = q; SearchState.filter = 0
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        a = c.get()
+        val factor = ThemeMath.uiFactor(Look.uiScale, 960, 540)
+        Design.k = 960f / factor / Design.WIDTH
+        a.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor, androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SmoothSpec) {
+                Box(Modifier.fillMaxSize()) { SearchScreen(4, list, {}, {}, {}) }
+            }
+        }
+        c.windowFocusChanged(true)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        pump(40)
+        views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.requestFocus()
+        pump(40)
+        shot("first-" + javaClass.simpleName); pump(20)
+        runCatching { ContentFocus.req.requestFocus() }; pump(5)
+        body()
+        c.pause().stop().destroy()
+    }
+    protected fun toTiles() { runCatching { ContentFocus.req.requestFocus() }; pump(5); repeat(10) { key(R, n = 3) } }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class SearchFocusHistTest : SearchFocusBase() {
+    @Test fun hist() { val l = movies("Alpha", 40); run(l, hist = l.take(20).map { it.id }) {
+        say("1a start"); toTiles(); say("1b tiles"); key(D); say("1c Down on tiles, watched titles, no text"); shot("s1")
+        key(U); say("1d Up"); key(D); say("1e Down on Show all") } }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class SearchFocusShiftTest : SearchFocusBase() {
+    @Test fun shift() = run(movies("Alpha", 40) + movies("Beta", 40), q = "alpha") {
+        say("2a start"); toTiles(); say("2b tiles"); key(D); say("2c first hit"); repeat(14) { key(R, n = 4) }; say("2d far right"); shot("s2")
+        key(U); say("2e Show all"); key(D); say("2f Down on Show all, shifted row")
+        repeat(14) { key(R, n = 4) }; say("2g far right")
+        SearchState.query = "beta"; pump(5); toTiles(); pump(60); say("2h tiles, new text"); shot("s2b")
+        key(D); say("2i Down on tiles, shifted row"); shot("s2c")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class SearchFocusUpTest : SearchFocusBase() {
+    @Test fun up() = run(movies("Alpha", 40), recent = listOf("foo", "bar")) {
+        say("3a start"); key(U); say("3b Up, no text, last searches"); shot("s3")
+        SearchState.query = "alp"; pump(60); runCatching { ContentFocus.req.requestFocus() }; pump(5); key(U); say("3c Up, suggestions")
+        SearchState.query = "zzzzqq"; pump(60); runCatching { ContentFocus.req.requestFocus() }; pump(5); key(U); say("3d Up, no suggestions"); shot("s3d")
+        AppSettings.clearSearch(a); SearchState.query = ""; pump(60); runCatching { ContentFocus.req.requestFocus() }; pump(5); key(U); say("3e Up, no text, no searches"); runCatching { ContentFocus.req.requestFocus() }; pump(5); repeat(9) { key(R, n = 3) }; say("3e2 on 0"); key(U); say("3e3 Up")
+        key(R); say("3f")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class SearchFocusAddTest : SearchFocusBase() {
+    @Test fun add() { val l = movies("Alpha", 40); run(l, q = "alpha") {
+        toTiles(); key(D); repeat(3) { key(R, n = 4) }; say("4a on a hit"); shot("s4a")
+        PlaylistStore.showDemo(movies("New alpha", 10) + l); pump(80); say("4b ten hits added in front"); shot("s4b")
+        PlaylistStore.showDemo(movies("More alpha", 70) + movies("New alpha", 10) + l); pump(80); say("4c seventy more"); shot("s4c")
+        PlaylistStore.showDemo(movies("Other alpha", 50)); pump(80); say("4d the title is gone"); shot("s4d")
+        key(R); say("4e Right")
+        toTiles(); say("4f tiles"); PlaylistStore.showDemo(movies("Fresh alpha", 10) + movies("Other alpha", 50)); pump(80); say("4g"); shot("s4g"); key(D); say("4h Down") } }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class SearchFocusListTest : SearchFocusBase() {
+    @Test fun list() { val l = movies("Alpha", 40) + (1..30).map { Item("s:$it", Kind.SERIES, "Alpha series $it", 2000, "", null, "Drama") } + (1..30).map { Item("l:$it", Kind.LIVE, "Alpha channel $it", null, "http://example.invalid/l$it", null, "News") }
+        run(l, q = "alpha") {
+            list.requestScrollToItem(2); pump(10); toTiles(); say("5a tiles, list at " + list.firstVisibleItemIndex); shot("s5a"); key(D); say("5b Down, list at " + list.firstVisibleItemIndex); shot("s5b")
+            SearchState.query = ""; SearchState.filter = 4; pump(60); toTiles(); say("5c tiles, Sport, nothing watched"); key(D); say("5d Down")
+        } }
+}

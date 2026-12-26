@@ -175,7 +175,7 @@ class SearchKeysLogicTest {
             val f = write(emptyList(), dir, 3L)
             val k = SearchKeysLogic.open(f, 3L, false)!!
             assertEquals(0, k.find("night").size)
-            assertEquals("a b", SearchKeysLogic.keyOf("A\nB"))   // the separator never appears inside a key
+            assertEquals("ab", SearchKeysLogic.keyOf("A\nB"))   // the separator never appears inside a key
             assertEquals(SearchIndex.norm("Amélie Straße"), SearchKeysLogic.keyOf("Amélie Straße"))
         } finally { dir.deleteRecursively() }
     }

@@ -17,6 +17,15 @@ class ReloadStatusLogicTest {
         assertEquals(1f, ReloadStatusLogic.fraction(-1L, 0L, true)!!, 0.0001f)
     }
 
+    @Test fun lineOnlyWhileAListIsLoadedBehindThePage() {
+        assertTrue(ReloadStatusLogic.showLine(loading = true, heavy = true, hasList = true))
+        // The quiet wait before the refresh at the start
+        assertFalse(ReloadStatusLogic.showLine(loading = true, heavy = false, hasList = true))
+        // Without a list the full loading screen shows
+        assertFalse(ReloadStatusLogic.showLine(loading = true, heavy = true, hasList = false))
+        assertFalse(ReloadStatusLogic.showLine(loading = false, heavy = true, hasList = true))
+    }
+
     @Test fun doneOnlyAfterASeenLoadWithoutError() {
         assertTrue(ReloadStatusLogic.showDone(wasLoading = true, loading = false, error = null))
         assertFalse(ReloadStatusLogic.showDone(wasLoading = true, loading = false, error = "HTTP 500"))

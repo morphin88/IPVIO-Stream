@@ -30,6 +30,18 @@ object MovieSourcesLogic {
         return out.values.toList()
     }
 
+    /**
+     * T-369 (issue #436): [titleRows] (same title key) plus the entries with the same TMDB id ([tmdbRows]) that are in
+     * another language than [item] and not in [titleRows] yet. The same-language entries with the TMDB id are not added: they are
+     * other titles of the provider, not other sources of this one. Same as the memory mode, which matches versions by id.
+     */
+    fun withTmdbRows(item: Item, titleRows: List<Item>, tmdbRows: List<Item>): List<Item> {
+        if (item.kind != Kind.MOVIE || tmdbRows.isEmpty()) return titleRows
+        val have = titleRows.mapTo(HashSet()) { it.id }
+        val extra = tmdbRows.filter { it.kind == Kind.MOVIE && it.lang != item.lang && it.id !in have }
+        return if (extra.isEmpty()) titleRows else titleRows + extra
+    }
+
     fun keyHash(mk: String, lang: String): Int = mk.hashCode() * 31 + lang.hashCode()
 }
 

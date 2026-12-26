@@ -1,0 +1,124 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val W = KeyEvent.KEYCODE_F12
+
+/**
+ * The same page on phone (ph), tablet (tb), upright phone (up) and TV (tv), one class each: Touch<Device><Page>Test draws <device><page>.
+ * F12 is an unused key: a pause. Taps are in dp of the screen.
+ */
+abstract class TouchPage : AppShotBase() {
+    protected fun page(p: String, touch: Boolean, tab: Int, vararg more: Pair<String, List<Int>>, open: Int? = null) =
+        app(tab, touch, p to listOf(W, W, W), *more) { if (open != null) SettingsNav.openPage = open }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhHomeTest : TouchPage() { @Test fun shot() = page("phHome", true, 0) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhMoviesTest : TouchPage() { @Test fun shot() = page("phMovies", true, 1) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhSeriesTest : TouchPage() { @Test fun shot() = page("phSeries", true, 2) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhLiveTest : TouchPage() { @Test fun shot() = page("phLive", true, 3) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhFavsTest : TouchPage() { @Test fun shot() = page("phFavs", true, MenuLogic.FAVS) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhSettingsTest : TouchPage() { @Test fun shot() = page("phSettings", true, MenuLogic.SETTINGS) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w1280dp-h800dp-land-mdpi")
+class TouchTbHomeTest : TouchPage() { @Test fun shot() = page("tbHome", true, 0) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w1280dp-h800dp-land-mdpi")
+class TouchTbMoviesTest : TouchPage() { @Test fun shot() = page("tbMovies", true, 1) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w1280dp-h800dp-land-mdpi")
+class TouchTbSeriesTest : TouchPage() { @Test fun shot() = page("tbSeries", true, 2) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w1280dp-h800dp-land-mdpi")
+class TouchTbLiveTest : TouchPage() { @Test fun shot() = page("tbLive", true, 3) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w1280dp-h800dp-land-mdpi")
+class TouchTbFavsTest : TouchPage() { @Test fun shot() = page("tbFavs", true, MenuLogic.FAVS) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w1280dp-h800dp-land-mdpi")
+class TouchTbSettingsTest : TouchPage() { @Test fun shot() = page("tbSettings", true, MenuLogic.SETTINGS) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpHomeTest : TouchPage() { @Test fun shot() = page("upHome", true, 0) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpMoviesTest : TouchPage() { @Test fun shot() = page("upMovies", true, 1) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpSeriesTest : TouchPage() { @Test fun shot() = page("upSeries", true, 2) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpLiveTest : TouchPage() { @Test fun shot() = page("upLive", true, 3) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpFavsTest : TouchPage() { @Test fun shot() = page("upFavs", true, MenuLogic.FAVS) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpSettingsTest : TouchPage() { @Test fun shot() = page("upSettings", true, MenuLogic.SETTINGS) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class TouchTvHomeTest : TouchPage() { @Test fun shot() = page("tvHome", false, 0, "tvHomeR" to listOf(R, W), "tvHomeD" to listOf(D, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class TouchTvMoviesTest : TouchPage() { @Test fun shot() = page("tvMovies", false, 1, "tvMoviesR" to listOf(R, W), "tvMoviesD" to listOf(D, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class TouchTvSeriesTest : TouchPage() { @Test fun shot() = page("tvSeries", false, 2, "tvSeriesR" to listOf(R, W), "tvSeriesD" to listOf(D, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class TouchTvLiveTest : TouchPage() { @Test fun shot() = page("tvLive", false, 3, "tvLiveR" to listOf(R, W), "tvLiveD" to listOf(D, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class TouchTvFavsTest : TouchPage() { @Test fun shot() = page("tvFavs", false, MenuLogic.FAVS, "tvFavsR" to listOf(R, W), "tvFavsD" to listOf(D, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class TouchTvSettingsTest : TouchPage() { @Test fun shot() = page("tvSettings", false, MenuLogic.SETTINGS, "tvSettingsR" to listOf(R, W), "tvSettingsD" to listOf(D, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhMovieTest : TouchPage() { @Test fun shot() = page("phm0", true, 1, "phDetail" to listOf(tap(120, 360), W, W, W), "phDetail2" to listOf(W, press(80, 225))) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhSerieTest : TouchPage() { @Test fun shot() = page("phs0", true, 2, "phSerie" to listOf(tap(120, 360), W, W, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhBrowseTest : TouchPage() { @Test fun shot() = page("phb0", true, 1, "phBrowse" to listOf(tap(790, 270), W, W, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhCatsTest : TouchPage() { @Test fun shot() = page("phc0", true, 1, "phCats" to listOf(tap(175, 33), W, W, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhGenTest : TouchPage() { @Test fun shot() = page("phg0", true, MenuLogic.SETTINGS, open = 0) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhAllTest : TouchPage() { @Test fun shot() = page("phl0", true, 3, "phAll" to listOf(tap(160, 354), W, W, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpMovieTest : TouchPage() { @Test fun shot() = page("upm0", true, 1, "upDetail" to listOf(tap(140, 450), W, W, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpBrowseTest : TouchPage() { @Test fun shot() = page("upb0", true, 1, "upBrowse" to listOf(tap(330, 335), W, W, W)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpSearchTest : TouchPage() { @Test fun shot() = app(4, true, "upSearch" to listOf(W, W, W)) { SearchState.query = "sam" } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class TouchPhWeakTest : TouchPage() { @Test fun shot() = app(0, true, "phWeak" to listOf(W, W, W, press(560, 370)), weak = true) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w392dp-h850dp-port-xhdpi")
+class TouchUpCatsTest : TouchPage() { @Test fun shot() = page("upc0", true, 1, "upCats" to listOf(tap(150, 88), W, W, W)) }

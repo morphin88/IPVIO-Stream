@@ -6,15 +6,27 @@ package com.ipvio.stream
  */
 object ArchiveLogic {
     /** One calendar day of the archive: [index] = days since 1970 in the chosen time zone, [shows] oldest first. */
-    class Day(val index: Long, val shows: List<EpgEntry>)
+    class Day(val index: Long, val shows: List<EpgEntry>) {
+        /** Row key of each show: its start time, unique also when the guide lists a start twice (T-565; an equal key crashes a lazy list). */
+        val keys: List<String> = FocusSwapLogic.uniqueKeys(shows.map { it.start.toString() })
+    }
+
+    /** Row key of each channel: its id, unique also when the playlist lists an address twice (T-565). */
+    fun channelKeys(ids: List<String>): List<String> = FocusSwapLogic.uniqueKeys(ids)
+
+    /** Row of the channel to show: the remembered one if it is still there, else the first. */
+    fun startChannel(keys: List<String>, remembered: String?): Int = keys.indexOf(remembered).coerceAtLeast(0)
 
     /** Calendar day of [sec] (epoch seconds) in a time zone with the given offset to UTC in seconds. */
     fun dayIndex(sec: Long, offsetSec: Int): Long = Math.floorDiv(sec + offsetSec, 86400L)
 
-    /** Days newest first, the shows of a day by start time. Shows without a duration are dropped. */
-    fun days(shows: List<EpgEntry>, offsetSec: Int): List<Day> =
+    /**
+     * Days newest first, the shows of a day by start time. Shows without a duration are dropped. [offsetAt] = offset to UTC in
+     * seconds at a given time (epoch seconds): the days before a clock change have another one than today (T-565).
+     */
+    fun days(shows: List<EpgEntry>, offsetAt: (Long) -> Int): List<Day> =
         shows.filter { it.end > it.start }
-            .groupBy { dayIndex(it.start, offsetSec) }
+            .groupBy { dayIndex(it.start, offsetAt(it.start)) }
             .map { (d, l) -> Day(d, l.sortedBy { it.start }) }
             .sortedByDescending { it.index }
 

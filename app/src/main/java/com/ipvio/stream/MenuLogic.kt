@@ -5,8 +5,9 @@ package com.ipvio.stream
  * Guarantees: every area occurs exactly once, "Start" (0) and "Settings" (5) can never be hidden.
  */
 object MenuLogic {
-    const val COUNT = 14
+    const val COUNT = 16
     const val HOME = 0
+    const val SERIES = 2
     const val SEARCH = 4
     const val SETTINGS = 5
     /** Since round 13 (draft): TV guide, favorites (channels), "Meine Liste" (movies/series). */
@@ -27,8 +28,15 @@ object MenuLogic {
      * `menu_hidden` stays the user's own choice. Stored orders from before get it in front of "Settings" ([parseOrder]).
      */
     const val DISCOVER = 13
+    /**
+     * T-276f: the Anime hub. Shown only while the hub is switched on (`AnimeHubLogic.gate`), after "Series"; stored orders from
+     * before get it there too ([parseOrder]).
+     */
+    const val ANIME = 14
+    /** T-276g: the Kids hub, shown like [ANIME], after it. */
+    const val KIDS = 15
     /** As in the draft: Home, Live TV, movies, series, EPG, favorites, "Meine Liste", (search), settings. */
-    val DEFAULT_ORDER = listOf(0, 3, 1, 2, SPORT, EPG, FAVS, MYLIST, VERLAUF, SEARCH, DOWNLOADS, ARCHIVE, DISCOVER, 5)
+    val DEFAULT_ORDER = listOf(0, 3, 1, 2, ANIME, KIDS, SPORT, EPG, FAVS, MYLIST, VERLAUF, SEARCH, DOWNLOADS, ARCHIVE, DISCOVER, 5)
     /**
      * Search sits at the top in the header, not in the sidebar: hidden by default.
      * EPG (round 14, user's wish): also hidden – the TV guide is reachable via Live TV.
@@ -43,7 +51,11 @@ object MenuLogic {
         for (id in 0 until COUNT) if (id !in order) {
             // New area (saved order from before): insert before "Settings", not after
             val s = order.indexOf(SETTINGS)
-            if (id >= EPG && s >= 0) order.add(s, id) else order.add(id)
+            val series = order.indexOf(SERIES)
+            val anime = order.indexOf(ANIME)
+            if (id == ANIME && series >= 0) order.add(series + 1, id)
+            else if (id == KIDS && anime >= 0) order.add(anime + 1, id)   // T-276g
+            else if (id >= EPG && s >= 0) order.add(s, id) else order.add(id)
         }
         return order
     }
@@ -52,9 +64,11 @@ object MenuLogic {
         (raw ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }
             .filter { it in 0 until COUNT && it != HOME && it != SETTINGS }.distinct()
 
-    fun move(order: List<Int>, id: Int, delta: Int): List<Int> {
+    /** [absent]: entries the list on screen does not show; a step goes past them. */
+    fun move(order: List<Int>, id: Int, delta: Int, absent: Set<Int> = emptySet()): List<Int> {
         val i = order.indexOf(id)
-        val j = i + delta
+        var j = i + delta
+        while (delta != 0 && j in order.indices && order[j] in absent) j += if (delta > 0) 1 else -1
         if (i < 0 || j < 0 || j >= order.size) return order
         val m = order.toMutableList()
         m.removeAt(i); m.add(j, id)

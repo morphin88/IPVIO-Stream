@@ -77,4 +77,11 @@ class SeriesModLogicTest {
         assertEquals(BrowseDbLogic.Order.NEW, BrowseDbLogic.passBase(SeriesModLogic.SORT_INDEX))
         assertEquals(BrowseDbLogic.Order.PROVIDER, BrowseDbLogic.passBase(1))
     }
+
+    @Test fun sortDateFallsBackToTheAddedDate() {
+        // #479: database-mode cards have no address, so the stored "last modified" is not found; API lists carry it as "added"
+        assertEquals(500L, SeriesModLogic.sortDate(500L, 100L))
+        assertEquals(100L, SeriesModLogic.sortDate(0L, 100L))
+        assertEquals(0L, SeriesModLogic.sortDate(0L, 0L))
+    }
 }

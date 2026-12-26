@@ -56,6 +56,8 @@ open class BlockLayout(private val prefName: String, val blocks: List<LayoutBloc
 
     fun block(id: String): LayoutBlock? = blocks.firstOrNull { it.id == id }
     open fun shown(id: String): Boolean = id !in hidden
+    /** T-276d: false = the block belongs to a feature that is off; the page does not list it. */
+    open fun available(c: Context, id: String): Boolean = true
 
     /** Remove unknown entries, append missing ones (new blocks) at the end, the fixed block always first. */
     private fun normalize(l: List<String>): List<String> {
@@ -80,14 +82,12 @@ open class BlockLayout(private val prefName: String, val blocks: List<LayoutBloc
     open fun setShown(c: Context, id: String, on: Boolean) { hidden = if (on) hidden - id else hidden + id; save(c) }
 
     fun move(c: Context, id: String, delta: Int) {
-        val i = order.indexOf(id)
-        val j = i + delta
-        val min = if (fixedId != null) 1 else 0
-        if (i < min || j < min || j >= order.size) return
-        val l = order.toMutableList()
-        l.removeAt(i); l.add(j, id)
-        order = l; save(c)
+        order = BlockOrderLogic.move(order, id, delta, if (fixedId != null) 1 else 0) { available(c, it) } ?: return
+        save(c)
     }
+
+    /** T-388: order and hidden blocks at once (moving in the shown order, undo). Unknown ids are dropped, missing ones appended. */
+    fun set(c: Context, order: List<String>, hidden: Set<String> = this.hidden) { this.order = normalize(order); this.hidden = hidden; save(c) }
 
     open fun reset(c: Context) { order = blocks.map { it.id }; hidden = defaultHidden; save(c) }
 
@@ -111,11 +111,17 @@ private val HOME_BLOCKS = listOf(
     LayoutBlock("news", "Neue Serien", "Zuletzt hinzugefügte Serien"),
     LayoutBlock("tops", "Beste Serien", "Die am besten bewerteten Serien"),
     LayoutBlock("sg", "Serien nach Genre", "Reihen für die häufigsten Serien-Genres"),
-    LayoutBlock("mg", "Filme nach Genre", "Reihen für die häufigsten Film-Genres")
+    LayoutBlock("mg", "Filme nach Genre", "Reihen für die häufigsten Film-Genres"),
+    LayoutBlock(HomeLayout.COLLECTIONS, SmartCatTexts.HOME_BLOCK, SmartCatTexts.HOME_BLOCK_SUB)   // T-276d
 )
 
 /** Home screen: new blocks are hidden by default so it looks as before until someone switches them on. */
 object HomeLayout : BlockLayout("ipvio_homelayout", HOME_BLOCKS, setOf("favch", "hist")) {
+    /** T-276d: the rows of the smart categories. New at the end of every stored order, but listed only while they are on. */
+    const val COLLECTIONS = "coll"
+    override fun available(c: Context, id: String): Boolean =
+        id != COLLECTIONS || SmartCatSettings.settings(c).active(MetaRepo.enabled())
+
     /**
      * T-163: the tile row exists on the classic home. On the new home it is an own switch (default off), so that the new home looks
      * as before until someone switches the tiles on; the layout's own "hidden" list keeps serving the classic home.
@@ -129,146 +135,21 @@ object HomeLayout : BlockLayout("ipvio_homelayout", HOME_BLOCKS, setOf("favch", 
 
 private val BOOMER_BLOCKS = listOf(
     LayoutBlock("clock", "Große Uhr", "Uhrzeit und Datum, gut lesbar"),
-    LayoutBlock("ch", "Meine Sender", "Die Sender, die du ausgewählt hast (sonst die Live-Favoriten)"),
+    LayoutBlock("ch", "Fernsehen", "Die Sender, die du ausgewählt hast (sonst die Live-Favoriten)"),
     LayoutBlock("resume", "Weiterschauen", "Filme und Serien dort fortsetzen, wo es aufgehört hat"),
-    LayoutBlock("vod", "Meine Filme und Serien", "Die Filme und Serien, die du ausgewählt hast"),
+    LayoutBlock("vod", "Filme und Serien", "Deine Auswahl. Ohne Auswahl: Favoriten und Meine Liste, sonst die neuesten Titel."),
     LayoutBlock("wl", "Meine Liste", "Titel aus der Merkliste"),
     LayoutBlock("hist", "Zuletzt geschaut", "Was zuletzt gestartet wurde"),
     LayoutBlock("newm", "Neue Filme", "Zuletzt hinzugefügte Filme"),
     LayoutBlock("news", "Neue Serien", "Zuletzt hinzugefügte Serien")
 )
 
-/** Boomer mode: which rows the simple home screen shows and in which order. */
+/**
+ * Boomer mode: which areas the simple home screen shows and in which order. T-389: three areas are left ([BoomerLogic.AREAS]); the other ids
+ * stay known, so a stored layout is still read ([BoomerLogic.OLD_FILM_ROWS]) and nothing in it is dropped. Ask [BoomerLogic.shown], not [shown].
+ */
 object BoomerLayout : BlockLayout("ipvio_boomerlayout", BOOMER_BLOCKS, setOf("wl", "hist", "newm", "news"))
 
-/**
- * Settings page for a block builder (T-162): one row per block, OK picks a row up, Up/Down moves it, OK drops it. The right-hand
- * side is a live miniature of the screen. [intro] is the page specific hint above the list.
- */
-@Composable
-internal fun BlockLayoutPage(ctx: Context, layout: BlockLayout, intro: String) {
-    Hint(intro)
-    val mobile = MobilePrefs.isMobile(ctx)
-    // T-224l: on a phone or tablet (the "Up" / "Down" pills exist) the hint names taps, not OK
-    Hint(RestTouchLogic.layoutHintKey(mobile, "OK: Reihe greifen und ablegen. Hoch und Runter verschieben sie. Rechts wählt „Gezeigt“ oder „Versteckt“."))
-    var grabbed by remember { mutableStateOf<String?>(null) }
-    var focused by remember { mutableStateOf<String?>(null) }
-    // Back drops a picked-up row first; only then the page is left
-    BackHandler(enabled = grabbed != null) { grabbed = null }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        Column(Modifier.weight(1f).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            layout.order.forEachIndexed { i, id ->
-                val b = layout.block(id) ?: return@forEachIndexed
-                key(id) {
-                    BlockRow(
-                        number = i + 1, title = b.title, on = layout.shown(id), grabbed = grabbed == id, mobile = mobile,
-                        canGrab = !b.fixed, canHide = true, note = if (b.fixed) "Immer oben" else null,
-                        onFocus = { if (it) focused = id else if (focused == id) focused = null },
-                        onGrab = { if (b.fixed) layout.setShown(ctx, id, !layout.shown(id)) else grabbed = if (grabbed == id) null else id },
-                        onMove = { layout.move(ctx, id, it) },
-                        onToggle = { layout.setShown(ctx, id, !layout.shown(id)) }
-                    )
-                }
-            }
-        }
-        // T-224l (P14): no miniature on a phone, the rows get the whole width
-        if (RestTouchLogic.layoutPreviewShown(mobile)) BlockPreview(layout, grabbed ?: focused, Modifier.width(300.dp))
-    }
-    ConfirmPill("Auf Standard zurücksetzen") { grabbed = null; layout.reset(ctx) }
-}
-
-/** One row of the editor. The row itself is the grab handle; the pill at the right shows and switches visibility. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-internal fun BlockRow(
-    number: Int, title: String, on: Boolean, grabbed: Boolean, mobile: Boolean, canGrab: Boolean, canHide: Boolean, note: String?,
-    onFocus: (Boolean) -> Unit, onGrab: () -> Unit, onMove: (Int) -> Unit, onToggle: () -> Unit
-) {
-    var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusField)
-    // T-168: a picked-up row stays in view while it moves: the page scrolls with it (after the new position is laid out)
-    val follow = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    LaunchedEffect(number, grabbed) { if (grabbed) { androidx.compose.runtime.withFrameNanos { }; follow.bringIntoView() } }
-    // Picked up = accent fill; plain focus = white fill (DESIGN.md 3)
-    val bg = if (grabbed) Accent1 else if (f) DS.FocusFill else if (on) DS.Overlay1 else Color.Transparent
-    val ink = if (grabbed || f) DS.FocusInk else if (on) Color.White else Muted
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            Modifier.weight(1f).height(46.dp).bringIntoViewRequester(follow).clip(shape).background(bg)
-                .border(DS.Line, if (grabbed) Accent1 else if (f) DS.FocusFill else DS.Hairline, shape)
-                .onFocusChanged { f = it.isFocused; onFocus(it.isFocused) }
-                // While a row is picked up, Up and Down move it and nothing else (the page does not scroll to another control)
-                .onPreviewKeyEvent { e ->
-                    if (!grabbed) false
-                    else if (e.type == KeyEventType.KeyDown) when (e.key) {
-                        Key.DirectionUp -> { onMove(-1); true }
-                        Key.DirectionDown -> { onMove(1); true }
-                        Key.DirectionLeft, Key.DirectionRight -> true
-                        else -> false
-                    } else e.key == Key.DirectionUp || e.key == Key.DirectionDown
-                }
-                .clickable(onClick = onGrab)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("$number", color = ink.copy(alpha = 0.7f), fontSize = 15.sp, raw = true, modifier = Modifier.width(22.dp))
-            Text(title, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-            if (note != null) Text(note, color = ink.copy(alpha = 0.7f), fontSize = DS.TextHint)
-            else if (grabbed) AppIcon(AIcon.Sliders, ink, size = 20.dp)
-        }
-        if (mobile && canGrab) {
-            SmallPill("Hoch", icon = AIcon.Up) { onMove(-1) }
-            SmallPill("Runter", icon = AIcon.Down) { onMove(1) }
-        }
-        if (canHide) SmallPill(if (on) "Gezeigt" else "Versteckt", icon = if (on) AIcon.Eye else AIcon.EyeOff, onClick = onToggle)
-    }
-}
-
-/**
- * Live miniature of the screen: the shown blocks in the chosen order, as simple shapes (slideshow, tiles, clock, rows of posters).
- * The block that has the focus or is picked up is outlined and named below. No real titles are loaded here.
- */
-@Composable
-private fun BlockPreview(layout: BlockLayout, activeId: String?, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(DS.RadiusCard)
-    val shown = layout.displayOrder().filter { layout.shown(it) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(
-            Modifier.fillMaxWidth().clip(shape).background(DS.Overlay1).border(DS.Line, DS.Hairline, shape).padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (shown.isEmpty()) Text("Nichts gezeigt", color = Muted, fontSize = 15.sp)
-            shown.forEach { id ->
-                val on = id == activeId
-                val outline = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(if (on) 2.dp else 0.dp, if (on) AccentMark else Color.Transparent, RoundedCornerShape(DS.RadiusBadge)).padding(2.dp)
-                Row(Modifier.fillMaxWidth().then(outline), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    when (id) {
-                        "hero" -> Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Overlay3))
-                        "clock" -> Box(Modifier.width(90.dp).height(22.dp).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Overlay3))
-                        "tiles" -> repeat(5) { Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Overlay3)) }
-                        else -> repeat(7) { Box(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Overlay2)) }
-                    }
-                }
-            }
-        }
-        val a = activeId?.let { layout.block(it) }
-        if (a != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(a.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(a.sub, color = Muted, fontSize = DS.TextHint)
-            }
-        }
-    }
-}
-
-/** Settings page „Startseite anpassen“. */
-@Composable
-internal fun HomeLayoutPage(ctx: Context) {
-    BlockLayoutPage(
-        ctx, HomeLayout,
-        "Schalte Reihen und Widgets der Startseite ein oder aus und lege ihre Reihenfolge fest. Die Änderung gilt sofort."
-    )
-}
 
 /** "Clock and date" widget for the home screen. */
 @Composable
@@ -285,9 +166,9 @@ fun ClockWidget(
     }
     val h24 = when (General.timeFmt) { 1 -> true; 2 -> false; else -> General.sys24 }
     val tf = remember(h24) {
-        java.text.SimpleDateFormat(if (h24) "HH:mm" else "h:mm a", java.util.Locale.getDefault()).also { it.timeZone = General.zone() }
+        java.text.SimpleDateFormat(if (h24) "HH:mm" else "h:mm a", Lang.locale()).also { it.timeZone = General.zone() }
     }
-    val df = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL, java.util.Locale.getDefault()).also { it.timeZone = General.zone() } }
+    val df = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL, Lang.locale()).also { it.timeZone = General.zone() } }
     Row(
         modifier,
         verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(dpx(24))

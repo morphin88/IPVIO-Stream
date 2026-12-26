@@ -37,7 +37,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Settings > Storage: transfer to another device (round 20).
- * Wi-Fi: small page for the phone (download/upload backup, crash report). Google Drive: optional.
+ * Wi-Fi: small page for the phone (download/upload backup, crash report). T-376b: the Phone (Wi-Fi) tab of the Backup page;
+ * Google Drive has its own tab (DriveTab) and the undo row moved to the File tab.
  */
 @Composable
 internal fun TransferSection(ctx: Context) {
@@ -51,7 +52,7 @@ internal fun TransferSection(ctx: Context) {
             restore = { t ->
                 val ok = Backup.restoreText(ctx, t) >= 0
                 // Restart so all settings apply (after answering the phone)
-                if (ok) Handler(Looper.getMainLooper()).postDelayed({ Profiles.restart(ctx) }, 1500)
+                if (ok) Handler(Looper.getMainLooper()).postDelayed({ Profiles.restart(ctx, BackupFlowLogic.NOTE_RESTORED) }, 1500)
                 ok
             }
             crash = { phoneDiagReport(ctx) }
@@ -90,16 +91,13 @@ internal fun TransferSection(ctx: Context) {
             PillButton("Übertragung beenden", Modifier.focusRequester(stopReq)) { server.stop(); serving = false }
         }
     }
-    UndoRestoreRow(ctx)
-    if (DriveSync.available()) DriveSection(ctx)
 }
 
 /** QR code (black on white, with a border – so phone cameras also read it on a dark screen). */
 @Composable
-internal fun QrImage(text: String, size: Dp = 160.dp) {
+internal fun QrImage(text: String, size: Dp = 160.dp, quiet: Int = 2) {
     val m = remember(text) { QrCode.encode(text) } ?: return
     Canvas(Modifier.size(size).clip(RoundedCornerShape(DS.RadiusCard)).background(Color.White)) {
-        val quiet = 2
         val cell = this.size.minDimension / (m.size + quiet * 2)
         for (y in m.indices) for (x in m[y].indices) if (m[y][x])
             drawRect(Color.Black, Offset((x + quiet) * cell, (y + quiet) * cell), Size(cell * 1.02f, cell * 1.02f))

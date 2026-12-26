@@ -15,6 +15,12 @@ object ReloadStatusLogic {
         else -> null
     }
 
+    /**
+     * The thin line above the pages: a load that downloads or reads a list ([heavy]; not the quiet wait before the refresh at
+     * the start) while a list is on screen. Without a list the full loading screen shows the progress.
+     */
+    fun showLine(loading: Boolean, heavy: Boolean, hasList: Boolean): Boolean = loading && heavy && hasList
+
     /** "Done" appears only when a load seen on this page ended ([wasLoading] → not loading) and no error is shown. */
     fun showDone(wasLoading: Boolean, loading: Boolean, error: String?): Boolean = wasLoading && !loading && error == null
 }

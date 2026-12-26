@@ -7,7 +7,6 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
-import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /** A playlist sent from the phone: either an M3U link or Xtream login data. */
@@ -265,6 +264,16 @@ button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;backg
         TraktAuth.Outcome.WRONG_STATE -> "This text belongs to an older sign-in. Tap Try again, sign in to Trakt once more and send the new text."
     }
 
+    /** T-648: the page after `/send` while the TV loads the playlist and may ask for the content ([PhoneHandover.page]). */
+    fun waitingPage(li: Int, code: String, ticket: String): String = PhoneHandover.page(
+        I18nCore.CODES.getOrElse(li) { "en" },
+        tr(li, "Playlist wird geladen", "Loading playlist"),
+        tr(li, "Lass diese Seite offen. Fragt der Fernseher nach den Inhalten, kannst du sie gleich hier wählen.",
+            "Keep this page open. When the TV asks for the content, you can choose it right here."),
+        tr(li, "Gesendet. Schau jetzt auf den Fernseher.", "Sent. Now look at the TV."),
+        code, ticket
+    )
+
     fun message(li: Int, kind: String): String {
         val txt = when (kind) {
             "ok" -> tr(li, "Gesendet. Schau jetzt auf den Fernseher.", "Sent. Now look at the TV.")
@@ -298,13 +307,23 @@ class PhoneChoiceBridge(
  * for transfer to another device) and read the last crash report ([crash]). What is not set
  * does not appear on the page.
  */
-class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
+class PhoneImport(
+    /** T-655: code and lock; shared with the phone remote while that runs. A screen whose QR code carries the code passes its own. */
+    val gate: PhoneGate = PhoneGate.forNewServer(),
+    private val onReceive: (PhoneInput) -> Unit
+) {
     @Volatile private var server: ServerSocket? = null
-    private val fails = java.util.concurrent.atomic.AtomicInteger(0)
-    @Volatile private var lockedAt = 0L
-    val code: String = PhoneImportLogic.newCode(SecureRandom())
+    val code: String get() = gate.code
     @Volatile var port: Int = 0
         private set
+
+    /**
+     * T-648: a playlist arrived (`/send`, `/upload`): returns a ticket of [handover] when the TV will ask this phone for the content,
+     * null = the plain "Sent" page. Runs on the server thread, before the playlist is handed to the TV.
+     */
+    var follow: ((PhoneInput) -> String?)? = null
+    /** T-648: the handover the phone page asks about under `/send/status`. */
+    var handover: PhoneHandover = PhoneHandover.shared
 
     /** Store an uploaded playlist file: (file name, content) → address "file://…" or null. */
     var saveUpload: ((String, java.io.File) -> String?)? = null
@@ -318,6 +337,8 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
     var onEpg: ((String) -> Unit)? = null
     /** Receives API keys typed on the phone (keys "tmdb", "omdb", "os", "sd"; only non-blank ones); set = the /keys page is active. Runs on the server thread, so the callback must post to the main thread itself. */
     var onKeys: ((Map<String, String>) -> Unit)? = null
+    /** T-655: the phone opened the keys form with the right code; set = the TV shows its API keys page. Runs on the server thread. */
+    var onKeysOpened: (() -> Unit)? = null
     /** Last crash report as text, null = none. */
     var crash: (() -> String?)? = null
     /** Phone search: answer a request under /api/<name> (JSON) or null = unknown. Set = the /r page is active. */
@@ -335,15 +356,20 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
     /** T-324: the content choice of a new playlist on the phone (the /choose page); set = the page is active. */
     @Volatile var choice: PhoneChoiceBridge? = null
 
+    /** T-591: the server ended by itself, not by [stop] (the phone cannot connect any more). Runs on the server thread. */
+    var onEnd: (() -> Unit)? = null
+
     fun start(): Boolean {
         if (server != null) return true
         val ss = (8765..8775).firstNotNullOfOrNull { p -> runCatching { ServerSocket(p) }.getOrNull() } ?: return false
         server = ss
         port = ss.localPort
+        // T-591 (S15-09): a limit of connections, and a failed accept or thread start ends neither the server nor the app
         thread(isDaemon = true, name = "phone-import") {
-            while (!ss.isClosed) {
-                val s = runCatching { ss.accept() }.getOrNull() ?: break
-                thread(isDaemon = true) { runCatching { handle(s) }; runCatching { s.close() } }
+            val ok = PhoneServerLogic(accept = { ss.accept() }, close = { it.close() }, serve = { handle(it) }, stopped = { ss.isClosed }).run()
+            if (!ok) {
+                runCatching { ss.close() }
+                if (server === ss) { server = null; onEnd?.invoke() }
             }
         }
         return true
@@ -418,15 +444,24 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         return out
     }
 
-    private fun codeOk(given: String?): Int = when {
-        fails.get() >= 5 && System.currentTimeMillis() - lockedAt < 60_000 -> 429
-        given.orEmpty().trim() != code -> {
-            // thread-safe counter; the lock ends after one minute without new attempts
-            if (fails.get() >= 5) fails.set(0)
-            if (fails.incrementAndGet() >= 5) lockedAt = System.currentTimeMillis()
-            403
-        }
-        else -> { fails.set(0); 200 }
+    private fun codeOk(given: String?): Int = gate.check(given)
+
+    /**
+     * T-648: the check of the waiting page, which asks every two seconds. A right code with the page's ticket does not reset the
+     * failed attempts (else the asking would lift the lock for someone guessing); everything else counts as on every page.
+     */
+    private fun waitCodeOk(given: String?, ticket: String?): Int = when {
+        gate.locked() -> 429
+        given.orEmpty().trim() == code && handover.knows(ticket) -> 200
+        else -> codeOk(given)
+    }
+
+    /** A playlist from the phone goes to the TV; the answer is the waiting page (T-648) or "Sent". */
+    private fun received(li: Int, input: PhoneInput): Reply {
+        val ticket = follow?.invoke(input)
+        onReceive(input)
+        if (ticket == null) return html(200, PhoneImportLogic.message(li, "ok"))
+        return html(200, PhoneImportLogic.waitingPage(li, code, ticket))
     }
 
     /** Input stream that counts the bytes read, so [handle] knows how much of the body is still unread. */
@@ -471,11 +506,17 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
                     200 -> {
                         val input = PhoneImportLogic.toInput(f)
                         if (input == null) html(400, PhoneImportLogic.message(li, "bad"))
-                        else { onReceive(input); html(200, PhoneImportLogic.message(li, "ok")) }
+                        else received(li, input)
                     }
                     403 -> html(403, PhoneImportLogic.message(li, "code"))
                     else -> html(c, PhoneImportLogic.message(li, "lock"))
                 }
+            }
+            // T-648: the waiting page after /send asks whether the TV wants the content choice
+            "GET /send/status" -> {
+                val c = waitCodeOk(h.query["code"], h.query["t"])
+                val body = if (c == 200) PhoneHandover.json(handover.poll(h.query["t"])) else "{}"
+                Reply(c, body.toByteArray(Charsets.UTF_8), "application/json; charset=utf-8")
             }
             // TV guide (XMLTV) address typed on the phone
             "POST /epg" -> {
@@ -497,7 +538,7 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
                 val f = PhoneImportLogic.parseForm(readSmall(ins, h.len) ?: "")
                 if (onKeys == null) html(404, PhoneImportLogic.message(li, "bad"))
                 else when (val c = codeOk(f["code"])) {
-                    200 -> html(200, PhoneImportLogic.keysPage(li, f["code"].orEmpty()))
+                    200 -> { onKeysOpened?.invoke(); html(200, PhoneImportLogic.keysPage(li, f["code"].orEmpty())) }
                     403 -> html(403, PhoneImportLogic.message(li, "code"))
                     else -> html(c, PhoneImportLogic.message(li, "lock"))
                 }
@@ -525,6 +566,24 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
                         val s = PhoneEditLogic.parseSave(f)
                         if (b == null || s == null) html(400, PhoneEditLogic.failedPage("Input incomplete or invalid. Check the name, the address, the content and the backup servers."))
                         else b.save(s)?.let { html(400, PhoneEditLogic.failedPage(it)) } ?: html(200, PhoneEditLogic.savedPage())
+                    }
+                    403 -> html(403, PhoneEditLogic.failedPage("Wrong code. Go back and try again."))
+                    else -> html(c, PhoneEditLogic.failedPage("Too many attempts. Restart the edit on the TV."))
+                }
+            }
+            // T-619: delete a playlist on the same page: same code rules, and a question before anything happens
+            "POST /edit/delete" -> {
+                val f = readSmall(ins, h.len) ?: ""
+                val code = PhoneEditLogic.field(f, "code")
+                val b = playlistEdit
+                when (val c = codeOk(code)) {
+                    200 -> if (b == null) html(404, PhoneEditLogic.failedPage("Not available on the TV.")) else {
+                        when (val step = PhoneEditLogic.deleteStep(f, b.rows())) {
+                            is PhoneEditLogic.DeleteStep.Ask -> html(200, PhoneEditLogic.confirmDeletePage(step.row, code))
+                            is PhoneEditLogic.DeleteStep.Delete ->
+                                b.delete(step.index)?.let { html(400, PhoneEditLogic.failedPage(it)) } ?: html(200, PhoneEditLogic.deletedPage(code))
+                            PhoneEditLogic.DeleteStep.Gone -> html(400, PhoneEditLogic.failedPage("Not available on the TV."))
+                        }
                     }
                     403 -> html(403, PhoneEditLogic.failedPage("Wrong code. Go back and try again."))
                     else -> html(c, PhoneEditLogic.failedPage("Too many attempts. Restart the edit on the TV."))
@@ -600,7 +659,7 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
                     val url = if (ok) save(h.query["name"].orEmpty(), tmp) else null
                     tmp.delete()
                     if (url == null) html(400, PhoneImportLogic.message(li, "file"))
-                    else { onReceive(PhoneInput(url, "", "", "")); html(200, PhoneImportLogic.message(li, "ok")) }
+                    else received(li, PhoneInput(url, "", "", ""))
                 }
             }
             // WireGuard configuration (body = the .conf file); checked here, so the phone shows an error at once
@@ -691,9 +750,26 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
             }
             // T-160d: the remote page shows posters, which the phone loads straight from TMDB or the provider
             "GET /r" -> if (api != null) Reply(200, RemoteLogic.page(li).toByteArray(Charsets.UTF_8), img = IMG_REMOTE) else html(404, PhoneImportLogic.message(li, "bad"))
+            // T-502: text typed on the phone for a field on the TV. In the body, so it is not part of an address.
+            "POST /api/type" -> {
+                val a = api
+                val json = "application/json; charset=utf-8"
+                val body = if (a != null && h.len in 1..MAX_TYPE_BODY) readSmall(ins, h.len, MAX_TYPE_BODY) else null
+                val f = body?.let { runCatching { PhoneImportLogic.parseForm(it) }.getOrNull() }
+                if (a == null) html(404, PhoneImportLogic.message(li, "bad"))
+                else if (f == null) Reply(if (h.len > MAX_TYPE_BODY) 413 else 400, "{}".toByteArray(), json)
+                else {
+                    val c = codeOk(f["code"])
+                    if (c != 200) Reply(c, "{}".toByteArray(), json)
+                    else {
+                        val j = a("type", f - "code")
+                        if (j == null) Reply(400, "{}".toByteArray(), json) else Reply(200, j.toByteArray(Charsets.UTF_8), json)
+                    }
+                }
+            }
             else -> {
                 val a = api
-                if (h.method == "GET" && a != null && h.path.startsWith("/api/")) {
+                if (h.method == "GET" && a != null && h.path.startsWith("/api/") && h.path != "/api/type") {
                     val c = codeOk(h.query["code"])
                     if (c != 200) Reply(c, "{}".toByteArray(), "application/json; charset=utf-8")
                     else {
@@ -722,6 +798,9 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         /** T-160d: the remote page also loads posters over the network (images only; scripts stay inline-only). */
         private const val IMG_REMOTE = "data: http: https:"
 
+        /** T-502: largest body of `POST /api/type` (500 characters, percent-encoded). */
+        const val MAX_TYPE_BODY = 8192L
+
         /** Largest uploadable playlist file. */
         const val MAX_UPLOAD = 400L * 1024 * 1024
 
@@ -730,13 +809,14 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         /** Largest unread body that is still read to the end before an error reply (larger ones: connection just closes). */
         const val MAX_DRAIN = 64L * 1024 * 1024
 
-        /** Local IPv4 address of the device in the Wi-Fi/LAN (or null). */
+        /** Local IPv4 address of the device in the Wi-Fi/LAN (or null). T-602: the address of a VPN tunnel only when there is no other. */
         fun localIp(): String? = runCatching {
-            NetworkInterface.getNetworkInterfaces().toList()
+            LanAddressLogic.pick(NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.inetAddresses.toList() }
-                .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
-                ?.hostAddress
+                .flatMap { n ->
+                    val tunnel = runCatching { n.isPointToPoint }.getOrDefault(false)
+                    n.inetAddresses.toList().filter { it is Inet4Address && it.isSiteLocalAddress }.map { tunnel to it.hostAddress }
+                })
         }.getOrNull()
     }
 }

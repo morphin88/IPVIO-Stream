@@ -74,11 +74,11 @@ object PlayerHandoverLogic {
     fun keepAllowed(switchOn: Boolean, tier: Int, hadError: Boolean): Boolean = switchOn && tier >= 1 && !hadError
 
     /**
-     * What a player reads when it is built: the buffer plan, the frame rate switch and the User-Agent rules of the playlists. A kept
+     * What a player reads when it is built: the buffer plan, the frame rate switch, the sound setting and the User-Agent rules of the playlists. A kept
      * player is used again only when the same text comes out now (a changed setting or playlist needs a new player).
      */
-    fun signature(bufferMode: Int, bufferLearned: Int, tier: Int, autoFps: Boolean, uaSources: String): String =
-        "$bufferMode|$bufferLearned|$tier|$autoFps|$uaSources"
+    fun signature(bufferMode: Int, bufferLearned: Int, tier: Int, autoFps: Boolean, uaSources: String, sound: Int = SoundModeLogic.AUTO, fpsAlways: Boolean = false): String =
+        "$bufferMode|$bufferLearned|$tier|$autoFps|$uaSources|" + SoundModeLogic.tag(sound) + (if (fpsAlways) "|fa" else "")   // T-379c: the sound setting is read when the player is built
 
     fun keptUsable(keptSignature: String?, nowSignature: String): Boolean = keptSignature != null && keptSignature == nowSignature
 }

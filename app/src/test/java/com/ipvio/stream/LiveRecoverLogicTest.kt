@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,18 +60,58 @@ class LiveRecoverLogicTest {
     }
 
     @Test fun limit_liveUnauthorizedIsRetriedFourTimesThenGivesUp() {
-        for (r in 0..3) assertTrue(LiveRecoverLogic.limitRetry(true, 401, r))
-        assertFalse(LiveRecoverLogic.limitRetry(true, 401, 4))
-        assertTrue(LiveRecoverLogic.limitRetry(true, 403, 0))
+        for (r in 0..3) assertTrue(LiveRecoverLogic.limitRetry(true, 401, r, true))
+        assertFalse(LiveRecoverLogic.limitRetry(true, 401, 4, true))
+        assertTrue(LiveRecoverLogic.limitRetry(true, 403, 0, true))
     }
 
     @Test fun limit_notForMoviesOrOtherCodes() {
-        assertFalse(LiveRecoverLogic.limitRetry(false, 401, 0))
-        assertFalse(LiveRecoverLogic.limitRetry(true, 404, 0))
-        assertFalse(LiveRecoverLogic.limitRetry(true, 0, 0))
+        assertFalse(LiveRecoverLogic.limitRetry(false, 401, 0, true))
+        assertFalse(LiveRecoverLogic.limitRetry(true, 404, 0, true))
+        assertFalse(LiveRecoverLogic.limitRetry(true, 0, 0, true))
+    }
+
+    @Test fun limit_notOnThirdPartyHosts() {
+        for (st in listOf(401, 403)) for (r in 0..3) assertFalse(LiveRecoverLogic.limitRetry(true, st, r, false))
     }
 
     @Test fun limit_pausesGrowToAboutHalfAMinute() {
         assertEquals(28_000L, (1..LiveRecoverLogic.LIMIT_TRIES).sumOf { LiveRecoverLogic.limitDelayMs(it) })
+    }
+
+    // T-543
+
+    @Test fun plannedReconnect_runsOnlyWhileItsReasonLasts() {
+        val fault = LiveRecoverLogic.Fault.entries
+        // Error: exactly the error it was planned for. The network callback or a zap and back has reconnected already: nothing to do.
+        assertTrue(LiveRecoverLogic.stillBroken(LiveRecoverLogic.Fault.ERROR, Player.STATE_IDLE, sameError = true))
+        for (s in listOf(Player.STATE_IDLE, Player.STATE_BUFFERING, Player.STATE_READY, Player.STATE_ENDED))
+            assertFalse(LiveRecoverLogic.stillBroken(LiveRecoverLogic.Fault.ERROR, s, sameError = false))
+        // End, stall and stopped player: only in that very state
+        val state = mapOf(LiveRecoverLogic.Fault.ENDED to Player.STATE_ENDED, LiveRecoverLogic.Fault.STALLED to Player.STATE_BUFFERING, LiveRecoverLogic.Fault.STOPPED to Player.STATE_IDLE)
+        for ((f, own) in state) for (s in listOf(Player.STATE_IDLE, Player.STATE_BUFFERING, Player.STATE_READY, Player.STATE_ENDED))
+            assertEquals("$f in state $s", s == own, LiveRecoverLogic.stillBroken(f, s, sameError = true))
+        assertEquals(4, fault.size)
+    }
+
+    @Test fun stall_aRunningChannelIsReconnectedAtOnceAsBefore() {
+        assertEquals(LiveRecoverLogic.StallStep.RECONNECT, LiveRecoverLogic.stallStep(live = true, buffered = false, readySinceOpen = true, openForMs = 10_001))
+        // The buffer of "Rewind live TV" and movies decide as before
+        assertEquals(LiveRecoverLogic.StallStep.RECONNECT, LiveRecoverLogic.stallStep(live = true, buffered = true, readySinceOpen = false, openForMs = 10_001))
+        assertEquals(LiveRecoverLogic.StallStep.RECONNECT, LiveRecoverLogic.stallStep(live = false, buffered = false, readySinceOpen = false, openForMs = 0))
+    }
+
+    @Test fun stall_aConnectionWithoutPictureKeepsHalfAMinuteThenIsReplaced() {
+        for (ms in listOf(0L, 10_001L, 20_002L, 29_999L))
+            assertEquals(LiveRecoverLogic.StallStep.KEEP, LiveRecoverLogic.stallStep(live = true, buffered = false, readySinceOpen = false, openForMs = ms))
+        assertEquals(LiveRecoverLogic.StallStep.RESTART, LiveRecoverLogic.stallStep(live = true, buffered = false, readySinceOpen = false, openForMs = 30_000))
+    }
+
+    @Test fun stall_theLargestBufferStillFillsBeforeTheConnectionIsReplaced() {
+        // A live server sends in real time: the largest buffer after a stall takes that long to fill
+        val longest = (0..2).maxOf { tier -> BufferLogic.scale(Mem.bufferPlan(tier), 2).let { maxOf(it[2], it[3]) } }
+        assertTrue("$longest ms", longest + 5_000 < LiveRecoverLogic.OPEN_MS)
+        // and one full round of repeats inside Media3 (a server error) ends on its own before that: 0 + 1 + 2 + 3 + 4 + 5 s
+        assertTrue(15_000 < LiveRecoverLogic.OPEN_MS)
     }
 }

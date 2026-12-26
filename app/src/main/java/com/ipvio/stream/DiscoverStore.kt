@@ -7,7 +7,7 @@ import com.ipvio.stream.DiscoverPrefsLogic as L
 /**
  * T-275b: settings and profile of IPVIO Discover, stored per profile in `ipvio_discover` through [Profiles.sp]
  * (decision D1; profile 0 uses the plain name, other profiles the `_p<ID>` suffix). New file, no existing key changed.
- * Rules and formats are in [DiscoverPrefsLogic]. Not called anywhere yet (Settings group T-275d, screen T-275f).
+ * Rules and formats are in [DiscoverPrefsLogic]. Used by the Discover screen, its intro and its settings page.
  *
  * Not done here, on purpose: `Backup.NAMES` (T-275h, decision D5) and the list of per-profile files that a profile delete
  * clears (`Profiles.SCOPED`, open point of T-275b).
@@ -81,6 +81,11 @@ object DiscoverStore {
     /** "Reset recommendation profile": likes, dislikes and mood counts. Settings and history stay. Works with Discover off. */
     fun resetProfile(c: Context) {
         sp(c).edit().also { e -> L.PROFILE_KEYS.forEach { e.remove(it) } }.apply()
+    }
+
+    /** S14-04: "Reset all settings": every switch back to its default. Profile and history stay. */
+    fun resetSettings(c: Context) {
+        sp(c).edit().also { e -> FLAGS.forEach { e.remove(it) } }.apply()
     }
 
     /** "Clear recommendation history". Settings and profile stay. Works with Discover off. */

@@ -9,7 +9,11 @@ object I18nCore {
     val CODES = listOf("de", "en", "tr", "bs", "hr", "sr", "es", "fr", "it", "nl", "ar", "pl", "zh", "pt", "he", "uk")
     val NATIVE = listOf("Deutsch", "English", "Türkçe", "Bosanski", "Hrvatski", "Srpski", "Español", "Français", "Italiano", "Nederlands", "العربية", "Polski", "简体中文", "Português (Brasil)", "עברית", "Українська")
 
-    private class Pat(val src: String, val re: Regex, val tr: Array<String?>, val numeric: BooleanArray)
+    private class Pat(val src: String, val re: Regex, val tr: Array<String?>, val numeric: BooleanArray) {
+        /** The template as a sample text: every placeholder filled with a digit, which both kinds accept. */
+        val probe = PH.replace(src, "0")
+        val head = src.substring(0, PH.find(src)?.range?.first ?: src.length)
+    }
 
     private val exact = HashMap<String, Array<String?>>()
     private val byDe = HashMap<String, Array<String?>>()
@@ -84,6 +88,25 @@ object I18nCore {
         }
         newMain.clear()
         pats.sortByDescending { it.re.pattern.length }
+        specialCasesFirst()
+    }
+
+    /**
+     * A pattern that is a special case of an earlier, more general one moves in front of it, otherwise it is never used
+     * (the empty search result against the empty result of a category, T-596). All other patterns keep their order.
+     */
+    private fun specialCasesFirst() {
+        for (i in 1 until pats.size) {
+            val special = pats[i]
+            for (j in 0 until i) {
+                val general = pats[j]
+                // The text before the first placeholder is compared first: cheap, and it rules out most pairs
+                if (!special.probe.startsWith(general.head) || !general.re.matches(special.probe) || special.re.matches(general.probe)) continue
+                pats.removeAt(i)
+                pats.add(j, special)
+                break
+            }
+        }
     }
 
     /**

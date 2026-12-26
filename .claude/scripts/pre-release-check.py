@@ -84,7 +84,10 @@ def load_model():
     # Same for every other loader function (loadT151Texts() ... in DictT*.kt): inline its body at the call
     for call in sorted(set(re.findall(r'\b(load\w+Texts)\(\)', lang))):
         for df in SRC.glob("Dict*.kt"):
-            fm = re.search(r'fun ' + call + r'\(\) \{(.*?)\n\}', df.read_text(encoding="utf-8"), re.S)
+            src = df.read_text(encoding="utf-8")
+            # Block body "fun x() { ... }" or expression body "fun x() = I18nCore.load(...)"
+            fm = re.search(r'fun ' + call + r'\(\) \{(.*?)\n\}', src, re.S) \
+                or re.search(r'fun ' + call + r'\(\)\s*=\s*([^\n]+)', src)
             if fm:
                 lang = lang.replace(call + "()", fm.group(1))
                 break
@@ -352,6 +355,16 @@ def check_docs(vn, vc):
                 add(S, "WARN", f"no task file for {i} in docs/tasks/")
     add(S, "INFO", f"{len(log)} commits since {BASE}; read the CHANGELOG section for the users' view")
 
+    # Open rows of the table under "## Open" (CLAUDE.md section 20); the first two lines are the header
+    site = read("docs/WEBSITE.md").split("## Open", 1)
+    rows = [r for r in site[1].splitlines() if r.startswith("|")][2:] if len(site) == 2 else None
+    if rows is None:
+        add(S, "WARN", "docs/WEBSITE.md has no section 'Open'; the website changes cannot be checked (CLAUDE.md section 20)")
+    elif rows:
+        add(S, "WARN", f"{len(rows)} open website changes in docs/WEBSITE.md; update the guides and solutions with this release (CLAUDE.md section 20)")
+    else:
+        add(S, "PASS", "no open website changes in docs/WEBSITE.md")
+
     changed = set(git("diff", "--name-only", BASE).stdout.splitlines())
     reg = read("docs/BEHAVIOUR-REGISTER.md")
     entries = re.split(r"(?m)^### ", reg)[1:]
@@ -477,6 +490,14 @@ def check_further(vn):
     for path, level, msg in rules:
         if path in changed:
             add(S, level, msg)
+    if "Require the Google client ID and secret" in read(".github/workflows/release.yml"):
+        add(S, "INFO", "release.yml stops before the build without the repository secrets GOOGLE_CLIENT_ID, "
+                       "GOOGLE_CLIENT_SECRET and TRAKT_CLIENT_ID; this script cannot see whether they are set "
+                       "(Settings > Secrets and variables > Actions)")
+    else:
+        add(S, "ERROR", "release.yml no longer has the step 'Require the Google client ID and secret': a release could "
+                        "go out without Google Drive (T-499)")
+
     ci = [f for f in changed if f.startswith(".github/workflows/")]
     if ci:
         add(S, "WARN", f"CI workflow changed ({', '.join(ci)}): needs maintainer approval (section 6 and 12)")

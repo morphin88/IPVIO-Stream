@@ -124,4 +124,44 @@ class EpgCacheLogicTest {
         assertTrue(EpgCacheLogic.channelSig(a) != EpgCacheLogic.channelSig(a + ch("3", "RTL")))
         assertTrue(EpgCacheLogic.channelSig(a) != EpgCacheLogic.channelSig(listOf(ch("1", "ARD", "ard.de"), ch("2", "ZDF"))))
     }
+
+    // T-566
+    @Test fun aGuideThatBrokeOffIsLoadedAgainAfterAnHour_aWholeOneAfterTwelve() {
+        val now = 100 * h
+        fun useAfter(part: Boolean, wait: Long) = EpgCacheLogic.decide(Triple(1L, 2L, EpgCacheLogic.savedAt(now, part)), 1L, 2L, now + wait, false)
+        assertEquals(EpgCacheLogic.Use.ONLY_CACHE, useAfter(true, h - 1))
+        assertEquals(EpgCacheLogic.Use.CACHE_THEN_NETWORK, useAfter(true, h))
+        assertEquals(EpgCacheLogic.Use.ONLY_CACHE, useAfter(false, 12 * h - 1))
+        assertEquals(EpgCacheLogic.Use.CACHE_THEN_NETWORK, useAfter(false, 12 * h))
+    }
+
+    @Test fun isPart_everyFailureOnceButADeadAddressNotForEver() {
+        assertFalse(EpgCacheLogic.isPart(brokeOff = false, failed = false, hadBefore = false, filled = 0))
+        assertTrue(EpgCacheLogic.isPart(brokeOff = true, failed = true, hadBefore = true, filled = 0))
+        assertTrue(EpgCacheLogic.isPart(brokeOff = false, failed = true, hadBefore = false, filled = 0))
+        assertTrue(EpgCacheLogic.isPart(brokeOff = false, failed = true, hadBefore = true, filled = 3))
+        assertFalse(EpgCacheLogic.isPart(brokeOff = false, failed = true, hadBefore = true, filled = 0))
+    }
+
+    @Test fun channelSig_seesEverySingleChangeInALargeList() {
+        val l = List(20_000) { ch("id$it", "Channel $it", if (it % 3 == 0) null else "tvg$it") }
+        val whole = EpgCacheLogic.channelSig(l)
+        assertEquals(whole, EpgCacheLogic.channelSig(l.shuffled(java.util.Random(566))))
+        val seen = hashSetOf(whole)
+        fun changed(i: Int, c: EpgMatchLogic.Channel) = EpgCacheLogic.channelSig(ArrayList(l).also { it[i] = c })
+        for (i in 1 until 20_000 step 997) {
+            val c = l[i]
+            assertTrue(seen.add(changed(i, ch(c.id, c.name + "x", c.tvgId))))
+            assertTrue(seen.add(changed(i, ch(c.id + "x", c.name, c.tvgId))))
+            assertTrue(seen.add(changed(i, ch(c.id, c.name, "other"))))
+            assertTrue(seen.add(changed(i, EpgMatchLogic.Channel(c.id, c.name, c.tvgId, "de"))))
+            assertTrue(seen.add(EpgCacheLogic.channelSig(l - c)))
+        }
+    }
+
+    @Test fun channelSig_seesTwoChannelsThatSwapTheirIds() {
+        assertTrue(EpgCacheLogic.channelSig(listOf(ch("1", "ARD", "a"), ch("2", "ZDF", "b"))) != EpgCacheLogic.channelSig(listOf(ch("1", "ARD", "b"), ch("2", "ZDF", "a"))))
+        assertTrue(EpgCacheLogic.channelSig(listOf(ch("1", "ab", "c"))) != EpgCacheLogic.channelSig(listOf(ch("1", "a", "bc"))))
+        assertTrue(EpgCacheLogic.channelSig(listOf(ch("1", "a", "x"), ch("1", "a", "x"))) != EpgCacheLogic.channelSig(listOf(ch("1", "a", "x"))))
+    }
 }

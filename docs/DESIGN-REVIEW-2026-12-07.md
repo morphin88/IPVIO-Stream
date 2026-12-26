@@ -1,5 +1,7 @@
 # Second opinion on the UI selection critique (2026-12-07)
 
+> **Superseded (December 2026):** the look described here is not current. [DESIGN.md](DESIGN.md) is the binding design system.
+
 Status: **review only.** No app code and no `docs/DESIGN.md` change. Everything below is a proposal for the maintainer. Nothing was compiled or run on a device (no Gradle, no Android SDK, no device here).
 
 Inputs: `PRODUCT.md`, `docs/DESIGN.md`, `docs/DESIGN-CRITIQUE-2026-12-07.md`, `docs/DESIGN-PROPOSAL-2026-12-07.md`, the picks read again from the databases of the five selection artifacts (data only, logo ignored), and the code (`Ui.kt`, `AddPlaylistScreen.kt`, `res/font`).

@@ -1,12 +1,12 @@
 package com.ipvio.stream
 
 /**
- * T-262g: pure rules of the Sports Hub Archive tab (no Android imports, covered by JVM tests).
+ * T-262g: pure rules of the archive search of the Sports Hub schedule (no Android imports, covered by JVM tests).
  * A finished game is listed when a show of the TV guide that names the game can be played from the archive of a channel.
  * The catch-up rules themselves stay in [CatchupLogic]; the player is started through the existing archive hand-over of the Live TV Archive page.
  */
 object SportArchiveLogic {
-    /** The tab offers at most this many days back (the archive of the provider may be shorter, see [range]). */
+    /** The archives are searched at most this many days back (the archive of the provider may be shorter, see [range]). */
     const val MAX_DAYS = 7
 
     /** At most this many channels have their guide read per day (cost limit on big playlists, unmeasured). */
@@ -15,14 +15,8 @@ object SportArchiveLogic {
     /** A show belongs to a game when it starts at most this long before or after the kick-off (same as Watch Live). */
     const val START_TOLERANCE_SEC = 3 * 3600L
 
-    /** Day offsets the tab can show: today back to [archiveDays] (at most [MAX_DAYS]); today alone without any archive. */
+    /** Day offsets that can be in the archive: today back to [archiveDays] (at most [MAX_DAYS]); today alone without any archive. */
     fun range(archiveDays: Int): IntRange = -archiveDays.coerceIn(0, MAX_DAYS)..0
-
-    /** Day chips, newest first (Today, Yesterday, ...). */
-    fun chips(range: IntRange): List<Int> = range.toList().sortedDescending()
-
-    /** The chosen day kept inside the range (it can leave it when the archive of the playlist gets shorter). */
-    fun clampDay(day: Int, range: IntRange): Int = day.coerceIn(range)
 
     /** A game is a candidate when it is finished: state 2 (as `SportData.Game.state`) and not postponed or canceled (status kind 2). */
     fun isCandidate(state: Int, statusKind: Int): Boolean = state == 2 && statusKind == 2
@@ -55,6 +49,4 @@ object SportArchiveLogic {
     fun <T> order(items: List<T>, startOf: (T) -> Long, popularityOf: (T) -> Int, groupOf: (T) -> String): List<T> =
         items.sortedWith(compareBy<T>({ -startOf(it) }, popularityOf, groupOf))
 
-    /** Text of the day chip: 0 today, 1 yesterday, 2 by its date (offsets <= 0). */
-    fun dayKind(offset: Int): Int = when (offset) { 0 -> 0; -1 -> 1; else -> 2 }
 }

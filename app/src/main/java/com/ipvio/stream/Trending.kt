@@ -60,16 +60,16 @@ object Trending {
     }
 
     /**
-     * The six requests (movies and series, three pages each). Stored on the device only when all six answered (a page with
+     * The requests of [TrendingLogic.requests]. Stored on the device only when all of them answered (a page with
      * fewer or no results counts); [adopt] = the result becomes the list in memory (also a partial one, then not stored).
      */
     private suspend fun fetch(c: Context, adopt: Boolean) {
         val out = HashSet<String>()
         var ok = 0
         withContext(Dispatchers.IO) {
-            for (type in listOf("movie", "tv")) for (page in 1..3) {
+            for (request in TrendingLogic.requests()) {
                 try {
-                    val url = "https://api.themoviedb.org/3/trending/$type/week?api_key=${Config.TMDB_KEY}&language=de-DE&page=$page"
+                    val url = "https://api.themoviedb.org/3/trending/$request&api_key=${Config.TMDB_KEY}"
                     val body = client.newCall(Request.Builder().url(url).build()).execute().use { r ->
                         if (r.isSuccessful) r.body?.string() else null
                     } ?: continue
@@ -89,7 +89,7 @@ object Trending {
         if (out.isEmpty()) return
         val now = System.currentTimeMillis()
         if (adopt) synchronized(this) { if (cache == null) { savedAt = now; cache = out } }
-        if (ok == 6) {
+        if (ok == TrendingLogic.requests().size) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     val f = File(c.filesDir, FILE)

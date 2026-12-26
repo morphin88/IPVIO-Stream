@@ -6,8 +6,11 @@ package com.ipvio.stream
  */
 object SportLogic {
     // Word boundaries prevent hits like "Transport"; brands without a word boundary (Eurosport, DAZN …) stand alone.
+    // T-378: a number may follow the word ("SPORT1", "Sport1+", "Sportdigital1+"); more brands written as one word
+    // ("MagentaSport", "SportTV1", "Sportitalia", "Sportsnet")
     private val CHANNEL = Regex(
-        """\b(sports?|spor|sportklub|sportdigital|deportes?|esportes?|sportivo)\b|eurosport|dazn|espn|bein\s?sports?|sky\s?sports?|supersport|""" +
+        """\b(sports?|spor|sportklub|sportdigital|deportes?|esportes?|sportivo)(?=\d|\b)|eurosport|dazn|espn|bein\s?sports?|sky\s?sports?|supersport|""" +
+            """magenta\s?sport|\bsport\s?tv|\bsportitalia|\bsportsnet|\bmotorvision|""" +
             """ziggo\s?sport|setanta|\btsn\d?\b|arena\s?sport|nova\s?sport|polsat\s?sport|eleven\s?sports?|\bfox\s?sports?\b|""" +
             """laliga|bundesliga|premier\s?league|champions\s?league|\b(nba|nfl|nhl|mlb|ufc|wwe|f1|motogp|ppv)\b|formula\s?1|formel\s?1|""" +
             """\b(tennis|golf|rugby|cricket|racing|fight|fußball|fussball|football|soccer|futbol|calcio|darts|snooker)\b""",
@@ -23,7 +26,10 @@ object SportLogic {
         RegexOption.IGNORE_CASE
     )
 
-    fun isSportChannel(i: Item): Boolean = i.kind == Kind.LIVE && (CHANNEL.containsMatchIn(i.group) || CHANNEL.containsMatchIn(i.title))
+    /** The sports pattern on one category or channel name. */
+    fun isSportName(name: String): Boolean = CHANNEL.containsMatchIn(name)
+
+    fun isSportChannel(i: Item): Boolean = i.kind == Kind.LIVE && (isSportName(i.group) || isSportName(i.title))
 
     /** T-336: the sports channels of [list], same result and order as `list.filter { isSportChannel(it) }`, the group regex once per group. */
     fun sportChannels(list: List<Item>): List<Item> =
@@ -37,6 +43,10 @@ object SportLogic {
         // [current] makes a new Slot for a changed live flag; the guide scan fills it in the background
         @Volatile private var folded: String? = null
         fun folded(): String = folded ?: SportMatchLogic.norm(prog.title + " " + prog.desc).also { folded = it }
+        /** T-490: [folded] computed once per guide entry: several channels (quality variants) carry the very same entries. */
+        internal fun fold(shared: java.util.IdentityHashMap<EpgEntry, String>) {
+            if (folded == null) folded = shared[prog] ?: folded().also { shared[prog] = it }
+        }
         internal fun copyFolded(from: Slot): Slot { folded = from.folded; return this }
     }
 
@@ -56,15 +66,18 @@ object SportLogic {
     fun collect(channels: List<Item>, progs: (Item) -> List<EpgEntry>, nowSec: Long): List<Slot> {
         val out = ArrayList<Slot>()
         val seen = HashSet<String>()
+        // T-490: the same title stands on many channels; the pattern runs once per title
+        val event = HashMap<String, Boolean>()
         for (ch in channels) {
             val list = progs(ch)
             if (list.isEmpty()) continue
             val sportCh = isSportChannel(ch)
+            val name = ch.title.lowercase()
             for (e in list) {
                 if (e.end <= nowSec) continue
-                if (!sportCh && !isSportEvent(e.title)) continue
+                if (!sportCh && !event.getOrPut(e.title) { isSportEvent(e.title) }) continue
                 // Same show on the same channel only once (duplicates from several sources)
-                if (!seen.add(ch.title.lowercase() + "|" + e.start + "|" + e.title)) continue
+                if (!seen.add(name + "|" + e.start + "|" + e.title)) continue
                 out.add(Slot(ch, e, e.start <= nowSec))
             }
         }
@@ -80,7 +93,9 @@ object SportLogic {
         val now = slots.filter { it.live }
         val soon = slots.filter { !it.live }
         // Now: ending-soon first is confusing – by channel name; Soon: by start
-        return now.sortedWith(compareBy({ !isSportEvent(it.prog.title) }, { it.ch.title.lowercase() })).take(limit) to
+        // T-490: both keys once per show, not in every comparison (this runs while the screen is composed)
+        val keyed = now.map { Triple(!isSportEvent(it.prog.title), it.ch.title.lowercase(), it) }
+        return keyed.sortedWith(compareBy({ it.first }, { it.second })).take(limit).map { it.third } to
             soon.sortedBy { it.prog.start }.take(limit)
     }
 
@@ -107,8 +122,6 @@ object SportLogic {
         Cat("Darts & Snooker", rx("""\b(darts|snooker)\b""")),
         Cat("Baseball", rx("""\b(mlb|baseball)\b"""))
     )
-    /** Number of a sport by name (-1 if it does not exist). */
-    fun catIndex(name: String): Int = CATS.indexOfFirst { it.name == name }
     val OTHER: Int get() = CATS.size
     fun catName(i: Int): String = CATS.getOrNull(i)?.name ?: "Sonstige"
 

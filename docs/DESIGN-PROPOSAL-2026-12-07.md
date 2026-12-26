@@ -1,5 +1,7 @@
 # Proposal for docs/DESIGN.md (2026-12-07)
 
+> **Superseded (December 2026):** the look described here is not current. [DESIGN.md](DESIGN.md) is the binding design system.
+
 Status: **proposal only.** Maintainer answers (7 Dec 2026): one accent-filled main action per screen becomes a rule (F5); F1 to F3 on `ListButton` are to be implemented as a small T-140 fix after the maintainer releases this evaluation. Only the maintainer edits `docs/DESIGN.md`. Source: critique `docs/DESIGN-CRITIQUE-2026-12-07.md`. No app code is changed by this file.
 
 ## A. Keep / change / drop list

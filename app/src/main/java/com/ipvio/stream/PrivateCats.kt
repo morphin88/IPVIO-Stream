@@ -46,8 +46,27 @@ object PrivateCats {
     val active: Boolean get() = keys.isNotEmpty() || parental
 
     fun isPrivate(kind: Kind, group: String): Boolean = PrivateLogic.key(kind, group) in keys
-    /** For writers that only know the id (history, resume); filled by [refresh] after each playlist load. */
-    fun isPrivateId(id: String): Boolean = id in ids
+    /** T-563: this title is in a private category, or flagged while flagged categories count as private. */
+    fun isPrivate(i: Item): Boolean = PrivateLogic.isPrivate(i, keys, parental)
+    /**
+     * For writers that only know the id (history, resume). [ids] is filled by [reload] after each playlist load and holds the
+     * titles in memory only; [started] knows the rest of what is played (T-563).
+     */
+    fun isPrivateId(id: String): Boolean = id in ids || started.isPrivate(id, keys, parental)
+
+    /**
+     * T-563: the titles started last. In the database mode a title outside the in-memory window is not in [ids], and right after
+     * the start [ids] is still empty, so a private title was recorded.
+     */
+    private val started = StartedTitles()
+    fun noteStarted(i: Item) = started.note(i)
+    /**
+     * T-563: the ids without private titles, for "the last watched one". An entry of a private title can come from another device
+     * (live sync); it is only left out here, the stored list keeps it.
+     */
+    fun shownIds(list: List<String>): List<String> = if (!active) list else list.filterNot { isPrivateId(it) }
+    /** T-563: the stored list of the active profile has been read. */
+    val ready: Boolean get() = inited
 
     /** Any list without private items (not cached). */
     fun filter(list: List<Item>): List<Item> = if (!active) list else PrivateLogic.visible(list, keys, parental)

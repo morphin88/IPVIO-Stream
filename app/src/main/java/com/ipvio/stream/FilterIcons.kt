@@ -20,6 +20,7 @@ enum class FIcon { Sort, Rating, Year, Genre, Country, Language, View, Grid, Res
 
 @Composable
 fun FilterIcon(icon: FIcon, color: Color, size: Dp = 20.dp) {
+    val color = onFocusInk(color)
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         val st = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)

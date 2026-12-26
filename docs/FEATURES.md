@@ -1,6 +1,6 @@
 # Features
 
-Feature register for version 1.5.8 (`versionName` in `app/build.gradle.kts`). Version and task references were updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
+Feature register for version 1.6 (`versionName` in `app/build.gradle.kts`). The version reference was updated on 2026-12-26; task references were last updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
 
 This file is the contract for what the app must keep doing. A feature is removed or hidden only after a decision by the maintainer, and the pull request must say so (see CLAUDE.md, section 6).
 
@@ -17,8 +17,9 @@ This file is the contract for what the app must keep doing. A feature is removed
 |---|---|---|---|---|
 | Xtream Codes playlists | `XtreamApi.kt`, `XtreamLogic.kt` | yes | unknown | Falls back to `player_api.php` when `get.php` fails |
 | Xtream backup servers with failover | `HostFailover.kt` | yes | no | T-009. See `docs/tasks/T-009-xtream-backup-servers.md` |
+| Live TV fallback: own channels, switch on hang or failed start | `LiveFallbackLogic.kt`, `LiveFallbacks.kt`, `PlayerScreen.kt` | yes | no | T-532. Only with "Live TV: other quality on stutter". See `docs/tasks/T-532-live-tv-fallback-channels.md` |
 | M3U playlists (URL and file) | `Models.kt`, `CatchupLogic.kt` | yes | unknown | |
-| Stalker/Ministra portals | `StalkerApi.kt`, `StalkerLogic.kt`, `StalkerMore.kt` | yes | unknown | Series load on open |
+| Stalker/Ministra portals | `StalkerApi.kt`, `StalkerLogic.kt`, `StalkerMore.kt`, `StalkerFind.kt` | yes | unknown | Series load on open. Only page 1 of each category loads at start; the detail page and search look for other titles on the portal by name (T-356). Search also looks up "the" + text, shows the look-up next to the hit count and goes on by itself when the request budget ran out (T-363). Search uses the portal's own search in every category, 4 at a time, with progress "Portal n/total"; portals that ignore it fall back to the name look-up (T-365) |
 | Several playlists at once (multi view, "All playlists") | `MultiLogic.kt`, `AreaSource.kt`, `SectionPlaylistUi.kt`, `MultiView.kt`, `Header.kt`, `LiveTab.kt` | yes | no | Per section (T-051): Live TV, Movies and Series each pick any number of playlists, "All playlists" on top; ticking a playlist that is not loaded loads it next to the main list. Start page and search still use the shown set. The earlier "All playlists" entry depended on two or more shown playlists, see Known issues |
 | Playlist edit window and per-playlist refresh plan | `PlaylistStore.kt`, `PlaylistRefresh.kt`, `PlaylistRefreshLogic.kt` | yes | no | 1.4.8 |
 | Download location (internal storage or SD card / USB stick), moving the downloads | `DownloadStore.kt` (`baseDirs`, `moveTo`), `DownloadMoveLogic.kt`, `DownloadUi.kt` | yes | no | T-084. Local storage only, no cloud upload |
@@ -27,13 +28,13 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Live TV and TV guide (XMLTV) | `Epg.kt`, `EpgFull.kt` | yes | unknown | |
 | Own TV guide: fallback, guide logos, manual channel choice (T-153) | `EpgOverrideLogic.kt`, `EpgPicker.kt`, `Epg.kt` | yes | unknown | |
 | Catch-up | `Catchup.kt`, `CatchupLogic.kt` | yes | unknown | Works only if the provider supplies it |
-| Live rewind with buffer | `LiveTimeshift.kt` | yes | unknown | |
+| Live rewind with buffer | `LiveTimeshift.kt`, `LiveTap.kt`, `TapLogic.kt` | yes | unknown | T-527: limited by buffer size or by a rewind time of up to 4 hours. Optionally on a USB stick or SD card. Not device tested |
 | Recording | `Recorder.kt` | yes | unknown | |
 | Second stream (picture-in-picture or split) | `DualView.kt` | yes | unknown | |
 | Lazy series loading | `LazySeries.kt` | yes | unknown | |
 | Live quality bundles | `LiveBundle.kt` | yes | unknown | |
 | Technical stream info on the detail page | `MediaProbe.kt`, `MediaProbeLogic.kt` | yes | no | T-033. See `docs/tasks/T-033-media-probe.md` |
-| Trailer playback | `TrailerDialog.kt`, `TrailerLogic.kt` | yes | no | T-032 |
+| Trailer playback | `TrailerPreview.kt`, `TrailerView.kt`, `TrailerViewLogic.kt`, `TrailerLogic.kt` | yes | yes | T-032, T-401 |
 | Player | `PlayerScreen.kt` | yes | unknown | Protected area (CLAUDE.md, section 5) |
 
 ## Browsing, favorites and organisation
@@ -41,6 +42,8 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Feature | Code anchor | Code present | Device tested | Notes |
 |---|---|---|---|---|
 | Trailer behind the detail page header (Prime Video style) and on the home screen | `TrailerPreview.kt`, `TrailerLogic.kt` | yes | yes | WebView under the Compose view with a hole in the backgrounds (`TrailerHole`); see CHANGELOG |
+| Discover picks on the Android TV home screen (preview channel "Recommended for you") | `PreviewRow.kt`, `PreviewRowLogic.kt` | yes | no | Off by default; needs Discover and a TMDB key; API 26 and up with a TV provider |
+| "Continue watching" on the Android TV home screen (Watch Next) | `WatchNext.kt`, `WatchNextLogic.kt` | yes | no | Off by default; API 26 and up with a TV provider |
 | Home screen | `HomeScreen.kt`, `HomeParts.kt` | yes | unknown | Reported as lost after updates, see Known issues |
 | Favorites for channels, movies and series | `Store.kt` (`Library`), `CatFavs.kt` | yes | unknown | |
 | Manual order of favorites | `FavOrderLogic.kt`, `FavReorder.kt` | yes | no | T-014 and T-018 |
@@ -51,10 +54,24 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Recently added | `RecentSortLogic.kt` | yes | unknown | |
 | Profiles (max. 5) | `Profiles.kt` | yes | unknown | |
 | Parental control | `Parental.kt`, `ParentalLogic.kt` | yes | unknown | 4-digit PIN, SHA-256 with salt, lock after 5 failed attempts for 60 s |
-| Boomer mode (simplified interface) | `Boomer.kt` | yes | unknown | |
-| Styles: IPVIO, Minimal, Modern dark (background, menu, start page and cards in one step; colour theme stays) | `StyleLogic.kt`, `SettingsHub.kt` (`DesignPage`), `Store.kt` (`AppSettings.applyStyle`) | yes | no | T-212, issue #300; `docs/DESIGN.md` 2.6 |
+| Simple mode (simplified interface) | `Boomer.kt`, `BoomerExit.kt`, `BoomerSettings.kt`, `BoomerLogic.kt` | yes | unknown | |
+| Styles: IPVIO, Minimal, Modern dark, Cinema, Compact, Soft, Weak device (background, menu, start page and cards in one step; colour theme stays) | `StyleLogic.kt`, `SettingsHub.kt` (`DesignPage`), `Store.kt` (`AppSettings.applyStyle`) | yes | no | T-212, issue #300; `docs/DESIGN.md` 2.6 |
 | Demo mode ("Continue without playlist") | `DemoMode.kt` | yes | no | Memory only, nothing saved |
 | Live quality bundles, reminders, screen-edge calibration | `Live.kt`, `FitCalibration.kt` | yes | unknown | |
+
+## Smart categories
+
+Plan: `docs/tasks/T-276-smart-categories-PLAN.md`. Storage: [ADR 0012](adr/0012-smart-category-storage.md).
+
+| Feature | Code anchor | Code present | Device tested | Notes |
+|---|---|---|---|---|
+| 53 collections on Home, Movies, Series and in "Categories" | `CollectionRules.kt`, `SmartCatTitles.kt`, `HomeScreen.kt` | yes (`CollectionRulesTest`, `SmartCatLogicTest`) | no | T-276d, B-452. Off by default |
+| Loading of the TMDB lists with consent, pause and continue | `SmartCatFetch.kt`, `SmartCatStore.kt` | yes (`SmartCatFetchLogicTest`, `SmartCatDbLogicTest`) | no | T-276c, B-451 |
+| Anime hub: menu entry, switch All / Movies / Series, own categories | `AnimeHubLogic.kt`, `SmartCatTitles.kt` (`anime`), `HomeScreen.kt`, `Sidebar.kt` | yes (`AnimeHubLogicTest`) | no | T-276f, B-453. Off by default, asks again before it loads the anime lists |
+| Marks by hand on the title page; smart categories in the backup | `SmartCatMarks.kt`, `SyncLogic.kt`, `Backup.kt` | yes (`SmartCatMarksTest`) | no | T-276h, B-631. The consent never travels |
+| Hub titles hidden from Movies, Series, search and Home | `HubHide.kt`, `HomeScreen.kt`, `SearchScreen.kt`, `BrowseScreen.kt`, `HomeDb.kt` | partly (`HubHideSettingsTest`) | no | T-276i, B-632. Off by default |
+| Kids hub: menu entry, age setting, only rated titles | `KidsHubLogic.kt`, `SmartCatFetch.kt` (ages), `SmartCatTitles.kt` (`buildKids`), `SmartCatSettingsBlock.kt` | yes (`KidsHubLogicTest`) | no | T-276g, B-634. Off by default, own consent. Not a lock. Live TMDB not checked |
+| Settings tab "Smart categories" | `SmartCatSettingsBlock.kt`, `SmartCatTexts.kt`, `DictT276.kt` | yes (`SmartCatTextsTest`) | no | 16 languages, not reviewed by native speakers |
 
 ## Discover
 
@@ -74,7 +91,7 @@ Branch `claude/t-275-discover` (T-275a to T-275h), not in `dev` yet. Plan: `docs
 
 | Feature | Code anchor | Code present | Device tested | Notes |
 |---|---|---|---|---|
-| Sports hub (ESPN, leagues, tables) | `SportHub.kt`, `SportLeague.kt`, `SportTable.kt`, `SportTab.kt`, `SportUi.kt` | yes | no | Competitions added in 1.4.8 are off by default and their ESPN addresses are not verified |
+| Sports hub (ESPN, leagues, tables) | `SportHub.kt`, `SportToday.kt`, `SportSchedule.kt`, `SportMine.kt`, `SportChannels.kt`, `SportLeague.kt`, `SportUi.kt` | yes | no | Competitions added in 1.4.8 are off by default and their ESPN addresses are not verified |
 | Sports alerts | `SportAlerts.kt`, `SportWatch.kt` | yes | no | 1.4.8 |
 | Sports Hub settings | `SportSettings.kt`, `SportHubPrefs.kt` | yes | no | 1.4.8 |
 
@@ -86,7 +103,7 @@ Branch `claude/t-275-discover` (T-275a to T-275h), not in `dev` yet. Plan: `docs
 | VPN with WireGuard (import a `.conf`, encrypted storage) | `AppVpn.kt`, `VpnLogic.kt`, `VpnSettings.kt` | yes | no | T-049e. No kill switch |
 | Certificate consent for plain HTTP (TLS fallback) | `TlsFallback.kt`, `TlsFallbackLogic.kt` | yes | no | Open security item: silent HTTPS-to-HTTP downgrade, see `docs/SECURITY.md` |
 | Phone import, transfer, crash report | `PhoneImport.kt` | yes | unknown | Ports 8765-8775. Plain HTTP on the local network |
-| Phone remote and phone search | `RemoteHub.kt`, `RemoteLogic.kt`, `RemoteUi.kt`, `RemoteMore.kt`, `RemoteNav.kt`, `RemoteBrowse.kt`, `RemoteKeyLogic.kt` | yes | unknown | Routes `/r` and `/b/CODE` are protected (CLAUDE.md, section 5). T-160: tabs Remote, Search, Setup; D-pad and keys (`key`); browsing with posters (`browse`, `info`); colour key labels (`ckeys`). `/b/CODE` is not in the code (T-037, T-160) |
+| Phone remote and phone search | `RemoteHub.kt`, `RemoteLogic.kt`, `RemoteUi.kt`, `RemoteMore.kt`, `RemoteNav.kt`, `RemoteBrowse.kt`, `RemoteKeyLogic.kt` | yes | unknown | Routes `/r` and `/b/CODE` are protected (CLAUDE.md, section 5). T-160: tabs Remote, Search, Setup; T-382: now playing card, tracks, quick start bar, touchpad (B-635); D-pad and keys (`key`); browsing with posters (`browse`, `info`); colour key labels (`ckeys`). `/b/CODE` is not in the code (T-037, T-160) |
 | Color keys (press and hold) | `ColourKeyLogic.kt`, `RemoteNav.kt`, `MainActivity.kt` (`dispatchKeyEvent`), `General.kt` (`colour_keys`) | yes (`ColourKeyLogicTest`) | unknown | T-160c, B-153 |
 | List import (Letterboxd, MAL, Trakt) | `ListImport.kt`, `ListImportUi.kt`, `ListImportApply.kt` | yes | unknown | |
 | Trakt sync | `ListImportApply.kt`, `HomeScreen.kt`, `SettingsHub.kt` | yes | no | T-030 and T-031. **Unverified** how far the sync goes |

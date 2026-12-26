@@ -1,12 +1,9 @@
 package com.ipvio.stream
 
 import android.content.Context
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -23,8 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
@@ -76,13 +70,11 @@ fun SectionPlaylistPopup(tab: Int, onChanged: () -> Unit = {}, onDismiss: () -> 
     val eligible = lists.indices.filter { SectionSourceLogic.eligible(PlaylistMode.get(ctx, lists[it].url), tab) }
     val eligibleShown = eligible.map { PlaylistStore.key(lists[it].url) }.filter { it in shownKeys }.toSet()
     val first = remember { FocusRequester() }
-    Popup(popupPositionProvider = belowAnchor, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+    AppPopup(belowAnchor, onDismiss) {
         // Without a focused row the remote cannot reach the menu (D-pad and OK did nothing); same as OptionPopup
         LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(50)) { runCatching { first.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
-        val shape = RoundedCornerShape(DS.RadiusM)
         Column(
-            Modifier.width(320.dp).heightIn(max = 400.dp).clip(shape)
-                .background(Surf.copy(alpha = 0.97f)).border(1.dp, DS.Overlay3, shape).padding(8.dp)
+            Modifier.width(320.dp).heightIn(max = 400.dp).windowSurface(DS.RadiusKey).padding(8.dp)
                 // Left or Right closes the list, like Back (T-077)
                 .onPreviewKeyEvent { e: KeyEvent ->
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) { onDismiss(); true } else false
@@ -104,7 +96,7 @@ fun SectionPlaylistPopup(tab: Int, onChanged: () -> Unit = {}, onDismiss: () -> 
                     val key = PlaylistStore.key(pl.url)
                     val mode = PlaylistMode.get(ctx, pl.url)
                     val fits = SectionSourceLogic.eligible(mode, tab)
-                    if (!fits) DisabledRow(pl.name + " · " + Lang.tr(PlaylistMode.labels.getOrElse(mode) { "" }))
+                    if (!fits) DisabledRow(pl.name + " · " + PlaylistMode.label(mode))
                     else {
                         val shown = key in shownKeys
                         OptionRow(pl.name, SectionSourceLogic.checked(shown, true, key, sel)) {

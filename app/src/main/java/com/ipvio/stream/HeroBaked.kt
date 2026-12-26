@@ -37,10 +37,10 @@ internal fun HeroBakedPicture(item: Item, fadeMs: Int, scrollY: () -> Int, modif
     val bgArgb = bg.toArgb()
     var win by remember { mutableStateOf(IntSize.Zero) }
     val deck = remember { BakedDeck() }
-    val shades = remember(bgArgb) { HeroShades(bg) }
+    val shades = remember(bgArgb, Lang.code()) { HeroShades(bg) }
     val url = rememberMeta(item)?.backdrop
     // T-320a (test builds): the bit HERO_LOW_RES bakes at half the width and height; the key holds the size, so the two never mix
-    val div = if (BbSwitch.off(BillboardPerfLogic.HERO_LOW_RES)) 2 else 1
+    val div = if (DevicePerf.reduceVisuals || BbSwitch.off(BillboardPerfLogic.HERO_LOW_RES)) 2 else 1   // redesign: also on a weak device (a quarter of the memory)
     LaunchedEffect(url, win, bgArgb, fadeMs, div) {
         if (win.width <= 0 || win.height <= 0) return@LaunchedEffect
         if (url == null) { deck.show(null, 0); return@LaunchedEffect }

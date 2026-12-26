@@ -465,6 +465,12 @@ object CatalogLogic {
 
     const val VERSIONS_SQL = "SELECT $COLS FROM item WHERE merge_key IS NOT NULL AND merge_key = ? AND kind = ? ORDER BY rowid"
 
+    /**
+     * T-369 (issue #436): the entries of one kind with the same TMDB id, playlist order. Finds language versions that carry
+     * a different title ("Movie X" and "Film X"). Partial index `item_tmdb`; the `IS NOT NULL` term lets the planner use it.
+     */
+    const val TMDB_VERSIONS_SQL = "SELECT $COLS FROM item WHERE tmdb IS NOT NULL AND tmdb = ? AND kind = ? ORDER BY rowid"
+
     /** T-108 (R6): the years of a kind or a category ([inCategory]) in the shown languages ([hidden] placeholders, as text). */
     fun yearsSql(inCategory: Boolean, hidden: Int): String =
         "SELECT DISTINCT year FROM item WHERE kind = $ARG" + (if (inCategory) " AND grp = $ARG" else "") + " AND year > 0" +
@@ -478,6 +484,12 @@ object CatalogLogic {
         require(n in 1..MAX_ARGS) { "keys" }
         return "SELECT $COLS FROM item WHERE merge_key IS NOT NULL AND merge_key IN (" + List(n) { "?" }.joinToString(",") +
             ") AND kind = $ARG"
+    }
+
+    /** T-276d: every entry of one kind with one of these TMDB ids ([n] placeholders). Partial index `item_tmdb`, as [TMDB_VERSIONS_SQL]. */
+    fun byTmdbSql(n: Int): String {
+        require(n in 1..MAX_ARGS) { "ids" }
+        return "SELECT $COLS FROM item WHERE tmdb IS NOT NULL AND tmdb IN (" + List(n) { "?" }.joinToString(",") + ") AND kind = $ARG"
     }
 
     /** Episode block of a series by its row. */

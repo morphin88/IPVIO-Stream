@@ -64,7 +64,7 @@ class DictT212Test {
     }
 
     @Test fun thereIsOneNameAndOneDescriptionPerStyle() {
-        // three styles (StyleLogic.STYLES): IPVIO keeps its brand name and needs no row
-        assertEquals(3, StyleLogic.STYLES.size)
+        // T-430: seven styles. The studio's names and descriptions are in StudioPages; the rows of the newer ones are in DictT430
+        assertEquals(7, StyleLogic.STYLES.size)
     }
 }

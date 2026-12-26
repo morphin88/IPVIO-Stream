@@ -97,7 +97,9 @@ internal object BrowseDb {
      */
     suspend fun open(
         c: Context, db: BrowseDbReq?, sort: Int, want: BrowseDbLogic.Want, focus: Int, oldIds: () -> List<String>,
-        pass: (() -> Pass)? = null, lang: String? = null
+        pass: (() -> Pass)? = null, lang: String? = null,
+        /** T-507: the previews of the categories page open a list per selected category: no speed line for them. */
+        quiet: Boolean = false
     ): BrowsePaged? {
         if (db == null) return null
         val dbMode = PlaylistStore.dbKey != null
@@ -137,7 +139,7 @@ internal object BrowseDb {
             val t1 = SpeedLog.now()
             for (p in BrowseDbLogic.pagesFor(focus, ids.size).let { r -> if (r.isEmpty()) r else r.first..minOf(r.last, r.first + 1) }) paged.loadNow(p)
             val pageMs = SpeedLog.now() - t1
-            Diag.note(BrowseDbLogic.speedLine(SpeedLog.now() - t0, ids.size, idsMs, rowCount, pageMs,
+            if (!quiet) Diag.note(BrowseDbLogic.speedLine(SpeedLog.now() - t0, ids.size, idsMs, rowCount, pageMs,
                 if (grp != null) "category" else if (stored != null) "whole kind, stored order" else "whole kind"))
             if (dbMode) return paged
             // E9: the test build compares with the old path and keeps the old list when anything differs
@@ -196,8 +198,11 @@ internal object BrowseDb {
 internal object SearchDb {
     const val MAX_HITS = 2_000
 
-    /** Movies and series for [q], or null (not in the database mode, no database, no key file). */
-    fun find(c: Context, q: String): Pair<List<Item>, List<Item>>? {
+    /**
+     * Movies and series for [q], or null (not in the database mode, no database, no key file). T-584: [stop] is called between
+     * the blocks read from the database and may throw a CancellationException, so a pass ends when the typing went on.
+     */
+    fun find(c: Context, q: String, stop: () -> Unit = {}): Pair<List<Item>, List<Item>>? {
         if (PlaylistStore.dbKey == null) return null
         val cat = PlaylistStore.catalog(c) ?: return null
         return try {
@@ -206,11 +211,12 @@ internal object SearchDb {
             val shown = PlaylistStore.shownFilter()
             // F10: hits of hidden languages (a database with every language) are left out before the cap
             val langs = cat.hiddenLangs(PlaylistStore.hiddenNow)
-            fun read(rows: LongArray): List<Item> {
-                if (langs.isEmpty()) return PrivateCats.filter(cat.byRowids(if (rows.size > MAX_HITS) rows.copyOf(MAX_HITS) else rows).filter(shown))
+            fun read(hits: LongArray): List<Item> {
+                val rows = if (langs.isEmpty() && hits.size > MAX_HITS) hits.copyOf(MAX_HITS) else hits
                 val out = ArrayList<Item>()
                 var from = 0
                 while (from < rows.size && out.size < MAX_HITS) {
+                    stop()
                     val to = minOf(from + CatalogLogic.MAX_ARGS, rows.size)
                     for (i in cat.byRowids(rows.copyOfRange(from, to))) if (out.size < MAX_HITS && i.lang !in langs) out.add(i)
                     from = to
@@ -218,6 +224,8 @@ internal object SearchDb {
                 return PrivateCats.filter(out.filter(shown))
             }
             read(h.movies) to read(h.series)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e   // T-584: the typing went on, not a fault of the database
         } catch (e: Exception) {
             Diag.note("Search database: not read (" + e.javaClass.simpleName + ")")
             null
@@ -242,7 +250,8 @@ internal object BrowseFacetsDb {
 
     fun read(c: Context, db: BrowseDbReq): Result? {
         if (PlaylistStore.dbKey == null) return null
-        val key = listOf(db, PlaylistStore.hiddenNow, PlaylistStore.dbKey)
+        // T-553: with the genres and countries known now: a title that got its first ones on the detail page is not in an older result
+        val key = listOf(db, PlaylistStore.hiddenNow, PlaylistStore.dbKey, MetaRepo.choiceChanges)
         last?.let { (k, at, r) -> if (k == key && SpeedLog.now() - at < 10_000L) return r }
         return readNow(c, db)?.also { last = Triple(key, SpeedLog.now(), it) }
     }

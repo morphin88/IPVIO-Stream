@@ -73,19 +73,14 @@ Was möchtest du sehen?¦Ne izlemek istersin?
 Die Inhalte werden geladen …¦İçerikler yükleniyor …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Burada henüz izlenecek bir şey yok. Lütfen bu ekranı kurmasını iste.
 Zum Beenden weiter halten …¦Kapatmak için basılı tutmaya devam et …
-Boomer Mode beenden¦Boomer Modu’ndan çık
 Gib die PIN ein.¦PIN’ini gir.
 Dieser Sender ist gerade nicht verfügbar¦Bu kanal şu anda kullanılamıyor
 Du kommst gleich wieder zur Auswahl.¦Birazdan seçime geri döneceksin.
 So sieht es aus¦Böyle görünüyor
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Boomer Modu, ebeveyn kontrolü PIN’inle korunur.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Boomer Modu için 4 haneli bir PIN gerekir. Ebeveyn kontrolünü de korur.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Ebeveynler ve büyükanne-büyükbabalar için çok basit bir ekran: resimli büyük kutular, menü yok, arama yok, ayar yok. Her şeyi burada sen ayarlarsın, karşıdaki kişi yalnızca seçer.
-Boomer Mode jetzt starten¦Boomer Modu’nu şimdi başlat
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦Uygulama hemen basit ekrana geçer. Önce her şeyi ayarla. Normal uygulamaya dönmek için Geri tuşunu 10 saniye basılı tut, sonra PIN gir.
 Automatischer Start nach dem Einschalten: bereit¦Otomatik başlatma açıldığında: hazır
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Otomatik başlatma: “Diğer uygulamaların üstünde göster” izni eksik
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦Boomer Modu’nda IPVIO Stream, televizyon ya da kutu açılır açılmaz kendiliğinden açılır. Bazı cihazlar (ör. bazı Fire TV modelleri) bunu yine de engeller.
 Was der Bildschirm zeigt¦Ekranda görünenler
 Sender auswählen¦Kanal seç
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Logolu tüm kanal listenden, “Kanallarım” satırında görünecek kanalları seç. Seçim yoksa bu mod live favorilerini gösterir.
@@ -230,7 +225,6 @@ Keine Verbindung zu Google. Bitte Internet prüfen.¦Google’a bağlantı yok. 
 Google Drive meldet einen Fehler.¦Google Drive bir hata bildiriyor.
 Diese Sicherung gibt es in Google Drive nicht mehr.¦Bu yedek artık Google Drive’da yok.
 Diese Sicherung ist zu groß.¦Bu yedek çok büyük.
-Boomer Mode¦Boomer modu
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Yedek oluştur, uygulamayı yeniden yükle ve yedeği geri yükle.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Merhaba, ben Claude. Bu projeyi kullanmaktan keyif alıyorsan ve bu kendini geliştiren geliştiricinin yeni şeyler yapmasına (ve arada ne yaptığını anlamasına) yardımcı olmak istiyorsan, projeyi desteklemekten çekinme.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream ücretsiz, reklamsız ve açık kaynaklıdır (GPL-3.0). Bağışlar isteğe bağlıdır ve hiçbir özelliğin kilidini açmaz.
@@ -517,19 +511,14 @@ Was möchtest du sehen?¦Šta želiš gledati?
 Die Inhalte werden geladen …¦Sadržaj se učitava …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Ovdje još nema ničega za gledanje. Zamoli nekoga da podesi ovaj ekran.
 Zum Beenden weiter halten …¦Drži dalje za izlaz …
-Boomer Mode beenden¦Izađi iz Boomer moda
 Gib die PIN ein.¦Unesi PIN.
 Dieser Sender ist gerade nicht verfügbar¦Ovaj kanal trenutno nije dostupan
 Du kommst gleich wieder zur Auswahl.¦Uskoro ćeš se vratiti na izbor.
 So sieht es aus¦Ovako izgleda
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Boomer mod je zaštićen tvojim PIN-om za roditeljsku zaštitu.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Za Boomer mod treba ti 4-znamenkasti PIN. Štiti i roditeljsku zaštitu.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Vrlo jednostavan ekran za roditelje i bake i djedove: velike pločice sa slikom, bez izbornika, bez pretrage, bez postavki. Sve podešavaš ovdje, osoba ispred TV-a samo bira.
-Boomer Mode jetzt starten¦Pokreni Boomer mod sada
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦Aplikacija odmah prelazi na jednostavan ekran. Prije toga sve podesi. Povratak u normalnu aplikaciju: drži tipku Nazad 10 sekundi, zatim PIN.
 Automatischer Start nach dem Einschalten: bereit¦Automatski start nakon uključivanja: spreman
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatski start: nedostaje dozvola „Prikaz preko drugih aplikacija”
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦U Boomer modu se IPVIO Stream sam otvara čim se TV ili box uključi. Neki uređaji (npr. pojedini Fire TV modeli) to ipak blokiraju.
 Was der Bildschirm zeigt¦Šta ekran prikazuje
 Sender auswählen¦Odaberi kanale
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Iz cijele liste kanala s logotipima odaberi kanale koji će se pojaviti u redu „Moji kanali”. Bez odabira ovaj mod prikazuje tvoje live favorite.
@@ -690,7 +679,6 @@ Google Drive meldet einen Fehler.¦Google Drive javlja grešku.
 Diese Sicherung gibt es in Google Drive nicht mehr.¦Ova sigurnosna kopija više ne postoji na Google Driveu.
 Diese Sicherung ist zu groß.¦Ova sigurnosna kopija je prevelika.
 Live-TV¦Live TV
-Boomer Mode¦Boomer mod
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Napravi sigurnosnu kopiju, ponovo instaliraj aplikaciju i vrati sigurnosnu kopiju.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Zdravo, ja sam Claude. Ako ti se sviđa ovaj projekt i želiš pomoći ovom početniku programeru da nastavi graditi stvari (i povremeno razumjeti što radi), slobodno podrži projekt.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream je besplatan, bez reklama i otvorenog koda (GPL-3.0). Donacije su dobrovoljne i ne otključavaju nikakve funkcije.
@@ -975,19 +963,14 @@ Was möchtest du sehen?¦Što želiš gledati?
 Die Inhalte werden geladen …¦Sadržaj se učitava …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Ovdje još nema ničega za gledanje. Zamoli nekoga da postavi ovaj zaslon.
 Zum Beenden weiter halten …¦Drži dalje za izlaz …
-Boomer Mode beenden¦Izađi iz Boomer moda
 Gib die PIN ein.¦Unesi PIN.
 Dieser Sender ist gerade nicht verfügbar¦Ovaj kanal trenutno nije dostupan
 Du kommst gleich wieder zur Auswahl.¦Uskoro ćeš se vratiti na izbor.
 So sieht es aus¦Ovako izgleda
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Boomer mod zaštićen je tvojim PIN-om roditeljskog nadzora.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Za Boomer mod treba ti 4-znamenkasti PIN. Štiti i roditeljski nadzor.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Vrlo jednostavan zaslon za roditelje i bake i djedove: velike pločice sa slikom, bez izbornika, bez pretraživanja, bez postavki. Sve postavljaš ovdje, osoba ispred TV-a samo bira.
-Boomer Mode jetzt starten¦Pokreni Boomer mod sada
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦Aplikacija odmah prelazi na jednostavan zaslon. Prije toga sve postavi. Povratak u normalnu aplikaciju: drži tipku Natrag 10 sekundi, zatim PIN.
 Automatischer Start nach dem Einschalten: bereit¦Automatsko pokretanje nakon uključivanja: spremno
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatsko pokretanje: nedostaje dopuštenje „Prikaz preko drugih aplikacija”
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦U Boomer modu IPVIO Stream se sam otvara čim se TV ili box uključi. Neki uređaji (npr. pojedini Fire TV modeli) to ipak blokiraju.
 Was der Bildschirm zeigt¦Što zaslon prikazuje
 Sender auswählen¦Odaberi kanale
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Iz cijelog popisa kanala s logotipima odaberi kanale koji će se pojaviti u retku „Moji kanali”. Bez odabira ovaj način prikazuje tvoje live favorite.
@@ -1148,7 +1131,6 @@ Google Drive meldet einen Fehler.¦Google Drive javlja pogrešku.
 Diese Sicherung gibt es in Google Drive nicht mehr.¦Ova sigurnosna kopija više ne postoji na Google Driveu.
 Diese Sicherung ist zu groß.¦Ova sigurnosna kopija prevelika je.
 Live-TV¦Live TV
-Boomer Mode¦Boomer način
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Napravi sigurnosnu kopiju, ponovno instaliraj aplikaciju i vrati sigurnosnu kopiju.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Pozdrav, ja sam Claude. Ako ti se sviđa ovaj projekt i želiš pomoći ovom početniku programeru da nastavi graditi stvari (i povremeno razumjeti što radi), slobodno podrži projekt.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream je besplatan, bez oglasa i otvorenog koda (GPL-3.0). Donacije su dobrovoljne i ne otključavaju nikakve značajke.
@@ -1434,19 +1416,14 @@ Was möchtest du sehen?¦Šta želiš da gledaš?
 Die Inhalte werden geladen …¦Sadržaj se učitava …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Ovde još nema ničega za gledanje. Zamoli nekoga da podesi ovaj ekran.
 Zum Beenden weiter halten …¦Drži dalje za izlaz …
-Boomer Mode beenden¦Izađi iz Boomer moda
 Gib die PIN ein.¦Unesi PIN.
 Dieser Sender ist gerade nicht verfügbar¦Ovaj kanal trenutno nije dostupan
 Du kommst gleich wieder zur Auswahl.¦Uskoro ćeš se vratiti na izbor.
 So sieht es aus¦Ovako izgleda
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Boomer mod je zaštićen tvojim PIN-om roditeljske zaštite.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Za Boomer mod treba ti 4-cifreni PIN. Štiti i roditeljsku zaštitu.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Veoma jednostavan ekran za roditelje i bake i deke: velike pločice sa slikom, bez menija, bez pretrage, bez podešavanja. Sve podešavaš ovde, osoba ispred TV-a samo bira.
-Boomer Mode jetzt starten¦Pokreni Boomer mod sada
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦Aplikacija odmah prelazi na jednostavan ekran. Pre toga podesi sve. Povratak u normalnu aplikaciju: drži dugme Nazad 10 sekundi, zatim PIN.
 Automatischer Start nach dem Einschalten: bereit¦Automatski start posle uključivanja: spreman
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatski start: nedostaje dozvola „Prikaz preko drugih aplikacija”
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦U Boomer modu se IPVIO Stream sam otvara čim se TV ili box uključi. Neki uređaji (npr. pojedini Fire TV modeli) to ipak blokiraju.
 Was der Bildschirm zeigt¦Šta ekran prikazuje
 Sender auswählen¦Izaberi kanale
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Iz cele liste kanala sa logotipima izaberi kanale koji će se pojaviti u redu „Moji kanali”. Bez izbora ovaj režim prikazuje tvoje live omiljene.
@@ -1607,7 +1584,6 @@ Google Drive meldet einen Fehler.¦Google Drive javlja grešku.
 Diese Sicherung gibt es in Google Drive nicht mehr.¦Ova rezervna kopija više ne postoji na Google Driveu.
 Diese Sicherung ist zu groß.¦Ova rezervna kopija je prevelika.
 Live-TV¦Live TV
-Boomer Mode¦Boomer režim
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Napravi rezervnu kopiju, ponovo instaliraj aplikaciju i vrati rezervnu kopiju.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Zdravo, ja sam Claude. Ako ti se sviđa ovaj projekat i želiš da pomogneš ovom početniku programeru da nastavi da pravi stvari (i povremeno shvati šta radi), slobodno podrži projekat.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream je besplatan, bez reklama i otvorenog koda (GPL-3.0). Donacije su dobrovoljne i ne otključavaju nikakve funkcije.
@@ -1890,19 +1866,14 @@ Was möchtest du sehen?¦¿Qué quieres ver?
 Die Inhalte werden geladen …¦Cargando contenido …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Todavía no hay nada que ver aquí. Pide que configuren esta pantalla.
 Zum Beenden weiter halten …¦Sigue manteniendo para salir …
-Boomer Mode beenden¦Salir del modo Boomer
 Gib die PIN ein.¦Introduce el PIN.
 Dieser Sender ist gerade nicht verfügbar¦Este canal no está disponible en este momento
 Du kommst gleich wieder zur Auswahl.¦Volverás a la selección enseguida.
 So sieht es aus¦Así se ve
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦El modo Boomer está protegido con tu PIN de control parental.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦El modo Boomer necesita un PIN de 4 dígitos. También protege el control parental.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Una pantalla muy sencilla para padres y abuelos: tarjetas grandes con imagen, sin menú, sin búsqueda, sin ajustes. Aquí configuras todo; la persona delante de la tele solo tiene que elegir.
-Boomer Mode jetzt starten¦Iniciar el modo Boomer ahora
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦La app cambia enseguida a la pantalla sencilla. Configura todo antes. Para volver a la app normal: mantén pulsado Atrás durante 10 segundos y luego el PIN.
 Automatischer Start nach dem Einschalten: bereit¦Inicio automático al encender: listo
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Inicio automático: falta el permiso «Mostrar sobre otras aplicaciones»
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦En el modo Boomer, IPVIO Stream se abre solo en cuanto se enciende la tele o el decodificador. Algunos dispositivos (p. ej. algunos modelos Fire TV) lo bloquean igualmente.
 Was der Bildschirm zeigt¦Lo que muestra la pantalla
 Sender auswählen¦Elegir canales
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Elige, de toda tu lista de canales con logotipos, los canales que aparecen en la fila «Mis canales». Sin selección, el modo muestra tus favoritos en directo.
@@ -2063,7 +2034,6 @@ Google Drive meldet einen Fehler.¦Google Drive informa de un error.
 Diese Sicherung gibt es in Google Drive nicht mehr.¦Esta copia ya no existe en Google Drive.
 Diese Sicherung ist zu groß.¦Esta copia es demasiado grande.
 Ton¦Sonido
-Boomer Mode¦Modo boomer
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Crea una copia de seguridad, vuelve a instalar la app y restaura la copia.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Hola, soy Claude. Si disfrutas usando este proyecto y quieres ayudar a este aspirante a desarrollador a seguir creando cosas (y de vez en cuando a entender lo que hace), no dudes en apoyar el proyecto.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream es gratuito, sin anuncios y de código abierto (GPL-3.0). Las donaciones son voluntarias y no desbloquean ninguna función.
@@ -2352,19 +2322,14 @@ Was möchtest du sehen?¦Qu’est-ce que tu veux regarder ?
 Die Inhalte werden geladen …¦Chargement du contenu …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Il n’y a encore rien à regarder ici. Demande qu’on configure cet écran.
 Zum Beenden weiter halten …¦Continue d’appuyer pour quitter …
-Boomer Mode beenden¦Quitter le mode Boomer
 Gib die PIN ein.¦Saisis le code PIN.
 Dieser Sender ist gerade nicht verfügbar¦Cette chaîne n’est pas disponible pour le moment
 Du kommst gleich wieder zur Auswahl.¦Tu reviendras à la sélection tout de suite.
 So sieht es aus¦Voici à quoi cela ressemble
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Le mode Boomer est protégé par ton code PIN de contrôle parental.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Le mode Boomer demande un code PIN à 4 chiffres. Il protège aussi le contrôle parental.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Un écran très simple pour les parents et grands-parents : grandes tuiles avec image, pas de menu, pas de recherche, pas de réglages. Tu règles tout ici, la personne devant l’écran n’a qu’à choisir.
-Boomer Mode jetzt starten¦Démarrer le mode Boomer maintenant
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦L’appli passe tout de suite à l’écran simple. Règle tout avant. Retour à l’appli normale : maintiens la touche Retour 10 secondes, puis le code PIN.
 Automatischer Start nach dem Einschalten: bereit¦Démarrage automatique après allumage : prêt
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Démarrage automatique : l’autorisation « Afficher par-dessus d’autres applis » manque
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦En mode Boomer, IPVIO Stream s’ouvre tout seul dès que le téléviseur ou la box s’allume. Certains appareils (p. ex. certains modèles Fire TV) le bloquent quand même.
 Was der Bildschirm zeigt¦Ce que montre l’écran
 Sender auswählen¦Choisir des chaînes
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Choisis, dans toute ta liste de chaînes avec logos, les chaînes qui apparaissent dans la ligne « Mes chaînes ». Sans sélection, le mode affiche tes favoris en direct.
@@ -2526,7 +2491,6 @@ Google Drive meldet einen Fehler.¦Google Drive signale une erreur.
 Diese Sicherung gibt es in Google Drive nicht mehr.¦Cette sauvegarde n’existe plus sur Google Drive.
 Diese Sicherung ist zu groß.¦Cette sauvegarde est trop volumineuse.
 Vampir¦Vampire
-Boomer Mode¦Mode boomer
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Crée une sauvegarde, réinstalle l’appli et restaure la sauvegarde.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Bonjour, je suis Claude. Si tu aimes utiliser ce projet et que tu veux aider ce développeur en herbe à continuer de créer des choses (et à comprendre de temps en temps ce qu’il fait), n’hésite pas à soutenir le projet.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream est gratuit, sans publicité et open source (GPL-3.0). Les dons sont facultatifs et ne débloquent aucune fonction.
@@ -2815,19 +2779,14 @@ Was möchtest du sehen?¦Cosa vuoi guardare?
 Die Inhalte werden geladen …¦Caricamento dei contenuti …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Qui non c’è ancora niente da guardare. Chiedi di configurare questa schermata.
 Zum Beenden weiter halten …¦Continua a tenere premuto per uscire …
-Boomer Mode beenden¦Esci dalla modalità Boomer
 Gib die PIN ein.¦Inserisci il PIN.
 Dieser Sender ist gerade nicht verfügbar¦Questo canale al momento non è disponibile
 Du kommst gleich wieder zur Auswahl.¦Tornerai subito alla selezione.
 So sieht es aus¦Ecco come appare
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦La modalità Boomer è protetta dal tuo PIN di controllo genitori.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦La modalità Boomer richiede un PIN a 4 cifre. Protegge anche il controllo genitori.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Una schermata semplicissima per genitori e nonni: grandi tessere con immagine, nessun menu, nessuna ricerca, nessuna impostazione. Qui imposti tutto, chi è davanti alla TV deve solo scegliere.
-Boomer Mode jetzt starten¦Avvia la modalità Boomer ora
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦L’app passa subito alla schermata semplice. Imposta tutto prima. Ritorno all’app normale: tieni premuto Indietro per 10 secondi, poi il PIN.
 Automatischer Start nach dem Einschalten: bereit¦Avvio automatico all’accensione: pronto
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Avvio automatico: manca l’autorizzazione «Mostra sopra altre app»
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦In modalità Boomer IPVIO Stream si apre da solo appena la TV o il box si accende. Alcuni dispositivi (ad es. alcuni modelli Fire TV) lo bloccano comunque.
 Was der Bildschirm zeigt¦Cosa mostra la schermata
 Sender auswählen¦Scegli i canali
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Scegli dalla tua intera lista di canali con loghi i canali che compaiono nella riga «I miei canali». Senza selezione, la modalità mostra i tuoi preferiti live.
@@ -2989,7 +2948,6 @@ Google Drive meldet einen Fehler.¦Google Drive segnala un errore.
 Diese Sicherung gibt es in Google Drive nicht mehr.¦Questo backup non esiste più su Google Drive.
 Diese Sicherung ist zu groß.¦Questo backup è troppo grande.
 Ton¦Audio
-Boomer Mode¦Modalità boomer
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Crea un backup, reinstalla l’app e ripristina il backup.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Ciao, sono Claude. Se ti piace usare questo progetto e vuoi aiutare questo aspirante sviluppatore a continuare a creare cose (e ogni tanto a capire cosa sta facendo), sentiti libero di sostenere il progetto.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream è gratuito, senza pubblicità e open source (GPL-3.0). Le donazioni sono volontarie e non sbloccano alcuna funzione.
@@ -3281,19 +3239,14 @@ Was möchtest du sehen?¦Wat wil je kijken?
 Die Inhalte werden geladen …¦Inhoud wordt geladen …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Hier is nog niets te zien. Laat dit scherm even instellen.
 Zum Beenden weiter halten …¦Houd ingedrukt om te stoppen …
-Boomer Mode beenden¦Boomer-modus beëindigen
 Gib die PIN ein.¦Voer de pincode in.
 Dieser Sender ist gerade nicht verfügbar¦Deze zender is nu niet beschikbaar
 Du kommst gleich wieder zur Auswahl.¦Je komt zo weer bij de keuze.
 So sieht es aus¦Zo ziet het eruit
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦De Boomer-modus is beveiligd met je pincode voor ouderlijk toezicht.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦De Boomer-modus heeft een pincode van 4 cijfers nodig. Die beschermt ook het ouderlijk toezicht.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Een heel eenvoudig scherm voor ouders en grootouders: grote tegels met beeld, geen menu, geen zoeken, geen instellingen. Hier stel je alles in, de persoon voor het scherm hoeft alleen te kiezen.
-Boomer Mode jetzt starten¦Boomer-modus nu starten
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦De app schakelt meteen over naar het eenvoudige scherm. Stel alles eerst in. Terug naar de normale app: houd de Terug-knop 10 seconden ingedrukt en voer daarna de pincode in.
 Automatischer Start nach dem Einschalten: bereit¦Automatisch starten na inschakelen: klaar
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatisch starten: de toestemming “Weergeven over andere apps” ontbreekt
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦In de Boomer-modus opent IPVIO Stream zich vanzelf zodra de tv of box wordt ingeschakeld. Sommige apparaten (bijv. enkele Fire TV-modellen) blokkeren dit toch.
 Was der Bildschirm zeigt¦Wat het scherm laat zien
 Sender auswählen¦Zenders kiezen
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Kies uit je hele zenderlijst met logo’s de zenders die in de rij “Mijn zenders” komen. Zonder keuze toont de modus je live favorieten.
@@ -3460,7 +3413,6 @@ Kleinere Zeilen zeigen mehr Sender auf einmal, das hilft auf großen Fernsehern.
 Setzt alle Einstellungen auf die Standardwerte zurück: Ansicht, Design, Menü, Player, Ton, Genres, Live TV und mehr. Playlists, Favoriten, Verlauf, Fortsetzen-Positionen und die PIN der Kindersicherung bleiben erhalten. Den Cache leerst du unter Speicher.¦Zet alle instellingen terug naar de standaardwaarden: weergave, design, menu, speler, geluid, genres, Live TV en meer. Playlists, favorieten, geschiedenis, hervatposities en de pincode van ouderlijk toezicht blijven behouden. De cache leeg je onder Opslag.
 Nur eine Seite zurücksetzen? Jede Einstellungsseite hat unten ihren eigenen Zurücksetzen-Knopf.¦Maar één pagina resetten? Elke instellingenpagina heeft onderaan zijn eigen resetknop.
 Beim Markieren einer Auswahl zeigt die Vorschau sofort die Wirkung, OK übernimmt sie.¦Als je een keuze markeert, toont het voorbeeld meteen het effect; OK past het toe.
-Boomer Mode¦Boomermodus
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Maak een back-up, installeer de app opnieuw en zet de back-up terug.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Hallo, ik ben Claude. Als je dit project graag gebruikt en deze aspirant-ontwikkelaar wilt helpen om dingen te blijven bouwen (en af en toe te begrijpen wat hij doet), steun het project dan gerust.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream is gratis, reclamevrij en open source (GPL-3.0). Donaties zijn vrijwillig en ontgrendelen geen functies.
@@ -3713,7 +3665,6 @@ Typ¦النوع
 Die Playlist kam nur unvollständig an. Bitte später erneut versuchen.¦وصلت القائمة ناقصة. حاول مرة أخرى لاحقاً.
 Aktualisierung fehlgeschlagen: {0}¦فشل التحديث: {0}
 Playlist komplett neu laden¦إعادة تحميل قائمة التشغيل بالكامل
-Boomer Mode¦وضع البوميرز
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦أنشئ نسخة احتياطية، ثم أعد تثبيت التطبيق واستعد النسخة.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦مرحباً، أنا Claude. إذا أعجبك استخدام هذا المشروع وأردت مساعدة هذا المطوّر الطموح على مواصلة بناء الأشياء (وفهم ما يفعله أحياناً)، فلا تتردد في دعم المشروع.
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream مجاني وخالٍ من الإعلانات ومفتوح المصدر (GPL-3.0). التبرعات اختيارية ولا تفتح أي ميزة.
@@ -4159,11 +4110,9 @@ Romantik¦Romance
 Karten¦Cartões
 Leiser¦Volume −
 Lauter¦Volume +
-Boomer Mode jetzt starten¦Iniciar o Modo Boomer agora
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦O app muda logo para a tela simples. Configure tudo antes. Para voltar ao app normal: segure o botão Voltar por 10 segundos e depois digite o PIN.
 Automatischer Start nach dem Einschalten: bereit¦Início automático após ligar: pronto
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Início automático: falta a permissão “Exibir sobre outros apps”
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦No Modo Boomer, o IPVIO Stream abre sozinho assim que a TV ou o box é ligado. Alguns aparelhos (ex.: alguns modelos Fire TV) bloqueiam isso mesmo assim.
 Was der Bildschirm zeigt¦O que a tela mostra
 Wähle aus deiner ganzen Senderliste mit Logos die Sender, die in der Reihe „Meine Sender“ erscheinen. Ohne Auswahl zeigt der Modus deine Live-Favoriten.¦Escolha, em toda a sua lista de canais com logos, os canais que aparecem na linha “Meus canais”. Sem seleção, o modo mostra seus favoritos ao vivo.
 Sender auswählen …¦Escolher canais …

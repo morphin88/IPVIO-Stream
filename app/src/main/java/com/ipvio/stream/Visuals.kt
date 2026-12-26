@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -46,8 +44,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 
 // ---------------------------------------------------------------------------------------------------------- Placeholders
 
+private val NOT_WORD = Regex("""[^\p{L}\p{N} ]""")
+
 private fun initialsOf(title: String): String {
-    val words = title.replace(Regex("""[^\p{L}\p{N} ]"""), " ").split(' ').filter { it.isNotBlank() }
+    val words = title.replace(NOT_WORD, " ").split(' ').filter { it.isNotBlank() }
     return when {
         words.isEmpty() -> "?"
         words.size == 1 -> words[0].take(2).uppercase()
@@ -65,7 +65,8 @@ private fun iconOf(k: Kind) = when (k) { Kind.LIVE -> AIcon.Live; Kind.SERIES ->
 fun ArtPlaceholder(item: Item, modifier: Modifier = Modifier, showTitle: Boolean = true) {
     // Round 17c: slim (without BoxWithConstraints, which was expensive in long rows); fixed, small sizes
     val base = colorFor(item)
-    Box(modifier.background(Brush.linearGradient(listOf(lerp(base, Color.Black, 0.15f), lerp(Look.bg, base, 0.22f), Look.bg)))) {
+    // Weak device: one plain colour instead of a gradient per card
+    Box(modifier.then(if (DevicePerf.reduceVisuals) Modifier.background(lerp(Look.bg, base, 0.45f)) else Modifier.background(Brush.linearGradient(listOf(lerp(base, Color.Black, 0.15f), lerp(Look.bg, base, 0.22f), Look.bg))))) {
         Text(
             raw = true, text = initialsOf(item.title), color = Color.White.copy(alpha = 0.14f), fontSize = spx(54),
             fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.align(Alignment.Center)
@@ -121,27 +122,8 @@ fun rememberPulse(): Pulse {
 
 // ---------------------------------------------------------------------------------------------------------- Empty/error state
 
-/**
- * T-127 (DESIGN.md 4.5): ring that fills with [fraction] (0 to 1), for downloads. Thin track, accent arc from the top.
- * Draws only; the caller shows the number as text.
- */
-@Composable
-fun ProgressRing(fraction: Float, modifier: Modifier = Modifier, ringSize: androidx.compose.ui.unit.Dp = dpx(26)) {
-    val f = fraction.coerceIn(0f, 1f)
-    val track = DS.Overlay3
-    val arc = Accent2
-    androidx.compose.foundation.Canvas(modifier.size(ringSize)) {
-        val w = DS.ProgressHeight.toPx()
-        val inset = w / 2
-        val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
-        val tl = androidx.compose.ui.geometry.Offset(inset, inset)
-        drawArc(track, 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-        if (f > 0f) drawArc(arc, -90f, 360f * f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-    }
-}
-
-/** T-124: dashed outline of a poster (empty states). */
-private fun Modifier.ghostOutline(): Modifier = this.drawBehind {
+/** T-124: dashed outline of a poster (empty states). T-377: internal, also the placeholders of the Discover welcome posters. */
+internal fun Modifier.ghostOutline(): Modifier = this.drawBehind {
     val sw = DS.Line.toPx()
     val r = DS.RadiusCard.toPx()
     drawRoundRect(
@@ -150,32 +132,6 @@ private fun Modifier.ghostOutline(): Modifier = this.drawBehind {
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
         style = androidx.compose.ui.graphics.drawscope.Stroke(sw * 2, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(sw * 8, sw * 6)))
     )
-}
-
-/**
- * T-125 (DESIGN.md 4.5): error state, large text on the left. Same content as [EmptyState] (icon, title, text, action),
- * no ghost posters. [code] is a short technical reason in grey (optional).
- */
-@Composable
-fun ErrorState(
-    title: String, text: String, modifier: Modifier = Modifier, code: String? = null,
-    action: String? = null, actionModifier: Modifier = Modifier, onAction: (() -> Unit)? = null
-) {
-    Column(
-        modifier.widthIn(max = dpx(900)).padding(dpx(24)),
-        horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(dpx(14))
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
-            AppIcon(AIcon.Warning, DS.Warning, size = dpx(40))
-            Text(title, color = Tok.TextHi, fontSize = spx(38), fontWeight = FontWeight.Bold)
-        }
-        Text(text, color = Tok.TextLow, fontSize = spx(19), lineHeight = spx(27))
-        // T-131 (DESIGN.md 4.5): error code in grey
-        if (!code.isNullOrBlank()) Text(raw = true, text = code, color = Tok.TextLow.copy(alpha = 0.7f), fontSize = spx(15))
-        if (action != null && onAction != null) Row(Modifier.padding(top = dpx(8))) {
-            HeroButton(action, AIcon.Right, true, actionModifier, 48) { onAction() }
-        }
-    }
 }
 
 /** Empty or faulty area: icon, title, explanation and (optionally) an action that helps further. */

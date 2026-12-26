@@ -26,8 +26,12 @@ object ListImportLogic {
         }
     }
 
+    /** S16-11: the lists of one ZIP may take this much unpacked, as much as a picked file. */
+    const val MAX_BYTES = 16 * 1024 * 1024
+
     private fun parseZip(bytes: ByteArray): List<Row> {
         val out = ArrayList<Row>()
+        var left = MAX_BYTES
         ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
             while (true) {
                 val e = z.nextEntry ?: break
@@ -35,7 +39,10 @@ object ListImportLogic {
                 if (e.isDirectory || !n.endsWith(".csv")) continue
                 // Letterboxd: watchlist.csv = to watch; watched.csv and ratings.csv = seen; other files are ignored
                 val st = when (n) { "watchlist.csv" -> Status.WATCHLIST; "watched.csv", "ratings.csv" -> Status.WATCHED; else -> null } ?: continue
-                val text = String(z.readBytes(), Charsets.UTF_8).removePrefix("﻿")
+                // Too large: no list at all, half of one would replace the lists imported before
+                val b = BackupCheckLogic.readLimited(z, left) ?: return emptyList()
+                left -= b.size
+                val text = String(b, Charsets.UTF_8).removePrefix("﻿")
                 out += parseCsv(text, st)
             }
         }
@@ -80,10 +87,13 @@ object ListImportLogic {
         return rows.filter { r -> r.any { it.isNotBlank() } }
     }
 
-    private fun tag(block: String, name: String): String? {
-        val m = Regex("<$name>(.*?)</$name>", RegexOption.DOT_MATCHES_ALL).find(block) ?: return null
-        return unxml(m.groupValues[1])
-    }
+    private fun element(name: String) = Regex("<$name>(.*?)</$name>", RegexOption.DOT_MATCHES_ALL)
+    private val ANIME = element("anime")
+    private val TITLE = element("series_title")
+    private val STATUS = element("my_status")
+    private val TYPE = element("series_type")
+
+    private fun tag(block: String, element: Regex): String? = element.find(block)?.let { unxml(it.groupValues[1]) }
 
     private fun unxml(s: String): String {
         var t = s.trim()
@@ -93,15 +103,26 @@ object ListImportLogic {
 
     /** MyAnimeList export: &lt;anime&gt; blocks with series_title, series_type, my_status. */
     fun parseMal(xml: String): List<Row> =
-        Regex("<anime>(.*?)</anime>", RegexOption.DOT_MATCHES_ALL).findAll(xml).mapNotNull { m ->
+        ANIME.findAll(xml).mapNotNull { m ->
             val b = m.groupValues[1]
-            val title = tag(b, "series_title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            val status = tag(b, "my_status").orEmpty().lowercase()
+            val title = tag(b, TITLE)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val status = tag(b, STATUS).orEmpty().lowercase()
             val st = if (status.contains("plan")) Status.WATCHLIST else Status.WATCHED
-            val movie = tag(b, "series_type").orEmpty().lowercase() == "movie"
+            val movie = tag(b, TYPE).orEmpty().lowercase() == "movie"
             Row(title, null, st, !movie)
         }.toList()
 
+    enum class Outcome { STORE, NO_TITLES, NO_PLAYLIST }
+
+    /**
+     * S16-03: whether an import may replace the lists stored before. A file without a readable title (a wrong or broken file)
+     * must not empty them, nor a comparison that found nothing because no playlist was there ([compared] = false).
+     */
+    fun outcome(rows: Int, hits: Int, compared: Boolean): Outcome = when {
+        rows == 0 -> Outcome.NO_TITLES
+        hits == 0 && !compared -> Outcome.NO_PLAYLIST
+        else -> Outcome.STORE
+    }
 
     /** Matches rows against the library; returns pairs of (item, status). Same normalized title and (if both known) year ±1. */
     fun match(rows: List<Row>, items: List<Item>): List<Pair<Item, Status>> = matchChunks(rows, sequenceOf(items))
@@ -123,22 +144,41 @@ object ListImportLogic {
         return out
     }
 
-    /** T-108 (E20): the title each row finds (first fitting title in playlist order over [chunks]); null = none. */
-    fun hitsChunks(rows: List<Row>, chunks: Sequence<List<Item>>): Array<Item?> {
+    /**
+     * S16-12: [items] in the same order, but private titles after all others: a row that fits both takes the normal title.
+     * The private one is still found where it is the only one, so an import or a sync does not drop it from the stored list;
+     * [ImportedLists.groups] does not show it.
+     */
+    fun privateLast(items: List<Item>, isPrivate: ((Item) -> Boolean)?): List<Item> {
+        if (isPrivate == null) return items
+        val (priv, normal) = items.partition(isPrivate)
+        return if (priv.isEmpty()) items else normal + priv
+    }
+
+    /**
+     * T-108 (E20): the title each row finds (first fitting title in playlist order over [chunks]); null = none.
+     * With [isPrivate] the result is that of [privateLast] over the whole list, still in one pass.
+     */
+    fun hitsChunks(rows: List<Row>, chunks: Sequence<List<Item>>, isPrivate: ((Item) -> Boolean)? = null): Array<Item?> {
         val keys = rows.map { MatchLogic.norm(it.title) }
         val hits = arrayOfNulls<Item>(rows.size)
+        val privateHits = if (isPrivate == null) null else arrayOfNulls<Item>(rows.size)
         for (items in chunks) {
             val byTitle = HashMap<String, MutableList<Item>>()
             for (i in items) if (i.kind != Kind.LIVE) byTitle.getOrPut(MatchLogic.norm(MatchLogic.searchTitle(i.title))) { ArrayList() }.add(i)
             for ((n, r) in rows.withIndex()) {
                 if (hits[n] != null) continue
                 val c = byTitle[keys[n]] ?: continue
-                hits[n] = c.firstOrNull { i ->
+                val fits = { i: Item ->
                     (r.year == null || i.year == null || Math.abs(r.year - i.year) <= 1) &&
                         (r.series == null || (i.kind == Kind.SERIES) == r.series)
                 }
+                if (isPrivate == null || privateHits == null) { hits[n] = c.firstOrNull(fits); continue }
+                hits[n] = c.firstOrNull { fits(it) && !isPrivate(it) }
+                if (hits[n] == null && privateHits[n] == null) privateHits[n] = c.firstOrNull(fits)
             }
         }
+        if (privateHits != null) for (n in hits.indices) if (hits[n] == null) hits[n] = privateHits[n]
         return hits
     }
 }

@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.util.Base64
 import org.json.JSONArray
@@ -15,9 +16,10 @@ import java.util.UUID
  * Format version 1: file backup, Wi-Fi transfer (playlists optional, plain text, only between own devices).
  * Format version 2 (W-010 device sync): adds device info; playlists and own API keys only in an encrypted part
  * ("secure") that needs the user's sync passphrase. Device-only data (parental control PIN, update state) never
- * travels, see [SyncLogic].
+ * travels, see [SyncLogic]. T-622: resume points leave without their stream address ([PortableResumeLogic]).
  *
  * Every restore first writes a safety copy of the current data, so the last restore can be undone.
+ * T-558: a backup is read and checked completely before anything is written ([BackupCheckLogic]).
  */
 object Backup {
     private val NAMES = listOf(
@@ -45,20 +47,31 @@ object Backup {
         // T-153: own choice of TV guide channel per live channel
         "ipvio_epgmap",
         // T-275h (decision D5): Discover settings and recommendation profile; the pool cache in files/discover/ is not backed up
-        "ipvio_discover"
+        "ipvio_discover",
+        // T-276h (decision D3): smart categories: switches, age setting and marks by hand; never the consent (SyncLogic)
+        "ipvio_smartcat",
+        // T-532: own fallback channels of live channels
+        "ipvio_fallbacks",
+        // T-625: switches of the own TV guide; its address can hold a login and only travels sealed (GUIDE)
+        "ipvio_epg"
     )
 
     /** Own API keys (TMDB, OMDb); not profile-scoped. Only travel inside the encrypted part of a sync. */
     private const val KEYS = "ipvio_keys"
+    /** T-625: the own TV guide address ([Xmltv]), treated like the logins of playlists. */
+    private const val GUIDE = "ipvio_epg"
     /** Device id and name for the sync; never part of a backup. */
     private const val SYNC_PREFS = "ipvio_sync"
 
-    /** A real backup never gets bigger; larger files are not even read. */
-    private const val MAX_BYTES = 4L * 1024 * 1024
+    /** What the live sync remembers of its last merge ([LiveSync], `PREFS`); a restore takes the entries of the restored lists out. */
+    private const val LIVE_BASES = "ipvio_livesync"
+
+    private const val MAX_BYTES = BackupCheckLogic.MAX_BYTES
 
     /** Restore results below zero. */
     const val ERR_INVALID = -1
     const val ERR_PASSPHRASE = -2
+    /** The safety copy or the restored data could not be stored (full storage); what was written before that is put back. */
     const val ERR_SAFETY = -3
 
     private val ALL = SyncLogic.Category.values().toSet()
@@ -85,18 +98,20 @@ object Backup {
     fun deviceName(): String = listOf(Build.MANUFACTURER, Build.MODEL).filter { !it.isNullOrBlank() }.distinct()
         .joinToString(" ").ifBlank { "Android" }.take(60)
 
-    /** Writes the backup and returns the file (or null on error). */
+    /** Writes the backup and returns the file (or null on error; the backup before it stays then). */
     fun export(c: Context, chosen: Set<SyncLogic.Category> = BackupSelectLogic.ALL): File? = runCatching {
         val f = file(c)
         f.parentFile?.mkdirs()
-        f.writeText(exportText(c, false, chosen) ?: return null)
-        f
+        if (store(f, exportText(c, false, chosen) ?: return null)) f else null
     }.getOrNull()
 
-    private fun prefsToJson(all: Map<String, *>, skip: (String) -> Boolean = { false }): JSONObject {
+    /** Replaces [f] in one step: a power cut or full storage leaves the old file, never a part of the new one. */
+    private fun store(f: File, text: String, sync: Boolean = true): Boolean =
+        runCatching { StoredFileLogic.write(f, sync) { it.write(text.toByteArray(Charsets.UTF_8)) } }.getOrDefault(false)
+
+    private fun prefsToJson(all: Map<String, *>): JSONObject {
         val o = JSONObject()
         for ((k, v) in all) {
-            if (skip(k)) continue
             when (v) {
                 is String -> o.put(k, JSONArray().put("s").put(v))
                 is Boolean -> o.put(k, JSONArray().put("b").put(v))
@@ -111,24 +126,30 @@ object Backup {
 
     /**
      * Backup as text. [withPlaylists] = also the playlists with login data (only for transfer to another
-     * own device on the Wi-Fi; never in the file on the device).
+     * own device on the Wi-Fi; never in the file on the device). The parental control PIN is never included (T-482).
      */
     fun exportText(c: Context, withPlaylists: Boolean): String? = exportText(c, withPlaylists, false)
 
     /** T-335: only the [chosen] parts; the default (all) gives the same text as before. A part left out is not in the file. */
     fun exportText(c: Context, withPlaylists: Boolean, chosen: Set<SyncLogic.Category>): String? = exportText(c, withPlaylists, false, chosen)
 
-    /** [includeEmpty] = also empty files, so restoring this text clears what was empty (safety copy for undo). */
+    /**
+     * [safetyCopy] = the copy for undo, which stays on this device: it keeps the addresses of the resume points (T-622) and
+     * also lists empty files, so restoring this text clears what was empty.
+     */
     private fun exportText(
-        c: Context, withPlaylists: Boolean, includeEmpty: Boolean, chosen: Set<SyncLogic.Category> = BackupSelectLogic.ALL,
+        c: Context, withPlaylists: Boolean, safetyCopy: Boolean, chosen: Set<SyncLogic.Category> = BackupSelectLogic.ALL,
     ): String? = runCatching {
         val root = JSONObject().put("v", 1).put("at", System.currentTimeMillis())
         val files = JSONObject()
         for (n in fileNames(c)) {
             if (!BackupSelectLogic.includes(chosen, n)) continue
-            val all = c.applicationContext.getSharedPreferences(n, Context.MODE_PRIVATE).all
-            if (all.isEmpty() && !includeEmpty) continue
-            files.put(n, prefsToJson(all))
+            val stored = c.applicationContext.getSharedPreferences(n, Context.MODE_PRIVATE).all
+            val all = if (safetyCopy) stored else PortableResumeLogic.exportable(n, stored)   // T-622
+            if (all.isEmpty() && !safetyCopy) continue
+            // T-482: the parental PIN check value stays on the device; four digits could be found from it
+            // T-276h: neither is the consent to TMDB requests part of a backup (SyncLogic.exportable leaves out both)
+            files.put(n, prefsToJson(SyncLogic.exportable(n, all)))
         }
         root.put("files", files)
         if (withPlaylists) root.put("playlists", PlaylistStore.exportLists(c))
@@ -148,13 +169,15 @@ object Backup {
         for (n in fileNames(c)) {
             if (!SyncLogic.travels(n) || !BackupSelectLogic.includes(chosen, n)) continue
             val all = c.applicationContext.getSharedPreferences(n, Context.MODE_PRIVATE).all
-            val o = prefsToJson(all) { SyncLogic.deviceOnlyKey(n, it) }
+            val o = prefsToJson(PortableResumeLogic.exportable(n, SyncLogic.exportable(n, all)))
             if (o.length() > 0) files.put(n, o)
         }
         root.put("files", files)
         if (passphrase != null && SyncLogic.validPassphrase(passphrase)) {
             val keys = c.applicationContext.getSharedPreferences(KEYS, Context.MODE_PRIVATE).all
-            val plain = JSONObject().put("playlists", PlaylistStore.exportLists(c)).put("keys", prefsToJson(keys)).toString()
+            val guide = c.applicationContext.getSharedPreferences(GUIDE, Context.MODE_PRIVATE).getString("custom", null)
+            val plain = JSONObject().put("playlists", PlaylistStore.exportLists(c)).put("keys", prefsToJson(keys))
+                .put("guide", guide?.takeIf { it.isNotBlank() }).toString()
             val s = SyncLogic.seal(plain.toByteArray(Charsets.UTF_8), passphrase)
             root.put("secure", JSONObject().put("kdf", SyncLogic.KDF).put("iter", s.iterations)
                 .put("salt", b64(s.salt)).put("iv", b64(s.iv)).put("data", b64(s.data)))
@@ -206,7 +229,8 @@ object Backup {
         )
     }.getOrNull()
 
-    private fun known(n: String) = n == Profiles.META || NAMES.any { n == it || n.startsWith(it + "_p") }
+    /** Known file, with or without a profile suffix (digits only: the name comes from the backup). */
+    private fun known(n: String) = n == Profiles.META || SyncLogic.baseName(n) in NAMES
 
     /** Reads the backup back. Returns the number of restored files, below zero on error. */
     fun restore(c: Context): Int = runCatching {
@@ -219,8 +243,10 @@ object Backup {
      * Restore a backup from text (file, Wi-Fi, Google Drive). Only the [chosen] categories are written; device-only
      * keys (parental control PIN) keep their local value. Playlists are added, never replaced; API keys are only
      * filled in where this device has none. The encrypted part of format 2 is only read with the right [passphrase]
-     * (wrong passphrase = [ERR_PASSPHRASE], nothing changed). Before anything is written, the current data is saved
-     * to a safety copy ([undoLastRestore]); if that fails, nothing is restored ([ERR_SAFETY]).
+     * (wrong passphrase = [ERR_PASSPHRASE], nothing changed). A damaged backup changes nothing ([ERR_INVALID]). Before
+     * anything is written, the current data is saved to a safety copy ([undoLastRestore]); if that or a later write fails,
+     * nothing is restored ([ERR_SAFETY]). The live sync joins the restored lists with those of the other devices instead of
+     * deleting there what the backup does not have ([LiveSyncLogic.basesAfterRestore]).
      * Returns the number of restored files, below zero on error.
      */
     fun restoreText(
@@ -237,7 +263,8 @@ object Backup {
         if (v != 1 && v != SyncLogic.FORMAT_VERSION) return ERR_INVALID
         val files = root.getJSONObject("files")
 
-        // Decrypt first: a wrong passphrase must not change anything.
+        // Read, check and decrypt first: a damaged backup or a wrong passphrase must not change anything.
+        val data = BackupCheckLogic.read(files) { known(it) && SyncLogic.shouldRestore(it, chosen) }
         var secure: JSONObject? = null
         val sec = root.optJSONObject("secure")
         if (withPlaylists && sec != null && passphrase != null) {
@@ -249,56 +276,98 @@ object Backup {
             secure = JSONObject(String(plain, Charsets.UTF_8))
         }
 
-        if (safety) {
-            val now = exportText(c, false, true) ?: return ERR_SAFETY
-            val ok = runCatching { safetyFile(c).writeText(now); true }.getOrDefault(false)
-            if (!ok) return ERR_SAFETY
-        }
+        // T-559: from here on the live sync writes nothing that it worked out from the lists before
+        LiveMergeLogic.gate.restore {
+            if (safety) {
+                val now = exportText(c, false, true) ?: return ERR_SAFETY
+                if (!store(safetyFile(c), now)) return ERR_SAFETY
+            }
 
-        var count = 0
-        for (n in files.keys()) {
-            // Allow known files only
-            if (!known(n) || !SyncLogic.shouldRestore(n, chosen)) continue
-            val o = files.getJSONObject(n)
-            val sp = c.applicationContext.getSharedPreferences(n, Context.MODE_PRIVATE)
-            // Device-only keys keep their local value
-            val keep = sp.all.filterKeys { SyncLogic.deviceOnlyKey(n, it) }
-            val e = sp.edit().clear()
-            for (k in o.keys()) {
-                if (SyncLogic.deviceOnlyKey(n, k)) continue
-                putTyped(e, k, o.getJSONArray(k))
+            val app = c.applicationContext
+            val live = app.getSharedPreferences(LIVE_BASES, Context.MODE_PRIVATE)
+            val bases = live.all
+            val joined = LiveSyncLogic.basesAfterRestore(bases, data)
+            val steps = ArrayList<BackupCheckLogic.Step>()
+            // Before the lists: a stop in between must not leave old bases next to restored lists
+            steps += BackupCheckLogic.Step(undo = { write(live.edit(), joined.keys.associateWith { bases[it] }) }) {
+                joined.isEmpty() || write(live.edit(), joined)
             }
-            for ((k, value) in keep) when (value) {
-                is String -> e.putString(k, value)
-                is Boolean -> e.putBoolean(k, value)
-                is Int -> e.putInt(k, value)
-                is Long -> e.putLong(k, value)
-                is Float -> e.putFloat(k, value)
+            for ((n, values) in data) {
+                val sp = app.getSharedPreferences(n, Context.MODE_PRIVATE)
+                val before = sp.all
+                steps += BackupCheckLogic.Step(undo = { write(sp.edit().clear(), before) }) { restoreFile(c, n, sp, values) }
             }
-            e.commit()
-            count++
+            // Again: the live sync may have looked at the old lists in the meantime
+            steps += BackupCheckLogic.Step { joined.isEmpty() || write(live.edit(), joined) }
+            if (withPlaylists) steps += BackupCheckLogic.Step {
+                root.optJSONArray("playlists")?.let { PlaylistStore.importLists(c, it) }
+                secure?.optJSONArray("playlists")?.let { PlaylistStore.importLists(c, it) }
+                secure?.optString("guide")?.let { fillMissingGuide(c, it) } != false &&
+                    secure?.optJSONObject("keys")?.let { fillMissingKeys(c, it) } != false
+            }
+            val done = BackupCheckLogic.runAll(steps)
+            SmartCatSettings.restored()
+            if (done) data.size else ERR_SAFETY
         }
-        if (withPlaylists) {
-            root.optJSONArray("playlists")?.let { PlaylistStore.importLists(c, it) }
-            secure?.optJSONArray("playlists")?.let { PlaylistStore.importLists(c, it) }
-            secure?.optJSONObject("keys")?.let { fillMissingKeys(c, it) }
-        }
-        count
     }.getOrDefault(ERR_INVALID)
 
-    private fun putTyped(e: android.content.SharedPreferences.Editor, k: String, a: JSONArray) {
-        when (a.getString(0)) {
-            "s" -> e.putString(k, a.getString(1))
-            "b" -> e.putBoolean(k, a.getBoolean(1))
-            "i" -> e.putInt(k, a.getInt(1))
-            "l" -> e.putLong(k, a.getLong(1))
-            "f" -> e.putFloat(k, a.getDouble(1).toFloat())
-            "t" -> { val arr = a.getJSONArray(1); e.putStringSet(k, (0 until arr.length()).map { arr.getString(it) }.toSet()) }
+    /** Replaces the content of the preference file [n] with [values] from a backup. false = not stored. */
+    private fun restoreFile(c: Context, n: String, sp: SharedPreferences, values: Map<String, Any>): Boolean {
+        val before = sp.all
+        // T-276h: on a profile with a PIN a restore must not open the Kids hub
+        val kidsBefore = if (SyncLogic.baseName(n) == SmartCatPrefsLogic.FILE && Parental.hasPinFor(c, profileOf(n))) before else null
+        val e = sp.edit().clear()
+        for ((k, v) in values) {
+            if (SyncLogic.deviceOnlyKey(n, k)) continue
+            // T-622: an entry without address keeps the one stored here
+            if (SyncLogic.baseName(n) == "ipvio_watch" && k == "e" && v is String) put(e, k, PortableResumeLogic.keepAddresses(v, before[k] as? String))
+            else put(e, k, v)
+        }
+        // Device-only keys keep their local value
+        if (!write(e, before.filterKeys { SyncLogic.deviceOnlyKey(n, it) })) return false
+        return if (kidsBefore != null) keepKidsLimits(sp, kidsBefore) else true
+    }
+
+    /** Adds [values] to the edit and stores it. false = not stored. */
+    private fun write(e: SharedPreferences.Editor, values: Map<String, *>): Boolean {
+        for ((k, v) in values) put(e, k, v)
+        return e.commit()
+    }
+
+    /** Null removes the key. */
+    private fun put(e: SharedPreferences.Editor, k: String, v: Any?) {
+        when (v) {
+            null -> e.remove(k)
+            is String -> e.putString(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            is Int -> e.putInt(k, v)
+            is Long -> e.putLong(k, v)
+            is Float -> e.putFloat(k, v)
+            is Set<*> -> e.putStringSet(k, v.map { it.toString() }.toSet())
         }
     }
 
+    private fun profileOf(file: String): Int = file.removePrefix(SyncLogic.baseName(file)).removePrefix("_p").toIntOrNull() ?: 0
+
+    private fun keepKidsLimits(sp: SharedPreferences, before: Map<String, *>): Boolean {
+        val L = SmartCatPrefsLogic
+        val oldAge = L.age(before[L.K_KIDS_AGE] as? Int ?: SmartCatLogic.AGE_DEFAULT)
+        val newAge = L.age(sp.getInt(L.K_KIDS_AGE, SmartCatLogic.AGE_DEFAULT))
+        val marks = L.marksAfterRestore(L.decodeMarks(before[L.K_MARKS] as? String), L.decodeMarks(sp.getString(L.K_MARKS, null)))
+        val e = sp.edit().putInt(L.K_KIDS_AGE, minOf(oldAge, newAge)).putString(L.K_MARKS, L.encodeMarks(marks))
+        if (before[L.K_KIDS_UNRATED] != true) e.putBoolean(L.K_KIDS_UNRATED, false)
+        return e.commit()
+    }
+
+    /** T-625: the own guide address from a sync: only where this device has none (never overwrite). */
+    private fun fillMissingGuide(c: Context, url: String): Boolean {
+        val sp = c.applicationContext.getSharedPreferences(GUIDE, Context.MODE_PRIVATE)
+        if (url.isBlank() || !sp.getString("custom", null).isNullOrBlank()) return true
+        return sp.edit().putString("custom", url).commit()
+    }
+
     /** Own API keys from a sync: only where this device has no key yet (never overwrite). */
-    private fun fillMissingKeys(c: Context, o: JSONObject) {
+    private fun fillMissingKeys(c: Context, o: JSONObject): Boolean {
         val sp = c.applicationContext.getSharedPreferences(KEYS, Context.MODE_PRIVATE)
         val e = sp.edit()
         for (k in o.keys()) {
@@ -307,7 +376,7 @@ object Backup {
             val v = a.optString(1)
             if (v.isNotBlank() && sp.getString(k, null).isNullOrBlank()) e.putString(k, v)
         }
-        e.commit()
+        return e.commit()
     }
 
     /** Copy of the data right before the last automatic merge of the live sync (W-010b); kept apart from the restore copy. */
@@ -315,11 +384,8 @@ object Backup {
 
     /** Saves the current data before the live sync writes merged data. False = could not save (then nothing is merged). */
     fun saveAutoSafety(c: Context): Boolean = runCatching {
-        val now = exportText(c, false, true) ?: return false
-        val f = autoSafetyFile(c)
-        val tmp = File(f.path + ".tmp")
-        tmp.writeText(now)
-        tmp.renameTo(f) || run { f.writeText(now); true }
+        // Without waiting for the storage: this copy is written up to once a minute while another device plays
+        store(autoSafetyFile(c), exportText(c, false, true) ?: return false, sync = false)
     }.getOrDefault(false)
 
     /** Time of the safety copy from the last automatic merge (ms), 0 = none. */

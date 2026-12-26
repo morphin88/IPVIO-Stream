@@ -12,7 +12,7 @@ object SportReminderLogic {
     const val LEAD_SEC = 600L
     /** A reminder that was not shown within this time after the start (app was closed) is dropped without a message. */
     const val STALE_SEC = 1800L
-    /** At most this many reminders are kept; the ones that start first are dropped when it grows beyond. */
+    /** At most this many reminders are kept; of the earlier ones, those that start first are dropped when it grows beyond. */
     const val MAX = 40
 
     private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
@@ -35,11 +35,10 @@ object SportReminderLogic {
 
     fun has(list: Collection<Reminder>, key: String): Boolean = list.any { it.key == key }
 
-    /** Adds the reminder, or removes it when the key is already there. Keeps at most [MAX] (the earliest starts go first). */
+    /** Adds the reminder, or removes it when the key is already there. Keeps at most [MAX]: the earliest starts go first, never [r] itself (T-593). */
     fun toggle(list: List<Reminder>, r: Reminder): List<Reminder> {
         if (has(list, r.key)) return list.filter { it.key != r.key }
-        val all = list + r
-        return if (all.size <= MAX) all else all.sortedBy { it.start }.takeLast(MAX)
+        return if (list.size < MAX) list + r else (list.sortedBy { it.start }.takeLast(MAX - 1) + r).sortedBy { it.start }
     }
 
     /** Reminders to show now: the start is at most [LEAD_SEC] away (or already past, but not stale). */

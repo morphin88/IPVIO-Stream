@@ -342,6 +342,16 @@ object StalkerLogic {
     }
 
     fun encodeCats(l: List<CatRef>): String = l.joinToString("") { it.encode() + "\n" }
+    /** Pages of one list that are read at most. */
+    const val PAGE_LIMIT = 800
+
+    /**
+     * S4-17: did the reading of a list end at [PAGE_LIMIT] with titles left out? [nextPage] = the page that would come next,
+     * [got] entries of at most [max], [total] and [per] as the portal said ([total] 0 = it did not).
+     */
+    fun cutAtPageLimit(nextPage: Int, got: Int, max: Int, total: Int, per: Int): Boolean =
+        nextPage > PAGE_LIMIT && got < max && (total <= 0 || total > PAGE_LIMIT.toLong() * per)
+
     fun decodeCats(text: String?): List<CatRef> = text.orEmpty().lineSequence().mapNotNull { CatRef.decode(it) }.toList()
 
     /**

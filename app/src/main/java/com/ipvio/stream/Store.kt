@@ -25,8 +25,6 @@ object Langs {
     )
     /** Second audio language: used when the first is not available. */
     val AUDIO2 = listOf("" to "Keine") + AUDIO.drop(1)
-    /** Subtitle language; empty = same as the app. */
-    val SUBS = listOf("" to "Wie die App-Sprache") + AUDIO.drop(1)
     val SUB_MODES = listOf("Aus", "Immer an", "Nur bei fremder Tonspur")
 }
 
@@ -37,7 +35,7 @@ object SubStyle {
     val EDGES = listOf("Kein", "Schatten", "Kontur")
 }
 
-val MENU_LABELS = listOf("Home", "Filme", "Serien", "Live TV", "Suche", "Einstellungen", "EPG", "Favoriten", "Meine Liste", "Verlauf", "Sport", "Downloads", "Archiv", "Discover")
+val MENU_LABELS = listOf("Home", "Filme", "Serien", "Live TV", "Suche", "Einstellungen", "EPG", "Favoriten", "Meine Liste", "Verlauf", "Sport", "Downloads", "Archiv", "Discover", "Anime", "Kinder")
 
 object AppSettings {
     var ipvioFilter by mutableStateOf(false)
@@ -47,6 +45,10 @@ object AppSettings {
     var chooseContent by mutableStateOf(true)
     /** T-109d: Xtream logins download only the chosen categories through the provider's API (needs [chooseContent]). Off by default. */
     var chooseOnlyDownload by mutableStateOf(false)
+    /** T-652: hide provider prefixes in front of titles (display only). Off by default. */
+    var hidePrefixes by mutableStateOf(false)
+    /** T-652: further prefixes typed by the user, separated by commas. */
+    var ownPrefixes by mutableStateOf("")
     var gridCols by mutableIntStateOf(4)
     var gridRows by mutableIntStateOf(3)
     var cardW by mutableIntStateOf(150)
@@ -65,6 +67,10 @@ object AppSettings {
     var subLangsExtra by mutableStateOf(emptyList<String>())
     /** T-238: the subtitle search asks only for the chosen languages (not the app language and English). */
     var subOnlyChosen by mutableStateOf(false)
+    /** T-362: title pages open with the playback options (language, quality, source) already shown. Off by default. */
+    var playOptsOpen by mutableStateOf(false)
+    /** T-533: a movie starts in its original language when the provider has it, before the audio language. Off by default. */
+    var originalFirst by mutableStateOf(false)
     /** [TrackLogic.SUB_OFF], [TrackLogic.SUB_ALWAYS] or [TrackLogic.SUB_FOREIGN]. */
     var subMode by mutableIntStateOf(TrackLogic.SUB_OFF)
     /** Prefer subtitles for the hard of hearing (CC/SDH). */
@@ -127,6 +133,8 @@ object AppSettings {
         // An earlier build stored "choose_content" = false for users with a saved playlist; that value is ignored.
         chooseContent = if (p.getBoolean("choose_content_set", false)) p.getBoolean("choose_content", true) else true
         chooseOnlyDownload = p.getBoolean("choose_only_download", false)
+        hidePrefixes = p.getBoolean("hide_title_prefixes", false)
+        ownPrefixes = p.getString("title_prefixes", "").orEmpty()
         gridCols = p.getInt("grid_cols", 6).coerceIn(3, 10)
         gridRows = p.getInt("grid_rows", 3).coerceIn(2, 8)
         cardW = p.getInt("card_w", 150).coerceIn(110, 220)
@@ -143,6 +151,8 @@ object AppSettings {
         // T-238: second and third subtitle language, and the search without the app language and English
         subLangsExtra = SubLangLogic.decodeExtra(p.getString("sub_langs_extra", ""), subLang)
         subOnlyChosen = p.getBoolean("sub_only_chosen", false)
+        playOptsOpen = p.getBoolean("play_opts_open", false)
+        originalFirst = p.getBoolean("original_first", false)
         // Before: subtitle language empty = off. Derive from that without a new setting.
         subMode = if (p.contains("sub_mode")) p.getInt("sub_mode", 0).coerceIn(0, 2) else if (fresh) TrackLogic.SUB_FOREIGN else if (subLang.isEmpty()) TrackLogic.SUB_OFF else TrackLogic.SUB_ALWAYS
         ccPref = p.getBoolean("cc_pref", false)
@@ -231,6 +241,13 @@ object AppSettings {
         Look.uiScale = p.getInt("look_scale", Look.DEFAULT_SCALE).coerceIn(0, Look.SCALES.lastIndex)
         // T-212: missing key = IPVIO (today's look); nothing is written until the user picks a style
         Look.styleIdx = StyleLogic.sanitize(p.getInt(StyleLogic.KEY, StyleLogic.IPVIO))
+        Look.focusStyle = FocusLogic.sanitize(p.getInt("look_focus", FocusLogic.WHITE))
+    }
+
+    /** Focus look (Appearance > Design and color). */
+    fun setFocusStyle(c: Context, style: Int) {
+        Look.focusStyle = FocusLogic.sanitize(style)
+        prefs(c).edit().putInt("look_focus", Look.focusStyle).apply()
     }
 
     /** T-212: stores the chosen style id only. [applyStyle] also writes the style's settings. */
@@ -242,24 +259,41 @@ object AppSettings {
     /** T-212b: the settings a style can change, as they are now (background, menu, home screen, cards). */
     fun styleValues(): StyleLogic.Values = StyleLogic.Values(
         bg = Look.bgIdx, menuPos = SidebarPrefs.pos, menuLabels = SidebarPrefs.labels, homeClassic = General.homeClassic,
-        heroSec = General.heroSec, trailerHome = General.trailerHome, cardArt = General.cardArt, previewStyle = General.previewStyle
+        heroSec = General.heroSec, trailerHome = General.trailerHome, cardArt = General.cardArt, previewStyle = General.previewStyle, cardSize = General.cardSize
     )
 
     /**
      * T-212b: applies a style through the existing setters, so every value lands in its usual key, and stores the style id.
-     * The colour theme, animations, display size, card size and everything else stay as they are (plan decision D3).
+     * The colour theme, animations, display size and everything else stay as they are (plan decision D3; T-430 added card size).
      */
     fun applyStyle(c: Context, style: Int) {
         val s = StyleLogic.of(style)
-        val v = s.values
-        setLook(c, Look.accentIdx, Look.custom, v.bg, Look.motionChoice, Look.uiScale, Look.custom2)
+        applyValues(c, Look.accentIdx, s.values)
+        setStyle(c, s.id)
+    }
+
+    /**
+     * T-497: applies a ready-made design. A colour design changes colour theme and background only; a complete one also style,
+     * font, text size and focus, all through the usual setters. Custom colours, animations and display size stay.
+     */
+    fun applyDesign(c: Context, d: Look.ReadyDesign) {
+        val f = d.full ?: return setLook(c, d.accent, Look.custom, d.bg, Look.motionChoice, Look.uiScale, Look.custom2)
+        applyValues(c, d.accent, f.values)
+        setStyle(c, f.style)
+        General.setFont(c, f.font)
+        General.setTextScale(c, f.textScale)
+        setFocusStyle(c, f.focus)
+    }
+
+    /** The settings of a style or design, with colour theme [accent]. */
+    private fun applyValues(c: Context, accent: Int, v: StyleLogic.Values) {
+        setLook(c, accent, Look.custom, v.bg, Look.motionChoice, Look.uiScale, Look.custom2)
         SidebarPrefs.set(c, pos = v.menuPos, labels = v.menuLabels)
         General.setHomeClassic(c, v.homeClassic)
         General.setHeroSec(c, v.heroSec)
         General.setTrailerHome(c, v.trailerHome)
-        General.setCardView(c, General.cardSize, v.cardArt)
+        General.setCardView(c, v.cardSize, v.cardArt)
         General.setPreviewStyle(c, v.previewStyle)
-        setStyle(c, s.id)
     }
 
     /** Saves color theme, background, animation level and display size. */
@@ -279,19 +313,15 @@ object AppSettings {
         prefs(c).edit().putInt("tz_mode", tzMode).apply()
     }
 
-    fun setMenuDefault(c: Context) {
-        menuOrder.clear(); menuOrder.addAll(MenuLogic.DEFAULT_ORDER)
-        menuHidden.clear(); menuHidden.addAll(MenuLogic.parseHidden(MenuLogic.DEFAULT_HIDDEN))
-        saveMenu(c)
-    }
-
     /**
      * Resets ALL settings to the defaults (view, menu, player, audio, design).
      * Playlists, favorites, history and saved positions are left untouched.
      */
     fun resetAll(c: Context) {
         val hist = searchHistory.toList()
-        prefs(c).edit().clear().apply()
+        // "Combine seasons" decides the ids of series (#151): a reset must not change them under favorites and history
+        val merge = mergeSeasons
+        prefs(c).edit().clear().putBoolean("merge_seasons", merge).apply()
         init(c)
         searchHistory.clear(); searchHistory.addAll(hist)
         if (hist.isNotEmpty()) prefs(c).edit().putString("search_hist", hist.joinToString("\n")).apply()
@@ -317,6 +347,16 @@ object AppSettings {
     fun setChooseContent(c: Context, v: Boolean) {
         chooseContent = v
         prefs(c).edit().putBoolean("choose_content", v).putBoolean("choose_content_set", true).apply()
+    }
+
+    fun setHidePrefixes(c: Context, v: Boolean) {
+        hidePrefixes = v
+        prefs(c).edit().putBoolean("hide_title_prefixes", v).apply()
+    }
+
+    fun setOwnPrefixes(c: Context, v: String) {
+        ownPrefixes = v.take(200)
+        prefs(c).edit().putString("title_prefixes", ownPrefixes).apply()
     }
 
     fun setMergeSeasons(c: Context, v: Boolean) {
@@ -410,17 +450,6 @@ object AppSettings {
         prefs(c).edit().putBoolean("endov_label", on).apply()
     }
 
-    fun setGrid(c: Context, cols: Int, rows: Int) {
-        gridCols = cols.coerceIn(3, 10)
-        gridRows = rows.coerceIn(2, 8)
-        prefs(c).edit().putInt("grid_cols", gridCols).putInt("grid_rows", gridRows).apply()
-    }
-
-    fun setCardW(c: Context, w: Int) {
-        cardW = w.coerceIn(110, 220)
-        prefs(c).edit().putInt("card_w", cardW).apply()
-    }
-
     /** 0..8 = fixed default sort for all lists, -1 = each list keeps its own (as before). */
     fun setBrowseSort(c: Context, i: Int) {
         browseSort = i.coerceIn(-1, SORTS.lastIndex)
@@ -461,13 +490,32 @@ object AppSettings {
         prefs(c).edit().putBoolean("sub_only_chosen", on).apply()
     }
 
+    /** T-362: see [playOptsOpen]. */
+    fun setPlayOptsOpen(c: Context, on: Boolean) {
+        playOptsOpen = on
+        prefs(c).edit().putBoolean("play_opts_open", on).apply()
+    }
+
+    /** T-533: see [originalFirst]. */
+    fun setOriginalFirst(c: Context, on: Boolean) {
+        originalFirst = on
+        prefs(c).edit().putBoolean("original_first", on).apply()
+    }
+
     private fun saveMenu(c: Context) {
         prefs(c).edit().putString("menu_order", menuOrder.joinToString(","))
             .putString("menu_hidden", menuHidden.joinToString(",")).apply()
     }
 
-    fun moveMenu(c: Context, id: Int, delta: Int) {
-        val moved = MenuLogic.move(menuOrder.toList(), id, delta)
+    /** T-388: order and hidden entries at once (undo of the Appearance studio). */
+    fun setMenu(c: Context, order: List<Int>, hidden: List<Int>) {
+        menuOrder.clear(); menuOrder.addAll(order)
+        menuHidden.clear(); menuHidden.addAll(hidden)
+        saveMenu(c)
+    }
+
+    fun moveMenu(c: Context, id: Int, delta: Int, absent: Set<Int> = emptySet()) {
+        val moved = MenuLogic.move(menuOrder.toList(), id, delta, absent)
         if (moved == menuOrder.toList()) return
         menuOrder.clear(); menuOrder.addAll(moved)
         saveMenu(c)
@@ -566,6 +614,9 @@ object QualityStore {
 object History {
     val ids = mutableStateListOf<String>()
     private fun prefs(c: Context) = Profiles.sp(c, "ipvio_hist")
+
+    /** T-563: [add] for a title that is started: its category decides, also when the title is not in the in-memory list. */
+    fun add(c: Context, item: Item) { PrivateCats.noteStarted(item); add(c, item.id) }
 
     fun init(c: Context) {
         if (ids.isNotEmpty()) return
@@ -714,6 +765,14 @@ object WatchStore {
         if (entries.removeAll { it.itemId == itemId }) persist(c)
     }
 
+    /** T-633: "Undo" of [remove]: the entry with its position, [behind] entries before the end. */
+    fun restore(c: Context, e: Entry, behind: Int) {
+        if (PrivateCats.isPrivateId(e.itemId)) return
+        val l = ResumeUndoLogic.restore(entries, e, behind) ?: return
+        entries.clear(); entries.addAll(l)
+        persist(c)
+    }
+
     /** Removes several titles at once (a category was made private). */
     fun removeAll(c: Context, ids: Set<String>) {
         init(c)
@@ -730,15 +789,20 @@ object WatchStore {
     /**
      * What "Resume" plays: title and a CURRENT address from the loaded playlist
      * (providers change addresses on refresh; the stored one would then be dead).
+     * T-622: an entry from a backup or another device has no stored address. A series must have its episodes loaded before;
+     * an empty address means there is nothing to play, and the start of playback says why.
      */
     fun target(c: Context, item0: Item, e: Entry): Pair<String, String> {
         // Series with a placeholder: if the episodes are already loaded (series opened), Resume uses them
         val item = LazySeries.full(item0)
+        if (item.kind == Kind.MOVIE && item.url.isNotBlank() && e.url.isNotBlank() && e.url != item.url)
+            // T-530: watched in another language: resume in that language
+            return e.title to PlayLangLogic.resumeUrl(item.url, item.lang, e.url, Sources.asVariants(Sources.withLanguages(item, PlaylistStore.channels)))
         if (item.kind != Kind.SERIES) return e.title to item.url.ifBlank { e.url }
         var s = e.season; var n = e.ep
         if (s == 0 && n == 0) ResumeLogic.seasonEp(e.title)?.let { s = it.first; n = it.second }
         val ep = item.episodes.firstOrNull { it.season == s && it.num == n }
-        ResumeLog.add(c, "Resume #" + item.id.takeLast(4) + ": entry S" + e.season + "E" + e.ep + (if (e.next) " (next)" else "") + " at " + (e.pos / 1000) + "s → " + (if (ep != null) "plays S" + s + "E" + n else "episode not found, stored address"))
+        ResumeLog.add(c, "Resume #" + item.id.takeLast(4) + ": entry S" + e.season + "E" + e.ep + (if (e.next) " (next)" else "") + " at " + (e.pos / 1000) + "s → " + (if (ep != null) "plays S" + s + "E" + n else if (e.url.isNotBlank()) "episode not found, stored address" else "episode not found"))
         if (ep == null) return e.title to e.url
         val pref = VariantPref.get(c, item.id)
         return (item.title + " S" + s + "E" + n) to pickVariant(ep, pref.first, pref.second, pref.third, PlaybackPrefs.cap(c)).url
@@ -905,7 +969,7 @@ object Classifier {
                 { it.id }, { it.added }, { if (it.kind == Kind.SERIES) 0 else 1 })
             if (ClassifierLogic.bounded(dbTotal, MAX_TITLES) && dbTotal != null)
                 note(ClassifierLogic.targetLine(dbTotal, items.size, MetaRepo.tmdbRequests.get()))
-            run(app, items)
+            run(app, items, vod, dbTotal)
         }
     }
 
@@ -920,7 +984,8 @@ object Classifier {
         runCatching { android.util.Log.i("IPVIO-META", line) }
     }
 
-    private suspend fun run(ctx: Context, items: List<Item>) {
+    /** [items] = what the detection works on; [library] = every movie and series of the list in hand. */
+    private suspend fun run(ctx: Context, items: List<Item>, library: List<Item>, dbTotal: Int?) {
         if (!MetaRepo.enabled() || !supported(items.size)) return
         running = true
         try {
@@ -942,22 +1007,68 @@ object Classifier {
             val batch = CalmLogic.genreBatch(light)
             val step = CalmLogic.batchesPerStep(batch)
             var n = 0
-            for (chunk in todo.chunked(batch)) {
-                if (lowMemory()) { MetaRepo.trim(); if (lowMemory()) { version++; return } }
-                coroutineScope { chunk.map { async { MetaRepo.basic(ctx, it); MetaRepo.fillCountry(ctx, it) } }.awaitAll() }
-                progress += chunk.size
-                n++
-                if (n % step == 0) version++
-                // Gentle on weak boxes: short pause between batches, and none at all while something plays
-                kotlinx.coroutines.delay(CalmLogic.genrePauseMs(light))
-                while (AppNav.playing) kotlinx.coroutines.delay(2000)
-                // T-096: no requests while the viewer presses keys (at most 30 s per batch)
-                Calm.await(CalmLogic.QUIET_MS, CalmLogic.PAUSE_MAX_MS)
-                if (n % (200 * 12 / batch) == 0) MetaRepo.saveIndex(ctx)
+            var sinceSave = 0
+            var lastSave = System.currentTimeMillis()
+            var waitNoted = false
+            MetaRepo.keyRejected = false
+            // false = stop the pass (memory or key)
+            suspend fun batches(titles: List<Item>, work: suspend (Item) -> Unit, stillOpen: (Item) -> Boolean, finished: (Int) -> Unit): Boolean {
+                for (chunk in titles.chunked(batch)) {
+                    if (lowMemory()) { MetaRepo.trim(); if (lowMemory()) { version++; return false } }
+                    // T-381: a title counts when TMDB answered; without an answer the pass waits and tries it again
+                    var open = chunk
+                    var attempt = 1
+                    while (true) {
+                        val failures = MetaRepo.transientFailures.get()
+                        coroutineScope { open.map { async { work(it) } }.awaitAll() }
+                        if (MetaRepo.keyRejected) { note("Genre detection stopped: TMDB refused the key"); return false }
+                        val step = ClassifierLogic.settle(open, MetaRepo.transientFailures.get() != failures, stillOpen)
+                        finished(step.finished)
+                        sinceSave += step.finished
+                        if (step.retry.isEmpty() || attempt >= ClassifierLogic.MAX_ATTEMPTS) break
+                        if (!waitNoted) { waitNoted = true; note("Genre detection waits: no answer from TMDB") }
+                        open = step.retry
+                        kotlinx.coroutines.delay(ClassifierLogic.retryDelayMs(attempt))
+                        attempt++
+                        while (AppNav.playing) kotlinx.coroutines.delay(2000)
+                    }
+                    n++
+                    if (n % step == 0) version++
+                    // Gentle on weak boxes: short pause between batches, and none at all while something plays
+                    kotlinx.coroutines.delay(CalmLogic.genrePauseMs(light))
+                    while (AppNav.playing) kotlinx.coroutines.delay(2000)
+                    // T-096: no requests while the viewer presses keys (at most 30 s per batch)
+                    Calm.await(CalmLogic.QUIET_MS, CalmLogic.PAUSE_MAX_MS)
+                    if (ClassifierLogic.saveDue(sinceSave, System.currentTimeMillis() - lastSave)) {
+                        MetaRepo.saveIndex(ctx)
+                        sinceSave = 0
+                        lastSave = System.currentTimeMillis()
+                    }
+                }
+                return true
             }
+            if (!batches(todo, { MetaRepo.basic(ctx, it); MetaRepo.fillCountry(ctx, it) },
+                    { ClassifierLogic.needsWork(stateOf(it)) }, { progress += it })) return
             if (todo.isNotEmpty()) { version++; MetaRepo.saveIndex(ctx) }
             note(ClassifierLogic.line("end", ClassifierLogic.counts(items.map { stateOf(it) }),
                 MetaRepo.tmdbRequests.get() - req0, System.currentTimeMillis() - t0))
+            // T-511: then today's slice of the old entries, without the badge
+            running = false
+            // first forget what left the playlist, so it is not fetched again
+            if (MetaRefreshLogic.wholeList(library.size, dbTotal)) {
+                val dropped = MetaRepo.dropGone(library.mapTo(HashSet(library.size)) { it.mk }, System.currentTimeMillis())
+                if (dropped > 0) { MetaRepo.saveIndex(ctx); note("Metadata cleanup: $dropped titles left the playlist") }
+            }
+            val titles = items.distinctBy { it.mk }
+            val due = MetaRefreshLogic.plan(titles, System.currentTimeMillis(), MetaRepo::stamp, MetaRepo::missed)
+            if (due.isEmpty()) return
+            val roundStart = System.currentTimeMillis()
+            var changed = false
+            var fetched = 0
+            batches(due, { if (MetaRepo.refresh(ctx, it)) changed = true }, { MetaRepo.stamp(it)?.let { s -> s < roundStart } == true }, { fetched += it })
+            if (changed) version++
+            MetaRepo.saveIndex(ctx)
+            note("Metadata refresh: ${due.size} due today, $fetched done, ${titles.size} titles")
         } finally {
             running = false
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { MetaRepo.saveIndex(ctx) }

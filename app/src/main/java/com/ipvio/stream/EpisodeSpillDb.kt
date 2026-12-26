@@ -84,12 +84,12 @@ class EpisodeSpillDb private constructor(private val file: File, private val db:
                 db.rawQuery("PRAGMA journal_mode=OFF", null).use { it.moveToFirst() }
                 db.execSQL("PRAGMA synchronous=OFF")
                 db.execSQL("CREATE TABLE ep(acc INTEGER NOT NULL, data BLOB NOT NULL)")
+                return EpisodeSpillDb(f, db)   // T-570 (S5-12): in here, so the database is closed when preparing its statement fails
             } catch (e: Exception) {
                 runCatching { db.close() }
                 for (x in CatalogDb.filesOf(f)) x.delete()
                 throw e
             }
-            return EpisodeSpillDb(f, db)
         }
     }
 }

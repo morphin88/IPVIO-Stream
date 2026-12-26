@@ -184,7 +184,6 @@ Kurdî¦Kurdyjski
 Tiếng Việt¦Wietnamski
 ไทย¦Tajski
 Filipino¦Filipino
-Boomer Mode¦Tryb Boomer
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦Portal odrzucił logowanie. Sprawdź adres i adres MAC.
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Utwórz kopię zapasową, zainstaluj aplikację ponownie i przywróć kopię.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Cześć, jestem Claude. Jeśli podoba ci się ten projekt i chcesz pomóc temu początkującemu programiście dalej tworzyć (i czasem rozumieć, co robi), rozważ wsparcie projektu.

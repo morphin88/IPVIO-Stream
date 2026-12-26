@@ -26,7 +26,7 @@ param(
   # T-320b: a named mask list instead of the T-320a default: "Backdrop" = 0, 16384, each backdrop bit alone, own layer (16), all backdrop
   # candidates (12 masks, about 35 minutes). T-320c: "Bake" = 0, 16384, 2 (old live drawing), 64 (no hardware copy), each bake candidate of the
   # second mask bb_mask2 alone, all four, and 64 with all four (10 runs, about 30 minutes). T-342a: "Light" = 0, 16384 and the light
-  # backdrop (0:16, 3 runs, about 10 minutes). "-Masks" wins when both are given. Empty = the T-320a list (16 masks).
+  # backdrop (0:16, 3 runs, about 10 minutes). T-524: "Still" = 0, 16384 and 0:32 (live pieces drawn every frame). "-Masks" wins when both are given. Empty = the T-320a list (16 masks).
   [string]$Preset = "",
   [int]$KeySeconds = 30,
   [int]$WaitSeconds = 30,
@@ -95,12 +95,14 @@ $bitNames[$backdropCandidates] = "all backdrop candidates"
 $backdropList = @(0, 16384) + $backdropBits + @(16, $backdropCandidates)
 # T-320c: the second mask (bb_mask2, BillboardBakeMask): BAKE_HALF 1, SETTLE_LONG 2, SHADE_LIVE 4, BAKE_IDLE 8. Old bits stay in the first mask.
 # T-342a: LIGHT_BACKDROP 16 (the light background modelled on IMD TV, not a bake candidate)
-$bit2Names = @{ 1 = "bake half size"; 2 = "settle 700 ms"; 4 = "reading shade drawn live"; 8 = "bake waits for key rest"; 16 = "light backdrop" }
-$bit2Order = @(1, 2, 4, 8, 16)
+$bit2Names = @{ 1 = "bake half size"; 2 = "settle 700 ms"; 4 = "reading shade drawn live"; 8 = "bake waits for key rest"; 16 = "light backdrop"; 32 = "still pieces drawn every frame" }
+$bit2Order = @(1, 2, 4, 8, 16, 32)
 # the list of the preset "Bake": pairs "<mask>:<mask2>", the same as BillboardBakeMask.sweepPairs()
 $bakeList = @("0:0", "16384:0", "2:0", "64:0", "0:1", "0:2", "0:4", "0:8", "0:15", "64:15")
 # T-342a: the list of the preset "Light", the same as BillboardBakeMask.lightSweepPairs()
 $lightList = @("0:0", "16384:0", "0:16")
+# T-524: the list of the preset "Still", the same as BillboardBakeMask.stillSweepPairs()
+$stillList = @("0:0", "16384:0", "0:32")
 # one entry per run: Mask, Mask2 and a Label for file names and tables ("64" or "64-b15"; an old mask keeps its old label)
 function NewEntry([int]$m, [int]$m2) {
   $l = if ($m2 -eq 0) { "$m" } else { "$m-b$m2" }
@@ -117,7 +119,8 @@ if ($Masks.Trim()) {
   if ($Preset.Trim() -eq "Backdrop") { foreach ($k in $backdropList) { [void]$maskList.Add((NewEntry ([int]$k) 0)) } }
   elseif ($Preset.Trim() -eq "Bake") { foreach ($k in $bakeList) { $pr = $k.Split(":"); [void]$maskList.Add((NewEntry ([int]$pr[0]) ([int]$pr[1]))) } }
   elseif ($Preset.Trim() -eq "Light") { foreach ($k in $lightList) { $pr = $k.Split(":"); [void]$maskList.Add((NewEntry ([int]$pr[0]) ([int]$pr[1]))) } }
-  else { Die "unknown -Preset '$Preset' (known: Backdrop, Bake, Light)" }
+  elseif ($Preset.Trim() -eq "Still") { foreach ($k in $stillList) { $pr = $k.Split(":"); [void]$maskList.Add((NewEntry ([int]$pr[0]) ([int]$pr[1]))) } }
+  else { Die "unknown -Preset '$Preset' (known: Backdrop, Bake, Light, Still)" }
 } else { foreach ($k in $bitOrder) { [void]$maskList.Add((NewEntry ([int]$k) 0)) } }
 if ($maskList.Count -eq 0) { Die "no mask to measure" }
 function MaskName([int]$m, [int]$m2 = 0) {
@@ -246,12 +249,14 @@ Log ("  compile: " + (($cr -split "`n" | Select-Object -First 2) -join " ").Trim
 
 # ---- 3. one key part
 $rows = New-Object System.Collections.ArrayList
+$pathRows = New-Object System.Collections.ArrayList
 function KeyPart([string]$mask, [string]$part) {
   Wake
   GoHome
   Start-Sleep -Milliseconds 2000
   if ($part -eq "rows") { Key 20; Start-Sleep -Milliseconds 700; Key 20; Start-Sleep -Milliseconds 900 }
   AdbT 20 @("shell", "dumpsys", "gfxinfo", $Pkg, "reset") | Out-Null
+  AdbT 20 @("logcat", "-c") | Out-Null   # T-524: only the BBPATH lines of this part
   $pattern = if ($part -eq "top") { @(20, 19) } else { @(22, 22, 22, 22, 22, 22, 21, 21, 21, 21, 21, 21) }   # 19 up, 20 down, 21 left, 22 right
   $t0 = Get-Date; $n = 0; $lastHome = Get-Date; $lastDump = Get-Date
   $seen = @{}; $fr = New-Object System.Collections.ArrayList
@@ -266,6 +271,17 @@ function KeyPart([string]$mask, [string]$part) {
   ParseFrames (AdbT 20 @("shell", "dumpsys", "gfxinfo", $Pkg, "framestats")) $seen $fr
   $g = AdbT 30 @("shell", "dumpsys", "gfxinfo", $Pkg)
   $g | Out-File (Join-Path $out "gfxinfo-m$mask-$part.txt") -Encoding utf8
+  # T-524: frames and slow frames per billboard way (lines "BBPATH none=f/s baked=f/s still=f/s box=f/s full=f/s"), added up
+  $sums = [ordered]@{}
+  foreach ($l in ((AdbT 30 @("logcat", "-d", "-s", "IPVIO-AUTO:I")) -split "`r?`n")) {
+    if ($l -notmatch "BBPATH ") { continue }
+    foreach ($m in [regex]::Matches($l, "(\w+)=(\d+)/(\d+)")) {
+      $k = $m.Groups[1].Value
+      if (-not $sums.Contains($k)) { $sums[$k] = @(0, 0) }
+      $sums[$k] = @(($sums[$k][0] + [int]$m.Groups[2].Value), ($sums[$k][1] + [int]$m.Groups[3].Value))
+    }
+  }
+  if ($sums.Count -gt 0) { [void]$pathRows.Add("mask $mask $($part): " + (($sums.Keys | ForEach-Object { "$_=$($sums[$_][0])/$($sums[$_][1])" }) -join " ")) }
   function Num($re) { $m = [regex]::Match($g, $re); if ($m.Success) { $m.Groups[1].Value } else { "?" } }
   AdbT 30 @("shell", "screencap", "-p", "/sdcard/ipvio-sweep.png") | Out-Null
   AdbT 60 @("pull", "/sdcard/ipvio-sweep.png", (Join-Path $out "shot-m$mask-$part.png")) | Out-Null
@@ -325,6 +341,11 @@ Add-Content $summary ""
 Add-Content $summary ($fmt -f "mask", "name", "part", "keys", "frames", "p50", "p95", "p99", ">=200ms", "mainP95", "renderP95", "gpuMed", "gpuP95")
 foreach ($r in $rows) {
   Add-Content $summary ($fmt -f $r.Mask, [string]$labelNames[[string]$r.Mask], $r.Part, $r.Keys, $r.Frames, $r.P50, $r.P95, $r.P99, $r.Over200, $r.MainP95, $r.RenderP95, $r.GpuMed, $r.GpuP95)
+}
+if ($pathRows.Count -gt 0) {
+  Add-Content $summary ""
+  Add-Content $summary "billboard way per frame, frames/slow frames over 33 ms (T-524):"
+  foreach ($p in $pathRows) { Add-Content $summary $p }
 }
 Add-Content $summary ""
 Add-Content $summary "times in ms; p50/p95/p99 from gfxinfo of the whole part, main/render/GPU from framestats (the last 120 frames read every 8 s); GPU is empty before Android 8"

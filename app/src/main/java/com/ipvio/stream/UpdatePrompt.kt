@@ -1,24 +1,17 @@
 package com.ipvio.stream
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 /**
@@ -34,21 +27,14 @@ fun UpdatePromptHost() {
     val scope = rememberCoroutineScope()
     var status by remember(upd) { mutableStateOf("") }
     var busy by remember(upd) { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(upd) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { focus.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
-    Dialog(
-        onDismissRequest = { if (!busy) AppUpdate.promptDismissed = true },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(32.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text("Update verfügbar", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+    AppDialog({ if (!busy) AppUpdate.promptDismissed = true }) {
+        val focus = rememberStartFocus(upd)
+        Box(Modifier.fillMaxSize().background(DS.Scrim), contentAlignment = Alignment.Center) {
+            WindowCard(560.dp) {
+                WindowTitle("Update verfügbar")
                 Text(
                     Lang.tr("Neue Version {0} (installiert: {1})").replace("{0}", upd.name).replace("{1}", AppUpdate.currentName(ctx)),
-                    color = Tok.TextMid, fontSize = 18.sp, raw = true
+                    color = Tok.TextMid, fontSize = 17.sp, raw = true
                 )
                 // T-224l (P9): on touch long release notes scroll inside a capped box; the buttons stay on screen
                 if (upd.notes.isNotBlank()) {
@@ -59,8 +45,11 @@ fun UpdatePromptHost() {
                 val required = AppUpdate.isRequired(ctx, upd)
                 if (required) Text("Dieses Update ist erforderlich.", color = Accent2, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text("Deine Playlists und Einstellungen bleiben erhalten. Android fragt vor der Installation einmal nach.", color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
-                if (status.isNotBlank()) Text(status, color = Accent2, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LoadingCircle(20.dp, afterMs = 0L)
+                    Text(status, color = Accent2, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                } else if (status.isNotBlank()) Text(status, color = Accent2, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                WindowButtons {
                     PillButton(if (busy) "Bitte warten …" else "Jetzt aktualisieren", light = true, modifier = Modifier.focusRequester(focus)) {
                         if (busy) return@PillButton
                         busy = true

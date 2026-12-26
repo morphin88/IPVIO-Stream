@@ -276,19 +276,14 @@ Was möchtest du sehen?¦מה תרצה לראות?
 Die Inhalte werden geladen …¦טוען תוכן …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦אין כאן עדיין מה לצפות. בקש ממישהו להגדיר את המסך הזה.
 Zum Beenden weiter halten …¦המשך להחזיק כדי לצאת …
-Boomer Mode beenden¦יציאה ממצב בומר
 Gib die PIN ein.¦הזן את קוד ה-PIN.
 Dieser Sender ist gerade nicht verfügbar¦הערוץ הזה אינו זמין כרגע
 Du kommst gleich wieder zur Auswahl.¦בעוד רגע תחזור לבחירה.
 So sieht es aus¦כך זה נראה
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦מצב בומר מוגן בקוד ה-PIN של בקרת ההורים שלך.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦מצב בומר דורש קוד PIN בן 4 ספרות. הוא מגן גם על בקרת ההורים.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦מסך פשוט מאוד להורים וסבים וסבתות: אריחים גדולים עם תמונות, בלי תפריט, בלי חיפוש ובלי הגדרות. את הכול מגדירים כאן, ומי שמול הטלוויזיה רק צריך לבחור.
-Boomer Mode jetzt starten¦הפעל מצב בומר עכשיו
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦האפליקציה עוברת למסך הפשוט מיד. הגדר הכול קודם. לחזרה לאפליקציה הרגילה: החזק את מקש חזרה 10 שניות ואז הזן את קוד ה-PIN.
 Automatischer Start nach dem Einschalten: bereit¦הפעלה אוטומטית לאחר הדלקה: מוכן
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦הפעלה אוטומטית: חסרה ההרשאה “הצגה מעל אפליקציות אחרות”
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦במצב בומר, IPVIO Stream נפתחת מעצמה ברגע שהטלוויזיה או הסטרימר מופעלים. בחלק מהמכשירים (למשל דגמי Fire TV מסוימים) זה נחסם בכל זאת.
 Was der Bildschirm zeigt¦מה המסך מציג
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦הפעל או כבה שורות והזז אותן עם “למעלה” ו“למטה”. שורות בלי תוכן נשארות מוסתרות אוטומטית.
 Sender auswählen¦בחר ערוצים

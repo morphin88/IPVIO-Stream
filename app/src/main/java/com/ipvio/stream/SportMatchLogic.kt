@@ -63,7 +63,7 @@ object SportMatchLogic {
     )
 
     /** Other names of a city or a team (folded with [norm]); each group is one team or place. */
-    private val ALIASES: List<Set<String>> = listOf(
+    private val CITY_GROUPS: List<Set<String>> = listOf(
         setOf("munich", "munchen", "monaco di baviera"), setOf("cologne", "koln", "colonia"), setOf("milan", "mailand", "milano"),
         setOf("rome", "rom", "roma"), setOf("naples", "neapel", "napoli"), setOf("turin", "torino"), setOf("florence", "florenz", "fiorentina"),
         setOf("genoa", "genua", "genova"), setOf("venice", "venedig", "venezia"), setOf("lisbon", "lissabon", "lisboa"),
@@ -73,6 +73,9 @@ object SportMatchLogic {
         setOf("brussels", "brussel", "bruxelles"), setOf("warsaw", "warschau", "warszawa"), setOf("bruges", "brugge"),
         setOf("gothenburg", "goteborg"), setOf("nuremberg", "nurnberg"), setOf("hanover", "hannover"),
         setOf("monchengladbach", "gladbach", "mgladbach"), setOf("dusseldorf", "fortuna dusseldorf"),
+    ).map { g -> g.map { norm(it) }.toSet() }
+
+    private val TEAM_GROUPS: List<Set<String>> = listOf(
         setOf("manchester united", "man utd", "man united"), setOf("manchester city", "man city"),
         setOf("paris saint germain", "paris sg", "psg", "paris st germain"), setOf("tottenham hotspur", "tottenham", "spurs"),
         setOf("wolverhampton wanderers", "wolverhampton", "wolves"), setOf("brighton hove albion", "brighton"),
@@ -86,6 +89,13 @@ object SportMatchLogic {
         setOf("sporting cp", "sporting lissabon", "sporting lisbon"), setOf("benfica", "sl benfica", "benfica lissabon"),
         setOf("galatasaray", "galatasaray istanbul"), setOf("fenerbahce", "fenerbahce istanbul"), setOf("besiktas", "besiktas istanbul")
     ).map { g -> g.map { norm(it) }.toSet() }
+
+    private val ALIASES: List<Set<String>> = CITY_GROUPS + TEAM_GROUPS
+
+    /** T-473: the city spellings and the club names, for [SportShowGroupLogic] (the same data as [ALIASES]). */
+    internal val cityGroups: List<Set<String>> get() = CITY_GROUPS
+    internal val teamGroups: List<Set<String>> get() = TEAM_GROUPS
+    internal val clubWords: Set<String> get() = CLUB
 
     private val aliasOf: Map<String, Set<String>> = HashMap<String, Set<String>>().also { m ->
         for (g in ALIASES) for (a in g) m[a] = (m[a] ?: emptySet()) + g

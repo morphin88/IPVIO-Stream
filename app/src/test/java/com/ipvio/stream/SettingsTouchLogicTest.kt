@@ -43,9 +43,4 @@ class SettingsTouchLogicTest {
     fun aHintWithoutTouchTwinStaysAsItIs() {
         assertEquals("Anderer Text", SettingsTouchLogic.hint(true, "Anderer Text"))
     }
-
-    @Test
-    fun liveControlHeightIsTheOldTvHeight() {
-        assertEquals(32, SettingsTouchLogic.LIVE_CONTROL_DP)
-    }
 }

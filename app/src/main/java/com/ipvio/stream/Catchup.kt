@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.Request
 import org.json.JSONObject
@@ -23,7 +24,7 @@ import java.util.TimeZone
  */
 object Catchup {
     private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)   // T-093: background priority
-    private val client = Net.withTimeouts(15, 90)
+    private val client = ProviderUa.client(Net.withTimeouts(15, 90))
     private const val REFRESH_MS = 24 * 3600_000L
 
     @Volatile private var map: Map<String, CatchupInfo> = emptyMap()
@@ -59,7 +60,9 @@ object Catchup {
     fun urlFor(item: Item, e: EpgEntry, now: Long = System.currentTimeMillis() / 1000): String? {
         val i = of(item) ?: return null
         if (!CatchupLogic.canPlay(i, e.start, e.end, now)) return null
-        return CatchupLogic.url(i, item.url, e.start, e.end, now, zoneFor(item.url))
+        // T-379a: the archive address is built from the address without the header suffix; the headers go on to it
+        return CatchupLogic.url(i, StreamHeaderLogic.clean(item.url), e.start, e.end, now, zoneFor(item.url))
+            ?.let { StreamHeaderLogic.carry(item.url, it) }
     }
 
     fun file(c: Context, url: String) = File(c.filesDir, "pl_" + url.trim().hashCode() + ".cu")
@@ -90,16 +93,15 @@ object Catchup {
 
     private fun write(c: Context, url: String, s: Saved) {
         try {
-            val f = file(c, url)
-            val t = File(f.path + ".tmp")
-            t.bufferedWriter().use { w ->
+            StoredFileLogic.write(file(c, url)) { out ->   // T-547
+                val w = out.bufferedWriter()
                 w.write("#cu1\n")
                 if (s.tz != null) w.write("#tz\t" + s.tz + "\n")
                 w.write("#xt\t" + s.xtAt + "\n")
                 w.write("[m]\n"); w.write(CatchupLogic.encode(s.m3u))
                 w.write("[x]\n"); for ((k, v) in s.xt) w.write("$k\t$v\n")
+                w.flush()
             }
-            f.delete(); t.renameTo(f)
         } catch (e: Exception) {
         }
     }
@@ -121,6 +123,7 @@ object Catchup {
      */
     fun startAll(c: Context, sources: List<Pair<String, List<Item>>>) {
         val app = c.applicationContext
+        ProviderUa.attach(app)
         job?.cancel()
         class Src(val url: String, val saved: Saved, val live: HashMap<String, String>, val x: XtreamLive?)
         val srcs = sources.map { (url, items) ->
@@ -139,7 +142,8 @@ object Catchup {
             zones = z
             apply(all, tzs.firstOrNull())
         }
-        publish()
+        // T-566: under one lock with the check in the job below, so the job before cannot put its details over these
+        synchronized(this) { publish() }
         val due = srcs.indices.filter { srcs[it].x != null && System.currentTimeMillis() - srcs[it].saved.xtAt >= REFRESH_MS }
         if (due.isEmpty()) return
         job = scope.launch {
@@ -148,7 +152,10 @@ object Catchup {
                 val s = srcs[i]; val x = s.x ?: continue
                 val api = "${x.host}/player_api.php?username=${x.user}&password=${x.pass}"
                 val tz = fetchZone(api) ?: s.saved.tz
+                if (!isActive) return@launch
                 val xt = fetchArchive("$api&action=get_live_streams")
+                // T-566: ended while the server answered (other list, playlist deleted): neither store nor show the answer
+                if (!isActive) return@launch
                 if (xt == null) {
                     // Not an Xtream server or currently unreachable: ask again in 6 hours, not at every start
                     write(app, s.url, Saved(s.saved.m3u, s.saved.xt, s.saved.tz, System.currentTimeMillis() - REFRESH_MS + 6 * 3600_000L))
@@ -157,7 +164,7 @@ object Catchup {
                 write(app, s.url, Saved(s.saved.m3u, xt, tz, System.currentTimeMillis()))
                 parts[i] = CatchupLogic.merge(s.live, xt, s.saved.m3u)
                 tzs[i] = tz
-                publish()
+                synchronized(this@Catchup) { if (isActive) publish() }
             }
         }
     }

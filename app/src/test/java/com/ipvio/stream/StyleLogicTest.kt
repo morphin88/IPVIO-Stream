@@ -17,7 +17,11 @@ class StyleLogicTest {
 
     @Test fun styleIds_matchTheirPositionSoStoredNumbersKeepTheirMeaning() {
         StyleLogic.STYLES.forEachIndexed { i, s -> assertEquals(i, s.id) }
-        assertEquals(listOf(StyleLogic.IPVIO, StyleLogic.MINIMAL, StyleLogic.MODERN_DARK), StyleLogic.STYLES.map { it.id })
+        // the first three keep their numbers, the others are appended
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), StyleLogic.STYLES.map { it.id })
+        assertEquals(1, StyleLogic.MINIMAL)
+        assertEquals(2, StyleLogic.MODERN_DARK)
+        assertEquals(6, StyleLogic.WEAK)
     }
 
     @Test fun ipvio_onADefaultNewInstall_changesNothing() {
@@ -95,7 +99,7 @@ class StyleLogicTest {
     @Test fun deviceWideSettings_areFlagged() {
         val wide = StyleLogic.Setting.values().filter { it.deviceWide }.toSet()
         assertEquals(
-            setOf(StyleLogic.Setting.HOME, StyleLogic.Setting.BANNER, StyleLogic.Setting.TRAILER, StyleLogic.Setting.CARD_PICTURE, StyleLogic.Setting.PREVIEW),
+            setOf(StyleLogic.Setting.HOME, StyleLogic.Setting.BANNER, StyleLogic.Setting.TRAILER, StyleLogic.Setting.CARD_PICTURE, StyleLogic.Setting.PREVIEW, StyleLogic.Setting.CARD_SIZE),
             wide
         )
         assertTrue(StyleLogic.touchesOtherProfiles(StyleLogic.Values(), StyleLogic.MINIMAL))
@@ -111,5 +115,36 @@ class StyleLogicTest {
 
     @Test fun designReset_includesTheStyleKey() {
         assertTrue(StyleLogic.KEY in SettingsResetLogic.appSettingsKeys(SettingsResetLogic.DESIGN))
+    }
+
+    @Test fun everyStyleLooksDifferentFromEveryOther() {
+        // shape, density, header, menu, home screen or background: at least two of them differ
+        for (a in StyleLogic.STYLES) for (b in StyleLogic.STYLES.filter { it.id > a.id }) {
+            val differ = listOf(
+                a.shape != b.shape, a.values.cardSize != b.values.cardSize, a.compactSearch != b.compactSearch,
+                a.values.menuPos != b.values.menuPos || a.values.menuLabels != b.values.menuLabels,
+                a.values.homeClassic != b.values.homeClassic, a.values.bg != b.values.bg
+            ).count { it }
+            assertTrue("styles ${a.id} and ${b.id}", differ >= 2)
+        }
+    }
+
+    @Test fun ipvio_keepsTheCornersTheAppAlwaysHad() {
+        assertEquals(StyleLogic.Shape(card = 6, key = 9, field = 12, capsule = 14, badge = 6), StyleLogic.of(StyleLogic.IPVIO).shape)
+        assertFalse(StyleLogic.of(StyleLogic.IPVIO).flat)
+        assertFalse(StyleLogic.of(StyleLogic.IPVIO).compactSearch)
+    }
+
+    @Test fun weakStyle_isFlatSquareAndCalm() {
+        val s = StyleLogic.of(StyleLogic.WEAK)
+        assertTrue(s.flat)
+        assertEquals(StyleLogic.Shape(0, 0, 0, 0, 0), s.shape)
+        assertFalse(s.values.trailerHome)
+        assertEquals(0, s.values.heroSec)
+        assertTrue(s.values.homeClassic)
+    }
+
+    @Test fun cardSizeDifference_isListedWhenApplyingAStyle() {
+        assertEquals(listOf(StyleLogic.Setting.CARD_SIZE), StyleLogic.changes(StyleLogic.Values(cardSize = CardSizeLogic.SMALL), StyleLogic.IPVIO))
     }
 }

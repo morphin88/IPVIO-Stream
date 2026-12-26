@@ -34,6 +34,12 @@ class SportReminderLogicTest {
         for (i in 1..(L.MAX + 5)) l = L.toggle(l, r("k$i", i.toLong()))
         assertEquals(L.MAX, l.size); assertFalse(L.has(l, "k1")); assertTrue(L.has(l, "k${L.MAX + 5}"))
     }
+    @Test fun aNewReminderThatStartsFirstIsKeptInAFullList() {
+        val full = (1..L.MAX).map { r("k$it", 100L + it) }
+        val l = L.toggle(full, r("new", 1))
+        assertEquals(L.MAX, l.size); assertTrue(L.has(l, "new")); assertFalse(L.has(l, "k1")); assertTrue(L.has(l, "k2"))
+        assertEquals(l.map { it.start }.sorted(), l.map { it.start })
+    }
     @Test fun dueFiresTenMinutesBeforeTheStart() {
         val now = 10_000L
         assertTrue(L.due(listOf(r("a", now + 600)), now).isNotEmpty())

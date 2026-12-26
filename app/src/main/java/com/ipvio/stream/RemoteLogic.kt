@@ -5,6 +5,12 @@ package com.ipvio.stream
  * The TV serves the page (see [PhoneImport]); it searches and starts titles via the API under /api/.
  */
 object RemoteLogic {
+    /**
+     * Does the call [name] close the QR card on the TV? Not those the page sends by itself all the time: "state" and "input", and
+     * "quick" every 30 s (T-591, S15-17), which took the card away while a second phone was scanning it.
+     */
+    fun closesCard(name: String): Boolean = name != "state" && name != "input" && name != "quick"
+
     /** Text as a JSON string (with quotes). */
     fun q(s: String): String {
         val b = StringBuilder(s.length + 2)
@@ -139,7 +145,10 @@ object RemoteLogic {
         "close" to "<path d=\"M6 6l12 12M18 6 6 18\"/>",
         "check" to "<path d=\"m5 12 5 5 9-10\"/>",
         "stop" to "<rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"1.5\"/>",
-        "out" to "<path d=\"M7 17 17 7M8 7h9v9\"/>"
+        "out" to "<path d=\"M7 17 17 7M8 7h9v9\"/>",
+        "swipe" to "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"5\"/><path d=\"M8 12h8m-3-3 3 3-3 3\"/>",
+        "dpad" to "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+        "tracks" to "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M7 15h4M13 15h4M7 11h2M12 11h5\"/>"
     )
 
     private fun svg(n: String): String = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">" + ICONS[n].orEmpty() + "</svg>"
@@ -267,8 +276,8 @@ border-radius:var(--rp) var(--rp) 0 0;padding-bottom:calc(16px + env(safe-area-i
 .now .dot{width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}.now.on .dot{background:var(--acc)}
 .now .m{flex:1;min-width:0}.now b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .now small{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
-.qn{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0 4px}
-.qn button{min-width:0;height:40px;padding:0 4px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qn{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.qn button{flex:1 0 30%;height:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600;white-space:nowrap}
 .pad{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:10px;margin:18px 0 10px}
 .col{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);background:var(--s1);border-radius:999px;padding:4px 0}
 .col button{width:48px;height:58px;border:0;background:none;border-radius:999px;display:grid;place-items:center}
@@ -294,6 +303,20 @@ h3{font-size:15px;font-weight:700;color:var(--soft);margin:24px 2px 10px}
 .pop{padding:28px 64px 0 20px}.pop h2{font:700 20px/1.25 Manrope,Inter,system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 8px}.pop p{margin:0;color:var(--soft);line-height:1.5;max-width:60ch}
 .ck b{font-size:13px;font-weight:600;line-height:1.2;text-align:center;min-height:2.4em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ck small{font-size:12px;line-height:1.25;color:var(--soft);text-align:center;min-height:1.25em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.quick{margin:12px -16px 0}.quick button{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;min-width:0}
+.quick .lg{display:grid;place-items:center;width:64px;height:48px;border-radius:var(--rf);border:1px solid var(--line);background:var(--s1);overflow:hidden;font-weight:800;color:var(--soft)}
+.quick .lg img{width:100%;height:100%;object-fit:contain;padding:4px}
+.quick button:active .lg{background:var(--s3)}.quick small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--soft)}
+.mid{position:relative;width:100%;max-width:248px;justify-self:center}
+.padsw{position:absolute;top:-6px;right:-6px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center;color:var(--soft)}
+.padsw svg{width:20px;height:20px}
+.swipe{aspect-ratio:1;width:100%;border-radius:var(--rp);border:1px solid var(--line);background:var(--s1);display:flex;align-items:flex-end;justify-content:center;padding:14px;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.swipe span{color:var(--mute);font-size:13px;line-height:1.35;pointer-events:none}.swipe.on{background:var(--s2)}
+#nowi{width:52px;height:72px;border-radius:var(--rc);object-fit:contain;background:var(--s2);flex:none}#nowi.tv{width:64px;height:48px}
+.now{flex-wrap:wrap}#nowe{flex-basis:100%;min-width:0}#nowe small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.now .rb{flex:none;width:46px;height:46px}
+#seek{display:block;width:100%;height:36px;margin:0 0 8px;accent-color:var(--acc)}
+.tr .row .bd{margin-left:auto}.tr{padding:28px 20px 4px}.tr h2{font:700 20px/1.25 Manrope,Inter,system-ui,sans-serif;margin:0 0 4px}
 #btns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 #btns button{min-width:0;height:44px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;display:grid;place-items:center}
 #btns button:active,.qn button:active,.col button:active{background:var(--s3)}
@@ -302,6 +325,11 @@ padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 #nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:58px;border:0;background:none;color:var(--mute);font-size:12.5px;font-weight:600}
 #nav .ib{display:grid;place-items:center;width:58px;height:30px;border-radius:999px;transition:background .2s var(--ease)}
 #nav button[aria-current=page]{color:var(--tx)}#nav button[aria-current=page] .ib{background:var(--s3)}
+#kbc{margin:12px 16px 4px;border-color:var(--acc)}
+#kbc label{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kbc small{display:block;font-size:13px}
+#kbc .kbr{display:flex;gap:8px;margin-top:8px}#kbc input{flex:1;min-width:0;height:48px;margin:0}
+#kbd{flex:none;height:48px;padding:0 18px;border-radius:999px;border:0;background:var(--acc);color:var(--ink);font-weight:700}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:30;background:var(--tx);color:var(--bg);
 padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
 #toast.on{opacity:1}
@@ -313,6 +341,19 @@ padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;t
 #cd b{display:block;font-size:18px;margin-bottom:8px}#cd small{display:block;color:var(--warn);min-height:18px;margin-bottom:6px}
 #cd input{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--tx);text-align:center;font-size:28px;letter-spacing:8px}
 #cd button{width:100%;height:46px;margin-top:12px;border-radius:999px;border:0;background:var(--tx);color:var(--bg);font-size:16px;font-weight:700}
+/* T-506: the remote tab fits on one screen; short phones get smaller parts */
+.mid,.dpad{max-width:min(248px,31vh)}
+@media (max-height:900px){
+#pr{padding-top:8px}
+.qn{margin:0;gap:4px}.qn button{flex:1 0 auto;height:34px;padding:0 6px;font-size:12px}
+.quick{margin-top:8px}.quick button{width:68px;gap:2px}.quick .lg{width:56px;height:36px}
+.pad{margin:8px 0 6px}.col button{height:46px}.col span{padding:0}
+.trio{margin:0}.rb{width:48px;height:48px}
+h3{display:none}.ck{margin-top:8px}.ck button{gap:2px}.ck i{width:34px;height:34px;font-size:20px}.ck b{font-size:12px;min-height:0}.ck small{display:none}
+.now{margin:8px 0 6px;padding:8px 12px;gap:8px}#nowi{width:40px;height:56px}#nowi.tv{width:52px;height:38px}.now .rb{width:40px;height:40px}#nowe small{-webkit-line-clamp:1}
+#seek{height:28px;margin:0 0 4px}#btns button{height:38px}
+}
+@media (max-height:700px){.qn{flex-wrap:nowrap;overflow-x:auto}.quick small{display:none}.quick .lg{height:30px}.quick{margin-top:6px}.col button{height:32px}.mid,.dpad{max-width:min(220px,26vh)}.rb{width:42px;height:42px}.ck{margin-top:4px}.ck i{width:28px;height:28px}.pad{margin:4px 0 2px}#nowx{display:none}.now{margin:4px 0;padding:6px 10px}#btns button{height:34px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* C18: follow the phone's system theme; dark stays the default, the accent buttons keep their colours */
 @media (prefers-color-scheme: light){
@@ -322,27 +363,33 @@ padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;t
 .dh .ph{box-shadow:0 8px 24px rgba(11,15,25,.18)}
 }
 </style></head><body>
+<div id="kbc" class="card" hidden><small>${h(t("Mit dem Handy tippen", "Type with your phone"))}</small><label id="kbn" for="kbi"></label><div class="kbr"><input id="kbi" class="fld" type="text" maxlength="${PhoneKeyboardLogic.MAX_TEXT}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="kbd">${h(t("Fertig", "Done"))}</button></div><small id="kbs"></small></div>
 <header id="hd"><div class="sf">${svg("search")}<input id="q" type="search" placeholder="${h(t("Filme, Serien, Sender suchen …", "Search movies, series, channels …"))}" autocomplete="off" autocapitalize="off" enterkeyhint="search" aria-label="${h(t("Suche", "Search"))}"></div>
 <div id="tabs"><button data-k="m" class="on">${h(t("Filme", "Movies"))}</button><button data-k="s">${h(t("Serien", "Series"))}</button><button data-k="l">Live TV</button><button data-k="sp">Sport</button><button data-k="p">${h(t("TV-Programm", "TV guide"))}</button></div></header>
 <main id="list"></main>
 <section id="pr" hidden>
 <div class="qn"><button data-key="live">Live TV</button><button data-key="guide">${h(t("TV-Programm", "TV guide"))}</button><button data-key="movies">${h(t("Filme", "Movies"))}</button><button data-key="series">${h(t("Serien", "Series"))}</button><button data-key="sport">Sports Hub</button></div>
+<div id="quick" class="rowx quick" aria-label="${h(t("Schnellstart", "Quick start"))}" hidden></div>
 <div class="pad">
 <div class="col"><button data-c="vol" data-v="1" aria-label="${h(t("Lauter", "Vol +"))}">${svg("plus")}</button><span>VOL</span><button data-c="vol" data-v="-1" aria-label="${h(t("Leiser", "Vol -"))}">${svg("minus")}</button></div>
-<div class="dpad"><button class="u" data-key="up" aria-label="${h(t("Hoch", "Up"))}">${svg("up")}</button><button class="l" data-key="left" aria-label="${h(t("Links", "Left"))}">${svg("left")}</button><button class="ok" data-key="ok">OK</button><button class="r" data-key="right" aria-label="${h(t("Rechts", "Right"))}">${svg("right")}</button><button class="d" data-key="down" aria-label="${h(t("Runter", "Down"))}">${svg("down")}</button></div>
+<div class="mid"><div class="dpad" id="dpad"><button class="u" data-key="up" aria-label="${h(t("Hoch", "Up"))}">${svg("up")}</button><button class="l" data-key="left" aria-label="${h(t("Links", "Left"))}">${svg("left")}</button><button class="ok" data-key="ok">OK</button><button class="r" data-key="right" aria-label="${h(t("Rechts", "Right"))}">${svg("right")}</button><button class="d" data-key="down" aria-label="${h(t("Runter", "Down"))}">${svg("down")}</button></div>
+<div id="swipe" class="swipe" role="application" aria-label="${h(t("Wischfläche", "Touchpad"))}" hidden><span>${h(t("Wischen zum Bewegen, tippen für OK", "Swipe to move, tap for OK"))}</span></div>
+<button id="padsw" class="padsw"></button></div>
 <div class="col"><button data-key="chup" aria-label="${h(t("Nächster Sender", "Next channel"))}">${svg("plus")}</button><span>CH</span><button data-key="chdown" aria-label="${h(t("Voriger Sender", "Previous channel"))}">${svg("minus")}</button></div>
 </div>
 <div class="trio"><button class="rb" data-key="back" aria-label="${h(t("Zurück", "Back"))}">${svg("back")}</button><button class="rb" data-key="playpause" aria-label="${h(t("Pause / Weiter", "Pause / Play"))}">${svg("playpause")}</button><button class="rb" data-key="mute" aria-label="${h(t("Ton aus", "Mute"))}">${svg("mute")}</button></div>
 <h3>${h(t("Farbtasten", "Color keys"))}</h3>
 <div class="ck"><button class="red" data-key="red"><i></i><b></b><small></small></button><button class="green" data-key="green"><i></i><b></b><small></small></button><button class="yellow" data-key="yellow"><i></i><b></b><small></small></button><button class="blue" data-key="blue"><i></i><b></b><small></small></button></div>
-<div id="nowc" class="now"><span class="dot"></span><div class="m"><b id="nowt"></b><small id="nows"></small><div class="pbar" id="nowb" hidden><i id="nowp"></i></div></div></div>
+<div id="nowc" class="now"><img id="nowi" alt="" hidden><span class="dot"></span><div class="m"><b id="nowt"></b><small id="nows"></small></div><button id="nowtr" class="rb" aria-label="${h(t("Audio & Untertitel", "Audio & Subtitles"))}" hidden>${svg("tracks")}</button><div id="nowe" hidden><small id="nowep"></small><div class="pbar"><i id="noweb"></i></div><small id="nowx"></small></div></div>
+<input id="seek" type="range" min="0" step="1" aria-label="${h(t("Spulen", "Seek"))}" hidden>
 <div id="btns"><button data-c="skip" data-v="-30">-30 s</button><button data-c="skip" data-v="-10">-10 s</button><button data-c="skip" data-v="10">+10 s</button><button data-c="skip" data-v="30">+30 s</button><button data-c="stop" aria-label="${h(t("Stopp", "Stop"))}">${svg("stop")}</button></div>
 </section>
 <nav id="nav">${TABS.joinToString("") { (id, de) -> "<button data-p=\"" + id + "\"><span class=\"ib\">" + svg(when (id) { "r" -> "remote"; "s" -> "search"; else -> "setup" }) + "</span>" + h(t(de, TAB_EN[id].orEmpty())) + "</button>" }}</nav>
 <div id="sheet" hidden role="dialog" aria-modal="true"><div class="sh"><button class="x" id="shx" aria-label="${h(t("Schließen", "Close"))}">${svg("close")}</button><div id="shb"></div></div></div>
 <div id="toast" role="status"></div>
 <script>
-var L={code:'${js(t("Code vom Fernseher:", "Code from the TV:"))}',fSort:'${js(t("Sortieren", "Sort"))}',fRel:'${js(t("Beste Treffer", "Best match"))}',fNew:'${js(t("Neueste zuerst", "Newest first"))}',fOld:'${js(t("Älteste zuerst", "Oldest first"))}',fBest:'${js(t("Beste Bewertung", "Top rated"))}',fRate:'${js(t("Bewertung", "Rating"))}',fYear:'${js(t("Jahr", "Year"))}',fCat:'${js(t("Kategorie", "Category"))}',fGenre:'${js(t("Genre", "Genre"))}',fCountry:'${js(t("Land", "Country"))}',fLang:'${js(t("Sprache", "Language"))}',fReset:'${js(t("Filter zurücksetzen", "Reset filters"))}',codeBad:'${js(t("Falscher Code. Gib die 4 Ziffern vom Fernseher ein.", "Wrong code. Enter the 4 digits shown on the TV."))}',lock:'${js(t("Zu viele Fehlversuche. Warte eine Minute.", "Too many attempts. Wait one minute."))}',none:'${js(t("Nichts gefunden.", "Nothing found."))}',hint:'${js(t("Tippe einen Titel ein.", "Type a title."))}',
+var L={subS:'${js(t("Untertitel online suchen", "Search subtitles online"))}',subNone:'${js(t("Keine Untertitel gefunden", "No subtitles found"))}',subChanged:'${js(t("Inzwischen läuft ein anderer Titel. Bitte neu suchen.", "Another title is playing now. Please search again."))}',subOk:'${js(t("Untertitel geladen", "Subtitle loaded"))}',trT:'${js(t("Audio & Untertitel", "Audio & Subtitles"))}',trA:'${js(t("Audio", "Audio"))}',trS:'${js(t("Untertitel", "Subtitles"))}',trOff:'${js(t("Aus", "Off"))}',trNoA:'${js(t("Keine Auswahl verfügbar", "No choice available"))}',trNoS:'${js(t("Dieser Stream enthält keine Untertitel.", "This stream has no subtitles."))}',trN:'${js(t("Spur", "Track"))}',next:'${js(t("Danach", "Next"))}',swOn:'${js(t("Wischfläche anzeigen", "Show touchpad"))}',swOff:'${js(t("Steuerkreuz anzeigen", "Show arrow pad"))}',
+code:'${js(t("Code vom Fernseher:", "Code from the TV:"))}',fSort:'${js(t("Sortieren", "Sort"))}',fRel:'${js(t("Beste Treffer", "Best match"))}',fNew:'${js(t("Neueste zuerst", "Newest first"))}',fOld:'${js(t("Älteste zuerst", "Oldest first"))}',fBest:'${js(t("Beste Bewertung", "Top rated"))}',fRate:'${js(t("Bewertung", "Rating"))}',fYear:'${js(t("Jahr", "Year"))}',fCat:'${js(t("Kategorie", "Category"))}',fGenre:'${js(t("Genre", "Genre"))}',fCountry:'${js(t("Land", "Country"))}',fLang:'${js(t("Sprache", "Language"))}',fReset:'${js(t("Filter zurücksetzen", "Reset filters"))}',codeBad:'${js(t("Falscher Code. Gib die 4 Ziffern vom Fernseher ein.", "Wrong code. Enter the 4 digits shown on the TV."))}',lock:'${js(t("Zu viele Fehlversuche. Warte eine Minute.", "Too many attempts. Wait one minute."))}',none:'${js(t("Nichts gefunden.", "Nothing found."))}',hint:'${js(t("Tippe einen Titel ein.", "Type a title."))}',
 cats:'${js(t("Kategorien", "Categories"))}',favs:'${js(t("Meine Favoriten", "My favorites"))}',manage:'${js(t("Kategorien ein-/ausblenden", "Show / hide categories"))}',manageHint:'${js(t("Tippen blendet eine Kategorie am Fernseher ein oder aus.", "Tap to show or hide a category on the TV."))}',hidden:'${js(t("ausgeblendet", "hidden"))}',shown:'${js(t("sichtbar", "visible"))}',mylists:'${js(t("Meine Senderlisten", "My channel lists"))}',imp:'${js(t("Liste importieren (Letterboxd, MyAnimeList, Trakt)", "Import list (Letterboxd, MyAnimeList, Trakt)"))}',impDone:'${js(t("Liste wurde an den Fernseher gesendet", "List sent to the TV"))}',back:'${js(t("Zurück", "Back"))}',season:'${js(t("Staffel", "Season"))}',ep:'${js(t("Folge", "Episode"))}',
 ok:'${js(t("Läuft auf dem Fernseher.", "Playing on the TV."))}',err:'${js(t("Fehler. Ist der Fernseher noch an?", "Error. Is the TV still on?"))}',
 load:'${js(t("Lädt …", "Loading …"))}',
@@ -370,9 +417,10 @@ assign:'${js(t("Jetzt zuweisen", "Assign now"))}',press:'${js(t("Drücken", "Pre
 ckeys:'${js(t("Farbtasten", "Color keys"))}',chcat:'${js(t("Sender und Kategorien", "Channels and categories"))}',
 ckHint:'${js(t("Jede Taste kann beim Drücken und beim Halten etwas anderes tun. Gilt auch für Fernbedienungen mit Farbtasten.", "Each key can do one thing on press and another on hold. This also applies to remotes with color keys."))}',
 close:'${js(t("Schließen", "Close"))}',schCh:'${js(t("Sender suchen", "Search channels"))}',mov:'${js(t("Filme", "Movies"))}',ser:'${js(t("Serien", "Series"))}',
+kbNew:'${js(t("Was du hier tippst, ersetzt den Inhalt am Fernseher.", "What you type here replaces the content on the TV."))}',kbGone:'${js(t("Am Fernseher ist inzwischen ein anderes Feld markiert.", "Another field is selected on the TV now."))}',kbOk:'${js(t("Übernommen.", "Applied."))}',
 cRed:'${js(t("Rot", "Red"))}',cGreen:'${js(t("Grün", "Green"))}',cYellow:'${js(t("Gelb", "Yellow"))}',cBlue:'${js(t("Blau", "Blue"))}'};
 var P=$icons,ACT=$actions,SIMPLE=$simple;
-var code='';try{code=new URLSearchParams(location.search).get('code')||sessionStorage.getItem('ipvio_code')||''}catch(e){}
+var code='';try{code=new URLSearchParams(location.search).get('code')||localStorage.getItem('ipvio_code')||sessionStorage.getItem('ipvio_code')||''}catch(e){}
 var kind='m',data={m:[],s:[],l:[]},cat=null,tm=null,seq=0,pane='s',bseq=0,dseq=0;
 var qEl=document.getElementById('q'),list=document.getElementById('list'),toastEl=document.getElementById('toast'),hd=document.getElementById('hd'),pr=document.getElementById('pr');
 var sheet=document.getElementById('sheet'),shb=document.getElementById('shb');
@@ -384,11 +432,23 @@ function ask(wrong){if(askP){if(wrong&&askMsg)askMsg.textContent=L.codeBad;retur
   var i=document.createElement('input');i.type='text';i.inputMode='numeric';i.maxLength=4;i.autocomplete='off';i.setAttribute('pattern','[0-9]*');b.appendChild(i);
   var ok=el('button',null,'OK');
   function go(){var v=i.value.replace(/[^0-9]/g,'');if(v.length<4){askMsg.textContent=L.codeBad;return}
-   code=v;try{sessionStorage.setItem('ipvio_code',v)}catch(e){}document.body.removeChild(o);askP=null;askMsg=null;res()}
+   code=v;badCode=null;try{sessionStorage.setItem('ipvio_code',v)}catch(e){}document.body.removeChild(o);askP=null;askMsg=null;res()}
   ok.onclick=go;i.onkeydown=function(e){if(e.key=='Enter')go()};b.appendChild(ok);o.appendChild(b);document.body.appendChild(o);i.focus()});
  return askP}
-function api(p,o){function go(){var u='/api/'+p+'?code='+encodeURIComponent(code);for(var k in o||{})u+='&'+k+'='+encodeURIComponent(o[k]);
-  return fetch(u).then(function(r){if(r.status==403){code='';try{sessionStorage.removeItem('ipvio_code')}catch(e){}return ask(true).then(go)}
+/* T-591: every request with a wrong code counts as an attempt. So one request checks a code (chk) and the others wait for it, and a refused code is not sent again, also not after a reload. */
+var okCode='',badCode=null,chk=null;
+document.addEventListener('visibilitychange',function(){if(!document.hidden)okCode=''});
+function req(u){var c=code,end=null;if(c!==okCode)chk=new Promise(function(res){end=function(){chk=null;res()}});
+ return fetch(u).then(function(r){if(r.status==403){badCode=c;if(okCode===c)okCode=''}else if(r.status!=429){okCode=c;keepCode(c)}if(end)end();return r},function(e){if(end)end();throw e})}
+/* T-655: a code the TV accepted stays on this phone, so it is typed once (until the app on the TV makes a new code). */
+function keepCode(c){try{localStorage.setItem('ipvio_code',c)}catch(e){}}
+function dropCode(){code='';try{if(localStorage.getItem('ipvio_code')===badCode)localStorage.removeItem('ipvio_code');sessionStorage.removeItem('ipvio_code');var s=new URLSearchParams(location.search);
+ if(s.has('code')){s.delete('code');s=s.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:''))}}catch(e){}}
+function api(p,o){function go(){if(code&&code===badCode){dropCode();return ask(true).then(go)}
+  if(!code)return ask(false).then(go);
+  if(chk)return chk.then(go);
+  var u='/api/'+p+'?code='+encodeURIComponent(code);for(var k in o||{})u+='&'+k+'='+encodeURIComponent(o[k]);
+  return req(u).then(function(r){if(r.status==403)return go();
    if(r.status==429){toast(L.lock);throw 0}
    if(!r.ok)throw 1;return r.json()})}
  return code?go():ask(false).then(go)}
@@ -518,10 +578,13 @@ function sb(label,fn,on){var b=el('button','sb'+(on?' on':''),label);b.onclick=f
 function card(title,sub,badge){var c=el('div','card');var b=el('b',null,title);if(badge){var x=el('span',badge==L.live?'bd live':'bd',badge);x.style.marginLeft='8px';b.appendChild(x)}c.appendChild(b);if(sub)c.appendChild(el('small',null,sub));return c}
 function head(title,backFn){list.innerHTML='';if(backFn)list.appendChild(backBtn(backFn));if(title)list.appendChild(el('div','sec',title))}
 function fail(e){if(e!==0)toast(L.err)}
+/* T-655: the keys form gets the code this page holds (checked by api('state') first), so the phone is not asked again. */
+function openKeys(){var f=document.createElement('form');f.method='post';f.action='/keys/open';var i=document.createElement('input');
+ i.type='hidden';i.name='code';i.value=code;f.appendChild(i);document.body.appendChild(f);f.submit()}
 function settings(){head(L.set,null);
  [[L.pls,plView],[L.ckeys,ckView],[L.cLive,function(){catView('live')}],[L.cMov,function(){catView('movie')}],[L.cSer,function(){catView('series')}],
   [L.imp,importList],[L.teams,function(){teamsView(false)}],[L.adult,adultView],[L.lang,langView]].forEach(function(x){var r=row(x[0],null,null,x[1]);r.appendChild(ic('right'));list.appendChild(r)});
- var ky=row(L.keys,null,null,function(){location.href='/keys'});ky.appendChild(ic('out'));list.appendChild(ky);
+ var ky=row(L.keys,null,null,function(){api('state').then(openKeys).catch(fail)});ky.appendChild(ic('out'));list.appendChild(ky);
  var st=row(L.stalker,null,null,function(){location.href='/'});st.appendChild(ic('out'));list.appendChild(st)}
 function plView(){msg(L.load);api('pls').then(function(a){head(L.pls,settings);
  a.forEach(function(p){var c=card(p.n,p.h,p.a?L.main:null),acts=el('div','acts');
@@ -666,20 +729,106 @@ function ckCat(slot){head(L.aCat,function(){ckPick(slot)});var bar=el('div','sub
  (k=='l'?api('cats'):api('browse',{k:k})).then(function(a){if(ckK!=k)return;box.innerHTML='';if(!a.length){box.appendChild(el('div','msg',L.none));return}
   a.forEach(function(c){box.appendChild(row(c.g,c.n+'',null,function(){ckSet(slot,'cat:'+k+'|'+c.g)}))})}).catch(function(e){if(e!==0)box.innerHTML=''})}
 function clock(s){s=Math.max(0,s|0);var h=(s/3600)|0,m=((s%3600)/60)|0,r=s%60;return(h?h+':'+(m<10?'0':''):'')+m+':'+(r<10?'0':'')+r}
-function poll(){if(pane!='r'||document.hidden||askP)return;api('state').then(function(d){
+var nowId='',seekHold=0,QK=null,qkT=0;
+var seekEl=document.getElementById('seek'),nowImg=document.getElementById('nowi'),nowTr=document.getElementById('nowtr');
+function hhmm(s){return new Date(s*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+var isLive=false;
+function showNow(d){isLive=!!(d.a&&d.live);
  document.getElementById('nowc').className='now'+(d.a&&d.pl?' on':'');document.getElementById('nowt').textContent=d.a?(d.t||L.ok):L.idle;
  document.getElementById('nows').textContent=d.a?(d.live?L.live:clock(d.pos)+(d.dur>0?' / '+clock(d.dur):''))+(d.pl?'':' · '+L.paused):'';
- var bar=document.getElementById('nowb');bar.hidden=!(d.a&&!d.live&&d.dur>0);if(!bar.hidden)document.getElementById('nowp').style.width=Math.min(100,d.pos*100/d.dur)+'%'}).catch(function(){})}
+ var src=d.a&&d.p?d.p:'';if(nowImg.getAttribute('data-src')!==src){nowImg.setAttribute('data-src',src);nowImg.hidden=!src;if(src)nowImg.src=src}
+ nowImg.className=d.live?'tv':'';
+ var ep=document.getElementById('nowe');ep.hidden=!(d.a&&(d.np||d.xp));
+ if(!ep.hidden){document.getElementById('nowep').textContent=d.np?hhmm(d.ns)+' – '+hhmm(d.ne)+'  '+d.np:'';
+  var w=d.np&&d.ne>d.ns?Math.max(0,Math.min(100,(Date.now()/1000-d.ns)*100/(d.ne-d.ns))):0;document.getElementById('noweb').style.width=w+'%';
+  document.getElementById('nowx').textContent=d.xp?L.next+': '+hhmm(d.xs)+'  '+d.xp:''}
+ nowTr.hidden=!d.a;
+ var sk=d.a&&!d.live&&d.dur>0;seekEl.hidden=!sk;if(sk&&Date.now()>seekHold){seekEl.max=d.dur;seekEl.value=d.pos}
+ var id=d.a&&d.id?d.id:'';if(id!==nowId){nowId=id;quick(true)}else quick(false)}
+function poll(){if(pane!='r'||document.hidden||askP)return;api('state').then(showNow).catch(function(){})}
+nowImg.onerror=function(){nowImg.hidden=true};
+seekEl.oninput=function(){seekHold=Date.now()+8000;document.getElementById('nows').textContent=clock(+seekEl.value)+' / '+clock(+seekEl.max)};
+seekEl.onchange=function(){seekHold=Date.now()+3000;api('ctl',{c:'seek',v:seekEl.value}).then(function(d){if(d&&d.idle)toast(L.idle)}).catch(function(e){if(e!==0)toast(L.err)})};
+function quick(now){if(!now&&Date.now()-qkT<30000)return;qkT=Date.now();
+ api('quick').then(function(a){var box=document.getElementById('quick'),sig=JSON.stringify(a.map(function(x){return [x.id,x.t,x.p]}));box.hidden=!a.length;if(sig===QK)return;QK=sig;box.innerHTML='';
+  a.forEach(function(it){var b=el('button'),lg=el('span','lg'),ab=it.t.slice(0,3);
+   if(it.p){var im=new Image();im.alt='';im.loading='lazy';im.onerror=function(){lg.textContent=ab};im.src=it.p;lg.appendChild(im)}else lg.textContent=ab;
+   b.appendChild(lg);b.appendChild(el('small',null,it.t));b.onclick=function(){play(it.id).then(function(){setTimeout(poll,1200)},function(){})};box.appendChild(b)})}).catch(function(){})}
+var LN=null;try{LN=new Intl.DisplayNames([document.documentElement.lang],{type:'language'})}catch(e){}
+function trName(x,i){var n=x.n;if(!n&&x.l){try{n=LN?LN.of(x.l):x.l}catch(e){n=x.l}}if(!n)n=L.trN+' '+(i+1);
+ var c={1:'Mono',2:'Stereo',6:'5.1',8:'7.1'}[x.c];return c?n+' · '+c:n}
+function subFind(){shb.innerHTML='';var w=el('div','tr');shb.appendChild(w);w.appendChild(el('h2',null,L.subS));var m=el('div','msg',L.load);w.appendChild(m);
+ api('subs').then(function(d){if(d.idle){m.textContent=L.idle;return}if(d.rate){m.textContent=L.rate;return}
+  if(!d.hits.length){m.textContent=d.err||L.subNone;return}m.remove();
+  d.hits.forEach(function(h,i){w.appendChild(row(h.l,h.m,null,function(){toast(L.load);api('subget',{i:i}).then(function(r){if(r.changed){toast(L.subChanged);closeSheet()}else if(r.rate)toast(L.rate);else if(r.idle)toast(L.idle);else if(r.ok){toast(L.subOk);closeSheet()}else toast(r.err||L.err)}).catch(fail)}))})}).catch(function(e){if(e!==0)m.textContent=L.err})}
+function trDraw(d){shb.innerHTML='';var w=el('div','tr');shb.appendChild(w);w.appendChild(el('h2',null,L.trT));
+ if(d.idle){w.appendChild(el('div','msg',L.idle));return}
+ function opt(name,on,kind,i){var r=row(name,null,null,function(){api('track',{t:kind,i:i}).then(function(){setTimeout(trLoad,500)}).catch(fail)});r.setAttribute('aria-pressed',on?'true':'false');if(on)r.appendChild(ic('check'));w.appendChild(r)}
+ w.appendChild(el('div','sec',L.trA));if(!d.a.length)w.appendChild(el('div','msg',L.trNoA));
+ d.a.forEach(function(x,i){opt(trName(x,i),x.s,'a',i)});
+ w.appendChild(el('div','sec',L.trS));opt(L.trOff,d.off,'s',-1);
+ if(!isLive){var sr=row(L.subS,null,null,function(){subFind()});sr.appendChild(ic('right'));w.appendChild(sr)}
+ d.t.forEach(function(x,i){opt(trName(x,i),x.s&&!d.off,'s',i)});if(!d.t.length)w.appendChild(el('div','msg',L.trNoS))}
+function trLoad(){if(sheet.hidden)return;api('tracks').then(function(d){if(!sheet.hidden&&shb.querySelector('.tr'))trDraw(d)}).catch(fail)}
+nowTr.onclick=function(){openSheet();shb.innerHTML='';var w=el('div','tr');w.appendChild(el('div','msg',L.load));shb.appendChild(w);trLoad()};
+var dpadEl=document.getElementById('dpad'),swEl=document.getElementById('swipe'),padSw=document.getElementById('padsw'),swipeOn=false;
+try{swipeOn=localStorage.getItem('ipvio_swipe')==='1'}catch(e){}
+function padMode(){dpadEl.hidden=swipeOn;swEl.hidden=!swipeOn;padSw.innerHTML=svg(swipeOn?'dpad':'swipe');padSw.setAttribute('aria-label',swipeOn?L.swOff:L.swOn)}
+padSw.onclick=function(){swipeOn=!swipeOn;try{localStorage.setItem('ipvio_swipe',swipeOn?'1':'0')}catch(e){}padMode()};
+padMode();
+/* A step every 44 px of travel (at most one per 90 ms, the TV limits keys); holding still after a swipe repeats it. */
+var sx=0,sy=0,st=0,moved=false,last='',lastAt=0,rt2=null,rn=0,act=null;
+function swStop(){clearTimeout(rt2);rt2=null;act=null;swEl.classList.remove('on')}
+function swArm(){clearTimeout(rt2);rn=0;rt2=setTimeout(function loop(){send(last,{r:++rn});rt2=setTimeout(loop,160)},500)}
+swEl.addEventListener('pointerdown',function(e){if(e.button>0||act!==null)return;e.preventDefault();act=e.pointerId;try{swEl.setPointerCapture(e.pointerId)}catch(x){}
+ sx=e.clientX;sy=e.clientY;st=Date.now();moved=false;swEl.classList.add('on')});
+swEl.addEventListener('pointermove',function(e){if(e.pointerId!==act)return;var dx=e.clientX-sx,dy=e.clientY-sy,ax=Math.abs(dx),ay=Math.abs(dy);
+ if(ax<44&&ay<44)return;if(Date.now()-lastAt<90)return;
+ last=ax>ay?(dx>0?'right':'left'):(dy>0?'down':'up');lastAt=Date.now();moved=true;sx=e.clientX;sy=e.clientY;send(last);swArm()});
+swEl.addEventListener('pointerup',function(e){if(e.pointerId!==act)return;if(!moved&&Math.abs(e.clientX-sx)<12&&Math.abs(e.clientY-sy)<12&&Date.now()-st<600)send('ok');swStop()});
+swEl.addEventListener('pointercancel',swStop);swEl.addEventListener('lostpointercapture',swStop);
+document.addEventListener('visibilitychange',function(){if(document.hidden)swStop()});
+swEl.addEventListener('contextmenu',function(e){e.preventDefault()});
+/* T-502: the input field selected on the TV. Asked quietly every 2 s while the page is visible; never asks for the code by itself. */
+var KB={f:0},kbSeen=0,kbTm=null,kbAsk=false,kbBusy=false,kbDirty=false,kbFin=false,kbHold=0;
+var kbc=document.getElementById('kbc'),kbi=document.getElementById('kbi'),kbs=document.getElementById('kbs');
+function kbShow(d){
+ if(!d||!d.f){KB={f:0};kbc.hidden=true;kbi.value='';kbDirty=kbFin=false;return}
+ /* On the remote tab the card waits for a second answer, so passing a field with the D-pad does not move the buttons */
+ if(kbc.hidden&&pane=='r'&&kbSeen!=d.f){kbSeen=d.f;return}
+ if(d.f!=KB.f){KB=d;kbDirty=kbFin=false;kbi.type=d.pw?'password':'text';kbi.inputMode=d.num?'numeric':'text';kbi.value=d.s?'':d.v;kbi.placeholder='';
+  document.getElementById('kbn').textContent=d.n;kbs.textContent=d.s?L.kbNew:'';
+  var top=window.scrollY;kbc.hidden=false;if(top>0)window.scrollBy(0,kbc.offsetHeight+16);return}
+ if(!d.s&&!kbDirty&&!kbBusy&&document.activeElement!==kbi)kbi.value=d.v}
+function kbPoll(){clearTimeout(kbTm);if(document.hidden)return;kbTm=setTimeout(kbPoll,2000);
+ if(kbAsk||askP||chk||!code||code===badCode||Date.now()<kbHold)return;kbAsk=true;
+ req('/api/input?code='+encodeURIComponent(code)).then(function(r){if(r.status==429){kbHold=Date.now()+60000;throw 0}if(!r.ok)throw 0;return r.json()})
+ .then(function(d){kbAsk=false;kbShow(d)}).catch(function(){kbAsk=false})}
+function kbSend(){if(kbBusy||!KB.f||(!kbDirty&&!kbFin))return;var id=KB.f,fin=kbFin,body='code='+encodeURIComponent(code)+'&f='+id;
+ if(kbDirty){try{body+='&v='+encodeURIComponent(kbi.value)}catch(e){return}}if(fin)body+='&done=1';
+ kbBusy=true;kbDirty=false;kbFin=false;
+ fetch('/api/type',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+ .then(function(r){if(r.status==429){kbHold=Date.now()+60000;toast(L.lock);throw 0}if(!r.ok)throw 1;return r.json()})
+ .then(function(d){if(KB.f!=id){kbBusy=false;kbSend();return}
+  if(d.rate){kbDirty=true;kbFin=kbFin||fin;setTimeout(function(){kbBusy=false;kbSend()},500);return}
+  if(d.gone){kbBusy=false;kbShow(null);toast(L.kbGone);kbPoll();return}
+  if(fin){toast(L.kbOk);kbi.blur()}setTimeout(function(){kbBusy=false;kbSend()},150)})
+ .catch(function(e){kbBusy=false;if(e!==0)toast(L.err)})}
+kbi.oninput=function(){kbDirty=true;kbSend()};
+kbi.onkeydown=function(e){if(e.key=='Enter'){e.preventDefault();kbFin=true;kbSend()}};
+document.getElementById('kbd').onclick=function(){kbFin=true;kbSend()};
+document.addEventListener('visibilitychange',kbPoll);
 function go(p){if(['r','s','u'].indexOf(p)<0)p='${DEFAULT_TAB}';pane=p;try{sessionStorage.setItem('ipvio_tab',p)}catch(e){}
  Array.prototype.forEach.call(document.querySelectorAll('#nav button'),function(b){if(b.getAttribute('data-p')==p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  hd.hidden=p!='s';list.hidden=p=='r';pr.hidden=p!='r';closeSheet();window.scrollTo(0,0);
- if(p=='s')show();else if(p=='u')settings();else{ckeys();poll()}}
+ if(p=='s')show();else if(p=='u')settings();else{ckeys();poll();quick(true)}}
 Array.prototype.forEach.call(document.querySelectorAll('#nav button'),function(b){b.onclick=function(){go(b.getAttribute('data-p'))}});
 document.addEventListener('visibilitychange',poll);
-setInterval(poll,3000);
+setInterval(function(){if(!chk)poll()},3000);
 var p0='${DEFAULT_TAB}';try{p0=sessionStorage.getItem('ipvio_tab')||p0}catch(e){}
 go(p0);
 if(pane!='r')ckeys();
+kbPoll();
 </script></body></html>"""
     }
 
@@ -697,6 +846,12 @@ if(pane!='r')ckeys();
         ColourKeyLogic.Action.SPORTS to "Sports", ColourKeyLogic.Action.MUTE to "Mute",
         ColourKeyLogic.Action.PHONE to "Phone remote", ColourKeyLogic.Action.SURPRISE to "Surprise me",
         ColourKeyLogic.Action.CHANNEL to "A channel …", ColourKeyLogic.Action.CATEGORIES to "Categories",
-        ColourKeyLogic.Action.CATEGORY to "A category …"
+        ColourKeyLogic.Action.CATEGORY to "A category …",
+        ColourKeyLogic.Action.PLAYER_INFO to "Technical info", ColourKeyLogic.Action.PLAYER_END_TIME to "End time on/off",
+        ColourKeyLogic.Action.PLAYER_SUBS to "Subtitles on/off", ColourKeyLogic.Action.PLAYER_SUB_SEARCH to "Search subtitles online",
+        ColourKeyLogic.Action.PLAYER_AUDIO to "Next audio track", ColourKeyLogic.Action.PLAYER_ASPECT to "Change picture format",
+        ColourKeyLogic.Action.PLAYER_SLEEP to "Next sleep timer step", ColourKeyLogic.Action.PLAYER_SCORE to "Score overlay settings",
+        ColourKeyLogic.Action.PLAYER_CHANNELS to "Channel list in the player", ColourKeyLogic.Action.PLAYER_GUIDE to "TV guide in the player",
+        ColourKeyLogic.Action.PLAYER_FAV to "Favorite channel on/off"
     )
 }

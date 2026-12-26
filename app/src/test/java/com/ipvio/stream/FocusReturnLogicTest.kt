@@ -7,13 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** T-225: where the cursor goes back to (settings tab bar, detail page). */
+/** T-225: where the cursor goes back to (detail page). */
 class FocusReturnLogicTest {
-    @Test fun tabBarSendsUpAndDownToTheOpenTabButNotSideways() {
-        assertTrue(FocusReturnLogic.tabBarEntersChosen(sideways = false))
-        assertFalse(FocusReturnLogic.tabBarEntersChosen(sideways = true))
-    }
-
     @Test fun detailKeysKeepTheOldCastAndSimilarFormat() {
         // "c:" and "s:" were written by the detail page before T-225; the format must stay the same
         assertEquals("c:287", FocusReturnLogic.detailKey(DetailTarget.CAST, "287"))

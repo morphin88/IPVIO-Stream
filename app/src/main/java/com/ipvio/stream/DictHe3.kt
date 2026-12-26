@@ -199,7 +199,7 @@ Das Laden wurde mehrmals unterbrochen. Deine Angaben sind gespeichert – drück
 Meine Sprache zeigen¦הצג את השפה שלי
 Welche Inhalte möchtest du sehen?¦מה תרצה לצפות?
 Diese Playlist ist sehr groß: {#0} Titel in {#1} Sprachen.¦הפלייליסט הזה גדול מאוד: {#0} כותרים ב-{#1} שפות.
-Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Sprachen.¦בחר את השפות שאתה דובר – האפליקציה תציג רק סרטים, סדרות וערוצים בשפות האלה. הטעינה מהירה בהרבה וצורכת פחות זיכרון. אפשר לשנות זאת בכל עת בהגדרות > שפות.
+Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Playlists > Sprachen der Inhalte.¦בחר את השפות שאתה דובר – האפליקציה תציג רק סרטים, סדרות וערוצים בשפות האלה. הטעינה מהירה בהרבה וצורכת פחות זיכרון. אפשר לשנות זאת בכל עת בהגדרות > פלייליסטים > שפות תוכן.
 Alles laden¦טען הכול
 „Alles laden“ lädt alle {#0} Titel. Das kann einige Minuten dauern.¦״טען הכול״ טוען את כל {#0} הכותרים. זה עלול לקחת כמה דקות.
 Markiere die Sprachen, deren Titel du sehen möchtest. Erkannt wird die Kennzeichnung deines Anbieters (z. B. „DE |“ oder „[TR]“) – bei IPTV ist das die Sprache der Tonspur, nicht das Herkunftsland.¦בחר את השפות שאת הכותרים שלהן תרצה לראות. האפליקציה משתמשת בתוויות של הספק (למשל ״DE |״ או ״[TR]״) – ב-IPTV זו שפת השמע, לא ארץ המקור.

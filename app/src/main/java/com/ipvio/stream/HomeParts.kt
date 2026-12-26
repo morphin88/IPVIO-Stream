@@ -3,19 +3,12 @@ package com.ipvio.stream
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +20,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,7 +45,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,7 +78,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.requiredWidth
 
 /*
@@ -93,8 +88,6 @@ import androidx.compose.foundation.layout.requiredWidth
 /** Side margin of the rows (design: cards from x 252, i.e. 22–24 px after the sidebar). */
 val RowPadX: Dp get() = dpx(24)
 
-/** Card colors of the design draft. */
-private val CardBg: Color get() = Tok.Card
 private val CardLine = Tok.Line
 private val SoftInk = Tok.TextLow
 
@@ -106,14 +99,33 @@ val LocalScrollTop = compositionLocalOf<(suspend () -> Unit)?> { null }
 
 val LocalCardGrid = compositionLocalOf { CardGrid(183.dp, 141.dp, 183.dp, 16.dp, 330.dp, 12.dp) }
 
+/** T-579: the clock the channel cards and the live billboard of a page follow (see [cardShows]); null = no page gives one. */
+internal val LocalShowClock = staticCompositionLocalOf<LiveClock?> { null }
+
+/** T-579: one clock for the page. While the page is [hidden] under another one it stands still, so nothing is asked for; then it catches up. */
+@Composable
+internal fun rememberPageClock(hidden: Boolean): LiveClock {
+    val time = rememberLiveClock()
+    val page = remember { LiveClock() }
+    LaunchedEffect(hidden) { if (!hidden) time.ticks.collect { page.ticks.value = it } }
+    return page
+}
+
+/** T-579: programme of a channel card, kept up to date like the rows of Live TV (T-568). Before, it was read once per card. */
+@Composable
+internal fun cardShows(item: Item): State<LiveShows> = liveShows(item, LocalShowClock.current ?: rememberLiveClock())
+
+/** Cards per row on this screen: [per] in landscape and on TV, fewer on a phone held upright (T-394). */
+fun cardCols(per: Int): Int = TouchLayoutLogic.columns(per, Design.narrow)
+
 fun cardGrid(contentW: Dp, size: Int = General.cardSize, perRow: Int = 0): CardGrid {
     val gap = dpx(16)
     val pgap = dpx(14)
     fun col(n: Int, g: Dp) = (contentW - g * (n - 1)) / n
-    // "View" button: small = more cards per row, large = fewer
-    val land = intArrayOf(8, 6, 5)[size.coerceIn(0, 2)]
-    val poster = if (perRow > 0) perRow else intArrayOf(10, 8, 6)[size.coerceIn(0, 2)]
-    val wide = intArrayOf(5, 4, 3)[size.coerceIn(0, 2)]
+    // Card size: small = more cards per row, large = fewer (CardSizeLogic). [perRow] = "Titles per row", which overrides it for posters
+    val land = CardSizeLogic.perRow(CardSizeLogic.Card.LAND, size, Design.narrow)
+    val poster = if (perRow > 0) cardCols(perRow) else CardSizeLogic.perRow(CardSizeLogic.Card.POSTER, size, Design.narrow)
+    val wide = CardSizeLogic.perRow(CardSizeLogic.Card.WIDE, size, Design.narrow)
     return CardGrid(col(land, gap), col(poster, pgap), col(land, gap), gap, col(wide, gap), pgap)
 }
 
@@ -131,7 +143,7 @@ fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false, mdb: List<Pair<Str
     if (dots) m?.genres?.firstOrNull()?.let { parts.add(it to true) }
     (m?.year ?: item.year?.toString())?.let { parts.add(it to true) }
     if (!dots) m?.genres?.firstOrNull()?.let { parts.add(it to true) }
-    if (item.kind == Kind.SERIES) parts.add(seriesCountText(item) to false)
+    if (item.kind == Kind.SERIES) seriesCountText(item).takeIf { it.isNotEmpty() }?.let { parts.add(it to false) }   // T-510: no empty part
     else m?.runtime?.takeIf { it > 0 }?.let { parts.add((if (it >= 60) "${it / 60}h ${it % 60}min" else "$it min") to true) }
     m?.age?.let { parts.add(it to true) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
@@ -150,11 +162,11 @@ fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false, mdb: List<Pair<Str
     }
 }
 
-/** "3 seasons · 64 episodes" (big picture and expanded card). */
+/** "3 seasons · 64 episodes" (big picture and expanded card); empty while they are not known. */
 fun seriesCountText(item: Item): String {
-    if (XtreamLogic.isLazy(item)) return ""
+    if (!episodesKnown(item)) return ""   // T-510
     val e = item.episodes.size
-    return if (e > 0) Lang.tr(seasonsText(item)) + " · " + Lang.tr(if (e == 1) "1 Episode" else "$e Episoden") else Lang.tr(seasonsText(item))
+    return Lang.tr(seasonsText(item)) + " · " + Lang.tr(if (e == 1) "1 Episode" else "$e Episoden")
 }
 
 /**
@@ -198,35 +210,16 @@ fun rememberFullMeta(item: Item, base: Meta?, enabled: Boolean = true): Meta? {
     return v
 }
 
-/**
- * Big button in the top picture (round 14): when not selected all are equally calm (dark glass, "Watch now" with a colored icon),
- * only the selected button is filled (white, dark text). Before, "Watch now" was always colored and looked selected.
- */
+/** Button of the banner and the detail pages, drawn as [KeyButton]. */
 @Composable
-fun HeroButton(text: String, icon: AIcon, primary: Boolean, modifier: Modifier = Modifier, h: Int = 50, onClick: () -> Unit) {
-    var f by remember { mutableStateOf(false) }
-    val pulse = rememberPulse()
-    val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "herobtn")
-    // Button hierarchy (B-134): the primary action is a pill in the accent colour; the other actions are square buttons
-    val shape = if (primary) RoundedCornerShape(DS.RadiusPillPercent) else RoundedCornerShape(DS.RadiusField)
-    val ink = if (f) DS.FocusInk else if (primary) OnAccent else Color.White
-    // T-147 step 1: on tablet and phone the button is at least 48 dp high (touch); on TV the focus ring marks it, no minimum.
-    // T-224a: 48 real dp (touchHeight follows the UI factor; before 48 app dp, about 35 real dp on a phone)
-    val btnH = touchHeight(dpx(h))
-    Row(
-        modifier.focusZoom { s * pulse.scale }.height(btnH).clip(shape)
-            .background(if (f) DS.FocusFill else if (primary) Accent1 else DS.Overlay3)
-            .border(DS.Line, if (f) DS.FocusFill else if (primary) Accent1 else DS.GlassLine, shape)
-            .onFocusChanged { f = it.isFocused }
-            .trackFocus()
-            .clickable(onClick = { pulse.pulse(); onClick() })
-            .padding(horizontal = dpx(h * 0.6f)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(dpx(h * 0.28f))
-    ) {
-        AppIcon(icon, if (f) DS.FocusInk else if (primary) OnAccent else Color.White, size = dpx(h * 0.4f))
-        Text(text, color = ink, fontSize = spx(h * 0.34f), fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
+fun HeroButton(text: String, icon: AIcon, primary: Boolean, modifier: Modifier = Modifier, h: Int = 50,
+    /** Black title button ([KeyRole.TITLE]), a switch's state, the label under the focused button, text kept visible. */
+    title: Boolean = false, on: Boolean = false, label: String = text, showText: Boolean = false,
+    /** T-530: [text] is shown as it is, not translated (a language in its own name). */
+    raw: Boolean = false,
+    onClick: () -> Unit
+) {
+    KeyButton(text, icon, if (primary) KeyRole.MAIN else if (title) KeyRole.TITLE else KeyRole.ACTION, modifier, h, on, label, showText, raw, onClick)
 }
 
 /** Uniform button of the detail page (seasons, director, read more …): same look and height as the main buttons. */
@@ -235,23 +228,30 @@ fun DetailPill(text: String, modifier: Modifier = Modifier, light: Boolean = fal
     var f by remember { mutableStateOf(false) }
     val pulse = rememberPulse()
     val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "detpill")
-    // B-134: detail chips (names, jumps) are rectangles; only the light primary action stays a pill
-    val shape = if (light) RoundedCornerShape(DS.RadiusPillPercent) else RoundedCornerShape(DS.RadiusField)
-    val ink = if (f) DS.FocusInk else Color.White
-    Row(
-        modifier.focusZoom { s * pulse.scale }.height(touchHeight(dpx(h))).clip(shape)   // T-224a
-            .background(if (f) DS.FocusFill else if (light) Color.White.copy(alpha = 0.4f) else DS.Overlay3)
-            .border(DS.Line, if (f) DS.FocusFill else if (light) Color.White.copy(alpha = 0.7f) else DS.GlassLine, shape)
-            .onFocusChanged { f = it.isFocused }
-            .trackFocus()
-            .clickable(onClick = { pulse.pulse(); onClick() })
-            .padding(horizontal = dpx(h * 0.6f)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(dpx(h * 0.28f))
-    ) {
-        if (icon != null) AppIcon(icon, ink, size = dpx(h * 0.4f))
-        Text(text, color = ink, fontSize = spx(h * 0.34f), fontWeight = FontWeight.SemiBold, maxLines = 1)
-        if (trailing != null) AppIcon(trailing, ink, size = dpx(h * 0.4f))
+    // B-134: detail chips (names, jumps) are rectangles; only the light primary action stays a pill.
+    // Key look: a filled key; [light] (the chosen one) has an accent outline and accent text
+    val focus = focusColors()
+    val inGroup = keyInGroup()
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    val ink = if (f) focus.text else if (light) Accent2 else Color.White
+    FocusInkScope(f) {
+        Row(
+            modifier.focusZoom { s * pulse.scale }.keyRing(KeyGroupLogic.ring(f, false, inGroup), DS.RadiusKey)
+                .height(touchHeight(dpx(h))).clip(shape)   // T-224a
+                .background(focusFill(f, Surf2)).focusOutline(KeyGroupLogic.outline(f, false, inGroup), shape)
+                .keyEdge()
+                .border(DS.Line, if (f) focus.line else if (light) AccentMark else Color.Transparent, shape)
+                .onFocusChanged { f = it.isFocused }
+                .trackFocus()
+                .clickable(onClick = { pulse.pulse(); onClick() })
+                .padding(horizontal = dpx(h * 0.6f)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(dpx(h * 0.28f))
+        ) {
+            if (icon != null) AppIcon(icon, ink, size = dpx(h * 0.4f))
+            Text(text, color = ink, fontSize = spx(h * 0.34f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (trailing != null) AppIcon(trailing, ink, size = dpx(h * 0.4f))
+        }
     }
 }
 
@@ -263,8 +263,13 @@ fun RowTitle(
     upReq: FocusRequester? = null, leftReq: FocusRequester? = null,
     /** State of the card row below: if the first card is shifted/not composed, scroll to the start first */
     rowState: LazyListState? = null,
+    /** Key look: number of titles "Show all" opens; null = not known, only the text is shown. */
+    total: Int? = null,
+    /** T-633: text of the link when it opens something else than "all of this row". */
+    link: String = "Alle anzeigen",
     onAll: (() -> Unit)?
 ) {
+    val focus = focusColors()
     Row(
         Modifier.fillMaxWidth().padding(start = dpx(29), end = dpx(28), top = dpx(28)),
         verticalAlignment = Alignment.CenterVertically
@@ -274,85 +279,99 @@ fun RowTitle(
             modifier = Modifier.weight(1f), raw = raw)
         if (onAll != null) {
             var f by remember { mutableStateOf(false) }
-            val shape = RoundedCornerShape(DS.RadiusPillPercent)
+            val shape = RoundedCornerShape(DS.RadiusKey)
             val scope = rememberCoroutineScope()
             val scrollTop = LocalScrollTop.current
             val bring = remember { BringIntoViewRequester() }
             val dens = androidx.compose.ui.platform.LocalDensity.current
             val fm = androidx.compose.ui.platform.LocalFocusManager.current
-            Row(
-                (if (linkReq != null) Modifier.focusRequester(linkReq) else Modifier)
-                    .bringIntoViewRequester(bring)
-                    .clip(shape).background(if (f) DS.FocusFill else Color.Transparent)
-                    .onFocusChanged {
-                        f = it.isFocused
-                        // Bring the row with some space above into view so the highlight never gets stuck at the edge
-                        if (it.isFocused) scope.launch {
-                            val px = with(dens) { dpx(60).toPx() }
-                            bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -px, px * 3f, px))
-                        }
-                    }
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type != KeyEventType.KeyDown) false
-                        else if (firstCard != null && ev.key == Key.DirectionDown) {
-                            // The row is shifted under the highlight while paging: then the first card is not composed and the
-                            // focus request fails. This used to leave you stuck on "Show all" ("Down" had no effect).
-                            if (runCatching { firstCard.requestFocus() }.isFailure) scope.launch {
-                                rowState?.scrollToItem(0)
-                                repeat(3) { withFrameNanos { } }
-                                runCatching { firstCard.requestFocus() }
-                            }
-                            true
-                        }
-                        else if (upReq != null && ev.key == Key.DirectionUp) {
-                            // Header (profile, settings) is at the top of the list: scroll up first, then focus
-                            scope.launch {
-                                runCatching { scrollTop?.invoke() }
-                                withFrameNanos { }
-                                runCatching { upReq.requestFocus() }
-                            }
-                            true
-                        }
-                        else if (leftReq != null && ev.key == Key.DirectionLeft) runCatching { leftReq.requestFocus() }.getOrDefault(false)
-                        else if (upReq == null && ev.key == Key.DirectionUp) {
-                            // Default "Up" can fail when the row above is not composed yet (screen stays, focus stuck):
-                            // scroll that row into view first, then move on
-                            if (!fm.moveFocus(FocusDirection.Up)) scope.launch {
+            val touch = isTouch()
+            FocusInkScope(f) {
+                Row(
+                    (if (linkReq != null) Modifier.focusRequester(linkReq) else Modifier)
+                        .bringIntoViewRequester(bring)
+                        .then(if (!touch) Modifier.solidKey(shape, f) else Modifier.clip(shape).background(focusFill(f, Color.Transparent)).focusOutline(f, shape))
+                        .onFocusChanged {
+                            f = it.isFocused
+                            // Bring the row with some space above into view so the highlight never gets stuck at the edge
+                            if (it.isFocused) scope.launch {
                                 val px = with(dens) { dpx(60).toPx() }
-                                bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -px * 5f, px * 3f, px))
-                                repeat(2) { withFrameNanos { } }
-                                fm.moveFocus(FocusDirection.Up)
+                                bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -px, px * 3f, px))
                             }
-                            true
                         }
-                        else false
-                    }
-                    .trackFocus()
-                    .clickable(onClick = onAll)
-                    .touchTarget()   // T-224d (M13): 48 real dp on touch, nothing on TV
-                    .padding(horizontal = dpx(10), vertical = dpx(4)),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))
-            ) {
-                Text("Alle anzeigen", color = if (f) DS.FocusInk else SoftInk, fontSize = spx(16))
-                AppIcon(AIcon.Right, if (f) DS.FocusInk else SoftInk, size = dpx(15))
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type != KeyEventType.KeyDown) false
+                            else if (firstCard != null && ev.key == Key.DirectionDown) {
+                                // The row is shifted under the highlight while paging: then the first card is not composed and the
+                                // focus request fails. This used to leave you stuck on "Show all" ("Down" had no effect).
+                                if (runCatching { firstCard.requestFocus() }.isFailure) scope.launch {
+                                    rowState?.scrollToItem(0)
+                                    repeat(3) { withFrameNanos { } }
+                                    runCatching { firstCard.requestFocus() }
+                                }
+                                true
+                            }
+                            else if (upReq != null && ev.key == Key.DirectionUp) {
+                                // Header (profile, settings) is at the top of the list: scroll up first, then focus
+                                scope.launch {
+                                    runCatching { scrollTop?.invoke() }
+                                    withFrameNanos { }
+                                    runCatching { upReq.requestFocus() }
+                                }
+                                true
+                            }
+                            else if (leftReq != null && ev.key == Key.DirectionLeft) runCatching { leftReq.requestFocus() }.getOrDefault(false)
+                            else if (upReq == null && ev.key == Key.DirectionUp) {
+                                // Default "Up" can fail when the row above is not composed yet (screen stays, focus stuck):
+                                // scroll that row into view first, then move on
+                                if (!fm.moveFocus(FocusDirection.Up)) scope.launch {
+                                    val px = with(dens) { dpx(60).toPx() }
+                                    bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -px * 5f, px * 3f, px))
+                                    repeat(2) { withFrameNanos { } }
+                                    fm.moveFocus(FocusDirection.Up)
+                                }
+                                true
+                            }
+                            else false
+                        }
+                        .trackFocus()
+                        .clickable(onClick = onAll)
+                        .touchTarget()   // T-224d (M13): 48 real dp on touch, nothing on TV
+                        .then(if (touch) Modifier.wrapContentSize().solidKey(shape, f) else Modifier)   // T-394: the key is as low as on TV, the touch target around it is not
+                        .padding(horizontal = dpx(14), vertical = dpx(4)),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
+                ) {
+                    val ink = if (f) focus.text else Tok.TextMid
+                    Text(link, color = ink, fontSize = spx(16))
+                    if (total != null) Text("$total", color = Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, raw = true)
+                    AppIcon(AIcon.Right, ink, size = dpx(15))
+                }
             }
         }
     }
 }
 
-/** A quick-access tile: gradient, icon, title, subtitle, arrow and an own motif on the right (no movie cover). */
+/** A quick-access tile: icon in the colour of its area, title, subtitle, arrow. */
 class QuickTile(
-    val title: String, val sub: String, val icon: Int, val c1: Color, val c2: Color, val iconColor: Color,
-    /** Round 15: real image from the own library (scene image of a top title) instead of the drawn shape */
-    val image: String? = null,
-    /** Live TV: channel logos (favorites, recently watched) */
-    val logos: List<String> = emptyList(),
+    val title: String, val sub: String, val icon: Int, val iconColor: Color,
     val onClick: () -> Unit
 )
 
 /** Five equally wide tiles across the whole row. */
 @Composable
 fun QuickTiles(tiles: List<QuickTile>) {
+    // Held upright: two tiles next to each other, the rest below
+    if (Design.narrow) {
+        Column(Modifier.fillMaxWidth().padding(start = RowPadX, end = RowPadX, top = dpx(18)), verticalArrangement = Arrangement.spacedBy(dpx(16))) {
+            tiles.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
+                    row.forEach { t -> QuickTileCard(t, Modifier.weight(1f)) }
+                    repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().padding(start = RowPadX + dpx(2), end = RowPadX, top = dpx(18))
             .onFocusChanged { if (it.hasFocus) Billboard.cardFocus = false },
@@ -366,100 +385,24 @@ fun QuickTiles(tiles: List<QuickTile>) {
 private fun QuickTileCard(t: QuickTile, modifier: Modifier) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "qt")
-    val shape = RoundedCornerShape(DS.RadiusCard)
-    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "qtb")
-    Box(
-        modifier.height(dpx(88)).focusZoom { s }.focusGlow(f, shape).clip(shape)
-            .background(Brush.horizontalGradient(listOf(t.c1, t.c2)))
-            .border(DS.Line, t.iconColor.copy(alpha = .22f), shape)
-            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
-            .onFocusChanged { f = it.isFocused }
-            .trackFocus()
-            .clickable(onClick = t.onClick)
-    ) {
-        // Motif on the right (drawn, matching the area), softly blended into the gradient
-        if (t.image != null) AsyncImage(smallBackdrop(t.image), null, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.72f), contentScale = ContentScale.Crop)
-        else if (t.logos.isNotEmpty()) Row(
-            Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = dpx(46)),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
-        ) {
-            t.logos.take(3).forEach { u ->
-                Box(Modifier.size(dpx(52)).clip(CircleShape).background(DS.Overlay3).padding(dpx(8)), contentAlignment = Alignment.Center) {
-                    AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                }
-            }
-        }
-        else Canvas(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.62f)) { tileArt(t.icon, t.iconColor) }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to t.c1, 0.38f to t.c1.copy(alpha = .85f), 0.7f to t.c1.copy(alpha = .15f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.33f))))
+    // Key look: a solid key; the colour of the area stays in the icon, no picture and no gradients under the text
+    val ks = RoundedCornerShape(DS.RadiusKey)
+    FocusInkScope(f) {
         Row(
-            Modifier.fillMaxSize().padding(start = dpx(22), end = dpx(20)),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(dpx(16))
+            modifier.height(textRoom(touchHeight(dpx(88)))).focusZoom { s }.keyClip(ks) { f }.background(keySurface(f)).focusOutline(f, ks).keyEdge()
+                .onFocusChanged { f = it.isFocused }
+                .trackFocus()
+                .clickable(onClick = t.onClick)
+                .padding(start = dpx(20), end = dpx(16)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(16))
         ) {
-            MenuIcon(t.icon, t.iconColor, Modifier.size(dpx(34)))
+            MenuIcon(t.icon, if (f) Color.White else t.iconColor, Modifier.size(dpx(34)))
             Column(Modifier.weight(1f)) {
                 Text(t.title, color = Color.White, fontSize = spx(18), fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(t.sub, color = Tok.TextMid, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.sub, color = if (f) Color.White else Tok.TextLow, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            AppIcon(AIcon.Right, Color.White, size = dpx(18))
+            AppIcon(AIcon.Right, if (f) Color.White else Tok.TextLow, size = dpx(18))
         }
-    }
-}
-
-/** Motifs of the tiles: large, cropped shapes in the tile color (Live TV, Movies, Series, Favorites, My list). */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.tileArt(id: Int, c: Color) {
-    val w = size.width; val h = size.height
-    val line = Stroke(width = h * 0.045f, cap = StrokeCap.Round)
-    val soft = c.copy(alpha = .22f); val mid = c.copy(alpha = .45f); val strong = c.copy(alpha = .7f)
-    when (id) {
-        3 -> { // Live TV: screen with broadcast waves
-            drawRoundRect(soft, Offset(w * .38f, h * .22f), Size(w * .5f, h * .62f), CornerRadius(h * .08f))
-            drawRoundRect(strong, Offset(w * .38f, h * .22f), Size(w * .5f, h * .62f), CornerRadius(h * .08f), style = line)
-            for (k in 1..3) drawArc(mid, -60f, 120f, false, Offset(w * .2f - k * h * .16f, h * .5f - k * h * .16f - h * .06f),
-                Size(k * h * .32f + h * .12f, k * h * .32f + h * .12f), style = line)
-            drawCircle(strong, h * .06f, Offset(w * .63f, h * .53f))
-        }
-        1 -> { // Movies: film reel and film strip
-            val cx = w * .72f; val cy = h * .5f; val r = h * .46f
-            drawCircle(soft, r, Offset(cx, cy)); drawCircle(strong, r, Offset(cx, cy), style = line)
-            for (k in 0 until 6) {
-                val a = Math.toRadians(k * 60.0)
-                drawCircle(mid, r * .2f, Offset(cx + (r * .55f * Math.cos(a)).toFloat(), cy + (r * .55f * Math.sin(a)).toFloat()))
-            }
-            drawRoundRect(mid, Offset(w * .2f, h * .62f), Size(w * .34f, h * .26f), CornerRadius(h * .04f), style = line)
-            for (k in 0 until 5) drawRect(mid, Offset(w * .23f + k * w * .065f, h * .68f), Size(w * .03f, h * .05f))
-        }
-        2 -> { // Series: staggered screens with play symbol
-            for (k in 2 downTo 0) {
-                val o = k * h * .14f
-                drawRoundRect(if (k == 0) soft else c.copy(alpha = .12f), Offset(w * .36f + o, h * .2f - o * .4f), Size(w * .46f, h * .6f), CornerRadius(h * .07f))
-                drawRoundRect(if (k == 0) strong else mid, Offset(w * .36f + o, h * .2f - o * .4f), Size(w * .46f, h * .6f), CornerRadius(h * .07f), style = line)
-            }
-            val p = Path().apply { moveTo(w * .54f, h * .36f); lineTo(w * .54f, h * .64f); lineTo(w * .54f + h * .26f, h * .5f); close() }
-            drawPath(p, strong)
-        }
-        7 -> { // Favorites: large heart, small hearts
-            fun heart(cx: Float, cy: Float, r: Float, col: Color, fill: Boolean) {
-                val p = Path().apply {
-                    moveTo(cx, cy + r * .9f)
-                    cubicTo(cx - r * 1.3f, cy + r * .1f, cx - r * 1.1f, cy - r * 1f, cx, cy - r * .45f)
-                    cubicTo(cx + r * 1.1f, cy - r * 1f, cx + r * 1.3f, cy + r * .1f, cx, cy + r * .9f)
-                    close()
-                }
-                if (fill) drawPath(p, col) else drawPath(p, col, style = line)
-            }
-            heart(w * .7f, h * .52f, h * .5f, soft, true); heart(w * .7f, h * .52f, h * .5f, strong, false)
-            heart(w * .36f, h * .3f, h * .16f, mid, true); heart(w * .45f, h * .78f, h * .11f, mid, true)
-        }
-        8 -> { // My List: bookmark stack
-            for (k in 0..2) {
-                val x = w * .44f + k * h * .3f; val top = h * .14f + k * h * .05f
-                val p = Path().apply { moveTo(x, top); lineTo(x + h * .34f, top); lineTo(x + h * .34f, h * .92f); lineTo(x + h * .17f, h * .74f); lineTo(x, h * .92f); close() }
-                drawPath(p, if (k == 2) soft else c.copy(alpha = .12f)); drawPath(p, if (k == 2) strong else mid, style = line)
-            }
-        }
-        else -> drawCircle(soft, h * .45f, Offset(w * .7f, h * .5f))
     }
 }
 
@@ -469,55 +412,65 @@ fun ChannelNowCard(item: Item, modifier: Modifier, cardHeight: Dp = dpx(110), on
     val ctx = LocalContext.current
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "chnow")
-    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "chb")
-    val shape = RoundedCornerShape(DS.RadiusCard)
-    val epg by produceState(emptyList<EpgEntry>(), item.id) { value = Epg.now(item) }
-    val nowE = Epg.current(epg)
-    Column(
-        modifier.height(cardHeight).focusZoom { s }.focusGlow(f, shape).clip(shape)
-            .background(CardBg)
-            .border(DS.Line, CardLine, shape)
-            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
-            // T-104: marks the big preview like the title cards (channel info and a muted preview)
-            .billboardFocus(item) { f = it }
-            .trackFocus()
-            .favKeys { Library.toggleFav(ctx, item.id) }
-            .tapOrHold(onLong = { Library.toggleFav(ctx, item.id) }, onClick = onClick)   // T-224a: long press on touch
-            .padding(start = dpx(14), end = dpx(14), top = dpx(12), bottom = dpx(10))
-    ) {
-        // Logo left, all texts left-aligned to its right: channel, what is on now, start and end time
-        Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
-            // T-105: the last picture seen of the channel (16:9, LIVE badge); without one the logo as before
-            // T-106: the classic home keeps the logo
-            val still = remember(item.id, LiveStills.version, General.homeClassic) { if (General.homeClassic) null else LiveStills.model(ctx, item) }
-            if (still != null) Box(Modifier.width(dpx(104)).height(dpx(58)).clip(RoundedCornerShape(DS.RadiusCard)).background(Color.Black)) {
-                AsyncImage(still, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                // Typeset: badge on a picture, 12 sp (was 10 sp). Documented exception to B-108 (badge, not running text)
-                Text(raw = true, text = "LIVE", color = DS.LiveRed, fontSize = spx(12), fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(dpx(4)).clip(RoundedCornerShape(DS.RadiusBadge)).background(DS.Scrim).border(DS.Line, DS.LiveRed.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(5), vertical = dpx(1)))
-                if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd).padding(dpx(3)), dpx(14))
-            } else Box(Modifier.size(dpx(58)), contentAlignment = Alignment.Center) {
-                if (item.logo != null) AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                else Text(raw = true, text = item.title.take(3).uppercase(), color = Color.White, fontSize = spx(22), fontWeight = FontWeight.ExtraBold)
-                if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd), dpx(14))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(2))) {
-                Text(raw = true, text = item.title, color = Color.White, fontSize = spx(15), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (nowE != null) {
-                    Text(raw = true, text = nowE.title, color = Tok.TextMid, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end), color = Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
-                } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(6))) {
-                    // C17: red dot plus "Live" when no programme title is known (static dot, no redraw per frame)
-                    Box(Modifier.size(dpx(8)).clip(CircleShape).background(DS.LiveRed))
-                    Text("Live", color = Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    val soft = if (f) Color.White else null
+    val shows by cardShows(item)
+    val nowE = Epg.current(shows.list.orEmpty())
+    // T-460: narrow cards (style "Compact") put the name above logo and programme, so long names stay readable
+    val stacked = CardSizeLogic.stacksChannelName(LocalCardGrid.current.chan.value, Design.k)
+    FocusInkScope(f) {
+        Column(
+            modifier.height(textRoom(if (isTouch()) maxOf(cardHeight, if (stacked) 92.dp else 84.dp) else cardHeight)).focusZoom { s }   // T-394: three lines of the larger text on touch
+                .keyClip(shape) { f }.background(keySurface(f)).focusOutline(f, shape)
+                // T-104: marks the big preview like the title cards (channel info and a muted preview)
+                .billboardFocus(item) { f = it }
+                .trackFocus()
+                .favKeys { Library.toggleFav(ctx, item.id) }
+                .tapOrHold(onLong = { Library.toggleFav(ctx, item.id) }, onClick = onClick)   // T-224a: long press on touch
+                .padding(start = dpx(if (stacked) 10 else 14), end = dpx(if (stacked) 10 else 14), top = dpx(if (stacked) 8 else 12), bottom = dpx(if (stacked) 8 else 10))
+        ) {
+            if (stacked) Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+                Text(raw = true, text = item.shownTitle, color = Color.White, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(6))) {
+                    if (item.logo != null) LogoPlate(Modifier.size(dpx(40), dpx(26)).clip(RoundedCornerShape(DS.RadiusBadge))) {
+                        AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    }
+                    if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, size = dpx(14))
+                    if (nowE == null) Box(Modifier.size(dpx(8)).clip(CircleShape).background(DS.LiveRed))
+                    Text(raw = nowE != null, text = nowE?.title ?: "Live", color = soft ?: Tok.TextMid, fontSize = DS.TextHint, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-        }
-        Spacer(Modifier.height(dpx(8)))
-        val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-        // T-115 (DESIGN.md 4.2): 3 dp line, no track
-        Box(Modifier.fillMaxWidth().height(DS.ProgressHeight)) {
-            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(AccentMark))
+            // Logo left, all texts left-aligned to its right: channel, what is on now, start and end time
+            else Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))) {
+                // T-105: the last picture seen of the channel (16:9, LIVE badge); without one the logo as before
+                // T-106: the classic home keeps the logo
+                val still = remember(item.id, LiveStills.version, General.homeClassic) { if (General.homeClassic) null else LiveStills.model(ctx, item) }
+                if (still != null) Box(Modifier.width(dpx(104)).height(dpx(58)).clip(RoundedCornerShape(DS.RadiusCard)).background(Color.Black)) { FocusInkScope(false) {
+                    AsyncImage(still, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    // Typeset: badge on a picture, 12 sp (was 10 sp). Documented exception to B-108 (badge, not running text)
+                    Box(Modifier.align(Alignment.BottomStart).padding(dpx(4))) { KeySign("LIVE", fill = DS.SignLive, ink = Color.White, small = true) }
+                    if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd).padding(dpx(3)), dpx(14))
+                } } else LogoPlate(Modifier.size(dpx(68)).clip(RoundedCornerShape(DS.RadiusCard))) {
+                    if (item.logo != null) AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    else Text(raw = true, text = item.shownTitle.take(3).uppercase(), color = Color.White, fontSize = spx(22), fontWeight = FontWeight.ExtraBold)
+                    if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd), dpx(14))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(2))) {
+                    Text(raw = true, text = item.shownTitle, color = Color.White, fontSize = spx(15), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (nowE != null) {
+                        Text(raw = true, text = nowE.title, color = soft ?: Tok.TextMid, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end), color = soft ?: Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
+                    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(6))) {
+                        // C17: red dot plus "Live" when no programme title is known (static dot, no redraw per frame)
+                        Box(Modifier.size(dpx(8)).clip(CircleShape).background(DS.LiveRed))
+                        Text("Live", color = soft ?: Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.height(dpx(8)))
+            val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+            // T-115 (DESIGN.md 4.2): 3 dp line, no track
+            if (nowE != null) KeyProgress(frac, f)
         }
     }
 }
@@ -543,7 +496,7 @@ fun LiveRecentRow(title: String, list: List<Item>, onOpen: (Item) -> Unit, onAll
             horizontalArrangement = Arrangement.spacedBy(g.gap)
         ) {
             items(list.take(30), key = { it.id }) { ch ->
-                ChannelNowCard(ch, Modifier.width(g.chan * 1.15f), cardHeight = dpx(128)) { onOpen(ch) }
+                ChannelNowCard(ch, Modifier.width(textRoom(g.chan * 1.15f)), cardHeight = dpx(128)) { onOpen(ch) }
             }
         }
     }
@@ -562,7 +515,7 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val shape = RoundedCornerShape(DS.RadiusCard)
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "ptb")
     val rowF = LocalRowFocus.current
-    val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
+    val dimA by animateFloatAsState(if (dimsRow(rowF, f)) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
     var tileOk by remember(m?.poster) { mutableStateOf(false) }   // T-296: poster loaded, the gradient under it is not painted
     val img: String? = when {
         item.kind == Kind.LIVE -> Xmltv.logoFor(item)
@@ -612,7 +565,7 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, q
     val shape = RoundedCornerShape(DS.RadiusCard)
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "lnb")
     val rowF = LocalRowFocus.current
-    val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
+    val dimA by animateFloatAsState(if (dimsRow(rowF, f)) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
     val img = m?.backdrop?.let { smallBackdrop(it) } ?: m?.poster?.let { cardPoster(it) } ?: item.logo
     // T-296: a TMDB picture (opaque JPEG) hides the gradient under it once loaded; a provider cover or logo (maybe with transparency) does not
     var imgOk by remember(img) { mutableStateOf(false) }
@@ -631,16 +584,17 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, q
         if (quickMenu && quick) HomeQuickMenu(item) { quickMenu = false }
         if (img == null) ArtPlaceholder(item, Modifier.fillMaxSize(), showTitle = false)
         else AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onSuccess = { imgOk = true })
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.96f))))
+        Box(Modifier.fillMaxSize().captionShade(0.35f, 0.44f, Color.Black.copy(alpha = 0.96f)))
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = dpx(12), end = dpx(12), bottom = dpx(10))) {
-            Text(raw = true, text = item.title, color = Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(raw = true, text = item.shownTitle, color = Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             m?.genres?.firstOrNull()?.let { Text(raw = true, text = it, color = SoftInk, fontSize = DS.TextHint, maxLines = 1) }
+            val countSeasons = item.kind == Kind.SERIES && episodesKnown(item)   // T-510: otherwise the year, as for a movie
             Row(Modifier.padding(top = dpx(4)), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (item.kind == Kind.SERIES) seasonsText(item) else (m?.year ?: item.year?.toString() ?: "Film"),
+                    if (countSeasons) seasonsText(item) else (m?.year ?: item.year?.toString() ?: if (item.kind == Kind.SERIES) "" else "Film"),
                     color = SoftInk, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    raw = item.kind != Kind.SERIES
+                    raw = !countSeasons
                 )
                 m?.rating?.let {
                     AppIcon(AIcon.Star, AccentMark, size = dpx(14))
@@ -668,7 +622,7 @@ const val CARD_TOP10 = 2
 fun CardRow(
     title: String, list: List<Item>, style: Int, onOpen: (Item) -> Unit, onAll: (() -> Unit)?,
     state: LazyListState, linkReq: FocusRequester = remember { FocusRequester() }, firstCard: FocusRequester = remember { FocusRequester() },
-    raw: Boolean = false, upReq: FocusRequester? = null, leftReq: FocusRequester? = null
+    raw: Boolean = false, upReq: FocusRequester? = null, leftReq: FocusRequester? = null, total: Int? = null, link: String = "Alle anzeigen"
 ) {
     val g = LocalCardGrid.current
     val live = list.firstOrNull()?.kind == Kind.LIVE
@@ -677,7 +631,7 @@ fun CardRow(
     CenterFollow(state, cur)
     val shownList = remember(list) { list.take(60) }   // same list object across recompositions
     Column {
-        RowTitle(title, linkReq, firstCard, raw = raw, upReq = upReq, leftReq = leftReq, rowState = state, onAll = onAll)
+        RowTitle(title, linkReq, firstCard, raw = raw, upReq = upReq, leftReq = leftReq, rowState = state, total = total, link = link, onAll = onAll)
         // Enough space above/below for the enlargement on highlight (otherwise the cover is cropped)
         // If the row has focus, the other
         // cards step back (LocalRowFocus); sideways the calm scrolling (SmoothSpec) applies, not the holding of the home screen.
@@ -698,7 +652,7 @@ fun CardRow(
                 }.onFocusChanged { st -> if (st.hasFocus) cur = i }
                 when {
                     // The same card size as the row "Zuletzt geschaut · Live TV" (LiveRecentRow): at the plain channel width the end time was cut off
-                    it.kind == Kind.LIVE -> ChannelNowCard(it, track.width(g.chan * 1.15f).then(fr), cardHeight = dpx(128)) { onOpen(it) }
+                    it.kind == Kind.LIVE -> ChannelNowCard(it, track.width(textRoom(g.chan * 1.15f)).then(fr), cardHeight = dpx(128)) { onOpen(it) }
                     // Home rows: menu key / long OK opens the quick menu (favorite, my list, seen)
                     style == CARD_LAND -> LandscapeCard(it, track.width(g.land).restoreFocus(it.id).then(fr), quick = true) { onOpen(it) }
                     // 17c: on the home screen no preview expands (the info is already shown large at the top), Top 10 without numbers
@@ -760,12 +714,12 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
     val wide = General.previewStyle == 1
     // T-070: no preview with "Weak device"
     val canOpen = expand && !DevicePerf.reduceVisuals && (if (wide) m?.backdrop != null else m != null)
-    // View settings live preview: one card shows its highlighted state so the preview style can be judged on a real title
-    val demo = ViewLive.active && ViewLive.tab == 0 && ViewLive.demoId == item.id
+    // Studio (T-388): one card shows its highlighted state so the preview style can be judged on a real title
+    val demo = ViewLive.demo == StudioLogic.Demo.CARD && ViewLive.demoId == item.id
     val fx = f || demo
     val geo = remember { floatArrayOf(0f, 0f) }
-    LaunchedEffect(ViewLive.active, ViewLive.tab, ViewLive.demoId, canOpen) {
-        if (ViewLive.active && ViewLive.tab == 0 && ViewLive.demoId == null && canOpen) {
+    LaunchedEffect(ViewLive.demo, ViewLive.demoId, canOpen) {
+        if (ViewLive.demo == StudioLogic.Demo.CARD && ViewLive.demoId == null && canOpen) {
             kotlinx.coroutines.delay(1_000)
             val vh = viewW.height.coerceAtLeast(1)
             if (ViewLive.demoId == null && geo[1] > vh * 0.04f && geo[1] < vh * 0.62f && geo[0] in 0.05f..0.45f) ViewLive.demoId = item.id
@@ -794,7 +748,7 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
     val s by animateFloatAsState(if (fx && (!open || !wide)) focusScale(if (wide) 1.05f else 1.12f) else 1f, focusTween(), label = "ps")
     // 17b: in the selected row the other cards step back
     val rowF = LocalRowFocus.current
-    val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
+    val dimA by animateFloatAsState(if (dimsRow(rowF, f)) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
     val shape = RoundedCornerShape(DS.RadiusCard)
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "psb")
     // The expanded scene image draws its own frame
@@ -821,7 +775,7 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
                 AsyncImage(cardBackdrop(m.backdrop), item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.1f to Color.Transparent, 0.75f to Color.Black.copy(alpha = 0.9f), 1f to Color.Black.copy(alpha = 0.97f))))
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.7f to Color.Transparent)))
+                Box(Modifier.fillMaxSize().background(sideGradient(0f to Color.Black.copy(alpha = 0.7f), 0.7f to Color.Transparent)))
             }
             // Fade in the text only when the card is almost open
             val ta = ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)
@@ -843,7 +797,7 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
     }
     }
-    // Position only for the View settings live preview (otherwise this ran for every card on every scroll frame)
+    // Position only for the studio (otherwise this ran for every card on every scroll frame)
     val focusMod = (if (ViewLive.active) Modifier.onGloballyPositioned { c -> geo[0] = (c.positionInRoot().x + c.size.width / 2f) / viewW.width.coerceAtLeast(1); geo[1] = c.positionInRoot().y } else Modifier)
         .billboardFocus(item) { f = it }.trackFocus()
         .then(if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier)
@@ -873,7 +827,7 @@ private fun PosterInfo(item: Item, base: Meta, load: Boolean, baseW: Dp, modifie
     val k = (baseW.value / 150f).coerceIn(0.85f, 1.6f)
     val soft = Tok.TextMid
     Column(modifier, verticalArrangement = Arrangement.spacedBy((4f * k).dp)) {
-        Text(raw = true, text = item.title, color = Color.White, fontSize = (16f * k).sp, lineHeight = (19f * k).sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(raw = true, text = item.shownTitle, color = Color.White, fontSize = (16f * k).sp, lineHeight = (19f * k).sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((8f * k).dp)) {
             ScoreRow(m, (11f * k).toInt().coerceAtLeast(10))
             (m.year ?: item.year?.toString())?.let { Text(raw = true, text = it, color = soft, fontSize = (12f * k).sp, maxLines = 1) }
@@ -888,11 +842,11 @@ private fun PreviewInfo(item: Item, base: Meta, load: Boolean, modifier: Modifie
     val m = rememberFullMeta(item, base, load) ?: base
     val soft = Tok.TextMid
     Column(modifier, verticalArrangement = Arrangement.spacedBy(dpx(8))) {
-        Text(raw = true, text = item.title, color = Color.White, fontSize = spx(28), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(raw = true, text = item.shownTitle, color = Color.White, fontSize = spx(28), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
             ScoreRow(m, 18)
             (m.year ?: item.year?.toString())?.let { Text(raw = true, text = it, color = soft, fontSize = spx(19), fontWeight = FontWeight.Medium) }
-            if (item.kind == Kind.SERIES) Text(seriesCountText(item), color = soft, fontSize = spx(19), maxLines = 1)
+            if (item.kind == Kind.SERIES) { if (episodesKnown(item)) Text(seriesCountText(item), color = soft, fontSize = spx(19), maxLines = 1) }
             else m.runtime?.takeIf { it > 0 }?.let { Text(raw = true, text = if (it >= 60) "${it / 60}h ${it % 60}min" else "$it min", color = soft, fontSize = spx(19)) }
             (item.quality ?: QualityStore.get(item.id))?.let { q -> PreviewQualityBadge(q) }
         }
@@ -916,8 +870,7 @@ fun CardGridRows(list: List<Item>, style: Int, firstReq: FocusRequester?, onOpen
     val g = LocalCardGrid.current
     val live = list.firstOrNull()?.kind == Kind.LIVE
     // same column count as cardGrid ("Ansicht" button)
-    val sz = General.cardSize.coerceIn(0, 2)
-    val perRow = if (style == CARD_LAND || live) intArrayOf(8, 6, 5)[sz] else intArrayOf(10, 8, 6)[sz]
+    val perRow = CardSizeLogic.perRow(if (style == CARD_LAND || live) CardSizeLogic.Card.LAND else CardSizeLogic.Card.POSTER, General.cardSize, Design.narrow)
     val gap = if (style == CARD_LAND || live) g.gap else g.posterGap
     Column(Modifier.padding(start = RowPadX, end = RowPadX, top = dpx(12)), verticalArrangement = Arrangement.spacedBy(gap)) {
         list.chunked(perRow).forEachIndexed { r, row ->
@@ -935,14 +888,32 @@ fun CardGridRows(list: List<Item>, style: Int, firstReq: FocusRequester?, onOpen
     }
 }
 
+/** T-601: as [FollowMovedChannel], for the favorite movies and series below the channels. */
+@Composable
+fun FollowMovedCard(channels: Int, byId: Map<String, Item>, state: LazyListState) {
+    val count by rememberUpdatedState(channels)
+    val all by rememberUpdatedState(byId)
+    LaunchedEffect(state) {
+        snapshotFlow { FavFocus.id }.collect { id ->
+            if (id == null || !FavFocus.isFresh()) return@collect
+            withFrameNanos { }   // the page has the new order
+            val favs = Library.favs.mapNotNull { all[it] }
+            val perRow = CardSizeLogic.perRow(if (General.cardArt == 1) CardSizeLogic.Card.LAND else CardSizeLogic.Card.POSTER, General.cardSize, Design.narrow)
+            FavCardRowLogic.scrollTo(
+                FavRowsLogic.rows(count, channelDetailPerRow()), favs.filter { it.kind == Kind.MOVIE }.map { it.id },
+                favs.filter { it.kind == Kind.SERIES }.map { it.id }, perRow, id, state.layoutInfo.visibleItemsInfo.map { it.index }
+            )?.let { state.scrollToItem(it) }
+        }
+    }
+}
+
 /**
  * Grid of cards as lazy rows of a LazyColumn: only the rows on screen are composed. [CardGridRows] composed every card of
  * the list at once inside one list item (hundreds of cards for a long history or list: slow and memory hungry).
  */
 fun LazyListScope.cardGridItems(key: String, list: List<Item>, style: Int, firstReq: FocusRequester?, onOpen: (Item) -> Unit, reorder: List<Item>? = null) {
     val live = list.firstOrNull()?.kind == Kind.LIVE
-    val sz = General.cardSize.coerceIn(0, 2)
-    val perRow = if (style == CARD_LAND || live) intArrayOf(8, 6, 5)[sz] else intArrayOf(10, 8, 6)[sz]
+    val perRow = CardSizeLogic.perRow(if (style == CARD_LAND || live) CardSizeLogic.Card.LAND else CardSizeLogic.Card.POSTER, General.cardSize, Design.narrow)
     val rows = (list.size + perRow - 1) / perRow
     items(rows, key = { "$key#$it" }, contentType = { "cardrow$style" }) { r ->
         CardGridRow(list.subList(r * perRow, minOf(list.size, (r + 1) * perRow)), r == 0, style, live, if (r == 0) firstReq else null, onOpen, reorder)
@@ -976,63 +947,80 @@ fun ChannelDetailCard(item: Item, modifier: Modifier, reorder: List<Item>? = nul
     // Favorites tab: menu key / long OK opens the move menu instead of toggling the favorite at once
     var favMenu by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, focusTween(), label = "chd")
-    val shape = RoundedCornerShape(DS.RadiusCard)
-    val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "chdb")
-    val epg by produceState<List<EpgEntry>?>(null, item.id) { value = Epg.now(item) }
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    val soft = if (f) Color.White else null
+    val shows by cardShows(item)
+    val epg = shows.list
     val nowE = epg?.let { Epg.current(it) }
-    Column(
-        modifier.then(if (reorder != null) Modifier.followFav(item.id) else Modifier).height(dpx(172)).focusZoom { s }.focusGlow(f, shape).clip(shape)
-            .background(CardBg)
-            .border(DS.Line, CardLine, shape)
-            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
-            .onFocusChanged { f = it.isFocused }
-            .trackFocus()
-            .then(if (reorder != null) Modifier.menuKeys({ favMenu = true }, { favMenu = true }) else Modifier.favKeys { Library.toggleFav(ctx, item.id) })
-            // T-224a: the same action on a long press by touch
-            .tapOrHold(onLong = { if (reorder != null) { favMenu = true } else { Library.toggleFav(ctx, item.id) } }, onClick = onClick)
-            .padding(dpx(16))
-    ) {
-        if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
-            Box(Modifier.size(dpx(78)).clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay2).padding(dpx(8)), contentAlignment = Alignment.Center) {
-                if (item.logo != null) AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                else Text(raw = true, text = item.title.take(3).uppercase(), color = Color.White, fontSize = spx(22), fontWeight = FontWeight.ExtraBold)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(4))) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
-                    Text(raw = true, text = item.title, color = Tok.TextLow, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    // Typeset: status badge 12 sp (was 11 sp); same badge exception as LIVE
-                    if (nowE != null) Text("JETZT", color = AccentMark, fontSize = spx(12), fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, AccentMark.copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(6), vertical = dpx(1)))
+    FocusInkScope(f) {
+        Column(
+            modifier.then(if (reorder != null) Modifier.followFav(item.id) else Modifier).height(textRoom(dpx(172))).focusZoom { s }
+                .keyClip(shape) { f }.background(keySurface(f)).focusOutline(f, shape)
+                .onFocusChanged { f = it.isFocused }
+                .trackFocus()
+                .then(if (reorder != null) Modifier.menuKeys({ favMenu = true }, { favMenu = true }) else Modifier.favKeys { Library.toggleFav(ctx, item.id) })
+                // T-224a: the same action on a long press by touch
+                .tapOrHold(onLong = { if (reorder != null) { favMenu = true } else { Library.toggleFav(ctx, item.id) } }, onClick = onClick)
+                .padding(dpx(16))
+        ) {
+            if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
+                LogoPlate(Modifier.size(dpx(78)).clip(RoundedCornerShape(DS.RadiusCard)), DS.Overlay2) {
+                  Box(Modifier.padding(dpx(8)).fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (item.logo != null) AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    else Text(raw = true, text = item.shownTitle.take(3).uppercase(), color = Color.White, fontSize = spx(22), fontWeight = FontWeight.ExtraBold)
+                  }
                 }
-                Text(
-                    raw = true, text = nowE?.title ?: if (epg == null) "" else "Kein Programm verfügbar",
-                    color = Color.White, fontSize = spx(21), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                if (nowE != null) Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end) + "  ·  " + ((nowE.end - nowE.start) / 60) + " Min", color = Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
-                if (nowE != null && nowE.desc.isNotBlank()) Text(raw = true, text = nowE.desc, color = Tok.TextMid, fontSize = spx(15), lineHeight = spx(20), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dpx(4))) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
+                        Text(raw = true, text = item.shownTitle, color = soft ?: Tok.TextLow, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        // Typeset: status badge 12 sp (was 11 sp); same badge exception as LIVE
+                        if (nowE != null) Text("JETZT", color = soft ?: AccentMark, fontSize = spx(12), fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.clip(RoundedCornerShape(DS.RadiusBadge)).border(DS.Line, (soft ?: AccentMark).copy(alpha = 0.6f), RoundedCornerShape(DS.RadiusBadge)).padding(horizontal = dpx(6), vertical = dpx(1)))
+                    }
+                    Text(
+                        raw = true, text = nowE?.title ?: if (epg == null) "" else "Kein Programm verfügbar",
+                        color = Color.White, fontSize = spx(21), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    if (nowE != null) Text(raw = true, text = hhmm(nowE.start) + " – " + hhmm(nowE.end) + "  ·  " + ((nowE.end - nowE.start) / 60) + " Min", color = soft ?: Tok.TextLow, fontSize = DS.TextHint, maxLines = 1)
+                    if (nowE != null && nowE.desc.isNotBlank()) Text(raw = true, text = nowE.desc, color = soft ?: Tok.TextMid, fontSize = spx(15), lineHeight = spx(20), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
-        }
-        val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-        Box(Modifier.padding(top = dpx(10)).fillMaxWidth().height(DS.ProgressHeight)) {
-            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(AccentMark))
+            val frac = if (nowE == null) 0f else ((System.currentTimeMillis() / 1000 - nowE.start).toFloat() / (nowE.end - nowE.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+            if (nowE != null) KeyProgress(frac, f, Modifier.padding(top = dpx(10)))
         }
     }
 }
 
-/** Favorites > Channels: three wide cards per row (two for "Large"). */
-@Composable
-fun ChannelDetailRows(list: List<Item>, firstReq: FocusRequester?, onOpen: (Item) -> Unit, reorder: List<Item>? = null) {
-    val perRow = intArrayOf(4, 3, 2)[General.cardSize.coerceIn(0, 2)]
-    Column(Modifier.padding(start = RowPadX, end = RowPadX, top = dpx(12)), verticalArrangement = Arrangement.spacedBy(dpx(16))) {
-        list.chunked(perRow).forEachIndexed { r, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
-                row.forEachIndexed { c, it ->
-                    ChannelDetailCard(it, Modifier.weight(1f).then(if (r == 0 && c == 0 && firstReq != null) Modifier.focusRequester(firstReq) else Modifier), reorder) { onOpen(it) }
-                }
-                // fill missing slots so all cards stay equally wide
-                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+private fun channelDetailPerRow() = CardSizeLogic.perRow(CardSizeLogic.Card.CHANNEL_DETAIL, General.cardSize, Design.narrow)
+
+/**
+ * Favorites > Channels: three wide cards per row (two for "Large"). T-579: one list entry per row, so only the rows near the screen are
+ * built (before: all favorites at once, each with its own programme look-up and logo). The rows are counted by [FavRowsLogic].
+ */
+fun LazyListScope.channelDetailItems(key: String, list: List<Item>, firstReq: FocusRequester?, onOpen: (Item) -> Unit, reorder: List<Item>? = null) {
+    val perRow = channelDetailPerRow()
+    items(FavRowsLogic.rows(list.size, perRow), key = { "$key#$it" }, contentType = { "chdetail" }) { r ->
+        Row(Modifier.padding(start = RowPadX, end = RowPadX, top = if (r == 0) dpx(12) else dpx(16)), horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
+            val row = list.subList(r * perRow, minOf(list.size, (r + 1) * perRow))
+            row.forEachIndexed { c, it ->
+                ChannelDetailCard(it, Modifier.weight(1f).then(if (r == 0 && c == 0 && firstReq != null) Modifier.focusRequester(firstReq) else Modifier), reorder) { onOpen(it) }
             }
+            // fill missing slots so all cards stay equally wide
+            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** T-579: "Move to top" of a far card: its new row is not built yet, so [state] goes there first and the card takes the cursor ([followFav]). */
+@Composable
+fun FollowMovedChannel(list: List<Item>, state: LazyListState) {
+    val shown by rememberUpdatedState(list)
+    LaunchedEffect(state) {
+        snapshotFlow { FavFocus.id }.collect { id ->
+            if (id == null || !FavFocus.isFresh()) return@collect
+            withFrameNanos { }   // the page has the new order
+            FavRowsLogic.scrollTo(shown.map { it.id }, id, channelDetailPerRow(), state.layoutInfo.visibleItemsInfo.map { it.index })?.let { state.scrollToItem(it) }
         }
     }
 }

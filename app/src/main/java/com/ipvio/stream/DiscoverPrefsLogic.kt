@@ -2,7 +2,7 @@ package com.ipvio.stream
 
 /**
  * T-275b: settings and profile of IPVIO Discover, pure part (no Android imports, JVM-testable). [DiscoverStore] reads and
- * writes them in the per-profile preferences file `ipvio_discover` (decision D1). Not called anywhere yet.
+ * writes them in the per-profile preferences file `ipvio_discover` (decision D1).
  *
  * Rules (plan T-275, section 6):
  * - Switching Discover off keeps every setting and the profile; only a reset or a clear removes data.

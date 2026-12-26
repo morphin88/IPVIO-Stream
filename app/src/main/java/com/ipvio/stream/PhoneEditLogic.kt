@@ -15,7 +15,7 @@ object PhoneEditLogic {
     const val ADDRESS_INVALID = "Adresse ist ungültig. Beginnt mit http:// oder https://."
 
     /** Content modes on the phone page (English, the phone pages are English); same order as PlaylistMode 0..2. */
-    val MODE_LABELS = listOf("Live TV + movies & series", "Live TV only", "Movies & series only")
+    val MODE_LABELS = listOf("Live TV + movies & series", "Live TV only", "Movies & series only")   // T-371: the page now shows tick boxes; kept for the call
 
     /** Kinds of playlist as the phone page knows them. */
     const val KIND_M3U = "m3u"
@@ -27,6 +27,29 @@ object PhoneEditLogic {
 
     /** A save request from the phone page, checked. */
     data class Save(val index: Int, val name: String, val url: String, val mode: Int, val backups: List<String>)
+
+    /** T-619: what a request to /edit/delete means. */
+    sealed class DeleteStep {
+        /** The playlist is not on the TV (any more), or the request names none: nothing happens. */
+        object Gone : DeleteStep()
+        /** First press: ask before anything is deleted. */
+        data class Ask(val row: Row) : DeleteStep()
+        /** The question was answered: delete the playlist with the number [index]. */
+        data class Delete(val index: Int) : DeleteStep()
+    }
+
+    /** T-619: deleted only when the request carries the confirmation of the question page (`confirm=1`). */
+    fun deleteStep(body: String, rows: List<Row>): DeleteStep {
+        val index = field(body, "i").trim().toIntOrNull() ?: return DeleteStep.Gone
+        val row = rows.firstOrNull { it.index == index } ?: return DeleteStep.Gone
+        return if (field(body, "confirm") == "1") DeleteStep.Delete(index) else DeleteStep.Ask(row)
+    }
+
+    /** T-619: the host of a playlist for the question page, never its login data. */
+    fun hostLabel(r: Row): String {
+        val address = if (r.kind == KIND_STALKER) StalkerLogic.parse(r.url)?.portal.orEmpty() else r.url
+        return address.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@')
+    }
 
     /** Form pairs in order (backup servers are sent several times under the same key). */
     fun pairs(body: String): List<Pair<String, String>> =
@@ -51,13 +74,16 @@ object PhoneEditLogic {
 
     /**
      * Checks a save request. Null = invalid: no index, empty name, no valid address (an http(s) address, or a Stalker
-     * portal with a valid MAC address), content mode outside 0..2, or an invalid backup server.
+     * portal with a valid MAC address), content mode outside 0..2, no content type ticked (T-371), or an invalid backup server.
      */
     fun parseSave(body: String): Save? {
         val index = field(body, "i").trim().toIntOrNull() ?: return null
         val name = field(body, "name").trim()
-        val mode = field(body, "mode").trim().toIntOrNull() ?: return null
+        var mode = field(body, "mode").trim().toIntOrNull() ?: return null
         if (name.isEmpty() || mode !in 0..2) return null
+        // T-371: the page sends the ticked types as `t` fields (live, movies, series); the legacy `mode` stays for older pages
+        val ticked = pairs(body).filter { it.first == "t" }.map { it.second }
+        if (ticked.isNotEmpty() || field(body, "tt") == "1") mode = PlaylistModeLogic.maskFromFields(ticked)?.let { PlaylistModeLogic.codeOf(it) } ?: return null   // no type ticked: refused
         val url = if (field(body, "kind") == KIND_STALKER) {
             stalkerUrl(pairs(body).toMap()) ?: return null
         } else {
@@ -77,6 +103,7 @@ form{border:1px solid #2a2f40;border-radius:12px;padding:14px;margin:14px 0;back
 input,select{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #333;background:#171a26;color:#fff;font-size:16px}
 button{padding:12px 18px;border-radius:999px;border:0;background:#86EFAC;color:#0B0F19;font-size:16px;font-weight:600;margin-top:6px}
 p{color:#c8ccd8}
+.danger{background:#B91C1C;color:#fff}.row{margin:-8px 0 22px;border:0;padding:0;background:none}
 /* C18: follow the phone's system theme (dark stays the default) */
 @media (prefers-color-scheme: light){body{background:#f4f6fb;color:#0b1220}h2{color:#5a6a8a}p{color:#3a4a6b}form{background:#fff;border-color:#c5cee0}input,select{background:#fff;color:#0b1220;border-color:#c5cee0}}"""
 
@@ -111,9 +138,11 @@ p{color:#c8ccd8}
     fun editPage(rows: List<Row>, code: String, modes: List<String>): String {
         if (rows.isEmpty()) return page("Edit playlists", "<p>No playlist is saved on the TV.</p>")
         val forms = rows.joinToString("") { r ->
-            val modeOptions = modes.withIndex().joinToString("") { (i, label) ->
-                "<option value=\"$i\"${if (i == r.mode) " selected" else ""}>${esc(label)}</option>"
-            }
+            // T-371 (#440): three tick boxes instead of one list; `mode` stays as a hidden field for older versions of the TV
+            val typeBoxes = listOf("live" to ("Live TV" to PlaylistModeLogic.LIVE), "movies" to ("Movies" to PlaylistModeLogic.MOVIES), "series" to ("Series" to PlaylistModeLogic.SERIES))
+                .joinToString("") { (v, p) ->
+                    "<label style=\"display:flex;gap:8px;align-items:center\"><input style=\"width:auto\" type=\"checkbox\" name=\"t\" value=\"$v\"${if (PlaylistModeLogic.maskOf(r.mode) and p.second != 0) " checked" else ""}> ${p.first}</label>"
+                }
             // Backup servers belong to Xtream playlists only (the app ignores them for M3U); one empty field for a new one
             val backupFields = if (r.kind != KIND_XTREAM) "" else
                 r.backups.joinToString("") { b -> "<input name=\"b\" value=\"${esc(b)}\" placeholder=\"Backup server\">" } +
@@ -125,11 +154,27 @@ p{color:#c8ccd8}
             "<form method=\"post\" action=\"/edit/save\"><h2>$title</h2>$hidden" +
                 "<label>Name</label><input name=\"name\" value=\"${esc(r.name)}\" required>" +
                 addressFields(r) +
-                "<label>Content</label><select name=\"mode\">$modeOptions</select>$backupLabel$backupFields" +
-                "<button type=\"submit\">Save</button></form>"
+                "<label>Content (at least one)</label>$typeBoxes<input type=\"hidden\" name=\"tt\" value=\"1\"><input type=\"hidden\" name=\"mode\" value=\"${PlaylistModeLogic.legacyCode(PlaylistModeLogic.maskOf(r.mode))}\">$backupLabel$backupFields" +
+                "<button type=\"submit\">Save</button></form>" +
+                // T-619: its own form, so Enter in a field of the form above never deletes; the TV asks first
+                "<form class=\"row\" method=\"post\" action=\"/edit/delete\"><input type=\"hidden\" name=\"code\" value=\"${esc(code)}\">" +
+                "<input type=\"hidden\" name=\"i\" value=\"${r.index}\"><button class=\"danger\" type=\"submit\">Delete playlist</button></form>"
         }
         return page("Edit playlists", forms)
     }
+
+    /** T-619: the list again, with the code the page already has (checked again like every step). */
+    private fun backForm(code: String, label: String): String =
+        "<form method=\"post\" action=\"/edit\"><input type=\"hidden\" name=\"code\" value=\"${esc(code)}\"><button type=\"submit\">${esc(label)}</button></form>"
+
+    /** T-619: the question before a playlist is deleted. */
+    fun confirmDeletePage(r: Row, code: String): String = page("Delete playlist?",
+        "<p><b>${esc(r.name)}</b><br>${esc(hostLabel(r))}</p><p>The playlist is removed from the TV. This cannot be undone.</p>" +
+            "<form method=\"post\" action=\"/edit/delete\"><input type=\"hidden\" name=\"code\" value=\"${esc(code)}\">" +
+            "<input type=\"hidden\" name=\"i\" value=\"${r.index}\"><input type=\"hidden\" name=\"confirm\" value=\"1\">" +
+            "<button class=\"danger\" type=\"submit\">Delete</button></form>" + backForm(code, "Cancel"))
+
+    fun deletedPage(code: String): String = page("Deleted", "<p>The TV removes the playlist now.</p>" + backForm(code, "Back to playlists"))
 
     fun savedPage(): String = page("Saved", "<p>Saved. The TV applies the change now; a new address is checked and loaded there.</p>")
 

@@ -23,13 +23,12 @@ internal fun DiscoverSettingsPage(ctx: Context) {
     var s by remember(Profiles.active) { mutableStateOf(DiscoverStore.settings(ctx)) }
     val on = L.effectiveOn(s.on, keyWorks)
 
-    ToggleRow(L.MAIN.title, L.MAIN.desc, on) { v ->
+    ToggleRow(L.MAIN.title, L.MAIN.desc, on, more = if (keyWorks) null else L.NO_KEY) { v ->
         DiscoverStore.setFlag(ctx, L.MAIN.key, v)
         if (L.stopsPool(on, v)) DiscoverPool.off()
         s = DiscoverStore.settings(ctx)
         DiscoverGate.changed()   // T-275e: the sidebar entry follows the main switch
     }
-    if (!keyWorks) Hint(L.NO_KEY)
 
     L.ROWS.forEach { row ->
         ToggleRow(row.title, row.desc, L.shown(row, s, on)) { v ->
@@ -41,16 +40,19 @@ internal fun DiscoverSettingsPage(ctx: Context) {
 
     // Both actions work with Discover off as well; they keep every switch (DiscoverStore.resetProfile / clearHistory)
     SectionTitle(L.DATA_TITLE)
-    PillRow {
+    // One box per action, so each text stands with its own button (T-475)
+    SettingBox {
+        Hint(L.RESET_PROFILE_HINT)
         ConfirmPill(L.RESET_PROFILE) {
             DiscoverStore.resetProfile(ctx)
             AppToast.show(ctx, Lang.tr(L.RESET_PROFILE_DONE))
         }
+    }
+    SettingBox {
+        Hint(L.CLEAR_HISTORY_HINT)
         ConfirmPill(L.CLEAR_HISTORY) {
             DiscoverStore.clearHistory(ctx)
             AppToast.show(ctx, Lang.tr(L.CLEAR_HISTORY_DONE))
         }
     }
-    Hint(L.RESET_PROFILE_HINT)
-    Hint(L.CLEAR_HISTORY_HINT)
 }

@@ -80,6 +80,31 @@ object StartupLogic {
      */
     fun shouldMarkRefreshed(loadReturned: Boolean, skipped: Boolean, refreshError: String?): Boolean =
         loadReturned && !skipped && refreshError == null
+
+    /**
+     * T-548 (#367): the download failed and nothing is on screen: is the whole list stored on the device read instead? At a start
+     * with a refresh due it is left out before the download ([alreadyRead] = false), so without network the app stayed empty
+     * although it had the list. Not while a playlist is being added ([adding]: the form shows the error), and not after an error
+     * the viewer has to see ([message]): a refused login, a cancel, a list too big for the memory.
+     */
+    fun readStoredAfterFailure(adding: Boolean, listShown: Boolean, alreadyRead: Boolean, message: String): Boolean =
+        !adding && !listShown && !alreadyRead && !loginRefused(message) && MUST_SEE.none { it in message }
+
+    /** The provider answered and refused the login (texts of [PlaylistLogic.httpError], [XtreamApi] and [StalkerApi], German keys). */
+    fun loginRefused(message: String): Boolean = REFUSED.any { it in message }
+
+    private val REFUSED = listOf(
+        "Zugang abgelehnt", "Anmeldung abgelehnt", "Das Portal hat keine Sender", "(HTTP 401)", "(HTTP 403)", "(Authorization failed)"
+    )
+    private val MUST_SEE = listOf(PlaylistStore.MSG_CANCEL, "zu groß für den Speicher")   // the second one: two texts
+
+    /**
+     * T-548 (#367): the saved playlists came back after a late keystore. Does the start go on with them? Only when nothing is shown
+     * or loading. "Add playlist" ([adding]) opened by itself then, because the list was empty: it closes when the viewer has done
+     * nothing in the app yet ([used] = a key, a touch or a click). Otherwise it stays, and leaving it loads the playlist as before.
+     */
+    fun startAfterRecovery(adding: Boolean, used: Boolean, loading: Boolean, listShown: Boolean): Boolean =
+        !loading && !listShown && !(adding && used)
 }
 
 /** T-307f: set when the stored list read at the start has ended (also when there was nothing to read). Memory only. */
@@ -94,4 +119,7 @@ object StartGate {
 
     /** T-318b: uptime of that moment (0 = not yet); the Home slideshow starts 20 s later. */
     @Volatile var homeShownAtMs = 0L
+
+    /** T-548: a key, touch or mouse event reached the app in this process (see [StartupLogic.startAfterRecovery]). */
+    @Volatile var used = false
 }

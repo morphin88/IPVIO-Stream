@@ -14,6 +14,11 @@ import org.json.JSONObject
  * - an entry that was in the base and is now missing becomes a tombstone with the current time, so a deleted
  *   favorite does not come back from another device.
  *
+ * Without entries in the base (first sync of a device, or right after a restore, see [basesAfterRestore]) nobody knows
+ * when an entry was added. "Now" would let an old list beat the newer one of the other devices (T-558). Resume points and
+ * episode progress carry their own time and use it ([ownTime]); "recently watched" has no times, so they are estimated
+ * ([RECENT_STEP_MS]). Favorites are only joined, for them "now" is right.
+ *
  * Merging: per id the newest action wins (added/changed vs. deleted); on a tie the entry stays.
  * Device clocks are trusted; a clock that is far off can make an old action win.
  *
@@ -23,6 +28,11 @@ object LiveSyncLogic {
     /** Tombstones older than this are forgotten (a device offline for longer may bring a deleted entry back). */
     const val TOMBSTONE_MS = 90L * 24 * 60 * 60 * 1000
     const val MAX_TOMBSTONES = 500
+    /**
+     * First sync of "recently watched": each entry counts as this much older than the one above it. An estimate (two titles a
+     * day), so that the newest entries of both devices stay when the joined list is longer than its limit.
+     */
+    const val RECENT_STEP_MS = 12L * 60 * 60 * 1000
 
     /** One entry: time of the last change and, for records, its value (empty for plain lists). */
     class Rec(val ts: Long, val value: String = "") {
@@ -64,6 +74,7 @@ object LiveSyncLogic {
      */
     fun trackRecent(base: Log, current: List<String>, now: Long): Log {
         val list = current.filter { it.isNotEmpty() }.distinct()
+        if (base.items.isEmpty()) return Log(estimated(base, list, now), tombstones(base, list.toHashSet(), now))
         var k = list.size
         // Walk from the bottom: the oldest entries must be in the base with rising times towards the top
         var i = list.size - 1
@@ -82,16 +93,70 @@ object LiveSyncLogic {
         return Log(items, tombstones(base, items.keys, now))
     }
 
-    /** Records with a value (resume points, episode progress): a changed value gets the current time. */
+    /**
+     * Times for a recency list that is not in the base: estimated from the place in the list, rising towards the top and never
+     * later than [now]. An entry deleted before and back in the list is at least as new as its tombstone, so it stays.
+     */
+    private fun estimated(base: Log, list: List<String>, now: Long): Map<String, Rec> {
+        val times = LongArray(list.size)
+        var below = 0L
+        for (i in list.indices.reversed()) {
+            below = maxOf(now - i * RECENT_STEP_MS, base.gone[list[i]] ?: 0L, below + 1).coerceAtMost(now)
+            times[i] = below
+        }
+        return list.withIndex().associateTo(LinkedHashMap()) { (i, id) -> id to Rec(times[i]) }
+    }
+
+    /** Time stored in a record itself: "ts" of a resume point, the number before the bar of an episode progress; 0 = none. */
+    fun ownTime(value: String): Long = maxOf(
+        0L,
+        if (value.startsWith("{")) runCatching { JSONObject(value).optLong("ts") }.getOrDefault(0L)
+        else value.substringBefore('|').toLongOrNull() ?: 0L
+    )
+
+    /**
+     * Records with a value (resume points, episode progress): a changed value gets the current time. Without entries in the
+     * base the record's own time counts, never later than [now]; a record deleted before and back again is at least as new as
+     * its tombstone, so it stays.
+     */
     fun trackRecords(base: Log, current: Map<String, String>, now: Long): Log {
         val items = LinkedHashMap<String, Rec>()
         for ((id, v) in current) {
             if (id.isEmpty()) continue
             val b = base.items[id]
-            items[id] = if (b != null && b.value == v) b else Rec(now, v)
+            items[id] = when {
+                b != null && b.value == v -> b
+                base.items.isEmpty() -> Rec(maxOf(ownTime(v), base.gone[id] ?: 0L).coerceAtMost(now), v)
+                else -> Rec(now, v)
+            }
         }
         return Log(items, tombstones(base, items.keys, now))
     }
+
+    /**
+     * T-558: the stored bases (key "file/key" -> log as text) after a backup replaced the files [restored] (file -> its
+     * content). Result: the keys to change, null = remove.
+     *
+     * The entries go, otherwise everything the backup does not have would count as deleted by the user and be deleted on all
+     * other devices; without them the next merge joins the lists. The tombstones stay: they tell nobody anything new, and an
+     * entry that was deleted and is in the backup comes back everywhere. Exception: a recency list that is still filled. Its
+     * tombstones are mostly entries that fell off the end, and bringing those back would push out what was watched since.
+     */
+    fun basesAfterRestore(stored: Map<String, *>, restored: Map<String, Map<String, *>>): Map<String, String?> {
+        val out = HashMap<String, String?>()
+        for ((k, v) in stored) {
+            val content = restored[k.substringBeforeLast('/', "")] ?: continue
+            val old = fromJsonText(v as? String)
+            val recent = k.endsWith("/$RECENT_KEY")
+            val back = if (recent) (content[RECENT_KEY] as? String).orEmpty().split("\n").count { it.isNotBlank() } else 0
+            val keep = old.gone.isNotEmpty() && (!recent || old.items.size * 2 < back)
+            out[k] = if (keep) toJson(Log(emptyMap(), old.gone)).toString() else null
+        }
+        return out
+    }
+
+    /** Key of the recency list in its preference file (`ipvio_hist`). */
+    private const val RECENT_KEY = "ids"
 
     /**
      * Merges the logs of all devices (this device first). Per id the newest action wins; on a tie between adding and

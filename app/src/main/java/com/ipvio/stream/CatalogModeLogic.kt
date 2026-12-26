@@ -320,7 +320,7 @@ object CatalogModeLogic {
 
     /** Entry hidden by the language choice only (not by the content mode): the database mode still keeps it. */
     fun onlyLangHidden(hidden: Set<String>, lang: String, kind: Kind): Boolean =
-        lang in hidden && !(if (kind == Kind.LIVE) LangTagLogic.NO_LIVE in hidden else LangTagLogic.NO_VOD in hidden)
+        lang in hidden && !LangTagLogic.modeHides(hidden, kind)
 
     private const val PART = '\u0002'
 

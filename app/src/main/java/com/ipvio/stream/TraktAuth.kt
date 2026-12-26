@@ -28,6 +28,7 @@ object TraktAuth {
 
     private const val PREFS = "ipvio_trakt"
     private const val KEY = "tokens"
+    private val slot = TraktSignInLogic.Slot()
 
     /** Exchanges [code] for tokens and stores them when the keystore is available. */
     fun exchange(context: Context, code: String, verifier: String, nowMs: Long = System.currentTimeMillis()): Outcome {
@@ -74,18 +75,41 @@ object TraktAuth {
 
     /** Encrypts and stores the tokens. Returns false (and stores nothing) when encryption is not possible. */
     fun save(context: Context, tokens: TraktLogic.Tokens): Boolean {
+        val enc = encrypt(tokens) ?: return false
+        return slot.set { prefs(context).edit().putString(KEY, enc).commit() }
+    }
+
+    /**
+     * T-562: stores renewed tokens only while [expected] (see [stored]) is still the stored sign-in, so "Disconnect" or a
+     * new sign-in during a sync stays. Returns the new stored text, or null when nothing was stored.
+     */
+    fun renew(context: Context, expected: String, tokens: TraktLogic.Tokens): String? {
+        val enc = encrypt(tokens) ?: return null
+        val p = prefs(context)
+        // The result of commit() does not count: with full storage the new text is in memory all the same and is used from there
+        return enc.takeIf { slot.replace(expected, { p.getString(KEY, null) }) { p.edit().putString(KEY, enc).commit() } }
+    }
+
+    private fun encrypt(tokens: TraktLogic.Tokens): String? {
         val plain = JSONObject()
             .put("access", tokens.access)
             .put("refresh", tokens.refresh)
             .put("expiresAt", tokens.expiresAtMs)
             .toString()
-        val enc = Secrets.encrypt(plain) ?: return false
-        return prefs(context).edit().putString(KEY, enc).commit()
+        return Secrets.encrypt(plain)
     }
 
     /** Reads and decrypts the stored tokens, or null when there are none or they cannot be read. */
-    fun load(context: Context): TraktLogic.Tokens? {
-        val enc = prefs(context).getString(KEY, null) ?: return null
+    fun load(context: Context): TraktLogic.Tokens? = stored(context)?.let { read(it) }
+
+    /**
+     * T-562: the stored sign-in as it is, still encrypted, or null. Cheap, for the main thread. Every save gives another
+     * text, so it also tells whether the sign-in is still the same one.
+     */
+    fun stored(context: Context): String? = prefs(context).getString(KEY, null)
+
+    /** Decrypts a [stored] sign-in (keystore: not on the main thread). Null when it cannot be read. */
+    fun read(enc: String): TraktLogic.Tokens? {
         val plain = Secrets.decrypt(enc) ?: return null
         return runCatching {
             val o = JSONObject(plain)
@@ -96,8 +120,8 @@ object TraktAuth {
     fun isConnected(context: Context): Boolean = load(context) != null
 
     /** Sign-out: removes the stored tokens. */
-    fun signOut(context: Context): Boolean = prefs(context).edit().remove(KEY).commit()
+    fun signOut(context: Context): Boolean = slot.set { prefs(context).edit().remove(KEY).commit() }
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /** T-526: one Trakt account per profile; the main profile keeps the earlier file and with it the existing sign-in. */
+    private fun prefs(context: Context) = Profiles.sp(context, PREFS)
 }

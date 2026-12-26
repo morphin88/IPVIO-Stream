@@ -8,33 +8,58 @@ import java.util.concurrent.ConcurrentHashMap
 object SeriesMod {
     private const val PREFIX = "smod_"
     private const val EXT = ".tsv"
-    @Volatile private var cache: Map<String, Long>? = null
+    /** Dates as read for what was shown then: [url] and [also], compared by reference, because [of] runs once per title. */
+    private class Dates(val url: String?, val also: Set<Int>, val byKey: Map<String, Long>)
+    @Volatile private var cache: Dates? = null
     @Volatile private var dir: File? = null
+    /** T-606: a read that began before a change or a memory trim is not kept. */
+    private val kept = DropStaleLogic()
+
+    /** T-606: memory is low; the dates are read again when they are needed. */
+    fun trim() = kept.drop { cache = null }
+
+    private fun file(dir: File, playlistKey: Int) = File(dir, PREFIX + playlistKey + EXT)
 
     /** Called after a successful Xtream download; replaces the file of this playlist. */
     fun save(c: Context, playlistKey: Int, base: String, entries: List<Pair<String, Long>>) {
         runCatching {
             dir = c.filesDir
-            val f = File(c.filesDir, PREFIX + playlistKey + EXT)
-            val tmp = File(c.filesDir, PREFIX + playlistKey + EXT + ".tmp")
-            tmp.writeText(SeriesModLogic.encode(base, entries))
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-            cache = null
+            StoredFileLogic.write(file(c.filesDir, playlistKey)) { it.write(SeriesModLogic.encode(base, entries).toByteArray()) }   // T-547
+            trim()
         }
+    }
+
+    /** T-547: the playlist is deleted (or got another address): its dates go with it. */
+    fun delete(c: Context, playlistKey: Int) {
+        val f = file(c.filesDir, playlistKey)
+        for (x in listOf(f, File(f.path + ".tmp"))) runCatching { x.delete() }
+        trim()
     }
 
     fun init(c: Context) { if (dir == null) dir = c.filesDir }
 
     private fun all(): Map<String, Long> {
-        cache?.let { return it }
+        val url = PlaylistStore.shownUrl
+        val also = PlaylistStore.multi
+        cache?.let { if (it.url === url && it.also === also) return it.byKey }
         val d = dir ?: return emptyMap()
+        // The active playlist last: for a series name that two shown playlists have, its date counts
+        val keys = url?.let { PlaylistStore.key(it) }?.let { (also - it) + it }
+        val stamp = kept.stamp()
+        val m = read(d, keys)
+        kept.keep(stamp) { cache = Dates(url, also, m) }
+        return m
+    }
+
+    /**
+     * T-547: the dates of the playlists [keys] only. The file of a playlist that is not shown (or was deleted) would give its
+     * date to a series of the same name. null = nothing is shown yet (a start from the database): every file, as before.
+     */
+    internal fun read(dir: File, keys: Collection<Int>?): Map<String, Long> {
         val m = ConcurrentHashMap<String, Long>()
-        runCatching {
-            d.listFiles { f -> f.name.startsWith(PREFIX) && f.name.endsWith(EXT) }?.forEach { f ->
-                runCatching { SeriesModLogic.decode(f.readText(), m) }
-            }
-        }
-        cache = m
+        val files = keys?.map { file(dir, it) }?.filter { it.exists() }
+            ?: dir.listFiles { f -> f.name.startsWith(PREFIX) && f.name.endsWith(EXT) }?.toList().orEmpty()
+        for (f in files) runCatching { SeriesModLogic.decode(f.readText(), m) }
         return m
     }
 

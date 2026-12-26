@@ -1,32 +1,39 @@
 package com.ipvio.stream
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -185,7 +192,7 @@ object SportMatch {
     }
 
     suspend fun fetch(l: SportData.League, g: SportData.Game): Detail? = withContext(Dispatchers.IO) {
-        if (l.kind != SportData.KIND_TEAM) return@withContext null
+        if (l.kind != SportData.KIND_TEAM || !l.espn) return@withContext null
         val key = l.path + "|" + g.id
         val now = System.currentTimeMillis()
         val hit = synchronized(cache) { cache[key] }
@@ -235,20 +242,33 @@ private fun columns(b: SportMatch.Block): List<Int> {
     return if (pref.isNotEmpty()) pref else b.labels.indices.take(5).toList()
 }
 
-/** Match Center: header with teams, score and Watch Live; tabs appear only if ESPN delivers data for them and fit the sport. */
+/**
+ * Page of a game (T-390): head with the teams (crests and league open their pages), then one main button that has the focus ("Watch live"), the channels,
+ * the reminder, the score window and the alerts. Tabs appear only if the service delivers data for them and they fit the sport.
+ */
 @Composable
 internal fun MatchCenterPage(g0: SportData.Game, hub: HubCtx) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    SportAlerts.init(ctx)
     val g = SportFeed.latest[g0.key] ?: g0
     val l = remember(g.league) { SportData.leagueOf(g) }
     val kind = l?.kind ?: SportData.KIND_TEAM
     var done by remember(g.key) { mutableStateOf(false) }
-    val d by produceState<SportMatch.Detail?>(null, g.key) {
-        while (true) {
-            val r = if (l != null) SportMatch.fetch(l, g) else null
-            if (r != null) value = r
-            done = true
-            if ((SportFeed.latest[g.key] ?: g).state != 1) break
-            delay(30_000)
+    var d by remember(g.key) { mutableStateOf<SportMatch.Detail?>(null) }
+    // T-603: asked again when the game starts or ends while the page is open, every 30 s while it runs; only while the page is seen
+    var asked by remember(g.key) { mutableStateOf<Int?>(null) }
+    val onScreen = SportGamePageLogic.onScreen(hub.nav.stack.map { (it as? HubPage.Match)?.g?.key }, g.key)
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(g.key, g.state, onScreen, owner) {
+        if (!onScreen) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (SportGamePageLogic.load(asked, g.state)) {
+                val r = if (l != null) SportMatch.fetch(l, g) else null
+                if (r != null) d = r
+                done = true
+                asked = g.state
+                if (g.state == 1) delay(30_000)
+            }
         }
     }
     // UFC: the other fights of the same card
@@ -273,53 +293,36 @@ internal fun MatchCenterPage(g0: SportData.Game, hub: HubCtx) {
     var tab by remember(g.key) { mutableStateOf("Übersicht") }
     val cur = if (tab in tabs) tab else "Übersicht"
     val chans = hub.chansShown(g)
+    val archive = SportArchiveMemory.hits[g.key].orEmpty()
+    val main = SportStateLogic.main(g.state, hub.lineOf(g).state, archive.isNotEmpty())
     val first = remember { FocusRequester() }
+    val hasMain = main != SportStateLogic.Main.NONE
     HubPageFrame(g.groupName, listOf(g.note, if (l != null && l.name != g.groupName) l.name else "").filter { it.isNotBlank() }.joinToString(" · "), { hub.nav.pop() }, first) {
-        HubPanel(Modifier.fillMaxWidth()) {
-            MatchHeader(g, 84)
-            // T-224k (T3): on touch the nine possible buttons scroll sideways instead of being cut off
-            val actionScroll = androidx.compose.foundation.rememberScrollState()
-            Row(
-                (if (SportTouchLogic.actionRowScrolls(isTouch())) Modifier.fillMaxWidth().horizontalScroll(actionScroll) else Modifier),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(12))
-            ) {
-                WatchLiveButton(chans) { hub.watch(g) }
-                FilterPill(if (chans.isEmpty()) "Sender zuordnen" else Lang.tr("Sender") + " (" + chans.size + ")", false, Modifier.trackFocus(), aicon = AIcon.Live, raw = chans.isNotEmpty()) {
-                    hub.nav.open(HubPage.Watch(g))
-                }
-                if (kind == SportData.KIND_TEAM && l != null) {
-                    if (g.home.id.isNotBlank()) FilterPill(g.home.short, false, Modifier.trackFocus(), raw = true) { hub.nav.open(HubPage.Team(l, g.home)) }
-                    if (g.away.id.isNotBlank()) FilterPill(g.away.short, false, Modifier.trackFocus(), raw = true) { hub.nav.open(HubPage.Team(l, g.away)) }
-                }
-                if (l != null) FilterPill(l.name, false, Modifier.trackFocus(), raw = true, aicon = AIcon.Lists) { hub.nav.open(HubPage.League(l)) }
-                // Score in a small window in the corner while you watch something else (shown until the game ends)
-                if (!g.solo && g.state != 2) {
-                    val pinCtx = androidx.compose.ui.platform.LocalContext.current
-                    SportAlerts.init(pinCtx)
-                    val on = SportAlerts.isPinned(g)
-                    FilterPill(if (on) "Score-Overlay: An" else "Score-Overlay: Aus", on, Modifier.trackFocus(), aicon = AIcon.Live) { SportAlerts.togglePin(pinCtx, g) }
-                }
-                // Alerts on/off for this game and for each favourite team in it (T-151, issue #130)
-                if (!g.solo) {
-                    val muteCtx = androidx.compose.ui.platform.LocalContext.current
-                    SportAlerts.init(muteCtx)
-                    val gMuted = SportAlerts.isGameMuted(g.key)
-                    FilterPill(if (gMuted) "Hinweise zu diesem Spiel: Aus" else "Hinweise zu diesem Spiel: An", !gMuted, Modifier.trackFocus(), aicon = AIcon.Lists) {
-                        SportAlerts.setGameMute(muteCtx, g.key, g.home.short + " – " + g.away.short, !gMuted)
-                    }
-                    for (t in listOf(g.home, g.away)) {
-                        val key = SportFavs.key(t)
-                        if (!SportFavs.has(t)) continue
-                        val tMuted = SportAlerts.isTeamMuted(key)
-                        FilterPill(t.short + ": " + Lang.tr(if (tMuted) "Hinweise: Aus" else "Hinweise: An"), !tMuted, Modifier.trackFocus(), raw = true) {
-                            SportAlerts.setTeamMute(muteCtx, key, t.name, !tMuted)
-                        }
-                    }
-                }
+        MatchHeader(
+            g, 48.dp,
+            onHome = if (kind == SportData.KIND_TEAM && l != null && g.home.id.isNotBlank()) ({ hub.nav.open(HubPage.Team(l, g.home)) }) else null,
+            onAway = if (kind == SportData.KIND_TEAM && l != null && g.away.id.isNotBlank()) ({ hub.nav.open(HubPage.Team(l, g.away)) }) else null,
+            onLeague = l?.let { { hub.nav.open(HubPage.League(it)) } }
+        )
+        // T-224k (T3): on touch the buttons scroll sideways instead of being cut off
+        val actionScroll = androidx.compose.foundation.rememberScrollState()
+        Row(
+            (if (SportTouchLogic.actionRowScrolls(isTouch())) Modifier.fillMaxWidth().horizontalScroll(actionScroll) else Modifier),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            if (hasMain) HubMainButton(main, Modifier.focusRequester(first)) { if (main == SportStateLogic.Main.ARCHIVE) hub.playArchive(archive) else hub.watch(g) }
+            // The channel that plays, and the way to another one
+            if (g.state != 2 && chans.isNotEmpty()) HeroButton(SportFilterLogic.channelText(chans.map { it.title }), AIcon.Live, false, h = HUB_KEY, label = "Anderen Sender wählen", showText = true) { hub.nav.open(HubPage.Watch(g)) }
+            if (canRemind(g)) HeroButton("Erinnern", AIcon.Bell, false, h = HUB_KEY, on = SportAlerts.hasReminder(g.key), label = if (SportAlerts.hasReminder(g.key)) "Erinnerung entfernen" else "Erinnern") { toggleGameReminder(ctx, g) }
+            // Score in a small window in the corner while you watch something else (shown until the game ends)
+            if (!g.solo && g.state != 2) {
+                val on = SportAlerts.isPinned(g)
+                HeroButton("Score-Overlay", AIcon.Layers, false, h = HUB_KEY, on = on, label = if (on) "Score-Overlay: An" else "Score-Overlay: Aus") { SportAlerts.togglePin(ctx, g) }
             }
+            if (!g.solo && g.state != 2) AlertsButton(g, ctx)
         }
-        HubTabs(tabs, cur, first) { tab = it }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = dpx(30)), verticalArrangement = Arrangement.spacedBy(dpx(4))) {
+        HubTabs(tabs, cur, if (hasMain) null else first) { tab = it }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (cur) {
                 "Statistik" -> statisticsItems(det?.stats.orEmpty())
                 "Aufstellung", "Spieler" -> lineupItems(det, g, l, hub)
@@ -327,91 +330,121 @@ internal fun MatchCenterPage(g0: SportData.Game, hub: HubCtx) {
                 "Kommentar" -> timelineItems(det?.comments.orEmpty())
                 "Direktvergleich" -> h2hItems(det)
                 "Klassement" -> fieldItems(g)
-                "Kampfabend" -> items(card, key = { it.key }) { x -> MatchRow(x, false) { hub.nav.open(HubPage.Match(x)) } }
+                "Kampfabend" -> items(card.distinctBy { it.key }, key = { it.key }) { x -> HubGameRow(x, null, null, comp = false) { hub.nav.open(HubPage.Match(x)) } }
                 else -> overviewItems(g, det, done, kind)
             }
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.overviewItems(g: SportData.Game, det: SportMatch.Detail?, done: Boolean, kind: Int) {
+/** Alerts for this game and for each favourite team in it (T-151, issue #130) behind one button; an entry switches its alerts on or off. */
+@Composable
+private fun AlertsButton(g: SportData.Game, ctx: android.content.Context) {
+    var open by remember { mutableStateOf(false) }
+    val gMuted = SportAlerts.isGameMuted(g.key)
+    val teams = listOf(g.home, g.away).filter { SportFavs.has(it) }
+    Box {
+        HeroButton("Hinweise", if (SportAlerts.isMuted(g)) AIcon.BellOff else AIcon.Gear, false, h = HUB_KEY, label = "Hinweise") { open = true }
+        if (open) OptionPopup(
+            listOf(Lang.tr(if (gMuted) "Hinweise zu diesem Spiel: Aus" else "Hinweise zu diesem Spiel: An")) +
+                teams.map { it.short + ": " + Lang.tr(if (SportAlerts.isTeamMuted(SportFavs.key(it))) "Hinweise: Aus" else "Hinweise: An") },
+            -1, { open = false }, listOf(if (gMuted) AIcon.BellOff else AIcon.Bell) + teams.map { if (SportAlerts.isTeamMuted(SportFavs.key(it))) AIcon.BellOff else AIcon.Bell }
+        ) { i ->
+            open = false
+            if (i == 0) SportAlerts.setGameMute(ctx, g.key, g.home.short + " – " + g.away.short, !gMuted)
+            else teams[i - 1].let { t -> val key = SportFavs.key(t); SportAlerts.setTeamMute(ctx, key, t.name, !SportAlerts.isTeamMuted(key)) }
+        }
+    }
+}
+
+private fun LazyListScope.overviewItems(g: SportData.Game, det: SportMatch.Detail?, done: Boolean, kind: Int) {
     item(key = "panels") {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
-            HubPanel(Modifier.weight(1f)) {
-                Text("Spielbericht", color = Tok.TextHi, fontSize = spx(18), fontWeight = FontWeight.Bold)
-                val text = det?.summary?.takeIf { it.isNotBlank() } ?: SportMatch.sentence(g)
-                if (text.isNotBlank()) Text(raw = true, text = text, color = Tok.TextMid, fontSize = spx(16), maxLines = 6, overflow = TextOverflow.Ellipsis)
+        val report = @Composable { m: Modifier ->
+            HubPanel(m) {
+                Text("Spielbericht", color = Tok.TextHi, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                val hide = SportFilterLogic.hidesScore(SportHubPrefs.hideResults, g.state)
+                val text = if (hide) "" else det?.summary?.takeIf { it.isNotBlank() } ?: SportMatch.sentence(g)
+                if (text.isNotBlank()) Text(raw = true, text = text, color = Tok.TextMid, fontSize = 13.5.sp, lineHeight = 17.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                 val info = listOf(g.note, det?.venue?.takeIf { it.isNotBlank() } ?: g.venue, g.tv.takeIf { it.isNotBlank() }?.let { "TV: $it" } ?: "",
                     det?.attendance?.takeIf { it.isNotBlank() }?.let { Lang.tr("Zuschauer") + ": " + it } ?: "").filter { it.isNotBlank() }.distinct()
-                info.forEach { Text(raw = true, text = it, color = Muted, fontSize = spx(15)) }
-                if (kind == SportData.KIND_TEAM && det == null) Text(if (done) "Keine Details verfügbar." else "Lade Details …", color = Muted, fontSize = spx(15))
+                info.forEach { Text(raw = true, text = it, color = Tok.TextLow, fontSize = 12.5.sp) }
+                if (kind == SportData.KIND_TEAM && det == null) Text(if (done) "Keine Details verfügbar." else "Lade Details …", color = Tok.TextLow, fontSize = 13.sp)
             }
-            val key = det?.events.orEmpty().filter { e ->
-                val t = e.type.lowercase()
-                e.goal || t.contains("card") || t.contains("penalty")
-            }
-            if (key.isNotEmpty()) HubPanel(Modifier.weight(1f)) {
-                Text("Wichtige Ereignisse", color = Tok.TextHi, fontSize = spx(18), fontWeight = FontWeight.Bold)
+        }
+        val key = det?.events.orEmpty().filter { e ->
+            val t = e.type.lowercase()
+            e.goal || t.contains("card") || t.contains("penalty")
+        }.takeIf { !SportFilterLogic.hidesScore(SportHubPrefs.hideResults, g.state) }.orEmpty()
+        val events = @Composable { m: Modifier ->
+            HubPanel(m) {
+                Text("Wichtige Ereignisse", color = Tok.TextHi, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 key.take(7).forEach { e ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
-                        Text(raw = true, text = e.time, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(60)))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HubNum(e.time, Accent2, 13.sp, Modifier.width(54.dp))
                         EventMark(e.type)
-                        Text(raw = true, text = e.text, color = Tok.TextMid, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(raw = true, text = e.text, color = Tok.TextMid, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
+        if (key.isEmpty()) report(Modifier.fillMaxWidth())
+        else if (hubNarrow()) Column(verticalArrangement = Arrangement.spacedBy(9.dp)) { report(Modifier.fillMaxWidth()); events(Modifier.fillMaxWidth()) }
+        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) { report(Modifier.weight(1f)); events(Modifier.weight(1f)) }
     }
     // Score per period (quarters, periods, innings) or sets in tennis
-    if (!g.solo && (g.homeLines.isNotEmpty() || g.awayLines.isNotEmpty())) {
+    if (!g.solo && (g.homeLines.isNotEmpty() || g.awayLines.isNotEmpty()) && !SportFilterLogic.hidesScore(SportHubPrefs.hideResults, g.state)) {
         val n = maxOf(g.homeLines.size, g.awayLines.size)
         val tennis = kind == SportData.KIND_TENNIS
+        val col = SportFilterLogic.periodColDp(n).dp
         item(key = "lh") {
-            FRow {
-                Text(if (tennis) "Satz" else "Abschnitt", color = Muted, fontSize = spx(15), modifier = Modifier.weight(1f))
-                (1..n).forEach { i -> Text(raw = true, text = "$i", color = Muted, fontSize = spx(15), textAlign = TextAlign.Center, modifier = Modifier.width(dpx(56))) }
-                Text(if (tennis) "Sätze" else "Gesamt", color = Muted, fontSize = spx(15), textAlign = TextAlign.Center, modifier = Modifier.width(dpx(80)))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (tennis) "Satz" else "Abschnitt", color = Tok.TextLow, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                (1..n).forEach { i -> HubNum("$i", Tok.TextLow, 12.5.sp, Modifier.width(col), FontWeight.SemiBold, TextAlign.End) }
+                Text(if (tennis) "Sätze" else "Gesamt", color = Tok.TextLow, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(78.dp))
             }
         }
         listOf(g.home to g.homeLines, g.away to g.awayLines).forEachIndexed { k, (t, ls) ->
             item(key = "l$k") {
                 FRow {
-                    TeamName(t, g.state, Modifier.weight(1f), logoSize = 24)
-                    (0 until n).forEach { i -> Text(raw = true, text = ls.getOrElse(i) { "" }, color = Tok.TextHi, fontSize = spx(16), textAlign = TextAlign.Center, modifier = Modifier.width(dpx(56))) }
-                    Text(raw = true, text = t.score ?: "", color = Accent2, fontSize = spx(17), fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.width(dpx(80)))
+                    LiveCrest(t.logo, t.abbr, 26.dp)
+                    Text(raw = true, text = t.short, color = hubHi(), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Row {
+                        (0 until n).forEach { i -> HubNum(ls.getOrElse(i) { "" }, hubHi(), 13.5.sp, Modifier.width(col), FontWeight.Medium, TextAlign.End) }
+                        HubNum(t.score ?: "", hubMark(), 14.5.sp, Modifier.width(78.dp), align = TextAlign.End)
+                    }
                 }
             }
         }
     }
     if (g.solo && g.field.isNotEmpty()) {
-        item(key = "top") { Text("Spitze", color = Tok.TextHi, fontSize = spx(18), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = dpx(8))) }
+        item(key = "top") { HubSectionTitle("Spitze") }
         fieldItems(g, 5)
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.fieldItems(g: SportData.Game, max: Int = Int.MAX_VALUE) {
+private fun LazyListScope.fieldItems(g: SportData.Game, max: Int = Int.MAX_VALUE) {
     val list = g.field.take(max)
     items(list.size) { i ->
         val e = list[i]
         FRow {
-            Text(raw = true, text = e.pos, color = Accent2, fontSize = spx(16), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(44)))
-            TeamLogo(e.flag, "", dpx(24))
-            Text(raw = true, text = e.name, color = Tok.TextHi, fontSize = spx(16), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (e.extra.isNotBlank()) Text(raw = true, text = e.extra, color = Muted, fontSize = spx(15))
-            if (e.value.isNotBlank()) Text(raw = true, text = e.value, color = Tok.TextHi, fontSize = spx(16), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(70)))
+            HubNum(e.pos, hubMark(), 13.5.sp, Modifier.width(36.dp), align = TextAlign.End)
+            LiveCrest(e.flag, "", 24.dp, disc = false)
+            Text(raw = true, text = e.name, color = hubHi(), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (e.extra.isNotBlank()) HubNum(e.extra, hubLow(), 12.5.sp, weight = FontWeight.Medium)
+            if (e.value.isNotBlank()) HubNum(e.value, hubHi(), 14.sp, Modifier.width(76.dp), align = TextAlign.End)
         }
     }
-    if (g.field.isEmpty()) item { FRow { Text("Noch keine Ergebnisse", color = Muted, fontSize = spx(15)) } }
+    if (g.field.isEmpty()) item { Text("Noch keine Ergebnisse", color = Tok.TextLow, fontSize = 13.sp, modifier = Modifier.padding(12.dp)) }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.lineupItems(det: SportMatch.Detail?, g: SportData.Game, l: SportData.League?, hub: HubCtx) {
+private fun LazyListScope.lineupItems(det: SportMatch.Detail?, g: SportData.Game, l: SportData.League?, hub: HubCtx) {
     if (det == null) return
     listOf(g.home to det.home, g.away to det.away).forEachIndexed { k, (t, side) ->
         if (side == null) return@forEachIndexed
         item(key = "t$k") {
-            Row(Modifier.fillMaxWidth().padding(top = dpx(10), start = dpx(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))) {
-                TeamLogo(t.logo, t.abbr, dpx(28))
-                Text(raw = true, text = t.name + (if (side.formation.isNotBlank()) "  ·  " + side.formation else ""), color = Accent2, fontSize = spx(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LiveCrest(t.logo, t.abbr, 30.dp)
+                Text(raw = true, text = t.name + (if (side.formation.isNotBlank()) "  ·  " + side.formation else ""), color = Tok.TextHi, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         side.blocks.forEachIndexed { bi, b ->
@@ -419,66 +452,50 @@ private fun androidx.compose.foundation.lazy.LazyListScope.lineupItems(det: Spor
             if (det.soccer) {
                 val start = b.players.filter { it.starter }
                 val bench = b.players.filter { !it.starter }
-                if (start.isNotEmpty()) item(key = "s$k$bi") { Text("Startelf", color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = dpx(12), top = dpx(4))) }
-                items(start.size) { i -> PlayerLine(start[i], emptyList(), emptyList(), l, hub) }
-                if (bench.isNotEmpty()) item(key = "b$k$bi") { Text("Ersatzbank", color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = dpx(12), top = dpx(4))) }
-                items(bench.size) { i -> PlayerLine(bench[i], emptyList(), emptyList(), l, hub) }
+                if (start.isNotEmpty()) item(key = "s$k$bi") { HubGroupTitle(Lang.tr("Startelf")) }
+                items(start.size) { i -> PlayerLine(start[i], emptyList(), l, hub) }
+                if (bench.isNotEmpty()) item(key = "b$k$bi") { HubGroupTitle(Lang.tr("Ersatzbank")) }
+                items(bench.size) { i -> PlayerLine(bench[i], emptyList(), l, hub) }
             } else {
                 item(key = "h$k$bi") {
-                    Row(Modifier.fillMaxWidth().padding(start = dpx(12), end = dpx(12), top = dpx(4)), verticalAlignment = Alignment.CenterVertically) {
-                        Text(raw = true, text = b.name.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        cols.forEach { c -> Text(raw = true, text = b.labels[c], color = Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(raw = true, text = b.name.replaceFirstChar { it.uppercase() }, color = Tok.TextLow, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        cols.forEach { c -> HubNum(b.labels[c], Tok.TextLow, 12.5.sp, Modifier.width(56.dp), FontWeight.SemiBold, TextAlign.End) }
                     }
                 }
-                items(b.players.size) { i -> PlayerLine(b.players[i], cols, b.labels, l, hub) }
+                items(b.players.size) { i -> PlayerLine(b.players[i], cols, l, hub) }
             }
         }
     }
 }
 
 @Composable
-private fun PlayerLine(p: SportMatch.Player, cols: List<Int>, labels: List<String>, l: SportData.League?, hub: HubCtx) {
-    FRow({ if (l != null && p.id.isNotBlank()) hub.nav.open(HubPage.Player(l, p.id, p.name)) }) {
-        Text(raw = true, text = p.jersey, color = Accent2, fontSize = spx(15), fontWeight = FontWeight.Bold, modifier = Modifier.width(dpx(40)))
-        Text(raw = true, text = p.name, color = Tok.TextHi, fontSize = spx(16), fontWeight = if (p.starter && cols.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal,
+private fun PlayerLine(p: SportMatch.Player, cols: List<Int>, l: SportData.League?, hub: HubCtx) {
+    FRow(if (l != null && p.id.isNotBlank()) ({ hub.nav.open(HubPage.Player(l, p.id, p.name)) }) else null, minHeight = 36.dp) {
+        HubNum(p.jersey, hubMark(), 13.sp, Modifier.width(30.dp), align = TextAlign.End)
+        Text(raw = true, text = p.name, color = hubHi(), fontSize = 13.5.sp, fontWeight = if (p.starter) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (p.pos.isNotBlank()) Text(raw = true, text = p.pos, color = Muted, fontSize = spx(15), modifier = Modifier.width(dpx(50)))
-        if (p.sub == "in") Text("eingewechselt", color = Accent2, fontSize = spx(15))
-        if (p.sub == "out") Text("ausgewechselt", color = Muted, fontSize = spx(15))
-        cols.forEach { c -> Text(raw = true, text = p.stats.getOrElse(c) { "" }, color = Tok.TextHi, fontSize = spx(15), textAlign = TextAlign.End, modifier = Modifier.width(dpx(66))) }
+        if (p.pos.isNotBlank()) Text(raw = true, text = p.pos, color = hubLow(), fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.width(44.dp))
+        if (p.sub == "in") Text("eingewechselt", color = hubMark(), fontSize = 12.5.sp)
+        if (p.sub == "out") Text("ausgewechselt", color = hubLow(), fontSize = 12.5.sp)
+        if (cols.isNotEmpty()) Row { cols.forEach { c -> HubNum(p.stats.getOrElse(c) { "" }, hubHi(), 13.sp, Modifier.width(56.dp), FontWeight.Medium, TextAlign.End) } }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.h2hItems(det: SportMatch.Detail?) {
+private fun LazyListScope.h2hItems(det: SportMatch.Detail?) {
     if (det == null) return
     if (det.h2h.isNotEmpty()) {
-        item(key = "h2ht") {
-            Text(raw = true, text = det.h2hTitle.ifBlank { Lang.tr("Direktvergleich") }, color = Tok.TextHi, fontSize = spx(18), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = dpx(12), top = dpx(6)))
-        }
-        items(det.h2h.size) { i ->
-            val x = det.h2h[i]
-            ResultRow(x.date, x.home, x.homeLogo, x.away, x.awayLogo, x.score)
-        }
+        item(key = "h2ht") { HubSectionTitle(det.h2hTitle.ifBlank { Lang.tr("Direktvergleich") }, raw = true) }
+        items(det.h2h.size) { i -> det.h2h[i].let { x -> ResultRow(x.date, x.home, x.homeLogo, x.away, x.awayLogo, x.score) } }
     }
     det.form.forEachIndexed { k, f ->
         item(key = "f$k") {
-            Row(Modifier.fillMaxWidth().padding(start = dpx(12), top = dpx(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(10))) {
-                TeamLogo(f.logo, "", dpx(26))
-                Text(raw = true, text = Lang.tr("Form") + ": " + f.team, color = Tok.TextHi, fontSize = spx(18), fontWeight = FontWeight.Bold)
-                f.results.forEach { r -> FormDot(r) }
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                LiveCrest(f.logo, "", 28.dp)
+                Text(raw = true, text = Lang.tr("Form") + ": " + f.team, color = Tok.TextHi, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                f.results.forEach { r -> FormBadge(r.firstOrNull() ?: 'D', 26.dp) }
             }
         }
-        items(f.games.size) { i ->
-            val x = f.games[i]
-            ResultRow(x.date, x.home, x.homeLogo, x.away, x.awayLogo, x.score)
-        }
-    }
-}
-
-@Composable
-private fun FormDot(r: String) {
-    val c = when (r) { "W" -> DS.Success; "L" -> DS.Error; else -> Muted }
-    Box(Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(c.copy(alpha = 0.25f)).padding(horizontal = dpx(8), vertical = dpx(2))) {
-        Text(raw = true, text = when (r) { "W" -> Lang.tr("S"); "L" -> Lang.tr("N"); "D" -> Lang.tr("U"); else -> r }, color = c, fontSize = spx(15), fontWeight = FontWeight.Bold)
+        items(f.games.size) { i -> f.games[i].let { x -> ResultRow(x.date, x.home, x.homeLogo, x.away, x.awayLogo, x.score) } }
     }
 }

@@ -1,6 +1,8 @@
 package com.ipvio.stream
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -36,10 +38,10 @@ val MetaBadgeEnd = 22.dp
  */
 @Composable
 fun MetaBadge(modifier: Modifier = Modifier) {
-    AnimatedVisibility(Classifier.running && Classifier.total > 0, modifier, enter = fadeIn(tween(400)), exit = fadeOut(tween(600))) {
+    AnimatedVisibility(Classifier.running && Classifier.total > 0, modifier, enter = if (Look.motion == 0) EnterTransition.None else fadeIn(tween(400)), exit = if (Look.motion == 0) ExitTransition.None else fadeOut(tween(600))) {
         val total = Classifier.total.coerceAtLeast(1)
         val done = Classifier.progress.coerceIn(0, total)
-        val frac by animateFloatAsState(done.toFloat() / total, tween(500), label = "meta")
+        val frac by animateFloatAsState(done.toFloat() / total, tween(if (Look.motion == 0) 0 else 500), label = "meta")
         val nf = NumberFormat.getIntegerInstance()
         val a1 = AccentMark   // T-215: progress mark on a dark surface
         val shape = RoundedCornerShape(DS.RadiusM)

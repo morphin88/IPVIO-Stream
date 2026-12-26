@@ -26,7 +26,7 @@ object SportQuickLogic {
         Row.REMINDER -> "Erinnerung für markierte Spiele"
         Row.OVERLAY -> "Score-Overlay"
         Row.HIDE_RESULTS -> "Ergebnisse verbergen"
-        Row.START_TAB -> "Startbereich"
+        Row.START_TAB -> "Start-Reiter"
         Row.ALL_SETTINGS -> "Alle Sports-Hub-Einstellungen"
     }
 
@@ -37,7 +37,7 @@ object SportQuickLogic {
         Row.REMINDER -> "Hinweis kurz vor dem Anstoß, auch wenn die Hinweise für deine Teams aus sind"
         Row.OVERLAY -> "Position auf dem Bildschirm"
         Row.HIDE_RESULTS -> "Zeigt – : – statt der Ergebnisse beendeter Spiele"
-        Row.START_TAB -> "Bereich beim Öffnen"
+        Row.START_TAB -> "Reiter beim Öffnen"
         Row.ALL_SETTINGS -> null
     }
 }

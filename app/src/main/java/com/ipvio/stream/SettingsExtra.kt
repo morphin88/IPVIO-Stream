@@ -18,14 +18,9 @@ import androidx.compose.ui.unit.sp
 
 /** Sound & subtitles: first and second audio language, when subtitles appear, language, CC. */
 @Composable
-fun TrackSettingsSection(ctx: Context) {
+fun AudioTrackSection(ctx: Context) {
     val ai = Langs.AUDIO.indexOfFirst { it.first == AppSettings.audioLang }.coerceAtLeast(0)
     val a2 = Langs.AUDIO2.indexOfFirst { it.first == AppSettings.audioLang2 }.coerceAtLeast(0)
-    // T-238: every language of the subtitle services, named in the app language, apart from the app language itself
-    val named = remember(Lang.code()) { SubLangLogic.named(Lang.locale()) }
-    val subs = listOf("" to Lang.tr("Wie die App-Sprache")) + named
-    val none = listOf("" to Lang.tr("Keine"))
-    val si = subs.indexOfFirst { it.first == AppSettings.subLang }.coerceAtLeast(0)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SelectRow("Tonspur", Langs.AUDIO[ai].second, Langs.AUDIO.map { it.second }, ai) {
             AppSettings.setLangs(ctx, Langs.AUDIO[it].first, AppSettings.subLang)
@@ -33,7 +28,29 @@ fun TrackSettingsSection(ctx: Context) {
         if (AppSettings.audioLang.isNotEmpty()) SelectRow("Zweite Tonspur", Langs.AUDIO2[a2].second, Langs.AUDIO2.map { it.second }, a2) {
             AppSettings.setTrackExtra(ctx, Langs.AUDIO2[it].first, AppSettings.subMode, AppSettings.ccPref)
         }
-        SelectRow("Untertitel", Langs.SUB_MODES[AppSettings.subMode], Langs.SUB_MODES, AppSettings.subMode) {
+        // T-533: the original language of a movie before the audio language
+        ToggleRow("Originalsprache zuerst", ORIGINAL_FIRST_HELP, AppSettings.originalFirst) { AppSettings.setOriginalFirst(ctx, it) }
+        // T-362: choose the language version, quality or source on every title page without opening the options first
+        ToggleRow(
+            "Wiedergabe-Optionen immer zeigen",
+            "Titelseiten zeigen Sprache, Qualität und Quelle gleich an, wenn ein Titel mehrere hat. So wählst du vor jedem Abspielen.",
+            AppSettings.playOptsOpen
+        ) { AppSettings.setPlayOptsOpen(ctx, it) }
+    }
+}
+
+/** T-656: the subtitle half of [AudioTrackSection], on a tab of its own. */
+@Composable
+fun SubtitleTrackSection(ctx: Context) {
+    // T-238: every language of the subtitle services, named in the app language, apart from the app language itself
+    val named = remember(Lang.code()) { SubLangLogic.named(Lang.locale()) }
+    val subs = listOf("" to Lang.tr("Wie die App-Sprache")) + named
+    val none = listOf("" to Lang.tr("Keine"))
+    val si = subs.indexOfFirst { it.first == AppSettings.subLang }.coerceAtLeast(0)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SelectRow("Untertitel", Langs.SUB_MODES[AppSettings.subMode], Langs.SUB_MODES, AppSettings.subMode, help = listOf("„Nur bei fremder Tonspur“: Läuft ein Titel in einer Sprache, die du nicht eingestellt hast (z. B. Japanisch), " +
+            "erscheinen Untertitel automatisch; bei deiner Sprache bleiben sie aus. Wählst du im Player unter Audio & Untertitel " +
+            "von Hand, merkt sich die App das für diese Serie bzw. diesen Film – die nächste Folge startet gleich richtig.")) {
             AppSettings.setTrackExtra(ctx, AppSettings.audioLang2, it, AppSettings.ccPref)
         }
         // T-238: languages are shown also with subtitles off: the subtitle search in the player uses them
@@ -62,11 +79,6 @@ fun TrackSettingsSection(ctx: Context) {
             ) { AppSettings.setTrackExtra(ctx, AppSettings.audioLang2, AppSettings.subMode, it) }
         }
     }
-    Hint(
-        "„Nur bei fremder Tonspur“: Läuft ein Titel in einer Sprache, die du nicht eingestellt hast (z. B. Japanisch), " +
-            "erscheinen Untertitel automatisch; bei deiner Sprache bleiben sie aus. Wählst du im Player unter Audio & Untertitel " +
-            "von Hand, merkt sich die App das für diese Serie bzw. diesen Film – die nächste Folge startet gleich richtig."
-    )
 }
 
 /** Player: which source the app takes when there are several qualities, and falling back on stutter/errors. */
@@ -76,7 +88,8 @@ fun SourceSettingsSection(ctx: Context) {
     DeviceCaps.init(ctx)
     SectionTitle("Quelle & Qualität")
     val opts = listOf("Automatisch (passend zum Gerät)", "Immer die höchste", "Höchstens Full HD", "Höchstens HD (spart Daten)")
-    SelectRow("Bei mehreren Quellen", opts[PlaybackPrefs.quality], opts, PlaybackPrefs.quality) { PlaybackPrefs.setQuality(ctx, it) }
+    SelectRow("Bei mehreren Quellen", opts[PlaybackPrefs.quality], opts, PlaybackPrefs.quality, help = listOf("Viele Anbieter haben denselben Film mehrfach (4K, FHD, HD). „Automatisch“ nimmt die beste Quelle, die dein Gerät flüssig " +
+            "schafft: 4K nur mit 4K-Bildschirm und passendem Decoder. Eine feste Wahl auf der Detailseite hat immer Vorrang.", "Dieses Gerät: " + DeviceCaps.summary())) { PlaybackPrefs.setQuality(ctx, it) }
     ToggleRow(
         "Bei Störung automatisch wechseln",
         "Ruckelt ein Titel mehrmals oder lässt er sich nicht abspielen, nimmt die App eine andere (kleinere) Quelle desselben Titels – an derselben Stelle.",
@@ -85,7 +98,7 @@ fun SourceSettingsSection(ctx: Context) {
     // T-222: live channels switch to another quality only when the viewer turns this on (off = reconnect, as before)
     if (PlaybackPrefs.autoFallback) ToggleRow(
         "Live TV: bei Ruckeln andere Qualität",
-        "Ruckelt ein Sender mehrmals und gibt es ihn in mehreren Qualitäten (z. B. Full HD und HD), wechselt der Player auf die nächste. Die bessere Qualität kommt erst nach einem Senderwechsel zurück. Aus: der Player verbindet nur neu, wie bisher.",
+        "Ruckelt oder hängt ein Sender oder startet er nicht, wechselt der Player auf einen eigenen Fallback-Sender (Menü am Sender) oder eine andere Qualität. Zurück geht es erst mit einem Senderwechsel. Aus: der Player verbindet nur neu.",
         PlaybackPrefs.liveFallback
     ) { PlaybackPrefs.setLiveFallback(ctx, it) }
     ToggleRow(
@@ -98,15 +111,13 @@ fun SourceSettingsSection(ctx: Context) {
         "Lässt Bild und Ton über einen gemeinsamen Hardware-Pfad des Geräts laufen. Kann bei Sendern helfen, bei denen das Bild ruckelt, während der Ton normal läuft. Wirkt nur, wenn das Gerät es für den Sender kann. Bleibt das Bild schwarz oder läuft der Ton versetzt, schalte es aus. Die Ton-Verzögerung kann dabei wirkungslos sein, und mit einem Zusatzbild ist es aus.",
         PlaybackPrefs.tunneling
     ) { PlaybackPrefs.setTunneling(ctx, it) }
-    Text("Dieses Gerät: " + DeviceCaps.summary(), color = Muted, fontSize = 15.sp)
+    // T-379c: the sound mode is read when a player is built, so it applies from the next channel
+    val soundNames = listOf("Automatisch", "Immer in der App dekodieren")
+    SelectRow("Tonausgabe", soundNames[PlaybackPrefs.soundMode], soundNames, PlaybackPrefs.soundMode, help = listOf("Automatisch: Das Gerät entscheidet, ob Ton wie AC-3 oder DTS unverändert an Fernseher oder Receiver weitergegeben wird. „Immer in der App dekodieren“ wandelt den Ton in der App um und schaltet diese Weitergabe aus. Das hilft, wenn Sender ohne Ton laufen. Surround-Ton über HDMI oder ARC geht dabei verloren, wenn dein Receiver sonst Dolby oder DTS bekäme. Gilt ab dem nächsten gestarteten Sender.")) { PlaybackPrefs.setSoundMode(ctx, it) }
     if (PlaybackPrefs.learnedCap in 1..3) PillRow {   // T-224j (P4)
         Text("Gelernt: 4K ruckelte hier mehrmals – Automatik nimmt höchstens Full HD.", color = DS.Warning, fontSize = 15.sp)
         SmallPill("Zurücksetzen") { PlaybackPrefs.resetLearned(ctx) }
     }
-    Hint(
-        "Viele Anbieter haben denselben Film mehrfach (4K, FHD, HD). „Automatisch“ nimmt die beste Quelle, die dein Gerät flüssig " +
-            "schafft: 4K nur mit 4K-Bildschirm und passendem Decoder. Eine feste Wahl auf der Detailseite hat immer Vorrang."
-    )
 }
 
 /** Player: links that no longer worked during playback. */
@@ -121,14 +132,12 @@ fun DeadLinksSection(ctx: Context) {
     ToggleRow(
         "Gestörte Titel ausblenden",
         "Blendet Filme und Sender aus, die beim Abspielen „nicht mehr vorhanden“ meldeten oder mehrmals scheiterten. Sonst tragen sie ein Warnsymbol.",
-        DeadLinks.hide
-    ) { DeadLinks.setHide(ctx, it) }
-    if (DeadLinks.count > 0) ConfirmPill("Liste leeren") { DeadLinks.clear(ctx) }
-    Hint(
-        "Die App prüft nicht von sich aus Tausende Links – das würde dein Anbieter als Missbrauch werten. Sie merkt sich nur, " +
+        DeadLinks.hide,
+        more = "Die App prüft nicht von sich aus Tausende Links – das würde dein Anbieter als Missbrauch werten. Sie merkt sich nur, " +
             "was beim Abspielen schiefging. Ohne Internet, bei Zugangs- oder Serverproblemen wird nichts gemerkt. Spielt ein Titel wieder, " +
             "ist er sofort freigegeben."
-    )
+    ) { DeadLinks.setHide(ctx, it) }
+    if (DeadLinks.count > 0) ConfirmPill("Liste leeren") { DeadLinks.clear(ctx) }
 }
 
 /** Live TV: own channel lists (overview, operation). */
@@ -137,19 +146,22 @@ fun ChannelListsSection(ctx: Context) {
     ChannelLists.init(ctx)
     SectionTitle("Eigene Senderlisten")
     val ls = ChannelLists.lists
-    Text(if (ls.isEmpty()) "Noch keine eigenen Listen." else ls.joinToString("  ·  ") { it.name + " (" + it.ids.size + ")" }, color = if (ls.isEmpty()) Muted else Color.White, fontSize = 16.sp, raw = ls.isNotEmpty())
-    Hint(SettingsTouchLogic.hint(isTouch(), SettingsTouchLogic.LISTS_TV))
+    SettingBox {
+        Text(if (ls.isEmpty()) "Noch keine eigenen Listen." else ls.joinToString("  ·  ") { it.name + " (" + it.ids.size + ")" }, color = if (ls.isEmpty()) Muted else Color.White, fontSize = 16.sp, raw = ls.isNotEmpty())
+        Hint(SettingsTouchLogic.hint(isTouch(), SettingsTouchLogic.LISTS_TV))
+    }
 }
 
 /** Live TV: reminders for shows (lead time, upcoming reminders). */
 @Composable
 fun ReminderSettingsSection(ctx: Context) {
     Reminders.init(ctx)
-    SectionTitle("Erinnerungen")
     val leads = ReminderLogic.LEADS
     val li = leads.indexOf(Reminders.leadMin).coerceAtLeast(0)
     SelectRow("Erinnern", if (Reminders.leadMin == 0) "Zum Beginn" else "${Reminders.leadMin} Min vorher",
-        leads.map { if (it == 0) "Zum Beginn" else "$it Min vorher" }, li) { Reminders.setLead(ctx, leads[it]) }
+        leads.map { if (it == 0) "Zum Beginn" else "$it Min vorher" }, li, help = listOf("Im TV-Guide auf einer späteren Sendung OK drücken > „Erinnern“. Ist die App offen, erscheint eine Karte mit „Umschalten“ " +
+            "(auch während du etwas anderes schaust). Ist sie geschlossen, kommt eine Benachrichtigung – antippen öffnet den Sender. " +
+            "Das Gerät muss dafür eingeschaltet sein (Standby reicht meist); manche Geräte zeigen Benachrichtigungen nur in ihrer Mitteilungsliste.")) { Reminders.setLead(ctx, leads[it]) }
     val list = Reminders.list.toList()
     if (list.isEmpty()) Text("Keine Erinnerungen gesetzt.", color = Muted, fontSize = 16.sp)
     else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -160,11 +172,6 @@ fun ReminderSettingsSection(ctx: Context) {
             }
         }
     }
-    Hint(
-        "Im TV-Guide auf einer späteren Sendung OK drücken > „Erinnern“. Ist die App offen, erscheint eine Karte mit „Umschalten“ " +
-            "(auch während du etwas anderes schaust). Ist sie geschlossen, kommt eine Benachrichtigung – antippen öffnet den Sender. " +
-            "Das Gerät muss dafür eingeschaltet sein (Standby reicht meist); manche Geräte zeigen Benachrichtigungen nur in ihrer Mitteilungsliste."
-    )
 }
 
 /** Live TV: archive (catchup) – how many channels offer it and how to use it. */
@@ -172,17 +179,19 @@ fun ReminderSettingsSection(ctx: Context) {
 fun CatchupSection() {
     SectionTitle("Archiv (Catchup)")
     val n = Catchup.count
-    IconLabel(
-        AIcon.Catchup,
-        if (n == 0) "Deine Playlist meldet keine Sender mit Archiv." else "$n Sender mit Archiv",
-        if (n == 0) Muted else Color.White, 16.sp, FontWeight.SemiBold, iconSize = 18.dp, iconTint = if (n == 0) Muted else Accent2
-    )
-    Hint(
-        "Sender mit Archiv tragen das Archiv-Symbol. Im TV-Guide lassen sich vergangene Sendungen dieser Sender mit OK abspielen " +
-            "(Spulen-Tasten = einen Tag zurück/vor). Im Player: „Von Anfang an“ startet die laufende Sendung neu, „Archiv“ listet " +
-            "die verpassten Sendungen. Am Ende einer Sendung geht es mit der nächsten weiter, Zurück führt zum Live-Bild. " +
-            "Welche Sender ein Archiv haben und wie viele Tage es reicht, bestimmt dein Anbieter."
-    )
+    SettingBox {
+        IconLabel(
+            AIcon.Catchup,
+            if (n == 0) "Deine Playlist meldet keine Sender mit Archiv." else "$n Sender mit Archiv",
+            if (n == 0) Muted else Color.White, 16.sp, FontWeight.SemiBold, iconSize = 18.dp, iconTint = if (n == 0) Muted else Accent2
+        )
+        Hint(
+            "Sender mit Archiv tragen das Archiv-Symbol. Im TV-Guide lassen sich vergangene Sendungen dieser Sender mit OK abspielen " +
+                "(Spulen-Tasten = einen Tag zurück/vor). Im Player: „Von Anfang an“ startet die laufende Sendung neu, „Archiv“ listet " +
+                "die verpassten Sendungen. Am Ende einer Sendung geht es mit der nächsten weiter, Zurück führt zum Live-Bild. " +
+                "Welche Sender ein Archiv haben und wie viele Tage es reicht, bestimmt dein Anbieter."
+        )
+    }
 }
 
 /** Sound levelling (T-028): presets plus the three controls of "Custom". Changes apply at once, also during playback. */
@@ -190,7 +199,9 @@ fun CatchupSection() {
 fun AudioLevelSettingsSection(ctx: Context) {
     val modes = listOf("Aus", "Standard", "Klare Sprache", "Nachtmodus", "Eigene Einstellung")
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SelectRow("Ton angleichen", modes[AudioLevel.mode], modes, AudioLevel.mode, active = AudioLevel.mode != AudioLevelLogic.MODE_OFF) {
+        SelectRow("Ton angleichen", modes[AudioLevel.mode], modes, AudioLevel.mode, active = AudioLevel.mode != AudioLevelLogic.MODE_OFF, help = listOf("Viele Sender sind leiser gemischt als YouTube oder Netflix (Fernsehnorm −23 LUFS statt etwa −16). „Standard“ hebt leise " +
+            "Sender automatisch an, gleicht laute und leise Stellen an und macht Dialoge etwas deutlicher – ohne Übersteuern.", "„Klare Sprache“ hebt Stimmen stärker hervor. „Nachtmodus“ dämpft laute Stellen stark – gut zum leisen Hören. Wird der Ton " +
+            "unverändert an einen Receiver durchgeleitet (Dolby, DTS), bleibt er unbearbeitet.")) {
             AudioLevel.setMode(ctx, it)
         }
         if (AudioLevel.mode == AudioLevelLogic.MODE_CUSTOM) {
@@ -203,12 +214,4 @@ fun AudioLevelSettingsSection(ctx: Context) {
             SmallPill("Zurücksetzen") { AudioLevel.reset(ctx) }
         }
     }
-    Hint(
-        "Viele Sender sind leiser gemischt als YouTube oder Netflix (Fernsehnorm −23 LUFS statt etwa −16). „Standard“ hebt leise " +
-            "Sender automatisch an, gleicht laute und leise Stellen an und macht Dialoge etwas deutlicher – ohne Übersteuern."
-    )
-    Hint(
-        "„Klare Sprache“ hebt Stimmen stärker hervor. „Nachtmodus“ dämpft laute Stellen stark – gut zum leisen Hören. Wird der Ton " +
-            "unverändert an einen Receiver durchgeleitet (Dolby, DTS), bleibt er unbearbeitet."
-    )
 }

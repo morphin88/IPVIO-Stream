@@ -28,7 +28,8 @@ val hasKeystore = listOf("storeFile", "storePassword", "keyAlias", "keyPassword"
 android {
     namespace = "com.ipvio.stream"
     compileSdk {
-        version = release(37)
+        // Compose 1.13 (BOM 2026.12.00) needs API 37.1 or newer to compile; targetSdk and minSdk stay as they are.
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -36,8 +37,8 @@ android {
         minSdk = 24
         targetSdk = 37
         // Raise both for every release; the GitHub release tag must match versionName (e.g. tag "v1.1").
-        versionCode = 24
-        versionName = "1.5.8"
+        versionCode = 25
+        versionName = "1.6"
         // Name under the icon; the debug build overrides it (see buildTypes)
         manifestPlaceholders["appLabel"] = "IPVIO Stream"
 
@@ -114,7 +115,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
@@ -130,7 +131,7 @@ dependencies {
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
 
     // T-049e: VPN with WireGuard (official tunnel library, Apache-2.0; runs the Go backend and the VpnService). See AppVpn.kt
-    implementation("com.wireguard.android:tunnel:1.0.20230706")
+    implementation("com.wireguard.android:tunnel:1.0.20260102")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
@@ -142,5 +143,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Real JSON implementation for JVM unit tests (the Android android.jar only has stubs that throw).
     // Needed by ListImportLogic.parseTrakt, which swallows the stub exception and returns an empty list.
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.json:json:20261213")
 }

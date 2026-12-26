@@ -6,12 +6,6 @@ package com.ipvio.stream
  */
 object FocusReturnLogic {
 
-    /**
-     * Settings tab bar (B-180): the focus that comes into the bar from the page below or from the title above goes to the
-     * open tab. Left and Right keep the normal search, so the sidebar and the tab next to it are still reached sideways.
-     */
-    fun tabBarEntersChosen(sideways: Boolean): Boolean = !sideways
-
     /** What on the detail page was opened last: a cast card, a similar title or a director chip. */
     enum class DetailTarget(val prefix: String) { CAST("c:"), SIMILAR("s:"), DIRECTOR("d:") }
 

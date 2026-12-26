@@ -2,6 +2,7 @@ package com.ipvio.stream
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HeldKeyLogicTest {
@@ -163,5 +164,19 @@ class HeldKeyLogicTest {
         assertTrue(t.isRepeat(down, 0, 30L))
         assertTrue(t.isRepeat(down, 0, 31L))
         assertFalse(t.press(down, 0, 40L))
+    }
+
+    @Test fun channelListsLetEveryNewPressThrough() {
+        val t = HeldKeyLogic.Tracker(HeldKeyLogic.LIST_STEP_MS, throttleQuick = false)
+        for (i in 0 until 5) {
+            assertFalse(t.press(20, 0, 1_000L + i * 40))
+            t.release(20, 1_010L + i * 40)
+        }
+    }
+
+    @Test fun channelListsPassEverySecondRepeatOfAHeldKey() {
+        val t = HeldKeyLogic.Tracker(HeldKeyLogic.LIST_STEP_MS, throttleQuick = false)
+        val passed = (0..8).count { !t.press(20, it, 1_000L + it * 50L) }
+        assertEquals(5, passed)
     }
 }

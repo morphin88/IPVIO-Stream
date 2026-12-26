@@ -16,7 +16,7 @@ The script is `.claude/scripts/pre-release-check.py`. It is the only place where
 | 1 Versions | `versionCode` is higher than in the last release, `versionName` is new, CHANGELOG heading exists, feature register names the same version | ERROR blocks |
 | 2 Translations | Every text added since the last release has a real translation in all 14 language columns (`I18nCore.CODES`). No English copy, no German copy, every row is registered in `Lang.kt` | ERROR blocks, WARN check by hand |
 | 3 Signing | The digest of the published APK, the maintainer key digest recorded in `docs/RELEASE.md`, the certificate of a built APK, no keystore or secrets in git | ERROR blocks |
-| 4 Documentation | Release notes file, `check-release-notes.sh`, task IDs of the commits appear in the CHANGELOG, task files exist | ERROR and WARN |
+| 4 Documentation | Release notes file, `check-release-notes.sh`, task IDs of the commits appear in the CHANGELOG, task files exist, open website changes in `docs/WEBSITE.md` | ERROR and WARN |
 | 5 Behaviour | Register entries whose code changed (their device test steps must be run), `behaviour-check.sh` | ERROR blocks |
 | 5 Release notes paths | Every menu path in the What's new notes (e.g. `Settings > Playlists`) uses labels that exist in the English column of the dictionaries | WARN, check on the TV |
 | 6 Tests and tools | Tests for changed logic files, protected identifiers, German words in added lines | ERROR and WARN |

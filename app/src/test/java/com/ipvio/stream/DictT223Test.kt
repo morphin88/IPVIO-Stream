@@ -54,6 +54,5 @@ class DictT223Test {
         assertEquals("Populair", text(DictT223Nl, "Im Trend"))
         assertEquals("Cartões", text(DictT223Pt, "Karten"))
         assertEquals("Zatrzymaj", text(DictT223Pl, "Stoppen"))
-        assertEquals("Boomer modu", text(DictT223Tr, "Boomer Mode"))
     }
 }

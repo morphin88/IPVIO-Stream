@@ -25,6 +25,10 @@ object RemoteNav {
     /** Binding waiting for the App composable (MainActivity), null = none. */
     var request by mutableStateOf<ColourKeyLogic.Binding?>(null)
 
+    /** T-506: player action waiting for PlayerScreen; the number makes two equal presses two requests. */
+    var playerRequest by mutableStateOf<Pair<Int, ColourKeyLogic.Action>?>(null)
+    private var playerTick = 0
+
     /** Press and hold of the TV remote's colour keys. */
     val tracker = ColourKeyLogic.Tracker()
 
@@ -97,7 +101,10 @@ object RemoteNav {
                 if (a != null && AppNav.playing && RemoteHub.player != null && RemoteHub.nowLive) inject(a, KeyEvent.KEYCODE_0)
                 else request = b
             }
-            else -> request = b
+            else -> if (b.action.player) {
+                if (RemoteHub.player == null) return false
+                playerRequest = ++playerTick to b.action
+            } else request = b
         }
         return true
     }

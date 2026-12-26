@@ -55,13 +55,14 @@ object DiscoverScreenLogic {
     /** The row after [step], or null after the last row (then the results are computed). */
     fun nextStep(step: Int): Int? = if (step + 1 < STEPS) step + 1 else null
 
-    enum class Stage { PICKER, RESULTS }
+    /** T-377: [WELCOME] is the short screen before the first question (DiscoverFlowLogic). */
+    enum class Stage { WELCOME, PICKER, RESULTS }
 
-    /** With the picker switched off ("Mood choice (MoodPicker)" off) the screen opens on the results of the last choice. */
-    fun startStage(picker: Boolean): Stage = if (picker) Stage.PICKER else Stage.RESULTS
-
-    /** True when Back on [stage] returns to the picker; false = Back leaves the screen (handled by the app as usual). */
-    fun backToPicker(stage: Stage, picker: Boolean): Boolean = stage == Stage.RESULTS && picker
+    /**
+     * With the picker switched off ("Mood choice (MoodPicker)" off) the screen opens on the results of the last choice.
+     * T-377: with the picker on it opens on the welcome screen (before: straight on the first question).
+     */
+    fun startStage(picker: Boolean): Stage = if (picker) Stage.WELCOME else Stage.RESULTS
 
     // ---- Fewer than five hits: one pill that widens the choice ----
 
@@ -147,13 +148,22 @@ object DiscoverScreenLogic {
     /**
      * The title that takes the place of card [index] in [cards]: the best of [ranked] that is not on screen and not in
      * [skip] (titles already dropped), keeping at most [DiscoverLogic.MAX_PER_MAIN_GENRE] per main genre among the other
-     * cards when possible. Null when the ranking has nothing left.
+     * cards when possible. Null when the ranking has nothing left. [fresh]: a further condition; T-585: asked last and only for a
+     * title that would be taken, so its cost does not grow with the ranking.
      */
-    fun replacement(ranked: List<Scored>, cards: List<Scored>, index: Int, skip: Set<String>): Scored? {
-        val others = cards.filterIndexed { i, _ -> i != index }
+    fun replacement(ranked: List<Scored>, cards: List<Scored>, index: Int, skip: Set<String>, fresh: (Scored) -> Boolean = { true }): Scored? {
         val onScreen = cards.mapTo(HashSet()) { it.candidate.itemId }
-        val left = ranked.filter { it.candidate.itemId !in onScreen && it.candidate.itemId !in skip }
-        return DiscoverLogic.diverse(left, 1, others).firstOrNull() ?: left.firstOrNull()
+        val perGenre = HashMap<Int, Int>()
+        cards.forEachIndexed { i, s -> if (i != index) perGenre.merge(s.candidate.mainGenre, 1, Int::plus) }
+        var first: Scored? = null
+        for (s in ranked) {
+            val room = (perGenre[s.candidate.mainGenre] ?: 0) < DiscoverLogic.MAX_PER_MAIN_GENRE
+            if (!room && first != null) continue
+            if (s.candidate.itemId in onScreen || s.candidate.itemId in skip || !fresh(s)) continue
+            if (room) return s
+            first = s
+        }
+        return first
     }
 
     /** [cards] with card [index] replaced by [next], or without it when [next] is null. */
@@ -163,9 +173,6 @@ object DiscoverScreenLogic {
         if (next == null) out.removeAt(index) else out[index] = next
         return out
     }
-
-    /** Focus index after card [index] was removed from a list that now has [size] cards. */
-    fun focusAfterRemove(index: Int, size: Int): Int = if (size <= 0) 0 else index.coerceIn(0, size - 1)
 
     /**
      * T-275i: "More like this" without TMDB "similar" titles (they exist for few titles): titles of the same kind (movie or
@@ -299,8 +306,6 @@ object DiscoverScreenLogic {
     const val MORE_SHOW = "Mehr anzeigen"
     const val PROFILE_LIMIT = "Es werden höchstens so viele Einträge gespeichert:"
     const val PROFILE_EMPTY = "Noch nichts."
-    /** T-275i: heading of the row of suggestions (existing dictionary row). */
-    const val SUGGESTIONS = "Vorschläge"
 
     /** Existing dictionary rows this screen reuses (not part of `DictT275.kt`). */
     val REUSED = setOf("Action", "Familie", "Überrasch mich", "Egal", "Filme", "Serien", "Typ", PLAY, MY_LIST, IN_LIST, NEXT)

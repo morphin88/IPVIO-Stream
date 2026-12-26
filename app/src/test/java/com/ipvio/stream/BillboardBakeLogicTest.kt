@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BillboardBakeLogicTest {
@@ -220,5 +221,30 @@ class BillboardBakeLogicTest {
     @Test fun aLiveShadeNeedsTheGroupBufferWhileFading() {
         assertTrue(BillboardBakeLogic.modulateAlpha(cheap = true, hole = false, hasPicture = true, fading = false, shadeLive = false))
         assertFalse(BillboardBakeLogic.modulateAlpha(cheap = true, hole = false, hasPicture = true, fading = false, shadeLive = true))
+    }
+
+    @Test fun stillPiecesGoIntoALayerOnlyWithoutPictureHoleOrVideo() {
+        assertTrue(BillboardBakeLogic.stillLayer(hole = false, hasPicture = false, fading = false, videos = 0))
+        assertFalse(BillboardBakeLogic.stillLayer(hole = true, hasPicture = false, fading = false, videos = 0))
+        assertFalse(BillboardBakeLogic.stillLayer(hole = false, hasPicture = true, fading = false, videos = 0))
+        assertFalse(BillboardBakeLogic.stillLayer(hole = false, hasPicture = false, fading = true, videos = 0))
+        assertFalse(BillboardBakeLogic.stillLayer(hole = false, hasPicture = false, fading = false, videos = 1))
+    }
+
+    @Test fun gradientsAreCutToTheVideoBoxOnlyForARunningLivePreview() {
+        assertTrue(BillboardBakeLogic.shadeVideoBoxOnly(live = true, hole = false, hasPicture = false, fading = false, videos = 2))
+        assertFalse(BillboardBakeLogic.shadeVideoBoxOnly(live = false, hole = false, hasPicture = false, fading = false, videos = 1))
+        assertFalse(BillboardBakeLogic.shadeVideoBoxOnly(live = true, hole = false, hasPicture = false, fading = false, videos = 0))
+        assertFalse(BillboardBakeLogic.shadeVideoBoxOnly(live = true, hole = true, hasPicture = false, fading = false, videos = 1))
+        assertFalse(BillboardBakeLogic.shadeVideoBoxOnly(live = true, hole = false, hasPicture = true, fading = false, videos = 1))
+        assertFalse(BillboardBakeLogic.shadeVideoBoxOnly(live = true, hole = false, hasPicture = false, fading = true, videos = 1))
+    }
+
+    @Test fun videoBoxIsTheTopEndPartOfTheWindow() {
+        // 72 % of 1920 = 1382.4, 16:9 = 777.6; rounded outwards with one pixel of room
+        assertEquals(BillboardBakeLogic.Box(536, 0, 1921, 779), BillboardBakeLogic.videoBox(1920f, 1080f, rtl = false))
+        assertEquals(BillboardBakeLogic.Box(-1, 0, 1384, 779), BillboardBakeLogic.videoBox(1920f, 1080f, rtl = true))
+        assertNull(BillboardBakeLogic.videoBox(3000f, 800f, rtl = false))
+        assertNull(BillboardBakeLogic.videoBox(0f, 0f, rtl = false))
     }
 }

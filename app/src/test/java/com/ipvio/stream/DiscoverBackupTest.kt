@@ -40,14 +40,16 @@ class DiscoverBackupTest {
         return Regex("\"(ipvio_[a-z0-9_]+)\"").findAll(body).map { it.groupValues[1] }.toList()
     }
 
-    @Test fun discoverIsInTheBackupList_once_atTheEnd() {
+    @Test fun discoverIsInTheBackupList_once_afterTheOlderNames() {
         val names = backupNames()
         assertEquals(1, names.count { it == DiscoverPrefsLogic.FILE })
-        assertEquals(DiscoverPrefsLogic.FILE, names.last())
+        assertEquals(DiscoverPrefsLogic.FILE, names[before.size])
     }
 
     @Test fun existingNamesUnchanged_sameOrder() {
-        assertEquals(before, backupNames().dropLast(1))
+        assertEquals(before, backupNames().take(before.size))
+        // T-276h (decision D3): smart categories; T-532: own fallback channels; T-625: TV guide switches, appended at the end
+        assertEquals(listOf(DiscoverPrefsLogic.FILE, SmartCatPrefsLogic.FILE, "ipvio_fallbacks", "ipvio_epg"), backupNames().drop(before.size))
         assertEquals(backupNames().size, backupNames().toSet().size)
     }
 

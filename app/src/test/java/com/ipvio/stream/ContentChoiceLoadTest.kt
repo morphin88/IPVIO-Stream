@@ -40,30 +40,6 @@ http://h/live/u/p/6.ts
         assertEquals(LangTagLogic.UNKNOWN, c.getValue("24/7 KIDS").lang)
     }
 
-    @Test fun languageRowsLargestFirstAndUnknownLast() {
-        val rows = ContentChoiceLogic.languageRows(scan())
-        assertEquals(LangTagLogic.UNKNOWN, rows.last().code)
-        assertEquals("de", rows.first().code)
-    }
-
-    @Test fun preselectIsAppLanguageAndEnglishOrEverything() {
-        val cats = scan()
-        assertEquals(setOf("de", "en"), ContentChoiceLogic.preselectLanguages(cats, "de"))
-        // app language not in the list, English is: only English
-        assertEquals(setOf("en"), ContentChoiceLogic.preselectLanguages(cats, "fr"))
-        // neither the app language nor English in the list: nothing may disappear, so every language starts selected
-        assertEquals(setOf("de", "tr"), ContentChoiceLogic.preselectLanguages(cats.filter { it.lang != "en" }, "fr"))
-        val noMatch = cats.filter { it.lang == "tr" }
-        assertEquals(setOf("tr"), ContentChoiceLogic.preselectLanguages(noMatch, "fr"))
-    }
-
-    @Test fun excludedAreOtherLanguagesAndDroppedButNeverUnknownByLanguage() {
-        val cats = scan()
-        val ex = ContentChoiceLogic.excludedFor(cats, setOf("de"), setOf("24/7 MUSIC"))
-        assertEquals(setOf("US | MOVIES", "TR | DIZI", "24/7 MUSIC"), ex)
-        assertEquals(2 to 3, ContentChoiceLogic.keptSummary(cats, ex))
-    }
-
     @Test fun choiceIdChangesWithTheChoice() {
         assertNotEquals(ContentChoiceLogic.choiceId(setOf("a")), ContentChoiceLogic.choiceId(setOf("a", "b")))
         assertEquals(ContentChoiceLogic.choiceId(setOf("b", "a")), ContentChoiceLogic.choiceId(setOf("a", "b")))
@@ -115,18 +91,6 @@ http://h/live/u/p/6.ts
         assertEquals(listOf("DE | NEWS", "US | MOVIES", "TR | DIZI"), ContentChoiceLogic.visible(cats, keys(), null, "|"))
         assertEquals(cats.map { it.name }, ContentChoiceLogic.visible(cats, keys(), null, "  "))
         assertEquals(emptyList<String>(), ContentChoiceLogic.visible(cats, keys(), Kind.SERIES, "news"))
-    }
-
-    @Test fun languageTileKeepsOrDropsAllItsCategories() {
-        val cats = scan()
-        var ex = ContentChoiceLogic.excludedFor(cats, setOf("de"), emptySet())
-        assertTrue(ContentChoiceLogic.languageKept(cats, ex, "de"))
-        assertFalse(ContentChoiceLogic.languageKept(cats, ex, "tr"))
-        ex = ContentChoiceLogic.toggleLanguage(cats, ex, "tr")
-        assertTrue(ContentChoiceLogic.languageKept(cats, ex, "tr"))
-        ex = ContentChoiceLogic.toggleLanguage(cats, ex, "de")
-        assertFalse(ContentChoiceLogic.languageKept(cats, ex, "de"))
-        assertTrue("DE | NEWS" in ex)
     }
 
     @Test fun selectAllAndNoneActOnTheShownNamesOnly() {

@@ -1,5 +1,7 @@
 # Sports Hub layout draft (T-262)
 
+> **Superseded (December 2026):** the look described here is not current. [DESIGN.md](../../DESIGN.md) is the binding design system.
+
 Static export of the layout draft the maintainer approved on 16 Dec 2026. It is the visual reference for
 `docs/tasks/T-262-sports-hub-layout-PLAN.md`.
 

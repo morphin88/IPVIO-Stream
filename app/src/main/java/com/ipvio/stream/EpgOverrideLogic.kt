@@ -98,15 +98,6 @@ object EpgOverrideLogic {
      * Channels for the picker: [query] matches the guide ID or name (accents, case and quality words ignored, like the
      * automatic match). Channels whose name equals the channel's own name come first, then the rest by name.
      */
-    fun search(all: List<GuideChannel>, query: String, channelName: String?, limit: Int = 300): List<GuideChannel> {
-        val q = EpgMatchLogic.normName(query)
-        val raw = query.trim().lowercase()
-        val own = EpgMatchLogic.normName(channelName)
-        val hits = if (q.isEmpty() && raw.isEmpty()) all else all.filter {
-            (q.isNotEmpty() && (EpgMatchLogic.normName(it.name).contains(q) || EpgMatchLogic.normId(it.id).contains(q))) ||
-                (raw.isNotEmpty() && (it.id.contains(raw) || it.name.lowercase().contains(raw)))
-        }
-        return hits.sortedWith(compareBy<GuideChannel>({ if (own.isNotEmpty() && EpgMatchLogic.normName(it.name) == own) 0 else 1 }, { it.name.lowercase() }, { it.id }))
-            .take(limit)
-    }
+    fun search(all: List<GuideChannel>, query: String, channelName: String?, limit: Int = 300): List<GuideChannel> =
+        GuideChannelSearch(all, channelName).search(query, limit)
 }

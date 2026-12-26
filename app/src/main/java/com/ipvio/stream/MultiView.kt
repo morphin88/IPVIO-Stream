@@ -26,7 +26,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /** Layouts of the multi view: slots are laid out as fractions of the screen. */
@@ -46,8 +45,7 @@ object MultiViewLogic {
     fun visibleTiles(layout: Int): Int = if (layout == GRID4) SLOTS else 2
 
     /** Start channels: the first distinct live channels from favorites, then history, then the list. */
-    fun startChannels(live: List<Item>, favs: List<String>, hist: List<String>): List<Item> {
-        val byId = live.associateBy { it.id }
+    fun startChannels(live: List<Item>, favs: List<String>, hist: List<String>, byId: Map<String, Item> = live.associateBy { it.id }): List<Item> {
         val out = LinkedHashMap<String, Item>()
         for (id in favs + hist) byId[id]?.let { out.putIfAbsent(it.id, it) }
         for (i in live) { if (out.size >= SLOTS) break; out.putIfAbsent(i.id, i) }
@@ -63,17 +61,22 @@ object MultiViewLogic {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MultiViewScreen(live: List<Item>, onClose: () -> Unit) {
-    val slots = remember { mutableStateListOf<Item>().also { it.addAll(MultiViewLogic.startChannels(live, Library.favs.toList(), History.ids.toList())) } }
+    val slots = remember { mutableStateListOf<Item>().also {
+        val favs = Library.favs.toList()
+        val hist = History.ids.toList()
+        it.addAll(MultiViewLogic.startChannels(live, favs, hist, ChannelIndexes.of(live).lookup(favs + hist)))
+    } }
     var layout by remember { mutableIntStateOf(MultiViewLogic.GRID) }
     var audio by remember { mutableIntStateOf(0) }
     var picking by remember { mutableIntStateOf(-1) }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    KeepScreenOn("multi", true)   // T-577 (S7-25): running pictures, also when the general setting for browsing is off
+    AppDialog(onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Mehrfachansicht", color = Color.White, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                SmallPill(MultiViewLogic.LAYOUT_NAMES[layout], icon = AIcon.Grid, compact = true) { layout = (layout + 1) % MultiViewLogic.LAYOUT_NAMES.size }
-                SmallPill("Schließen", icon = AIcon.Close, compact = true) { onClose() }
-                Text("OK = Ton hierher, OK lange = Sender wechseln", color = Muted, fontSize = 14.sp)
+                Text("Mehrfachansicht", color = Tok.TextHi, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                SmallPill(MultiViewLogic.LAYOUT_NAMES[layout], icon = AIcon.Grid) { layout = (layout + 1) % MultiViewLogic.LAYOUT_NAMES.size }
+                SmallPill("Schließen", icon = AIcon.Close) { onClose() }
+                Text(if (isTouch()) "Tippen = Ton hierher, lange berühren = Sender wechseln" else "OK = Ton hierher, OK lange = Sender wechseln", color = Tok.TextMid, fontSize = DS.TextHint)
             }
             @Composable
             fun tile(i: Int, m: Modifier) {
@@ -81,7 +84,7 @@ fun MultiViewScreen(live: List<Item>, onClose: () -> Unit) {
                 var f by remember { mutableStateOf(false) }
                 Box(
                     m.onFocusChanged { f = it.isFocused }
-                        .border(if (f) 4.dp else 0.dp, if (f) Color.White else Color.Transparent, RoundedCornerShape(DS.RadiusCard))
+                        .border(if (f) DS.PictureFocusBorder else 0.dp, if (f) Color.White else Color.Transparent, RoundedCornerShape(DS.RadiusCard))
                         .combinedClickable(onClick = { audio = i }, onLongClick = { picking = i })
                 ) {
                     // Tile i starts i * START_STEP_MS later; the grid uses the lighter settings for all tiles without sound

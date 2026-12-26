@@ -165,6 +165,12 @@ object ResumeLogic {
         val fraction: Float get() = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     }
 
+    /**
+     * T-389: does a "Continue watching" start that had to load the episodes first still go ahead? Not if another playback
+     * started meanwhile (also one that is closed again) or the user left the title's page.
+     */
+    fun startAfterLoad(startsBefore: Int, startsNow: Int, samePage: Boolean): Boolean = startsNow == startsBefore && samePage
+
     fun key(season: Int, ep: Int): Long = (season.toLong() shl 32) or (ep.toLong() and 0xFFFFFFFFL)
 
     /** "s:e:pos:dur;…" (seconds). */

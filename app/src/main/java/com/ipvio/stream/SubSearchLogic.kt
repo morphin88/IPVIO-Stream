@@ -70,6 +70,38 @@ object SubSearchLogic {
     /** How many release words of the hit also appear in the player's title (more = better match). */
     fun releaseMatch(hit: Hit, q: Query): Int = releaseWords(hit.release).intersect(releaseWords(q.release)).size
 
+    /** Text of the search field in the player (issue #557): title, then "S01E02" for an episode or "(2010)" for a movie. */
+    fun editText(q: Query): String = (q.title + when {
+        q.isEpisode -> " S%02dE%02d".format(java.util.Locale.ROOT, q.season, q.episode)
+        q.year != null -> " (${q.year})"
+        else -> ""
+    }).trim()
+
+    /** "S01E02" or "1x02" as a word of its own ("4x4" is a title, not an episode). */
+    private val TYPED_SE = Regex("""(?i)(?<![\p{L}\p{N}])(?:S(\d{1,3})\s*E(\d{1,4})|(\d{1,2})x(\d{2,3}))(?![\p{L}\p{N}])""")
+    /** Only a year in brackets is a year here: "1917" or "Blade Runner 2049" are titles. */
+    private val TYPED_YEAR = Regex("""\(((?:19|20)\d{2})\)""")
+
+    /**
+     * Search for the text the user typed (issue #557). What is in the field is what is searched: with an episode tag that
+     * episode, without one a movie. The TMDB ID of [base] stays only while title and year are unchanged (then just the
+     * episode was corrected); another name is searched by name. An empty field gives [base] again.
+     */
+    fun typed(text: String, base: Query): Query {
+        if (text.isBlank()) return base
+        val tag = TYPED_SE.find(text)
+        val season = tag?.let { it.groupValues[1].ifEmpty { it.groupValues[3] }.toInt() } ?: 0
+        val episode = tag?.let { it.groupValues[2].ifEmpty { it.groupValues[4] }.toInt() } ?: 0
+        // Words after the tag are mostly the episode's own name, which the services do not search for
+        var t = if (tag == null) text else text.substring(0, tag.range.first).ifBlank { text.removeRange(tag.range) }
+        val year = TYPED_YEAR.find(t)?.groupValues?.get(1)?.toInt()
+        t = TYPED_YEAR.replace(t, " ").replace(Regex("""[._]+"""), " ").replace(Regex("""\s+"""), " ").trim(' ', '-', '|', ':')
+        if (t.isEmpty()) return base.copy(season = season, episode = episode)
+        // An episode has no year in the field, so a missing one is not a change there
+        val same = t.equals(base.title, ignoreCase = true) && (year == base.year || (year == null && base.isEpisode))
+        return Query(t, if (same) base.year else year, if (same) base.tmdbId else 0, season, episode, base.langs)
+    }
+
     /** Wanted languages: subtitle setting, then app language, then English. ISO 639-1, lowercase, no duplicates. */
     fun langs(subLang: String, uiLang: String): List<String> =
         listOf(subLang, uiLang, "en").map { it.trim().lowercase().take(2) }.filter { it.length == 2 && it.all(Char::isLetter) }.distinct()

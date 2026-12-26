@@ -54,4 +54,15 @@ class LangTagLogicTest {
         assertEquals("IT - Welcome to Derry", LangTagLogic.stripDashTag("IT - Welcome to Derry"))
         assertEquals("Spider-Man", LangTagLogic.stripDashTag("Spider-Man"))
     }
+
+    // T-356: Stalker portals name language versions with a word in brackets at the end, the app adds the year
+    @Test fun languageWordInBracketsAtTheEnd() {
+        assertEquals("fr", LangTagLogic.detectTagged("Michael 4K (French) (2026)"))
+        assertEquals("hi", LangTagLogic.detectTagged("Hope (Hindi)"))
+        assertEquals("ta", LangTagLogic.detectTagged("War Of The Worlds: Annihilation (Tamil) (2021)"))
+        assertEquals(null, LangTagLogic.detectTagged("Michael 4K (2026)"))
+        assertEquals(null, LangTagLogic.detectTagged("The Batman (Extended)"))
+        // the category still comes first
+        assertEquals("en", LangTagLogic.of("ENGLISH MOVIES | 4K", "Michael 4K (French) (2026)", false))
+    }
 }

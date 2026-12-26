@@ -1,5 +1,7 @@
 # UI loop (redesign rounds 1 to 7)
 
+> **Superseded (December 2026):** this loop belongs to the earlier redesign rounds. [DESIGN.md](../DESIGN.md) is the binding design system.
+
 Runs the open items of the redesign queue one by one, with Claude making the decisions.
 
 ## Files

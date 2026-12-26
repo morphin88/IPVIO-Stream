@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 /**
  * T-062: the buttons of the Live TV player the user chose (Settings > Live TV), per profile, file `ipvio_playerbtns`
  * (new, additive). The list logic is in [PlayerButtonsLogic]; a broken stored value falls back to the default.
+ * T-420: stored under "live2"; the former key "live" is only read (and removed by a reset).
  */
 object PlayerButtonPrefs {
     /** The shown buttons, in order. */
@@ -20,19 +21,20 @@ object PlayerButtonPrefs {
     fun init(c: Context) {
         if (inited) return
         inited = true
-        live = PlayerButtonsLogic.decode(prefs(c).getString("live", null))
+        val p = prefs(c)
+        live = PlayerButtonsLogic.resolve(p.getString("live2", null), p.getString("live", null))
     }
 
     fun set(c: Context, list: List<String>) {
         init(c)
         live = list
-        prefs(c).edit().putString("live", PlayerButtonsLogic.encode(list)).apply()
+        prefs(c).edit().putString("live2", PlayerButtonsLogic.encode(list)).apply()
     }
 
     fun reset(c: Context) {
         init(c)
         live = PlayerButtonsLogic.DEFAULT
-        prefs(c).edit().remove("live").apply()
+        prefs(c).edit().remove("live").remove("live2").apply()
     }
 
     /** German UI text of a button (the translation key; same text as on the button in the player). */

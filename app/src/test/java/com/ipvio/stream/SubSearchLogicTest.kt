@@ -184,4 +184,46 @@ class SubSearchLogicTest {
     @Test fun openSubtitlesUrlIsUnchangedWithoutPortuguese() {
         assertEquals(SubSearchLogic.osSearchUrl(movie), SubSearchLogic.osSearchUrl(movie, regional = false))
     }
+
+    // Issue #557: the search term can be typed
+
+    @Test fun fieldStartsWithTheTermOfThePlayer() {
+        assertEquals("Example Movie (2010)", SubSearchLogic.editText(movie))
+        assertEquals("Example Show S01E02", SubSearchLogic.editText(episode))
+        assertEquals("", SubSearchLogic.editText(SubSearchLogic.Query("", null, 5, 0, 0, listOf("en"))))
+    }
+
+    @Test fun unchangedTermIsTheSameSearch() {
+        assertEquals(movie, SubSearchLogic.typed(SubSearchLogic.editText(movie), movie))
+        assertEquals(episode, SubSearchLogic.typed(SubSearchLogic.editText(episode), episode))
+    }
+
+    @Test fun anotherEpisodeOfTheSameShowKeepsTheId() {
+        for (text in listOf("Example Show S02E05", "example show 2x05")) {
+            val q = SubSearchLogic.typed(text, episode)
+            assertEquals(1399, q.tmdbId)
+            assertEquals(2, q.season)
+            assertEquals(5, q.episode)
+        }
+    }
+
+    @Test fun anotherNameIsSearchedByName() {
+        val q = SubSearchLogic.typed("Other.Show S03E01 The Name", episode)
+        assertEquals(SubSearchLogic.Query("Other Show", null, 0, 3, 1, listOf("en")), q)
+        assertEquals(SubSearchLogic.Query("Other Movie", 1999, 0, 0, 0, listOf("de", "en")), SubSearchLogic.typed("Other Movie (1999)", movie))
+    }
+
+    @Test fun numbersInATitleAreNotAYearOrAnEpisode() {
+        val q = SubSearchLogic.typed("Blade Runner 2049", movie)
+        assertEquals("Blade Runner 2049", q.title)
+        assertNull(q.year)
+        assertEquals("4x4", SubSearchLogic.typed("4x4", movie).title)
+        assertFalse(SubSearchLogic.typed("4x4", movie).isEpisode)
+    }
+
+    @Test fun removedTagSearchesAMovieAndEmptyFieldGoesBack() {
+        assertFalse(SubSearchLogic.typed("Example Show", episode).isEpisode)
+        assertEquals(episode, SubSearchLogic.typed("  ", episode))
+        assertEquals(episode.copy(season = 4, episode = 7), SubSearchLogic.typed("S04E07", episode))
+    }
 }

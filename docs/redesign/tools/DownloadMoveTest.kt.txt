@@ -1,0 +1,258 @@
+package com.ipvio.stream
+
+import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.net.Uri
+import android.os.Looper
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.exoplayer.offline.DefaultDownloadIndex
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
+import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.net.InetSocketAddress
+import java.util.Collections
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** T-592: moving, repeating and listing downloads with the real Media3 engine and a local server (invented data). */
+@androidx.media3.common.util.UnstableApi
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [36])
+class DownloadMoveTest {
+    private val app: Application = RuntimeEnvironment.getApplication()
+    private val cardDir = File(app.cacheDir, "card/files")
+    /** The app with a storage card as the second place. */
+    private val c: Context = object : ContextWrapper(app) {
+        override fun getApplicationContext(): Context = this
+        override fun getExternalFilesDirs(type: String?): Array<File> = arrayOf(app.getExternalFilesDirs(type)[0], cardDir.apply { mkdirs() })
+    }
+    private lateinit var server: HttpServer
+    private lateinit var base: String
+    /** Requested ranges per path ("-" = none). */
+    private val asked = Collections.synchronizedList(ArrayList<String>())
+    @Volatile private var failAfter = -1
+    private val size = 256 * 1024
+    /** "big" files: their copy takes long enough for the page to be drawn meanwhile. */
+    private val bigSize = 400 * 1024 * 1024
+
+    @Before fun start() {
+        DownloadService.clearDownloadManagerHelpers()
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { x ->
+            val range = x.requestHeaders.getFirst("Range")
+            asked += x.requestURI.path + " " + (range ?: "-")
+            val from = range?.substringAfter("bytes=")?.substringBefore('-')?.toInt() ?: 0
+            val whole = if ("big" in x.requestURI.path) bigSize else size
+            val body = ByteArray(whole - from) { 7 }
+            if (from > 0) x.responseHeaders.add("Content-Range", "bytes $from-${whole - 1}/$whole")
+            x.sendResponseHeaders(if (from > 0) 206 else 200, body.size.toLong())
+            if (failAfter in 0 until body.size) { x.responseBody.write(body, 0, failAfter); x.responseBody.flush(); runCatching { x.close() } }
+            else x.responseBody.use { it.write(body) }
+        }
+        server.start()
+        base = "http://127.0.0.1:${server.address.port}"
+    }
+
+    @After fun stop() { AppNav.playing = false; release(); server.stop(0) }
+
+    private fun call(name: String) = DownloadStore::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(DownloadStore)
+    private fun release() = call("release")
+
+    private fun pump(ms: Long = 1500, until: () -> Boolean = { false }) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end && !until()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); Thread.sleep(20) }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun stored(id: String) = DefaultDownloadIndex(StandaloneDatabaseProvider(c)).getDownload(id)
+    private fun card() = DownloadStore.baseDirs(c)[1]
+    private fun media(dir: File) = dir.walkTopDown().filter { it.name.endsWith(".exo") }.sumOf { it.length() }
+    private fun engine() = DownloadStore.manager(c).also { it.requirements = Requirements(0) }
+    private fun request(name: String) = DownloadRequest.Builder("vod:$name", Uri.parse("$base/$name")).setData(name.toByteArray()).build()
+    private fun download(name: String) {
+        val m = engine()
+        m.addDownload(request(name)); m.resumeDownloads()
+        pump(20_000) { stored("vod:$name")?.state == Download.STATE_COMPLETED && DownloadStore.progress["vod:$name"] == DownloadStore.DONE }
+        assertEquals(Download.STATE_COMPLETED, stored("vod:$name")!!.state)
+    }
+
+    private fun move(to: File): String? {
+        val r = CoroutineScope(Dispatchers.Main).async { DownloadStore.moveTo(c, to) }
+        pump(30_000) { r.isCompleted }
+        assertTrue("the move ends", r.isCompleted)
+        return r.getCompleted()
+    }
+
+    /** What the page does during the copy and after it: it lists the downloads, which opens the engine. */
+    @Test fun aMoveWithoutARestartLosesNothing() {
+        download("big.mp4")
+        val old = DownloadStore.folder(c)
+        val r = CoroutineScope(Dispatchers.Main).async { DownloadStore.moveTo(c, card()) }
+        pump(30_000) { DownloadStore.entries(c); r.isCompleted }
+        assertNull(r.getCompleted())
+        assertFalse(old.exists() && media(old) > 0)
+        // the app goes on without the restart: a new download, then the next start
+        download("b.mp4")
+        release()
+        engine(); pump()
+        assertEquals(bigSize.toLong() + size, media(DownloadStore.folder(c)))
+        assertEquals("$base/big.mp4", DownloadStore.localUrlFor(c, Item("big.mp4", Kind.MOVIE, "x", null, "", null, "g")))
+        assertEquals(listOf(false, false), DownloadStore.entries(c).map { it.missing })
+    }
+
+    /** The service keeps its engine for the life of the process: it must be one that works. */
+    @Test fun afterAFailedMoveTheServiceStillDownloads() {
+        val s1 = Robolectric.buildService(VodDownloadService::class.java).create()
+        download("a.mp4")
+        s1.destroy()
+        // a file stands where the folder belongs: the copy fails
+        val target = File(card(), "downloads"); target.parentFile!!.mkdirs(); target.writeText("x")
+        assertEquals(DownloadMoveLogic.MSG_FAILED, move(card()))
+        target.delete()
+        assertEquals(size.toLong(), media(DownloadStore.folder(c)))
+        engine()
+        val add = DownloadService.buildAddDownloadIntent(c, VodDownloadService::class.java, request("b.mp4"), false)
+        val s2 = Robolectric.buildService(VodDownloadService::class.java, add).create().startCommand(0, 1)
+        pump(15_000) { DownloadStore.progress["vod:b.mp4"] == DownloadStore.DONE }
+        assertEquals(DownloadStore.DONE, DownloadStore.progress["vod:b.mp4"])
+        s2.destroy()
+    }
+
+    /** The app was started once without the card: its empty folder on the other place has an id of its own. */
+    @Test fun anEmptyFolderAtTheTargetDoesNotCostTheDownloads() {
+        val target = File(card(), "downloads").apply { mkdirs() }
+        // names that a folder listing gives before and after the id of the source
+        listOf("0.uid", "zzzzzzz.uid").forEach { File(target, it).writeText("") }
+        download("a.mp4")
+        assertNull(move(card()))
+        release(); engine(); pump()
+        assertEquals(1, DownloadStore.folder(c).listFiles()!!.count { it.name.endsWith(".uid") })
+        assertEquals(size.toLong(), media(DownloadStore.folder(c)))
+    }
+
+    /** Downloads of another folder id at the target: nothing there and nothing here may be deleted. */
+    @Test fun downloadsAtTheTargetAreLeftAlone() {
+        val target = File(card(), "downloads/3").apply { mkdirs() }
+        File(target.parentFile, "abc.uid").writeText(""); File(target, "0.0.1.v3.exo").writeText("other")
+        download("a.mp4")
+        val from = DownloadStore.folder(c)
+        assertEquals(DownloadMoveLogic.MSG_FAILED, move(card()))
+        assertEquals("other", File(target, "0.0.1.v3.exo").readText())
+        assertEquals(size.toLong(), media(from))
+        assertEquals(from, DownloadStore.folder(c))
+    }
+
+    @Test fun aRetryGoesOnWhereItStopped() {
+        val m = engine(); m.minRetryCount = 0
+        failAfter = 200 * 1024
+        m.addDownload(request("a.mp4")); m.resumeDownloads()
+        pump(20_000) { DownloadStore.progress["vod:a.mp4"] == DownloadStore.FAILED }
+        assertEquals(DownloadStore.FAILED, DownloadStore.progress["vod:a.mp4"])
+        failAfter = -1; asked.clear()
+        DownloadStore.retry(c, "vod:a.mp4")
+        // the download service does not run here: give the engine what the app sent to it
+        pump(1200)
+        val sent = generateSequence { shadowOf(app).nextStartedService }.toList()
+        assertEquals(listOf(DownloadService.ACTION_ADD_DOWNLOAD), sent.map { it.action })
+        @Suppress("DEPRECATION")
+        m.addDownload(sent.last().getParcelableExtra(DownloadService.KEY_DOWNLOAD_REQUEST)!!)
+        pump(20_000) { DownloadStore.progress["vod:a.mp4"] == DownloadStore.DONE }
+        assertEquals(DownloadStore.DONE, DownloadStore.progress["vod:a.mp4"])
+        assertTrue(asked.toString(), asked.isNotEmpty() && asked.none { it.endsWith(" -") })
+    }
+
+    /** The service started by the system: nothing has read the active profile yet. */
+    @Test fun theEngineOpensTheFolderOfTheStoredProfile() {
+        val p = Profiles::class.java
+        fun set(n: String, v: Any) = p.getDeclaredField(n).apply { isAccessible = true }.set(Profiles, v)
+        c.getSharedPreferences("ipvio_profiles", 0).edit().putString("ids", "0,2").putInt("active", 2).commit()
+        val before = p.getDeclaredField("ready").apply { isAccessible = true }.get(Profiles) as Boolean
+        try {
+            set("ready", false); set("active", 0)
+            DownloadStore.manager(c)
+            assertEquals("downloads_p2", DownloadStore.folder(c).name)
+            assertTrue(File(DownloadStore.baseDir(c), "downloads_p2").isDirectory)
+        } finally { set("active", 0); set("ready", before); c.getSharedPreferences("ipvio_profiles", 0).edit().clear().commit() }
+    }
+
+    /** Leaving the page ends its scope; the move goes on and the restart is asked for. */
+    @Test fun theRestartComesAlsoWhenThePageWasLeft() {
+        download("a.mp4")
+        val page = CoroutineScope(Dispatchers.Main + Job())
+        page.launch { DownloadStore.moveAndRestart(c, card()) }
+        pump(5_000) { DownloadStore.moving }
+        page.cancel()
+        pump(20_000) { shadowOf(app).peekNextStartedActivity() != null }
+        assertEquals(RestartActivity::class.java.name, shadowOf(app).peekNextStartedActivity()?.component?.className)
+        assertEquals(card(), DownloadStore.baseDir(c))
+        assertEquals(size.toLong(), media(DownloadStore.folder(c)))
+    }
+
+    /** A download started during the copy does not run before the end, and is not lost. */
+    @Test fun aDownloadAddedDuringTheMoveWaits() {
+        download("big.mp4")
+        AppNav.playing = false
+        val r = CoroutineScope(Dispatchers.Main).async { DownloadStore.moveTo(c, card()) }
+        pump(5_000) { File(card(), "downloads").isDirectory }   // the copy has begun
+        AppNav.playing = true   // a film was opened meanwhile: the switch waits for its end
+        asked.clear()
+        DownloadStore.resume(c, "vod:none")
+        DownloadStore.manager(c).addDownload(request("b.mp4"))
+        pump(3_000)
+        assertFalse(r.isCompleted); assertEquals(emptyList<String>(), asked.toList())
+        AppNav.playing = false
+        pump(20_000) { r.isCompleted }
+        assertNull(r.getCompleted())
+        engine(); pump()
+        assertEquals(Download.STATE_QUEUED, stored("vod:b.mp4")?.state)
+        assertEquals(listOf("vod:b.mp4", "vod:big.mp4"), DownloadStore.entries(c).map { it.id }.sorted())
+    }
+
+    @Test fun refusedEpisodesAreNotCounted() {
+        acceptNotice(c)
+        val eps = listOf(1, 2).map { n -> Episode(1, n, "E$n", "rtsp://x/$n") }
+        val item = Item("s", Kind.SERIES, "Series", null, "", null, "g", episodes = eps)
+        startEpisodeDownloads(c, item, eps) { "rtsp://x/${it.num}" }
+        pump(200)
+        assertEquals("This stream cannot be downloaded.", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())   // the test system speaks English
+    }
+
+    /** The own list is written once after a start, and not again when it is complete. */
+    @Test fun aStartWritesTheListOnlyWhenItDiffers() {
+        listOf("a.mp4", "b.mp4", "c.mp4").forEach { download(it) }
+        val p = c.getSharedPreferences("ipvio_vod", 0); val full = p.getString("done_list", null)
+        assertNotNull(full)
+        var writes = 0
+        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k -> if (k == "done_list") writes++ }
+        release(); engine(); pump()
+        p.registerOnSharedPreferenceChangeListener(l)
+        release(); engine(); pump()
+        assertEquals(0, writes)
+        p.edit().remove("done_list").commit(); writes = 0
+        release(); engine(); pump()
+        assertEquals(1, writes)
+        assertEquals(3, DownloadStore.entries(c).count { !it.missing })
+        assertEquals(3, DownloadStore.progress.values.count { it == DownloadStore.DONE })
+    }
+}

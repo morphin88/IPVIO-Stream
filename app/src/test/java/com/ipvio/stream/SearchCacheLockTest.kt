@@ -31,7 +31,8 @@ class SearchCacheLockTest {
         while (builds.get() == 0) Thread.yield()
         val t0 = System.nanoTime()
         assertNull(cache.peek(all))                        // not built yet: null, without waiting
-        assertTrue(System.nanoTime() - t0 < TimeUnit.MILLISECONDS.toNanos(200))
+        // T-607 (S21-06): a look-up that waited would take the 10 s of the gate; half of it leaves room for a slow machine
+        assertTrue(System.nanoTime() - t0 < TimeUnit.SECONDS.toNanos(5))
         gate.countDown()
         t.join(10_000)
         assertEquals(all.size, cache.peek(all)!!.size)

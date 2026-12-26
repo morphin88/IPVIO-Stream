@@ -85,15 +85,16 @@ object MultiLogic {
         if (b.isEmpty()) return a
         val byKey = LinkedHashMap<Long, MutableList<Variant>>()
         val first = HashMap<Long, Episode>()
+        val info = HashMap<Long, EpInfo>()   // T-387: from the first source that has any
         fun keyOf(e: Episode) = (e.season.toLong() shl 32) or (e.num.toLong() and 0xFFFFFFFFL)
         for (e in a) {
             val key = keyOf(e)
-            first.putIfAbsent(key, e)
+            first.putIfAbsent(key, e); e.info?.let { info.putIfAbsent(key, it) }
             byKey.getOrPut(key) { ArrayList() }.addAll(e.variants.ifEmpty { listOf(Variant(e.url, "", e.quality, null)) })
         }
         for (e in b) {
             val key = keyOf(e)
-            first.putIfAbsent(key, e)
+            first.putIfAbsent(key, e); e.info?.let { info.putIfAbsent(key, it) }
             val vs = e.variants.ifEmpty { listOf(Variant(e.url, "", e.quality, null)) }
             byKey.getOrPut(key) { ArrayList() }.addAll(vs.map { v ->
                 val l = if (v.label.isBlank()) nameB else "$nameB · ${v.label}"
@@ -103,8 +104,8 @@ object MultiLogic {
         val out = ArrayList<Episode>(byKey.size)
         for ((key, vs) in byKey) {
             val e = first[key]!!
-            if (vs.size == 1) out.add(Episode(e.season, e.num, e.title, vs[0].url, emptyList(), vs[0].quality))
-            else out.add(Episode(e.season, e.num, e.title, vs[0].url, vs, vs[0].quality))
+            if (vs.size == 1) out.add(Episode(e.season, e.num, e.title, vs[0].url, emptyList(), vs[0].quality, info[key]))
+            else out.add(Episode(e.season, e.num, e.title, vs[0].url, vs, vs[0].quality, info[key]))
         }
         out.sortWith(compareBy({ it.season }, { it.num }))
         return EpisodeTable.of(out, pool)

@@ -12,7 +12,7 @@ object HlsLogic {
     class Variant(val label: String, val bandwidth: Long, val uri: String)
 
     /** True when the address is an HLS playlist. */
-    fun isHls(url: String): Boolean = url.substringBefore('?').lowercase().endsWith(".m3u8")
+    fun isHls(url: String): Boolean = StreamHeaderLogic.clean(url).substringBefore('?').lowercase().endsWith(".m3u8")
 
     /** Variants of a master playlist, in the order of the file. Empty for a media playlist or broken text. */
     fun variants(text: String, baseUrl: String): List<Variant> {

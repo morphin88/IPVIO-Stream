@@ -20,7 +20,7 @@ If you only enter a SubDL key, the search uses SubDL alone. Without any key, the
 4. Press **Save and check**. A green "Key valid" confirms it.
 5. Start a film or episode, open **Audio & subtitles > Search subtitles online**, choose a subtitle and press OK.
 
-Tip: type the key with the phone import (*Playlists > Enter from phone*, or *Storage > Transfer over Wi-Fi*) instead of the remote. The key is long, and the remote is slow to type with.
+Tip: type the key with the phone import (*Settings > API keys > Enter on phone*) instead of the remote. The key is long, and the remote is slow to type with.
 
 ## OpenSubtitles key
 

@@ -67,7 +67,7 @@ Working rules for AI-assisted changes to this repository. Read this file first i
 - **Implement:** keep unrelated code untouched.
 - **Validate:** run what is possible (section 3); list the rest as test steps.
 - **Behaviour check (mandatory, section 7a):** before reporting a change as done, run `.claude/scripts/behaviour-check.sh` and go through the test steps of every entry in `docs/BEHAVIOUR-REGISTER.md` that the change touches.
-- **Document:** update the affected file under `docs/` and `CHANGELOG.md`.
+- **Document:** update the affected file under `docs/` and `CHANGELOG.md`. Add a row to `docs/WEBSITE.md` when a website page is affected (section 20).
 - **Report:** what changed, which files, why, which checks ran and passed, what remains open, what the risks are.
 
 ## 8. Session handoff
@@ -109,8 +109,10 @@ ktlint, detekt, Android Lint, mobsfscan, OSV-Scanner. Rules:
 ## 12. CI
 
 - `.github/workflows/build.yml`: unit tests and a debug build on push to `main` and `dev` and on pull requests.
+- `.github/workflows/pr-checks.yml`: on pull requests into `dev` and `main`. It blocks on the behaviour register (7a), protected identifiers (5) and the design checks (section 19). The test-change warning, the German-word check and mobsfscan only report.
 - `.github/workflows/release.yml`: runs on push to `main` (a merge from `dev`). Steps: unit tests, lint report, signed release build, then a GitHub release `v<versionName>` with `IPVIO-Stream.apk` and `update.json`. The publish step runs only when the tests are green. An existing tag stops the run.
-- Changing either workflow needs the maintainer's approval (section 6).
+- `.github/workflows/issue-helper.yml` (T-487): Claude answers new issues of other people. It can only read; `.github/scripts/post_issue_reply.py` checks and posts the answer. After a change run `python3 .github/scripts/test_issue_helper.py`.
+- Changing a workflow needs the maintainer's approval (section 6).
 - Actions in `release.yml` are pinned to commit SHAs. `build.yml` still uses `@v4` tags (open item).
 - The signing key and its passwords are GitHub secrets only. Never in the repository or in logs.
 - README badges only show workflows that exist and succeed.
@@ -123,9 +125,10 @@ Maintained in `docs/` (English), kept in line with the code:
 - `DIAGRAMS.md` – C4 level 1 and 2 in Mermaid
 - `adr/NNNN-title.md` – one decision record per architectural decision (not for every small change)
 - `FEATURES.md`, `IPTV.md`, `PLAYER.md`, `SECURITY.md`, `TESTING.md`, `TECH-DEBT.md`, `REFACTORING-PROGRESS.md`
-- `DESIGN.md` – the UI design rules (tokens, focus, motion, components, logo). Apply them with the skill `/ui-system`; `.claude/scripts/ui-check.sh` blocks new hard-coded colours and radii
+- `DESIGN.md` – the binding design system (section 19): tokens, focus, motion, components, which component for what, adding a new element. Apply it with the skill `/ui-system`; `.claude/scripts/ui-check.sh` reports new hard-coded colours and radii
 - `RELEASE.md` (exists); `CHANGELOG.md` at repo root, updated for every task
 - `release-notes/vX.Y.md` – user-facing notes for every GitHub release (section 18)
+- `WEBSITE.md` – what the website still needs (section 20)
 
 Documentation must describe the actual code. Mark unknowns as unknown.
 
@@ -181,3 +184,23 @@ Whenever a release is prepared (version bump in `app/build.gradle.kts`, a `relea
 4. **Report:** tell the maintainer which notes file the release will use.
 
 The assistant does not publish releases; the maintainer does.
+
+## 19. Design system (mandatory)
+
+The redesign is the standard of the app (maintainer decision, December 2026). `docs/DESIGN.md` is that standard and applies to **every visible change**, new or changed, on TV, phone and tablet.
+
+- Run the skill `/ui-system` **before** writing UI code. Use the component from DESIGN.md section 7; go through the checklist in section 8.
+- Run `.claude/scripts/ui-check.sh` and `.claude/scripts/focus-check.py` before reporting a UI change.
+- **Deviate only with the maintainer's decision.** If something does not fit the system, ask first.
+- A new shared component or rule is documented in DESIGN.md in the same change.
+- **CI blocks** pull requests into `dev` and `main` on `ui-check.sh`, `focus-check.py` and `untranslated-check.py`. When one fails, fix the code: use the shared component or token, fix the focus chain, add the missing English column. **Never raise the ui-check baseline.**
+- The checks do not catch everything (for example a named colour such as `Color.Red` used for focus). A green CI does not replace the checklist.
+
+## 20. Website (mandatory)
+
+The website (branch `gh-pages`, https://emrodev.github.io/IPVIO-Stream/) holds the guides and the solutions for problems and error messages. The QR codes in the app open its pages. It must match the released app (maintainer decision, December 2026).
+
+- **Every new function, changed operation, new or changed error message and every new solution for a problem** gets a row in `docs/WEBSITE.md` in the same pull request. No page affected: say so in the pull request.
+- **Every release:** go through the open rows with the maintainer. Update the pages in all ten languages and publish them together with the release, not before. The README on `gh-pages` says how.
+- Never rename page names or error codes; installed app versions link to them.
+- Publishing the website (a push to `gh-pages`) needs the maintainer's approval.

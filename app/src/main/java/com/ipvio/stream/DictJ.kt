@@ -302,7 +302,7 @@ Sicherung gespeichert.¦Backup saved.¦Yedek kaydedildi.¦Sigurnosna kopija spre
 Auf diesem Gerät gibt es keine Dateiauswahl. Nutze „Sicherung erstellen“.¦This device has no file picker. Use “Create backup”.¦Bu cihazda dosya seçici yok. “Yedek oluştur” kullan.¦Ovaj uređaj nema izbornik datoteka. Koristi „Izradi sigurnosnu kopiju“.¦Ovaj uređaj nema izbornik datoteka. Koristi „Izradi sigurnosnu kopiju“.¦Овај уређај нема избор датотека. Користи „Направи резервну копију“.¦Este dispositivo no tiene selector de archivos. Usa «Crear copia de seguridad».¦Cet appareil n'a pas de sélecteur de fichiers. Utilise « Créer une sauvegarde ».¦Questo dispositivo non ha un selettore di file. Usa «Crea backup».
 Auf diesem Gerät gibt es keine Dateiauswahl.¦This device has no file picker.¦Bu cihazda dosya seçici yok.¦Ovaj uređaj nema izbornik datoteka.¦Ovaj uređaj nema izbornik datoteka.¦Овај уређај нема избор датотека.¦Este dispositivo no tiene selector de archivos.¦Cet appareil n'a pas de sélecteur de fichiers.¦Questo dispositivo non ha un selettore di file.
 „Speichern unter“ lässt dich den Ort wählen, zum Beispiel Google Drive, Downloads oder einen USB-Stick – so nimmst du die Sicherung auf ein anderes Gerät mit.¦“Save as” lets you choose the location, for example Google Drive, Downloads or a USB stick – so you can take the backup to another device.¦“Farklı kaydet” konumu seçmene izin verir, örneğin Google Drive, İndirilenler veya USB bellek – böylece yedeği başka bir cihaza taşıyabilirsin.¦„Spremi kao“ omogućuje odabir mjesta, npr. Google Drive, Preuzimanja ili USB stick – tako sigurnosnu kopiju možeš prenijeti na drugi uređaj.¦„Spremi kao“ omogućuje odabir mjesta, npr. Google Drive, Preuzimanja ili USB stick – tako sigurnosnu kopiju možeš prenijeti na drugi uređaj.¦„Сачувај као“ ти дозвољава да изабереш место, нпр. Google Drive, Преузимања или USB стик – тако резервну копију можеш пренети на други уређај.¦«Guardar como» te deja elegir el lugar, por ejemplo Google Drive, Descargas o un USB: así puedes llevar la copia a otro dispositivo.¦« Enregistrer sous » te laisse choisir l'emplacement, par exemple Google Drive, Téléchargements ou une clé USB – tu peux ainsi emporter la sauvegarde sur un autre appareil.¦«Salva con nome» ti lascia scegliere dove salvare, ad esempio Google Drive, Download o una chiavetta USB: così porti il backup su un altro dispositivo.
-# Builder kit, Boomer Mode v2 (texts English only for now; more languages later, empty columns fall back to English)
+# Builder kit, simple mode v2 (texts English only for now; more languages later, empty columns fall back to English)
 Rot¦Red¦¦¦¦¦¦¦
 Blau¦Blue¦¦¦¦¦¦¦
 Dünn¦Thin¦¦¦¦¦¦¦
@@ -312,19 +312,14 @@ Was möchtest du sehen?¦What would you like to watch?¦¦¦¦¦¦¦
 Die Inhalte werden geladen …¦Loading content …¦¦¦¦¦¦¦
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦There is nothing to watch here yet. Please ask someone to set up this screen.¦¦¦¦¦¦¦
 Zum Beenden weiter halten …¦Keep holding to exit …¦¦¦¦¦¦¦
-Boomer Mode beenden¦Exit Boomer Mode¦¦¦¦¦¦¦
 Gib die PIN ein.¦Enter the PIN.¦¦¦¦¦¦¦
 Dieser Sender ist gerade nicht verfügbar¦This channel is not available right now¦¦¦¦¦¦¦
 Du kommst gleich wieder zur Auswahl.¦You will be back at the selection in a moment.¦¦¦¦¦¦¦
 So sieht es aus¦This is how it looks¦¦¦¦¦¦¦
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Boomer Mode is protected by your parental-control PIN.¦¦¦¦¦¦¦
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Boomer Mode needs a 4-digit PIN. It also protects the parental controls.¦¦¦¦¦¦¦
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦A very simple screen for parents and grandparents: big tiles with pictures, no menu, no search, no settings. You set everything up here, the person in front of the TV only has to choose.¦¦¦¦¦¦¦
-Boomer Mode jetzt starten¦Start Boomer Mode now¦¦¦¦¦¦¦
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦The app switches to the simple screen right away. Set everything up first. Back to the normal app: hold the Back button for 10 seconds, then enter the PIN.¦¦¦¦¦¦¦
 Automatischer Start nach dem Einschalten: bereit¦Automatic start after power-on: ready¦¦¦¦¦¦¦
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatic start: the permission “Display over other apps” is missing¦¦¦¦¦¦¦
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦In Boomer Mode, IPVIO Stream opens by itself as soon as the TV or box is switched on. Some devices (e.g. certain Fire TV models) block this anyway.¦¦¦¦¦¦¦
 Was der Bildschirm zeigt¦What the screen shows¦¦¦¦¦¦¦
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦Switch rows on or off and move them with “Up” and “Down”. Rows without content stay hidden automatically.¦¦¦¦¦¦¦
 Sender auswählen¦Choose channels¦¦¦¦¦¦¦

@@ -18,7 +18,7 @@ object PlaylistRefresh {
         e.apply()
     }
 
-    fun clear(c: Context, url: String) { prefs(c).edit().remove("p_" + key(url)).remove("t_" + key(url)).apply() }
+    fun clear(c: Context, url: String) { prefs(c).edit().remove("p_" + key(url)).remove("t_" + key(url)).remove("r_" + key(url)).apply() }
 
     /** The plan that applies to this list now. */
     fun effective(c: Context, url: String): UpdatePlan = PlaylistRefreshLogic.plan(get(c, url), General.plan())
@@ -39,6 +39,11 @@ object PlaylistRefresh {
         if (PlaylistRefreshLogic.hasOwnPlan(get(c, url))) markForExtra(c, url)
         else General.markRefreshed(c)
     }
+
+    /** T-531: was the stored list read with today's language detection? A list from before the mark counts as the old one. */
+    fun sameRules(c: Context, url: String): Boolean = prefs(c).getInt("r_" + key(url), 1) == LangTagLogic.RULES
+
+    fun markRules(c: Context, url: String) { prefs(c).edit().putInt("r_" + key(url), LangTagLogic.RULES).apply() }
 
     /** Is any of the lists refreshed by the background job? */
     fun anyNeedsJob(c: Context, urls: List<String>): Boolean = urls.any { PlaylistRefreshLogic.needsJob(get(c, it)) }

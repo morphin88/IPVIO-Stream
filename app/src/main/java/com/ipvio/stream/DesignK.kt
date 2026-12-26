@@ -2,6 +2,7 @@ package com.ipvio.stream
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -17,6 +18,10 @@ object Design {
     const val WIDTH = 1658f
     /** dp per design pixel; set in MainActivity from the screen width (1130 dp → 0.68). */
     var k by mutableFloatStateOf(0.68f)
+    /** T-394: phone held upright, too narrow for columns next to each other ([TouchLayoutLogic.narrow]); always false on TV. */
+    var narrow by mutableStateOf(false)
+    /** T-394: smallest text in app sp on phone and tablet, 0 on TV ([TouchLayoutLogic.minText]). */
+    var minSp by mutableFloatStateOf(0f)
 }
 
 /** Design pixels → dp. */
@@ -29,4 +34,4 @@ fun spx(v: Number): TextUnit = typeSize(v.toFloat()).sp
  * Legibility from 3 m (round 17): small design sizes do not become arbitrarily small. Below about 19 design pixels the
  * text stays at least 13 sp (or 85% of the design value if smaller); large titles follow the design exactly.
  */
-fun typeSize(v: Float): Float = maxOf(v * Design.k, minOf(v * 0.85f, 13f))
+fun typeSize(v: Float): Float = TouchLayoutLogic.textFloor(maxOf(v * Design.k, minOf(v * 0.85f, 13f)), v, Design.minSp)

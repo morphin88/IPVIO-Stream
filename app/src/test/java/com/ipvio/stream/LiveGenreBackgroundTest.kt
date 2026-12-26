@@ -27,6 +27,19 @@ class LiveGenreBackgroundTest {
         assertTrue(r.getValue("GEN:sport").isNotEmpty())
     }
 
+    /** T-516: categories and titles that hit different genres, and a movie in a sports category (sport counts channels only). */
+    @Test fun split_givesTheSameGenresForMixedCategoriesAndKinds() {
+        val groups = listOf("Sport HD", "Kids", "Movies", "News", "Other", "")
+        val titles = listOf("CNN", "Disney Junior", "Sky Cinema", "MTV Music", "Discovery", "Fussball Live: A", "Plain 1")
+        val l = groups.flatMap { g -> titles.mapIndexed { n, t ->
+            Item("$g|$t", if (n % 3 == 0) Kind.MOVIE else Kind.LIVE, t, null, "u", null, g)
+        } }
+        val r = LiveGenre.split(l)
+        val ref = reference(l)
+        assertEquals(ref.keys.toList(), r.keys.toList())
+        ref.forEach { (k, v) -> assertEquals(k, v, r[k]) }
+    }
+
     @Test fun split_isComputedOnce_andReusedForTheSameList() {
         val l = BigLiveList.make()
         assertNull(LiveGenre.cached(l))

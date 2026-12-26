@@ -42,12 +42,13 @@ object TitleYearLogic {
 
     /**
      * Key function for the entries of [list]: the key of each entry of [list] (looked up by identity, so the same objects
-     * must be passed in). Entries not in [list] get an empty key.
+     * must be passed in). T-552: an entry not in [list] gets the key of its own name and year ("title|0" without a year), so
+     * two unknown entries are never taken for the same title just because neither is known.
      */
     fun <T> keyFn(list: List<T>, title: (T) -> String, year: (T) -> Int?): (T) -> String {
         val k = keys(list, title, year)
         val byEntry = IdentityHashMap<T, String>(list.size)
         for (i in list.indices) byEntry[list[i]] = k[i]
-        return { byEntry[it] ?: "" }
+        return { byEntry[it] ?: "${titleOf(title(it))}|${year(it)?.takeIf { y -> y > 0 } ?: 0}" }
     }
 }

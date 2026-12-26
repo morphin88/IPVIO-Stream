@@ -46,11 +46,8 @@ class DiscoverScreenLogicTest {
     }
 
     @Test fun pickerSwitch_decidesStartAndBack() {
-        assertEquals(Stage.PICKER, L.startStage(picker = true))
+        assertEquals(Stage.WELCOME, L.startStage(picker = true))   // T-377: welcome screen first
         assertEquals(Stage.RESULTS, L.startStage(picker = false))
-        assertTrue(L.backToPicker(Stage.RESULTS, picker = true))
-        assertFalse(L.backToPicker(Stage.RESULTS, picker = false))
-        assertFalse(L.backToPicker(Stage.PICKER, picker = true))
     }
 
     @Test fun widen_timeFirstThenType() {
@@ -135,9 +132,6 @@ class DiscoverScreenLogicTest {
         assertEquals(listOf("a", "x", "c"), L.replaceAt(listOf("a", "b", "c"), 1, "x"))
         assertEquals(listOf("a", "c"), L.replaceAt(listOf("a", "b", "c"), 1, null))
         assertEquals(listOf("a"), L.replaceAt(listOf("a"), 5, "x"))
-        assertEquals(1, L.focusAfterRemove(2, 2))
-        assertEquals(0, L.focusAfterRemove(0, 0))
-        assertEquals(1, L.focusAfterRemove(1, 3))
     }
 
     @Test fun texts_everyChoiceHasItsOwnLabel_andNewTextsHaveRows() {

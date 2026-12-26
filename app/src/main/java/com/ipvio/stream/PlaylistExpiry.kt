@@ -93,20 +93,20 @@ object PlaylistExpiry {
             val day = get(c, url) ?: continue
             val left = PlaylistExpiryLogic.daysLeft(day, today)
             val sent = prefs(c).getInt(sentKey(url), PlaylistExpiryLogic.NONE)
-            if (!PlaylistExpiryLogic.due(left, sent)) continue
-            val step = PlaylistExpiryLogic.step(left) ?: continue
-            notify(c, url, left)
+            // S4-22: without the notification permission it is not stored as sent
+            val step = ExpiryMarkLogic.send(left, sent) { notify(c, url, left) } ?: continue
             prefs(c).edit().putInt(sentKey(url), step).apply()
         }
     }
 
-    private fun notify(c: Context, url: String, left: Long) {
-        runCatching {
-            val nm = c.getSystemService(NotificationManager::class.java) ?: return
+    /** True when the notification was handed to the system. */
+    private fun notify(c: Context, url: String, left: Long): Boolean {
+        return runCatching {
+            val nm = c.getSystemService(NotificationManager::class.java) ?: return false
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, Lang.tr("Playlist-Ablauf"), NotificationManager.IMPORTANCE_DEFAULT)
             )
-            if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
             val name = PlaylistStore.lists.firstOrNull { it.url == url }?.name ?: PlaylistStore.hostOf(url)
             val open = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val pi = PendingIntent.getActivity(c, url.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -119,7 +119,7 @@ object PlaylistExpiry {
                 .setAutoCancel(true)
                 .build()
             nm.notify(("expiry:" + url).hashCode(), note)
-        }
+        }.isSuccess
     }
 
     /** Notification text (German keys, see TRANSLATION-QUEUE). */

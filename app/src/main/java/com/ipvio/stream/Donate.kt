@@ -43,9 +43,10 @@ internal fun DonateSection(ctx: Context) {
 /** Tap target of a donation link: only on touch and only for the fixed links of [Donate] (see [RestTouchLogic.donateTapOpens]). */
 @Composable
 private fun donateLinkModifier(ctx: Context, url: String, touch: Boolean): Modifier =
-    if (RestTouchLogic.donateTapOpens(touch, url)) Modifier.touchTarget().clickable { openDonateLink(ctx, url) } else Modifier
+    if (RestTouchLogic.donateTapOpens(touch, url)) Modifier.touchTarget().clickable { openWebLink(ctx, url) } else Modifier
 
-private fun openDonateLink(ctx: Context, url: String) {
+/** Opens a fixed https link of the app (donation, help website) in the browser. */
+internal fun openWebLink(ctx: Context, url: String) {
     val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
     if (ctx !is android.app.Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {

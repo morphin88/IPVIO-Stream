@@ -1,0 +1,130 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/** T-474: the title list (cinema view and grid) alone, with invented titles, driven by remote keys. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+abstract class BrowseShotBase {
+    protected open val tv = true
+    private fun pump(n: Int) = repeat(n) { Thread.sleep(25); ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS) }
+    private val watchdog = kotlin.concurrent.thread(isDaemon = true) { Thread.sleep(150_000); System.err.println("SHOT gave up"); Runtime.getRuntime().halt(3) }
+    protected val R = KeyEvent.KEYCODE_DPAD_RIGHT; protected val L = KeyEvent.KEYCODE_DPAD_LEFT; protected val D = KeyEvent.KEYCODE_DPAD_DOWN
+    protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val OK = KeyEvent.KEYCODE_DPAD_CENTER; protected val BACK = KeyEvent.KEYCODE_BACK
+    protected fun run(vararg steps: Pair<String, List<Int>>, cinema: Boolean = true, weak: Boolean = false, chip: Boolean = false, empty: Boolean = false) {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.software.leanback", tv)
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.hardware.touchscreen", !tv)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!tv)
+        DemoMode.enter()
+        val art = "file://" + java.io.File("../shot-art/art").canonicalPath
+        val items = (1..24).map { Item("m:$it", Kind.MOVIE, "Titel $it", 2000 + it, "http://example.invalid/$it", "$art${it % 4}.png", "Drama") }
+        if (weak) DevicePerf.set(app, DevicePerfLogic.WEAK)
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val a = c.get()
+        BrowsePrefs.init(a); BrowsePrefs.set(a, cinema)
+        val wdp = a.resources.configuration.screenWidthDp; val hdp = a.resources.configuration.screenHeightDp
+        val factor = ThemeMath.uiFactor(Look.uiScale, wdp, hdp)
+        Design.k = if (tv) 960f / factor / Design.WIDTH else TouchLayoutLogic.scale(wdp.toFloat(), hdp.toFloat(), true)
+        val state = BrowseState(BrowseReq("Alle Filme", items, 0, null))
+        if (chip) { state.yearFrom = 2005; state.yearTo = 2024 }
+        if (empty) { state.yearFrom = 1950; state.yearTo = 1951 }
+        a.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor, androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SmoothSpec) {
+                Box(Modifier.fillMaxSize()) { BrowseScreen(state, rememberLazyGridState(), 1, {}, {}, {}) }
+            }
+        }
+        c.windowFocusChanged(true)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        pump(30)
+        views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.requestFocus()
+        pump(40)
+        captureScreenRoboImage("build/shots/first.png"); pump(20)
+        for ((name, keys) in steps) {
+            for (k in keys) {
+                val top = android.view.inspector.WindowInspector.getGlobalWindowViews().lastOrNull { it !== a.window.decorView }
+                for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) KeyEvent(e, k).let { if (top != null) top.dispatchKeyEvent(it) else a.dispatchKeyEvent(it) }
+                pump(12)
+            }
+            pump(15)
+            captureScreenRoboImage("build/shots/$name.png")
+        }
+        c.pause().stop().destroy()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotCinemaTest : BrowseShotBase() {
+    // c0 third title; c1 Up: first filter; c2 to the quick settings button; c3 Down: third title again; c4 Up after the button: the
+    // last filter; c5 rating list open; c6 Down after it: title
+    @Test fun shot() = run("c0" to listOf(R, R), "c1" to listOf(U), "c2" to listOf(R, R, R, R, R, R, R, R), "c3" to listOf(D),
+        "c4" to listOf(U), "c5" to listOf(L, L, OK), "c6" to listOf(D, D, OK), "c7" to listOf(D))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotPanelTest : BrowseShotBase() {
+    // q0 panel open; q1 closed: cursor on the button; q2 Down
+    @Test fun shot() = run("q0" to listOf(R, R, U, R, R, R, R, R, R, R, R, OK), "q1" to listOf(BACK), "q2" to listOf(D), "q3" to listOf(D), "q4" to listOf(U), "q5" to listOf(U, U))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotGridTest : BrowseShotBase() {
+    // g0 second row; g1 up to the filters; g2 Down: the previous title (with a filter chip: Down, Down)
+    @Test fun shot() = run("g0" to emptyList(), "g1" to listOf(R, R), "g2" to listOf(D, D), "g3" to listOf(U), "g4" to listOf(U), "g5" to listOf(D), cinema = false)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotChipsTest : BrowseShotBase() {
+    @Test fun chips() = run("h0" to listOf(R, R, U), "h1" to listOf(D), "h2" to listOf(D), "h3" to listOf(U), cinema = true, chip = true)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotEmptyTest : BrowseShotBase() {
+    @Test fun empty() = run("e0" to listOf(R), "e1" to listOf(D, D), "e2" to listOf(U), "e3" to listOf(D, D, OK), empty = true)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotBrowseWeakTest : BrowseShotBase() {
+    @Test fun shot() = run("bw" to listOf(R, R, U), weak = true)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class ShotBrowsePhoneTest : BrowseShotBase() {
+    override val tv = false
+    @Test fun shot() = run("bp" to emptyList())
+}

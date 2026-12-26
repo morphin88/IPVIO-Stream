@@ -187,6 +187,7 @@ class CatalogReadLogicTest {
         val rows = listOf("DE" to 1, "EN" to 2, "DE" to 3, "TR" to 4, "EN" to 5)
         assertEquals(listOf("DE" to 1, "EN" to 2, "TR" to 4), CatalogLogic.firstPerLang(rows) { it.first })
         assertTrue(CatalogLogic.VERSIONS_SQL.contains("merge_key IS NOT NULL AND merge_key = ? AND kind = ?"))
+        assertTrue(CatalogLogic.TMDB_VERSIONS_SQL.contains("tmdb IS NOT NULL AND tmdb = ? AND kind = ?"))
     }
 
     @Test

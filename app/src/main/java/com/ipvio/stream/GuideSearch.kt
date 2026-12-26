@@ -1,7 +1,5 @@
 package com.ipvio.stream
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,10 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Search inside the TV guide: channel names plus show titles from the loaded XMLTV data (no network). */
@@ -43,19 +41,28 @@ object GuideSearchLogic {
     /** [now]: for a channel hit, the show running on that channel right now (null if the guide has none). */
     class Hit(val channel: Item, val entry: EpgEntry?, val now: EpgEntry? = null)
 
-    fun search(channels: List<Item>, query: String, nowSec: Long, limit: Int = 60, maxChannels: Int = 150): List<Hit> {
+    /**
+     * T-567: [titles] keeps the comparison forms of the show titles between two searches. [check] is called every few hundred
+     * channels and may throw to end a search nobody waits for any more. [showsOf]: program of a channel.
+     */
+    fun search(
+        channels: List<Item>, query: String, nowSec: Long, limit: Int = 60, maxChannels: Int = 150,
+        titles: ShowTitleKeys = ShowTitleKeys(), check: () -> Unit = {}, showsOf: (Item) -> List<EpgEntry> = Xmltv::forItem
+    ): List<Hit> {
         val q = ChannelSearch.norm(query)
         if (q.isEmpty()) return emptyList()
         val words = q.split(' ').filter { it.isNotEmpty() }
         val out = ArrayList<Hit>()
-        for (c in ChannelSearch.filter(channels, query).take(maxChannels)) {
-            out.add(Hit(c, null, Xmltv.forItem(c).firstOrNull { it.start <= nowSec && nowSec < it.end }))
+        for (c in ChannelSearch.filter(channels, query, check).take(maxChannels)) {
+            out.add(Hit(c, null, showsOf(c).firstOrNull { it.start <= nowSec && nowSec < it.end }))
         }
         val shows = ArrayList<Hit>()
+        var n = 0
         for (c in channels) {
-            for (e in Xmltv.forItem(c)) {
+            if (n++ % ChannelSearch.CHECK_EVERY == 0) check()
+            for (e in showsOf(c)) {
                 if (e.end <= nowSec - 3600) continue
-                val t = ChannelSearch.norm(e.title)
+                val t = titles.of(e.title)
                 if (words.all { it in t }) shows.add(Hit(c, e))
             }
             if (shows.size > 600) break
@@ -76,20 +83,23 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
     val kbFirst = remember { FocusRequester() }
     // With the device keyboard setting the text field gets the focus (OK opens Gboard & co.), otherwise the app keyboard
     LaunchedEffect(Unit) { delay(150); runCatching { (if (sysKb) fr else kbFirst).requestFocus() } }
-    val hits by produceState(emptyList<GuideSearchLogic.Hit>(), q) {
-        if (q.isBlank()) { value = emptyList(); return@produceState }
+    val titles = remember { ShowTitleKeys() }
+    val found by produceState("" to emptyList<GuideSearchLogic.Hit>(), q) {
+        if (q.isBlank()) { value = q to emptyList(); return@produceState }
         delay(250)
-        value = withContext(Dispatchers.Default) { GuideSearchLogic.search(channels, q, System.currentTimeMillis() / 1000) }
+        // T-567: the next letter ends the pass over all channels instead of letting it run on beside the new one
+        value = q to withContext(Dispatchers.Default) { GuideSearchLogic.search(channels, q, System.currentTimeMillis() / 1000, titles = titles, check = { ensureActive() }) }
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val (searched, hits) = found
+    AppDialog(onClose) {
         Column(
-            (if (SearchTouchLogic.guideDialogFillsScreen(touch)) Modifier.fillMaxSize().padding(12.dp) else Modifier.width(1180.dp).heightIn(max = 640.dp)).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(20.dp),
+            (if (SearchTouchLogic.guideDialogFillsScreen(touch)) Modifier.fillMaxSize().padding(12.dp) else Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth().heightIn(max = 640.dp)).windowSurface().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (touch) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Im TV-Guide suchen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                WindowTitle("Im TV-Guide suchen", Modifier.weight(1f))
                 PillButton("Schließen") { onClose() }   // T-224i (M21): no Back key needed on touch
-            } else Text("Im TV-Guide suchen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            } else WindowTitle("Im TV-Guide suchen")
             androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!sysKb) SearchKeyboard(
                 Modifier.width(430.dp),
@@ -101,33 +111,38 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
                 firstKey = kbFirst, onFocusChange = {}, onRight = { false }
             )
             androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(q, { q = it.take(40) }, "Sender oder Sendung", inner = Modifier.focusRequester(fr), autoOpen = false)
-            if (q.isNotBlank() && hits.isEmpty()) Text("Keine Treffer", color = Muted, fontSize = 15.sp)
+            Field(q, { q = it.take(40) }, "Sender oder Sendung", inner = Modifier.focusRequester(fr), autoOpen = false, phone = PhoneKeyboardLogic.Mode.SHARED)
+            // The hits belong to [searched]: while a new text is still searched it says so instead of "No hits"
+            if (q.isNotBlank() && searched != q) LoadingLine("Suche …")
+            else if (q.isNotBlank() && hits.isEmpty()) HubEmpty(AIcon.Search, "Keine Treffer", "Prüfe die Schreibweise oder gib nur einen Teil des Namens ein. Gesucht wird in den Sendernamen und im geladenen TV-Guide.")
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(hits) { _, h ->
                     var f by remember { mutableStateOf(false) }
                     val e = h.entry
                     // Channel hit: what runs right now. XMLTV first (h.now), otherwise the cached/Xtream lookup (only for rows that are on screen)
-                    val nowShow by produceState(h.now, h.channel.id) {
-                        if (e == null && value == null) value = runCatching { Epg.current(Epg.now(h.channel)) }.getOrNull()
+                    // T-567: a new search can put another channel in this row, which starts again with its own show
+                    val nowShow by key(h.channel.id, e == null, h.now) {
+                        produceState(h.now) {
+                            if (e == null && value == null) value = runCatching { Epg.current(Epg.now(h.channel)) }.getOrNull()
+                        }
                     }
-                    // T-121 (DESIGN.md 3): focus = white row with dark ink
-                    val rowBg by animateColorAsState(if (f) DS.FocusFill else DS.Overlay1, focusTween(), label = "hitBg")
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusField))
-                            .background(rowBg)
-                            .onFocusChanged { f = it.isFocused }
-                            .clickable { onPick(h.channel) }
-                            .touchTarget()   // T-224i
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Text(raw = true, text = e?.title ?: h.channel.title, color = if (f) DS.FocusInk else Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            raw = true,
-                            text = if (e == null) h.channel.group + (nowShow?.let { "  ·  " + Lang.tr("Jetzt") + ": " + it.title + "  " + hhmm(it.start) + " - " + hhmm(it.end) } ?: "") else h.channel.title + "  ·  " + dayLabel(e.start) + " " + hhmm(e.start) + " - " + hhmm(e.end),
-                            color = if (f) DS.FocusInk.copy(alpha = 0.7f) else Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
+                    FocusInkScope(f) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(DS.RadiusKey))
+                                .background(keySurface(f)).focusOutline(f, RoundedCornerShape(DS.RadiusKey))
+                                .onFocusChanged { f = it.isFocused }
+                                .clickable { onPick(h.channel) }
+                                .touchTarget()   // T-224i
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(raw = true, text = e?.title ?: h.channel.title, color = Tok.TextHi, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                raw = true,
+                                text = if (e == null) h.channel.group + (nowShow?.let { "  ·  " + Lang.tr("Jetzt") + ": " + it.title + "  " + hhmm(it.start) + " - " + hhmm(it.end) } ?: "") else h.channel.title + "  ·  " + dayLabel(e.start) + " " + hhmm(e.start) + " - " + hhmm(e.end),
+                                color = if (f) Color.White else Tok.TextMid, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -137,4 +152,3 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
     }
 }
 
-private fun Modifier.fillMaxWidth(): Modifier = this.then(Modifier.width(720.dp))

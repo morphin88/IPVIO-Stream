@@ -31,6 +31,13 @@ class LastResults<V : Any>(private val max: Int = 1) {
     /** The stored result for [input] and [extra], without building it. */
     fun peek(input: Any, extra: Any? = null): V? = synchronized(this) { find(input, extra) }
 
+    /** Stores [value] for [input] and [extra], replacing an older result for the same pair. */
+    fun put(input: Any, extra: Any?, value: V) = synchronized(this) {
+        entries.removeAll { it.input === input && it.extra == extra }
+        entries.add(0, Entry(input, extra, value))
+        while (entries.size > max) entries.removeAt(entries.size - 1)
+    }
+
     fun clear() = synchronized(this) { entries.clear() }
 
     private fun find(input: Any, extra: Any?): V? = entries.firstOrNull { it.input === input && it.extra == extra }?.value

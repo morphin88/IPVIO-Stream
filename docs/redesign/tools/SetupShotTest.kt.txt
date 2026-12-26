@@ -1,0 +1,61 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** First setup and playlist import (T-392), invented data only. */
+abstract class SetupShotBase : PartShotBase() {
+    protected val names = listOf("DE | Kino", "DE | Sport", "DE | Doku", "AT | Lokal", "CH: Regional", "TR | Filmler", "TR | Diziler", "EN | Movies", "UK | News", "FR | Cinéma", "PL | Sport", "EU | Sport", "AR | Aflam", "IT | Cinema", "4K Filme", "Neuheiten", "Kinder")
+    protected val ask = PlaylistStore.ContentAsk(names.map { ContentChoiceLogic.Category(it, Kind.LIVE, 0, LangTagLogic.detect(it) ?: LangTagLogic.UNKNOWN) }, "de")
+    /** An unused key as a pause: the cursor needs some test time after a change of the page. */
+    protected val wait = List(4) { KeyEvent.KEYCODE_F12 }
+    protected fun err(m: String?) { PlaylistStore.error = m }
+    protected fun demo(url: String) {
+        val c = org.robolectric.RuntimeEnvironment.getApplication()
+        PlaylistStore.savedUrl(c); PlaylistStore.lists.clear(); PlaylistStore.lists.add(PL("Halvern", url))
+        c.getSharedPreferences("ipvio", 0).edit().putString("cnt_" + PlaylistStore.key(url), "1240,18230,2410").commit()
+        ContentChoiceStore.set(c, url, setOf("TR | Filmler", "TR | Diziler", "FR | Cinéma"), names)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SetupTvTest : SetupShotBase() {
+    @Test fun shot() = parts(false,
+        Part("ways0") { err(null); AddPlaylistScreen {} },
+        Part("card") { androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.setupPage(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.ui.unit.Dp(36f))) {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1.3f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.ui.unit.Dp(12f))) { AddWaysButtons(false, rememberStartFocus(), {}, {}, {}, {}, {}) }
+            PhoneCard(androidx.compose.ui.Modifier.weight(0.85f), "http://192.0.2.15:8899", "1234") } },
+        Part("form", listOf(OK) + wait + listOf(R, OK, D)) { err(null); AddPlaylistScreen {} },
+        Part("fail", listOf(OK) + wait + listOf(R, OK, D, D, D, D, D, OK) + wait) { err(null); AddPlaylistScreen {} },
+        Part("edit", listOf(OK) + wait + listOf(D, D, D, D, OK) + wait + listOf(OK)) { err(null); AddPlaylistScreen {} })
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SetupTv2Test : SetupShotBase() {
+    @Test fun shot() = parts(false,
+        Part("land0") { err(null); ContentPicker(ask) },
+        Part("land1", listOf(D, D, D, R)) { ContentPicker(ask) },
+        Part("cats", listOf(R, OK) + wait + listOf(D, D, D, D)) { ContentPicker(ask) },
+        Part("steps") { loading(-1, 18_400_000); set(PlaylistStore, "phase", "Filme werden geladen …"); PlaylistLoadingOverlay() },
+        Part("disc") { DiscoverSetupStep {} })
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class SetupPhoneTest : SetupShotBase() {
+    @Test fun shot() = parts(true,
+        Part("ph0") { err(null); AddPlaylistScreen {} },
+        Part("ph1") { org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("ipvio", 0).edit().putString("pending", LoadLogic.Pending("http://server.example.invalid:8080/get.php?username=muster&password=geheim&type=m3u_plus&output=ts", LoadLogic.FAILED, 1, "Keine Verbindung zum Server.").encode()).commit(); AddPlaylistScreen {} },
+        Part("ph2") { err(null); ContentPicker(ask) },
+        Part("ph3") { DiscoverSetupStep {} })
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "en-w960dp-h540dp-land-television-xhdpi")
+class SetupRtlTest : SetupShotBase() {
+    @Test fun shot() = parts(false,
+        Part("rtl0") { General.lang = "ar"; err(null); ContentPicker(ask) },
+        Part("rtl1", listOf(OK, OK)) { AddPlaylistScreen {} }, rtl = true, weak = true)
+}

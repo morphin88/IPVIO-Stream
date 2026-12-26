@@ -210,7 +210,7 @@ Das Laden wurde mehrmals unterbrochen. Deine Angaben sind gespeichert – drück
 Meine Sprache zeigen¦Mijn taal tonen
 Welche Inhalte möchtest du sehen?¦Welke inhoud wil je zien?
 Diese Playlist ist sehr groß: {#0} Titel in {#1} Sprachen.¦Deze playlist is erg groot: {#0} titels in {#1} talen.
-Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Sprachen.¦Kies de talen die je spreekt – dan toont de app alleen films, series en zenders in die talen. Het laden gaat veel sneller en kost minder geheugen. Je kunt dit altijd wijzigen onder Instellingen > Talen.
+Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Playlists > Sprachen der Inhalte.¦Kies de talen die je spreekt – dan toont de app alleen films, series en zenders in die talen. Het laden gaat veel sneller en kost minder geheugen. Je kunt dit altijd wijzigen onder Instellingen > Playlists > Talen van de inhoud.
 Alles laden¦Alles laden
 „Alles laden“ lädt alle {#0} Titel. Das kann einige Minuten dauern.¦„Alles laden” laadt alle {#0} titels. Dat kan enkele minuten duren.
 Markiere die Sprachen, deren Titel du sehen möchtest. Erkannt wird die Kennzeichnung deines Anbieters (z. B. „DE |“ oder „[TR]“) – bei IPTV ist das die Sprache der Tonspur, nicht das Herkunftsland.¦Markeer de talen waarvan je de titels wilt zien. Herkend wordt de markering van je aanbieder (bijv. „DE |” of „[TR]”) – bij IPTV is dat de taal van het geluidsspoor, niet het land van herkomst.

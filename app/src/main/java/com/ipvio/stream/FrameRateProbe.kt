@@ -24,7 +24,7 @@ import androidx.media3.ui.PlayerView
  * changes playback, the buffers or the decoder.
  */
 @OptIn(UnstableApi::class)
-class FrameRateProbe private constructor(private val view: () -> PlayerView?) : VideoFrameMetadataListener, Player.Listener {
+class FrameRateProbe private constructor(private val player: ExoPlayer, private val view: () -> PlayerView?) : VideoFrameMetadataListener, Player.Listener {
     private val main = Handler(Looper.getMainLooper())
 
     // Touched only on the playback thread (onVideoFrameAboutToBeRendered).
@@ -80,6 +80,12 @@ class FrameRateProbe private constructor(private val view: () -> PlayerView?) : 
 
     /** R-09: a frame was rendered for the first time on the current surface (also a new one): set the stream's rate again. */
     override fun onRenderedFirstFrame() {
+        // T-379f "Always": the stream's rate (probe, else the one its format declares) is asked for even when the change is not seamless
+        if (always()) {
+            val rate = FrameRateModeLogic.rateFor(streamRate, player.videoFormat?.frameRate ?: 0f)
+            if (rate > 0f && speed == 1f) setOnSurface(rate)
+            return
+        }
         if (FrameRateProbeLogic.reapply(streamRate, AppSettings.autoFps, Build.VERSION.SDK_INT)) setOnSurface(streamRate)
     }
 
@@ -88,12 +94,28 @@ class FrameRateProbe private constructor(private val view: () -> PlayerView?) : 
      * display does not keep a wrong mode.
      */
     private fun setOnSurface(fps: Float) {
+        if (always()) { applyAlways(fps); return }
         if (Build.VERSION.SDK_INT < 30) return
         if (!AppSettings.autoFps) return
         if (fps <= 0f && applied <= 0f) return
         val surface = (view()?.videoSurfaceView as? SurfaceView)?.holder?.surface ?: return
         if (!surface.isValid) return
         runCatching { surface.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) }.onSuccess { applied = fps; streamRate = fps }
+    }
+
+    /** T-379f: "Match frame rate: Always" is chosen (it only counts while "Match frame rate" is on). */
+    private fun always(): Boolean = AppSettings.autoFps && PlaybackPrefs.fpsAlways
+
+    /** T-379f: [DisplayRate.apply] for [fps] (0 = give back); Android 12+ on the surface, Android 6 to 11 as the window's display mode. */
+    private fun applyAlways(fps: Float) {
+        if (fps <= 0f && applied <= 0f) return
+        val v = view()
+        val surface = (v?.videoSurfaceView as? SurfaceView)?.holder?.surface
+        val window = v?.context?.let { findActivity(it) }?.window
+        val line = DisplayRate.apply(window, surface, fps) ?: return
+        applied = fps
+        streamRate = fps
+        Diag.note(line)
     }
 
     companion object {
@@ -104,7 +126,7 @@ class FrameRateProbe private constructor(private val view: () -> PlayerView?) : 
         fun install(player: ExoPlayer, view: () -> PlayerView?): FrameRateProbe {
             // T-342b (b4): a kept player gets a new probe for its next screen; the old one (of the old view) is taken off first
             installed[player]?.get()?.let { old -> runCatching { player.removeListener(old) } }
-            val probe = FrameRateProbe(view)
+            val probe = FrameRateProbe(player, view)
             installed[player] = java.lang.ref.WeakReference(probe)
             player.setVideoFrameMetadataListener(probe)
             player.addListener(probe)

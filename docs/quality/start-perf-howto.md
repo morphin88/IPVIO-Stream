@@ -3,7 +3,7 @@
 Test builds only (debug and bench, `TestBuildLogic.allowed`). The build for users writes nothing.
 
 ## Why bench
-The debug APK is debuggable, not R8-optimized and does not use the baseline profile. Its start time (cold start 6.5 s, Home rows 9.6 s on the Fire TV stick AFTKM) is not the time users see. The `bench` build type is optimized like the release (signed with the debug key, test app ID `com.ipvio.stream.test`); CI uploads it as the artifact `ipvio-stream-bench`.
+The debug APK is debuggable, not R8-optimized and does not use the baseline profile. Its start time (cold start 6.5 s, Home rows 9.6 s on the Fire TV stick AFTKM) is not the time users see. The `bench` build type is optimized like the release (signed with the debug key, test app ID `com.ipvio.stream.test`); CI uploads it as the artifact `ipvio-stream-bench` on pushes to `dev` and on manual runs of "Build APK" (not on pull requests, T-484); to measure another branch, start the workflow by hand on it.
 
 ## Steps
 1. Install the debug APK of a CI run once and add the playlist (as before). Then `adb install -r` the **bench** APK of the **same run**; the playlist stays (same signing key).

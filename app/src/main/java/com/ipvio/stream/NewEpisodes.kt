@@ -54,9 +54,12 @@ object NewEpisodes {
     /** Check favorite series (after loading the playlist and when the favorites change). [favIds] = all favorites, also those not checked now. */
     fun check(c: Context, favSeries0: List<Item>, favIds: Set<String> = favSeries0.map { it.id }.toSet()) {
         init(c)
+        // T-589: before the early return, so the last removed favorite is forgotten too
+        Library.init(c)
+        val forgot = NewEpisodeLogic.forget(known, Library.favs, favIds)
         // Series with a placeholder do not know their episodes yet: no comparison (otherwise false notices)
         val favSeries = favSeries0.filter { !XtreamLogic.isLazy(it) && !StalkerLogic.isLazy(it) }
-        if (favSeries.isEmpty()) return
+        if (favSeries.isEmpty()) { if (forgot) save(c); return }
         val r = NewEpisodeLogic.detect(known, favSeries.map { s -> NewEpisodeLogic.Show(s.id, s.title, s.episodes.map { it.season to it.num }) })
         val ids = favIds
         known.putAll(r.known)

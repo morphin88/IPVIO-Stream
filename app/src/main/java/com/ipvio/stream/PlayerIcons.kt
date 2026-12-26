@@ -28,7 +28,8 @@ enum class PIcon {
 
 @Composable
 fun PlayerIcon(icon: PIcon, tint: Color, modifier: Modifier = Modifier, size: Dp = 26.dp) {
-    Canvas(modifier.size(size)) { drawPIcon(icon, tint) }
+    val ink = onFocusInk(tint)
+    Canvas(modifier.size(size)) { drawPIcon(icon, ink) }
 }
 
 private fun DrawScope.ln(c: Color, u: Float, x1: Float, y1: Float, x2: Float, y2: Float, w: Float = 2f) {

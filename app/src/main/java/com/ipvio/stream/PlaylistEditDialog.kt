@@ -1,28 +1,23 @@
 package com.ipvio.stream
 
-import androidx.compose.foundation.border
 import android.content.Context
-import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -30,8 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -43,6 +36,24 @@ import kotlinx.coroutines.launch
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaylistEditDialog(ctx: Context, index: Int, scope: CoroutineScope, onAdd: () -> Unit, onClose: () -> Unit) {
+    // S16-19: opened by position, then held by address: a deletion from the phone moves the positions under the window
+    // The caller drops the window when [index] is past the end: close it then, so it does not open by itself later
+    DisposableEffect(Unit) { onDispose { onClose() } }
+    val urls = PlaylistStore.lists.map { it.url }
+    val held = remember { arrayOf(urls, listOfNotNull(urls.getOrNull(index))) }   // [0] the list as last seen, [1] the address
+    val found = held[1].firstOrNull()?.let { PlaylistFormLogic.follow(held[0], it, urls) }
+    if (found == null) {
+        LaunchedEffect(Unit) { onClose() }
+        return
+    }
+    held[0] = urls
+    held[1] = listOf(urls[found])
+    EditPlaylist(ctx, found, scope, onAdd, onClose)
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun EditPlaylist(ctx: Context, index: Int, scope: CoroutineScope, onAdd: () -> Unit, onClose: () -> Unit) {
     val pl = PlaylistStore.lists.getOrNull(index) ?: return
     val url = pl.url
     val isActive = index == PlaylistStore.active
@@ -73,6 +84,7 @@ internal fun PlaylistEditDialog(ctx: Context, index: Int, scope: CoroutineScope,
     var id1 by remember(url) { mutableStateOf(stalker?.id1.orEmpty()) }
     var id2 by remember(url) { mutableStateOf(stalker?.id2.orEmpty()) }
     var mode by remember(url) { mutableStateOf(orig.mode) }
+    var typesErr by remember(url) { mutableStateOf<String?>(null) }   // T-371
     var shown by remember(url) { mutableStateOf(orig.shown) }
     var refresh by remember(url) { mutableStateOf(orig.refresh) }
     // T-210: end date, kept beside the draft above (own state, own "Apply" check)
@@ -80,26 +92,25 @@ internal fun PlaylistEditDialog(ctx: Context, index: Int, scope: CoroutineScope,
     var expiry by remember(url) { mutableStateOf(expiryOrig) }
     // The provider's end date is only offered (never stored by itself); it is known once the playlist page has read it
     val providerDay = remember(url) { if (xtream) XtreamExpiryLogic.Cache.get(url)?.untilSec?.let { it / 86_400L } else null }
+    // T-628 (#507): own identifier, kept beside the draft above like the end date; a portal sends the one of its box
+    val uaOrig = remember(url) { PlaylistStore.customUa(ctx, url) }
+    var ownUa by remember(url) { mutableStateOf(uaOrig) }
     val backups = remember(url) { backupList(orig.backups) }
     var backupErr by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    AppDialog(onClose) {
         // Focus into the window at once: without it the remote could not reach the fields (OK and D-pad did nothing)
         LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(50)) { runCatching { first.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
         // Never taller than the screen: the middle part scrolls, title and the "Apply" / "Cancel" row always stay visible
-        // (on a phone in landscape and on a 1080p TV a fixed 420 dp middle part pushed the buttons off the screen)
-        val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 24).coerceAtLeast(240).dp
-        Column(
-            Modifier.width(760.dp).heightIn(max = maxH).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(Lang.tr("Playlist bearbeiten"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        // (on a phone in landscape and on a 1080p TV a fixed 420 dp middle part pushed the buttons off the screen); the window itself is the limit
+        WindowCard(760.dp, gap = 12.dp) {
+            WindowTitle("Playlist bearbeiten")
             Text(PlaylistStore.hostOf(url), color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Scroll without the app-wide soft scrolling: with it the list trailed slowly behind the focus (same fix as the add screen)
             CompositionLocalProvider(LocalBringIntoViewSpec provides InstantSpec) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(name, { name = it }, "Name der Playlist", inner = Modifier.focusRequester(first))
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {   // room for the focus ring of the first field
+                Field(name, { name = it }, "Name der Playlist", inner = Modifier.focusRequester(first), phone = PhoneKeyboardLogic.Mode.SHARED)
                 if (stalker == null && acct != null) {
                     Field(xHost, { xHost = it; addressErr = null }, "Server (z. B. http://server.tld:8080)")
                     Field(xUser, { xUser = it; addressErr = null }, "Benutzername")
@@ -119,7 +130,21 @@ internal fun PlaylistEditDialog(ctx: Context, index: Int, scope: CoroutineScope,
                     Field(id2, { id2 = it; addressErr = null }, "Device ID 2 (optional)")
                 }
                 StatusLine(addressErr, color = DS.Error, fontSize = 15.sp)
-                SelectRow("Inhalt der Playlist", PlaylistMode.labels[mode], PlaylistMode.labels, mode, active = mode != PlaylistMode.ALL) { mode = it }
+                // T-371 (#440): Live TV, Movies and Series are three switches; the last one stays on
+                Text(Lang.tr("Inhalt der Playlist"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                for ((bit, label) in listOf(PlaylistModeLogic.LIVE to "Live TV", PlaylistModeLogic.MOVIES to "Filme", PlaylistModeLogic.SERIES to "Serien")) {
+                    val on = PlaylistModeLogic.maskOf(mode) and bit != 0
+                    SelectRow(label, if (on) "An" else "Aus", listOf("An", "Aus"), if (on) 0 else 1, active = !on) { pick ->
+                        val mask = PlaylistModeLogic.maskOf(mode)
+                        if ((pick == 0) != on) {
+                            val next = PlaylistModeLogic.toggle(mask, bit)
+                            typesErr = if (next == mask) TYPES_LAST_HINT else null   // the last type cannot be switched off
+                            mode = PlaylistModeLogic.codeOf(next)
+                        }
+                    }
+                }
+                StatusLine(typesErr, color = DS.Error, fontSize = 15.sp)
+                Hint(TYPES_HINT)
                 // T-051 (23 Nov 2026): can be switched on again; the section menus load playlists the same way
                 if (!isActive) {
                     SelectRow("Zusätzlich angezeigt", if (shown) "An" else "Aus", listOf("An", "Aus"), if (shown) 0 else 1) { shown = it == 0 }
@@ -136,63 +161,68 @@ internal fun PlaylistEditDialog(ctx: Context, index: Int, scope: CoroutineScope,
                     Hint(BACKUP_HINT)
                     StatusLine(backupErr, color = DS.Error, fontSize = 15.sp)
                 }
+                if (stalker == null) {
+                    Field(ownUa, { ownUa = it }, "Eigene Kennung (User-Agent)")
+                    Hint(CUSTOM_UA_EDIT_HINT)
+                }
                 // Actions (not part of the draft)
-                if (!isActive) PillButton("Zur Hauptliste machen", modifier = Modifier.fillMaxWidth(), light = true) {
+                if (!isActive) PillButton("Zur Hauptliste machen", modifier = Modifier.fillMaxWidth()) {
                     PlaylistStore.switchAsync(ctx, index); onClose()
                 }
                 ConfirmPill("Löschen") {
                     onClose()
-                    PlaylistStore.remove(ctx, index)
-                    if (PlaylistStore.lists.isEmpty()) onAdd()
-                    else if (isActive) {
-                        val u = PlaylistStore.lists[PlaylistStore.active].url
-                        scope.launch { PlaylistStore.load(ctx, u, false) }
-                    }
+                    // T-548 (S2-06): the safe way, like the phone page. A load of this playlist is stopped, the next one follows by itself
+                    PlaylistStore.removeAsync(ctx, index) { if (PlaylistStore.lists.isEmpty()) onAdd() }
                 }
             }
             }
             Hint("Änderungen gelten erst, wenn du „Übernehmen“ wählst.")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PillButton("Übernehmen", light = true) {
-                    val now = PlaylistManageLogic.Draft(name, mode, shown, backups.toList(), refresh)
-                    val ch = PlaylistManageLogic.changes(orig, now)
-                    if (ch.backups && !backupsValid(backups)) { backupErr = BACKUP_INVALID; return@PillButton }
-                    // T-169 (#226): the login file address must be https, or http inside the home network after the permission
-                    val rcNow = rcAddress.trim()
-                    if (acct != null && rcNow.isNotEmpty() && !RemoteConfigLogic.mayRead(rcNow, rcHttp)) { rcErr = RC_ADDRESS_INVALID; return@PillButton }
-                    val rcChanged = acct != null && (rcNow != (rcOrig?.address ?: "") || (rcNow.isNotEmpty() && rcHttp != (rcOrig?.allowHttp ?: false)))
-                    if (rcChanged) {
-                        RemoteConfig.set(ctx, url, if (rcNow.isEmpty()) null else RemoteConfigLogic.Setting(rcNow, rcHttp && rcNow.startsWith("http://", true)))
-                        if (rcNow.isNotEmpty()) scope.launch { PlaylistStore.load(ctx, url, false) }
+            KeyGroup { group ->
+                Row(group, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PillButton("Übernehmen", light = true) {
+                        val now = PlaylistManageLogic.Draft(name, mode, shown, backups.toList(), refresh)
+                        val ch = PlaylistManageLogic.changes(orig, now)
+                        if (ch.backups && !backupsValid(backups)) { backupErr = BACKUP_INVALID; return@PillButton }
+                        // T-169 (#226): the login file address must be https, or http inside the home network after the permission
+                        val rcNow = rcAddress.trim()
+                        if (acct != null && rcNow.isNotEmpty() && !RemoteConfigLogic.mayRead(rcNow, rcHttp)) { rcErr = RC_ADDRESS_INVALID; return@PillButton }
+                        val rcChanged = acct != null && (rcNow != (rcOrig?.address ?: "") || (rcNow.isNotEmpty() && rcHttp != (rcOrig?.allowHttp ?: false)))
+                        if (rcChanged) {
+                            RemoteConfig.set(ctx, url, if (rcNow.isEmpty()) null else RemoteConfigLogic.Setting(rcNow, rcHttp && rcNow.startsWith("http://", true)))
+                            if (rcNow.isNotEmpty()) PlaylistStore.loginFileSet(ctx, url)
+                        }
+                        val newAddress = if (stalker != null) StalkerLogic.source(portal, mac, sn, id1, id2, stalker.model)?.encode()
+                            else if (acct != null && xHost.trim().trimEnd('/') == acct.base && xUser == acct.user && xPass == acct.pass) PlaylistLogic.normalizeUrl(url)   // login not touched: the address stays byte for byte
+                            else if (acct != null) XtreamLogic.withLogin(url, xHost, xUser, xPass)?.let { PlaylistLogic.normalizeUrl(it) }
+                            else PlaylistLogic.normalizeUrl(address)
+                        if (newAddress == null) { addressErr = if (stalker != null) STALKER_INVALID else PhoneEditLogic.ADDRESS_INVALID; return@PillButton }
+                        val addressChanged = newAddress != PlaylistLogic.normalizeUrl(url)
+                        if (ch.rename) PlaylistStore.rename(ctx, index, name)
+                        if (ownUa != uaOrig) PlaylistStore.setCustomUa(ctx, url, ownUa)   // T-628: before a new address is checked
+                        if (ch.backups) PlaylistStore.setBackups(ctx, url, backups.toList())
+                        if (ch.mode) PlaylistMode.set(ctx, url, mode)
+                        if (ch.refresh) { PlaylistRefresh.set(ctx, url, refresh); Updater.apply(ctx) }
+                        if (expiry != expiryOrig) { PlaylistExpiry.set(ctx, url, expiry); PlaylistExpiry.apply(ctx) }   // T-210
+                        if (ch.shown && !shown) PlaylistStore.setShown(ctx, index, false)
+                        // Main list: the mode is applied while parsing the stored list again (no download); retried while a
+                        // load runs, in a scope that outlives this window
+                        // S15-05: with a new address the types are applied after it, see [PlaylistStore.replaceAddressAsync]
+                        val mainMode = ch.mode && index == PlaylistStore.active
+                        if (mainMode && !addressChanged) PlaylistStore.modeChanged(ctx)
+                        val otherMode = ch.mode && !mainMode && !addressChanged
+                        if (otherMode || (ch.shown && !shown)) scope.launch {
+                            // The mode is applied while parsing the stored list again (no download); then the extra lists are rebuilt
+                            if (otherMode && !PlaylistStore.reapplyLanguages(ctx)) PlaylistStore.applyMode(ctx)
+                            if (ch.shown) PlaylistStore.applyMulti(ctx)
+                        }
+                        // Switched on: loaded in a scope that outlives this window (stored copy first, otherwise the server)
+                        if (ch.shown && shown) PlaylistStore.showAsync(ctx, listOf(index))
+                        // T-082: new main server: checked and loaded in the background, the settings above move with it
+                        if (addressChanged) PlaylistStore.replaceAddressAsync(ctx, index, newAddress, typesChanged = ch.mode)
+                        onClose()
                     }
-                    val newAddress = if (stalker != null) StalkerLogic.source(portal, mac, sn, id1, id2, stalker.model)?.encode()
-                        else if (acct != null && xHost.trim().trimEnd('/') == acct.base && xUser == acct.user && xPass == acct.pass) PlaylistLogic.normalizeUrl(url)   // login not touched: the address stays byte for byte
-                        else if (acct != null) XtreamLogic.withLogin(url, xHost, xUser, xPass)?.let { PlaylistLogic.normalizeUrl(it) }
-                        else PlaylistLogic.normalizeUrl(address)
-                    if (newAddress == null) { addressErr = if (stalker != null) STALKER_INVALID else PhoneEditLogic.ADDRESS_INVALID; return@PillButton }
-                    val addressChanged = newAddress != PlaylistLogic.normalizeUrl(url)
-                    if (ch.rename) PlaylistStore.rename(ctx, index, name)
-                    if (ch.backups) PlaylistStore.setBackups(ctx, url, backups.toList())
-                    if (ch.mode) PlaylistMode.set(ctx, url, mode)
-                    if (ch.refresh) { PlaylistRefresh.set(ctx, url, refresh); Updater.apply(ctx) }
-                    if (expiry != expiryOrig) { PlaylistExpiry.set(ctx, url, expiry); PlaylistExpiry.apply(ctx) }   // T-210
-                    if (ch.shown && !shown) PlaylistStore.setShown(ctx, index, false)
-                    // Main list: the mode is applied while parsing the stored list again (no download); retried while a
-                    // load runs, in a scope that outlives this window
-                    val mainMode = ch.mode && index == PlaylistStore.active
-                    if (mainMode) PlaylistStore.modeChanged(ctx)
-                    if ((ch.mode && !mainMode) || (ch.shown && !shown)) scope.launch {
-                        // The mode is applied while parsing the stored list again (no download); then the extra lists are rebuilt
-                        if (ch.mode && !mainMode && !PlaylistStore.reapplyLanguages(ctx)) PlaylistStore.applyMode(ctx)
-                        if (ch.shown) PlaylistStore.applyMulti(ctx)
-                    }
-                    // Switched on: loaded in a scope that outlives this window (stored copy first, otherwise the server)
-                    if (ch.shown && shown) PlaylistStore.showAsync(ctx, listOf(index))
-                    // T-082: new main server: checked and loaded in the background, the settings above move with it
-                    if (addressChanged) PlaylistStore.replaceAddressAsync(ctx, index, newAddress)
-                    onClose()
+                    PillButton("Abbrechen", light = false) { onClose() }
                 }
-                PillButton("Abbrechen", light = false) { onClose() }
             }
         }
     }
@@ -214,18 +244,21 @@ private fun ExpiryEditor(day: Long?, providerDay: Long?, onChange: (Long?) -> Un
     }
     Text(info, color = Muted, fontSize = 15.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PillButton(Lang.tr("+1 Woche"), light = true) { onChange(PlaylistExpiryLogic.addDays(base, 7)) }
-        PillButton(Lang.tr("+1 Monat"), light = true) { onChange(PlaylistExpiryLogic.addMonths(base, 1)) }
-        PillButton(Lang.tr("+1 Jahr"), light = true) { onChange(PlaylistExpiryLogic.addMonths(base, 12)) }
+        PillButton(Lang.tr("+1 Woche"), light = false) { onChange(PlaylistExpiryLogic.addDays(base, 7)) }
+        PillButton(Lang.tr("+1 Monat"), light = false) { onChange(PlaylistExpiryLogic.addMonths(base, 1)) }
+        PillButton(Lang.tr("+1 Jahr"), light = false) { onChange(PlaylistExpiryLogic.addMonths(base, 12)) }
         if (day != null) PillButton(Lang.tr("Kein Datum"), light = false) { onChange(null) }
     }
     if (providerDay != null && providerDay != day && PlaylistExpiryLogic.valid(providerDay)) {
-        PillButton(Lang.tr("Datum vom Anbieter übernehmen ({0})").replace("{0}", PlaylistExpiry.format(providerDay)), modifier = Modifier.fillMaxWidth(), light = true) {
+        PillButton(Lang.tr("Datum vom Anbieter übernehmen ({0})").replace("{0}", PlaylistExpiry.format(providerDay)), modifier = Modifier.fillMaxWidth()) {
             onChange(providerDay)
         }
     }
     Hint(Lang.tr("Erinnerung 7 Tage, 1 Tag und am Tag vor dem Ablauf, als Benachrichtigung. Nach „Übernehmen“ gilt das Datum."))
 }
+
+/** T-628: help under the identifier field (German key, see DictT628). */
+private const val CUSTOM_UA_EDIT_HINT = "Nur eintragen, wenn dein Anbieter eine bestimmte Kennung verlangt. Leer = die normale Kennung."
 
 /** T-083: shown when a Stalker portal or MAC address is not valid (German key, see DictT082). */
 private const val STALKER_INVALID = "Portal-Adresse oder MAC-Adresse ungültig."

@@ -34,6 +34,15 @@ object HomeDbLogic {
         if (trend.isEmpty()) emptyList() else (m.asSequence() + s.asSequence()).filter { LibMatch.norm(it.title) in trend }
             .distinctBy { it.kind.name + "|" + LibMatch.norm(it.title) }.toList()
 
+    /** T-645: the trending row of the database [db] (null: no database lists), then the titles only the list in memory [mem] has. */
+    fun joinTrend(db: List<Item>?, mem: List<Item>): List<Item> {
+        if (db == null) return mem
+        val key = { i: Item -> i.kind.name + "|" + LibMatch.norm(i.title) }
+        val have = db.mapTo(HashSet(), key)
+        val more = mem.filter { key(it) !in have }
+        return if (more.isEmpty()) db else db + more
+    }
+
     /**
      * Automatic genres in the database mode: the memory mode allows them up to [Classifier.MAX_TITLES] movies and series of the
      * whole list; the database mode counts the whole list ([dbTotal], the playlist's real counts), not the window.

@@ -85,7 +85,7 @@ for ($i = 1; $i -le $Runs; $i++) {
   function Num($re) { $m = [regex]::Match($g, $re); if ($m.Success) { $m.Groups[1].Value } else { "?" } }
   $fr = [pscustomobject]@{ Keys = $n; Frames = Num "Total frames rendered:\s+(\d+)"; Janky = Num "Janky frames:\s+\d+\s+\(([\d.]+)%\)"
     P90 = Num "90th percentile:\s+(\d+)ms"; P99 = Num "99th percentile:\s+(\d+)ms"; Over200 = Over200 $g }
-  if ($g -match "Failure while dumping") { S "  run $i: gfxinfo: the app did not answer the dump (main thread busy)" }
+  if ($g -match "Failure while dumping") { S "  run ${i}: gfxinfo: the app did not answer the dump (main thread busy)" }
   # the start lines: wait for Home rows (at most up to the Sports Hub time, or 60 s)
   $limit = if ($NoSports) { 60 } else { $HomeSeconds }
   $lines = @()
@@ -115,9 +115,9 @@ for ($i = 1; $i -le $Runs; $i++) {
       if (($hl | Where-Object { $_ -match "^SportPerf all-leagues " }) -and ((Get-Date) - $lastNew).TotalSeconds -ge $AfterSeconds) { break }
     }
     Set-Content (Join-Path $out "run$i-sportperf.txt") $hl
-    function SV($ev, $f) { $l = $hl | Where-Object { $_ -match "^SportPerf $ev " } | Select-Object -First 1; if (-not $l) { return "-" }; $m = if ($f -eq "at") { [regex]::Match($l, " \+(\S+)ms") } else { [regex]::Match($l, " $f=(\S+)") }; if ($m.Success) { $m.Groups[1].Value } else { "-" } }
-    $hubShown = SV "shown" "at"; $hubAll = SV "all-leagues" "at"; $hubGames = SV "shown" "games"
-    if ($hubShown -eq "-") { S "  run $i: no SportPerf 'shown' line (hub not on the Overview tab, or the app is not in front)" }
+    function SportVal($ev, $f) { $l = $hl | Where-Object { $_ -match "^SportPerf $ev " } | Select-Object -First 1; if (-not $l) { return "-" }; $m = if ($f -eq "at") { [regex]::Match($l, " \+(\S+)ms") } else { [regex]::Match($l, " $f=(\S+)") }; if ($m.Success) { $m.Groups[1].Value } else { "-" } }
+    $hubShown = SportVal "shown" "at"; $hubAll = SportVal "all-leagues" "at"; $hubGames = SportVal "shown" "games"
+    if ($hubShown -eq "-") { S "  run ${i}: no SportPerf 'shown' line (hub not on the Overview tab, or the app is not in front)" }
   }
   $o = [pscustomobject]@{
     Run = $i; Total = $tt; Create = (Ev $lines "onCreate-end"); Frame = (Ev $lines "first-frame-drawn"); ListRead = (Ev $lines "stored-list-read"); Home = (Ev $lines "home-rows-shown")

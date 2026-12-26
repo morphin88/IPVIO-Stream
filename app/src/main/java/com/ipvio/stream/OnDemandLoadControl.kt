@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -24,13 +25,21 @@ import androidx.media3.exoplayer.upstream.Allocator
  *
  * @param maxBufferUs playout time the delegate keeps loading for (its maximum buffer), upper bound of the reserve.
  * @param byteLimit byte limit given to the delegate, or -1 when it has none.
+ * @param minBufferUs T-379e: the delegate's minimum buffer (playout time); 0 = no byte limit raise.
+ * @param maxHeapBytes T-379e: the Java heap limit, caps the raise ([BufferTuneLogic.heapCap]).
  */
 @OptIn(UnstableApi::class)
 class OnDemandLoadControl(
     private val delegate: DefaultLoadControl,
     private val maxBufferUs: Long,
-    private val byteLimit: Int
+    private val byteLimit: Int,
+    private val minBufferUs: Long = 0L,
+    private val maxHeapBytes: Long = 0L
 ) : LoadControl {
+    /** T-379e: bitrate the selected audio and video tracks announce (0 = none); set per stream by [onTracksSelected]. */
+    @Volatile private var announcedBps = 0L
+    @Volatile private var raiseNoted = false
+
     /** Written by the main thread, read by the playback thread. */
     @Volatile private var onDemand = false
 
@@ -64,8 +73,15 @@ class OnDemandLoadControl(
 
     // Kotlin's "by" does not forward the default methods of a Java interface, so every method DefaultLoadControl
     // implements is passed on by hand (a missed one would fall back to the interface default, which throws or answers false).
-    override fun onTracksSelected(parameters: LoadControl.Parameters, trackGroups: TrackGroupArray, trackSelections: Array<ExoTrackSelection?>) =
+    override fun onTracksSelected(parameters: LoadControl.Parameters, trackGroups: TrackGroupArray, trackSelections: Array<ExoTrackSelection?>) {
+        // T-379e: a new stream selects its tracks: its announced bitrate replaces the old one
+        announcedBps = BufferTuneLogic.announcedBps(
+            trackSelections.filterNotNull().map { it.selectedFormat }
+                .filter { MimeTypes.isVideo(it.sampleMimeType) || MimeTypes.isAudio(it.sampleMimeType) }.map { it.bitrate }
+        )
+        raiseNoted = false
         delegate.onTracksSelected(parameters, trackGroups, trackSelections)
+    }
 
     override fun onStopped(playerId: PlayerId) = delegate.onStopped(playerId)
 
@@ -82,7 +98,15 @@ class OnDemandLoadControl(
                 parameters.bufferedDurationUs, delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong(), previewMaxUs, previewMaxBytes
             )
         ) return false
-        return delegate.shouldContinueLoading(parameters)
+        val load = delegate.shouldContinueLoading(parameters)
+        if (load || preview || minBufferUs <= 0L || byteLimit <= 0) return load
+        // T-379e: the delegate stopped at its byte limit; a high bitrate stream may not have its minimum seconds yet, so loading goes on up to the raised limit
+        val allocated = delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong()
+        val bps = BufferTuneLogic.bitrateBps(announcedBps, BufferTuneLogic.measuredBps(allocated, parameters.bufferedDurationUs))
+        val limit = BufferTuneLogic.limit(byteLimit, minBufferUs, bps, maxHeapBytes)
+        val go = BufferTuneLogic.keepLoading(false, parameters.bufferedDurationUs, minBufferUs, allocated, limit)
+        if (go && !raiseNoted && limit > byteLimit) { raiseNoted = true; Diag.note(BufferTuneLogic.line(limit, bps)) }
+        return go
     }
 
     override fun shouldContinuePreloading(playerId: PlayerId, timeline: Timeline, mediaPeriodId: MediaPeriodId, bufferedDurationUs: Long): Boolean =

@@ -74,9 +74,12 @@ object MediaProbe {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(10_000)
             .setReadTimeoutMs(15_000)
+        // T-379a: the playlist's headers of this stream, and the address without them
+        val (cleanUrl, listHeaders) = StreamHeaderLogic.split(url)
+        val holder = StreamHeaderHolder().also { it.headers = listHeaders }
         val msf = DefaultMediaSourceFactory(ctx)
-            .setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http))))
-        val retriever = MetadataRetriever.Builder(ctx, MediaItem.fromUri(url)).setMediaSourceFactory(msf).build()
+            .setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http, holder))))
+        val retriever = MetadataRetriever.Builder(ctx, MediaItem.fromUri(cleanUrl)).setMediaSourceFactory(msf).build()
         try {
             val groups = awaitGroups(retriever)
             val tracks = ArrayList<MediaProbeLogic.Track>()
@@ -109,20 +112,30 @@ object MediaProbe {
     }
 }
 
-/** Line with the checked tracks on the detail page. Shows nothing while loading, on failure or when switched off. */
+/**
+ * T-380: the checked tracks of [url] (null while loading, on failure, when switched off or without an address). Shared by
+ * [ProbeLine] and the quality chip of the two-column series page, so the file is read once.
+ */
 @Composable
-fun ProbeLine(url: String) {
+fun rememberProbe(url: String?): MediaProbeLogic.Info? {
     val ctx = LocalContext.current
     PlaybackPrefs.init(ctx)
-    if (!PlaybackPrefs.probe) return
-    val info by produceState(MediaProbe.cached(url).second, url) {
-        if (MediaProbe.cached(url).first) return@produceState
+    val on = PlaybackPrefs.probe && url != null
+    val info by produceState(if (on && url != null) MediaProbe.cached(url).second else null, url, on) {
+        if (!on || url == null) { value = null; return@produceState }
+        if (MediaProbe.cached(url).first) { value = MediaProbe.cached(url).second; return@produceState }
         // Only when the page stays open for a moment (1.4.5): a quick look or an immediate Play no longer opens a
         // second connection to the provider next to the player, and fast browsing does not start a check per title
         kotlinx.coroutines.delay(MediaProbe.START_DELAY_MS)
         value = MediaProbe.probe(ctx, url)
     }
-    val i = info ?: return
+    return info
+}
+
+/** Line with the checked tracks on the detail page. Shows nothing while loading, on failure or when switched off. */
+@Composable
+fun ProbeLine(url: String) {
+    val i = rememberProbe(url) ?: return
     val text = MediaProbeLogic.line(i, { langLabel(it) }, Lang.tr("Ton"), Lang.tr("Untertitel"))
     if (text.isEmpty()) return
     Text(raw = true, text = text, color = Muted, fontSize = spx(16), maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -4,7 +4,7 @@ package com.ipvio.stream
  * T-062: which buttons the Live TV player shows, and in which order (pure logic, no Android).
  *
  * The rewind and fast-forward buttons and "Settings" are fixed and not part of this list. Everything here can be
- * hidden or moved in Settings > Live TV. Whether a shown button is also available (needs an archive, a buffer,
+ * hidden or moved in Settings > Live TV. "Score overlay" is off until the user adds it (T-420). Whether a shown button is also available (needs an archive, a buffer,
  * several qualities ...) is decided by the player when it draws the row.
  */
 object PlayerButtonsLogic {
@@ -23,14 +23,24 @@ object PlayerButtonsLogic {
     /** Every button that can be shown or hidden, in the order used by the settings page. */
     val ALL = listOf(BACKLIVE, REC, FROMSTART, ARCHIVE, FAV, TRACKS, QUALITY, SCORE, ASPECT, SECOND, EXTERNAL)
 
-    /** Shown by default. Aspect ratio, second picture and "Open externally" are in the player menu ("Settings"). */
-    val DEFAULT = listOf(BACKLIVE, REC, FROMSTART, ARCHIVE, FAV, TRACKS, QUALITY, SCORE)
+    /**
+     * Shown by default. Aspect ratio, second picture and "Open externally" are in the player menu ("Settings"), the score
+     * overlay is only there for who adds it.
+     */
+    val DEFAULT = listOf(BACKLIVE, REC, FROMSTART, ARCHIVE, FAV, TRACKS, QUALITY)
 
     /** Stored text to list. null = never changed = default. Unknown ids and repeats are dropped; an empty text means none. */
     fun decode(stored: String?): List<String> {
         if (stored == null) return DEFAULT
         return stored.split(',').map { it.trim() }.filter { it in ALL }.distinct()
     }
+
+    /**
+     * T-420: the choice from the new key [stored]; without one, the choice made before under [former] without the score
+     * overlay, which now is off until added. null and null = never changed = default.
+     */
+    fun resolve(stored: String?, former: String?): List<String> =
+        if (stored != null || former == null) decode(stored) else decode(former) - SCORE
 
     fun encode(list: List<String>): String = list.filter { it in ALL }.distinct().joinToString(",")
 

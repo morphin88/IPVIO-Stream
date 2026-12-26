@@ -25,11 +25,24 @@ import java.nio.channels.FileChannel
  */
 object SearchKeysLogic {
     const val MAGIC = 0x4950564B   // "IPVK"
-    const val VERSION = 1
+    /**
+     * T-368: 2 = punctuation and spacing folded out of the keys. T-620: 3 = decorative letters folded. Files of an older
+     * version are not opened and [Catalog] makes them again.
+     */
+    const val VERSION = 3
     private const val NL: Byte = '\n'.code.toByte()
 
     /** Search key of a title: as [SearchIndex] folds it; a line break (the key separator) becomes a space. */
     fun keyOf(title: String): String = SearchIndex.norm(title).replace('\n', ' ')
+
+    /** Temporary file of the database writer for the key file [keys]. */
+    fun loadTmp(keys: File): File = File(keys.path + ".tmp")
+
+    /**
+     * T-570: temporary file of a rebuild by the search ([KeysRebuildLogic]). Never a name of [loadTmp] or its parts: a load can
+     * write at the same time. Starts with `pl_` and ends with `.tmp`, so the stale-file clean-up knows it.
+     */
+    fun rebuildTmp(keys: File): File = File(keys.path + ".rebuild.tmp")
 
     /** Row numbers of the hits, movies and series apart, in the order [SearchIndex.find] returns them. */
     class Hits(val movies: LongArray, val series: LongArray) {
@@ -87,7 +100,7 @@ object SearchKeysLogic {
                                 if (buf[i] == NL && row < p.n) { o.writeInt(pos); row++ }
                             }
                         }
-                        require(row == p.n) { "keys" }
+                        require(row == p.n && pos.toLong() == p.bytes) { "keys" }   // T-570: also not more than this writer wrote
                     }
                     FileInputStream(p.file).use { it.copyTo(o, 64 * 1024) }
                     for (i in 0 until pad(p.bytes)) o.write(0)
@@ -103,8 +116,14 @@ object SearchKeysLogic {
         }
 
         companion object {
-            /** The temporary part files next to [out] (for clean-up). */
-            fun partsOf(out: File): List<File> = listOf(File(out.path + ".1.tmp"), File(out.path + ".2.tmp"))
+            /** T-570: [out] and its two parts: every file one writer makes. */
+            fun filesOf(out: File): List<File> = listOf(out, File(out.path + ".1.tmp"), File(out.path + ".2.tmp"))
+
+            /**
+             * Every temporary file that can lie next to [out] ([loadTmp]) when a playlist is deleted: its parts and, T-570, the
+             * files of a rebuild. Not for the start of a writer: a rebuild may be running ([filesOf]).
+             */
+            fun partsOf(out: File): List<File> = filesOf(out).drop(1) + filesOf(rebuildTmp(File(out.path.removeSuffix(".tmp"))))
         }
     }
 

@@ -86,4 +86,13 @@ class TrendingLogicTest {
         val seed = TrendingLogic.quickPick(listOf("a", "b", "c")) { it != "b" }
         assertEquals(seed, TrendingLogic.keepHero(seed, listOf("x", "a", "b", "c"), sameTab = true))
     }
+
+    /** T-644: a Korean film listed by the provider under its English name has neither the German nor the original title. */
+    @Test
+    fun trendingTitlesAreAskedInGermanAndEnglish() {
+        val r = TrendingLogic.requests()
+        assertEquals(12, r.toSet().size)
+        for (type in listOf("movie", "tv")) for (page in 1..3) for (lang in listOf("de-DE", "en-US"))
+            assertTrue("$type $page $lang", "$type/week?language=$lang&page=$page" in r)
+    }
 }

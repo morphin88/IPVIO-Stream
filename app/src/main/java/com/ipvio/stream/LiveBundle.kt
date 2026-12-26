@@ -6,6 +6,7 @@ package com.ipvio.stream
  *
  * Two channels are the same channel only if their names are equal after removing the country prefix and quality words AND they have
  * the same language tag, so "RTL" is never merged with "Super RTL" and "DE: Sport1 HD" is never merged with "TR: Sport1".
+ * T-535: and not two different countries: "UK: ESPN" and "US: ESPN" are both English, but two programmes.
  */
 object LiveBundleLogic {
     /** Quality words and resolution tags that are not part of the channel name. */
@@ -61,7 +62,10 @@ object LiveBundleLogic {
     )
 
     // Bundling a big list (all channels) takes noticeable time: results of the last lists are kept (same list object = same result)
-    private val cache = ArrayList<Pair<List<Item>, Result>>()
+    private val cache = ListResults<Item, Result>(max = 6)
+
+    /** T-569: frees the results of earlier lists ([ScreenCaches]); those of the list in use stay. */
+    internal val kept: ListResults<Item, *> get() = cache
 
     /**
      * T-277: one bundling pass at a time for the big lists; the cache is locked only for the look-up and the store, so a
@@ -74,18 +78,40 @@ object LiveBundleLogic {
         synchronized(computeLock) {
             cached(items)?.let { return it }
             val r = bundleNow(items)
-            synchronized(this) { cache.add(0, items to r); while (cache.size > 6) cache.removeAt(cache.size - 1) }
+            cache.put(items, r)
             return r
         }
     }
 
     /** The stored result for this list object, or null. Never bundles: safe while composing (T-277). */
-    fun cached(items: List<Item>): Result? = synchronized(this) { cache.firstOrNull { it.first === items }?.second }
+    fun cached(items: List<Item>): Result? = cache.get(items)
 
     /** Lists up to this size are bundled at once (cheap) and not kept in the cache. */
     const val CACHE_MIN = 300
 
     private val computeLock = Any()
+
+    /** Country of a channel: its own tag, otherwise the one of its category; null = none named. [cache]: per category name. */
+    private fun country(i: Item, cache: HashMap<String, String?>): String? =
+        CountryTagLogic.ofTitle(i.title) ?: cache.getOrPut(i.group) { CountryTagLogic.iso(CountryTagLogic.keyOf(i.group, "")) }
+
+    /**
+     * T-535: splits channels of one name and language by country, in order of first appearance. A channel without a country
+     * stays with the others while they name at most one; with two or more it is not clear where it belongs, so it stands alone.
+     */
+    private fun byCountry(g: List<Item>, cache: HashMap<String, String?>): List<List<Item>> {
+        if (g.size < 2) return listOf(g)
+        val parts = g.groupBy { country(it, cache)?.let { c -> if (c == "GB") "UK" else c } }
+        return if (parts.keys.count { it != null } < 2) listOf(g) else parts.values.toList()
+    }
+
+    /** [me] and its other qualities in [all], best first: the same rule as in the channel list. */
+    fun qualities(me: Item, all: List<Item>): List<Item> {
+        val base = baseName(me.title)
+        if (base.isEmpty()) return listOf(me)
+        val same = all.filter { it.lang == me.lang && baseName(it.title) == base }
+        return (byCountry(same, HashMap()).firstOrNull { p -> p.any { it.id == me.id } } ?: listOf(me)).sortedByDescending { rank(it.title, it.quality) }
+    }
 
     private fun bundleNow(items: List<Item>): Result {
         val groups = LinkedHashMap<String, ArrayList<Item>>()
@@ -97,7 +123,8 @@ object LiveBundleLogic {
         }
         val out = ArrayList<Item>(groups.size)
         val variants = HashMap<String, List<Item>>()
-        for (g in groups.values) {
+        val countries = HashMap<String, String?>()
+        for (g in groups.values.flatMap { byCountry(it, countries) }) {
             if (g.size == 1) { out.add(g[0]); continue }
             val sorted = g.sortedByDescending { rank(it.title, it.quality) }
             out.add(sorted[0])

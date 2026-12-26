@@ -1,7 +1,8 @@
 package com.ipvio.stream
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import com.ipvio.stream.DiscoverIntroLogic as I
@@ -42,13 +41,15 @@ fun DiscoverIntro(first: Modifier = Modifier, onAnswer: (I.Answer) -> Unit) {
             Text(line, color = Tok.TextLow, fontSize = spx(19), lineHeight = spx(27), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = dpx(24)))
         }
         // DESIGN.md 4.1: pills, glass at rest, white focus; the first answer has the focus. Wraps on a narrow phone screen.
-        FlowRow(
-            Modifier.padding(top = dpx(18)),
-            horizontalArrangement = Arrangement.spacedBy(dpx(14), Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(dpx(12))
-        ) {
-            PillButton(I.label(I.Answer.TURN_ON), first, icon = AIcon.Sparkle) { onAnswer(I.Answer.TURN_ON) }
-            PillButton(I.label(I.Answer.CUSTOMIZE), icon = AIcon.Gear) { onAnswer(I.Answer.CUSTOMIZE) }
-            PillButton(I.label(I.Answer.SKIP)) { onAnswer(I.Answer.SKIP) }
+        KeyGroup { group ->
+            FlowRow(
+                group.padding(top = dpx(18)),
+                horizontalArrangement = Arrangement.spacedBy(dpx(14), Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(dpx(12))
+            ) {
+                PillButton(I.label(I.Answer.TURN_ON), first, light = true, icon = AIcon.Sparkle) { onAnswer(I.Answer.TURN_ON) }
+                PillButton(I.label(I.Answer.CUSTOMIZE), icon = AIcon.Gear) { onAnswer(I.Answer.CUSTOMIZE) }
+                PillButton(I.label(I.Answer.SKIP)) { onAnswer(I.Answer.SKIP) }
+            }
         }
     }
 }
@@ -71,13 +72,16 @@ fun DiscoverSetupStep(onDone: (I.Answer) -> Unit) {
     val answer: (I.Answer) -> Unit = { a -> discoverAnswer(ctx, a); onDone(a) }
     BackHandler { answer(I.BACK) }
     LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { first.requestFocus() }.getOrDefault(false) } }
-    Box(
-        Modifier.fillMaxSize()
-            .background(Bg)
-            .background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), radius = 1400f))
-            .padding(horizontal = DS.PageX, vertical = DS.PageY),
-        contentAlignment = Alignment.Center
-    ) {
-        DiscoverIntro(Modifier.focusRequester(first), answer)
+    // T-392: key look, "Turn on" is the main action; the page scrolls on a low phone screen
+    Box(Modifier.fillMaxSize().setupPage().padding(horizontal = DS.PageX, vertical = if (isTouch()) dpx(8) else DS.PageY), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(dpx(12)),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(dpx(28))
+        ) {
+            DiscoverIntro(Modifier.focusRequester(first), answer)
+            // T-276j (decision D5): the step exists only with a TMDB key; a hint, nothing to press or to switch on here
+            Text(SmartCatTexts.SETUP_HINT, color = Tok.TextLow, fontSize = spx(17), lineHeight = spx(24), textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = dpx(900)))
+        }
     }
 }

@@ -1,7 +1,5 @@
 package com.ipvio.stream
 
-import androidx.compose.foundation.border
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -52,10 +48,11 @@ fun RemoteOverlay(modifier: Modifier = Modifier) {
     val ip = remember { PhoneImport.localIp() }
     val server = remember { RemoteHub.start(ctx) }
     fun close() { RemoteUi.show = false }
-    BackHandler { close() }
-    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { focus.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
+    PageWindow(::close) {
+    // T-230 (C2): as soon as it can take the focus; T-601: inside the window, so the request starts when its content exists
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(600)) { runCatching { focus.requestFocus() }.getOrDefault(false) } }
     androidx.compose.foundation.layout.Box(
-        modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f))
+        modifier.fillMaxSize().background(DS.Scrim)
             // Back closes the card with ONE press, whatever has the focus (the BackHandler alone needed two presses on the Fire TV)
             .onPreviewKeyEvent { ev ->
                 if (ev.key == Key.Back) { if (ev.type == KeyEventType.KeyDown) close(); true } else false
@@ -64,30 +61,31 @@ fun RemoteOverlay(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Column(
-            Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel))
+            Modifier.widthIn(max = 640.dp).windowSurface()
                 .then(if (SettingsTouchLogic.cardScrolls(isTouch())) Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()) else Modifier)   // T-224j (P2)
                 .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Mit dem Handy suchen", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            WindowTitle("Mit dem Handy suchen")
             if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = DS.Warning, fontSize = 17.sp)
             else if (server == null) Text("Der Server konnte nicht gestartet werden.", color = DS.Warning, fontSize = 17.sp)
             else {
-                val addr = "http://$ip:${server.port}/r?code=${server.code}"
+                val addr = "http://$ip:${server.port}/r"   // T-655: no code in it, the phone confirms once with the code
                 QrImage(addr, 280.dp)
                 Text("Mit der Handy-Kamera scannen", color = Muted, fontSize = 16.sp)
-                Text("http://$ip:${server.port}/r", color = Accent2, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, raw = true)
+                Text("http://$ip:${server.port}/r", color = Accent2, fontSize = 20.sp, fontWeight = FontWeight.Bold, raw = true)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Code", color = Muted, fontSize = 16.sp)
-                    Text(server.code, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, raw = true)
+                    Text(server.code, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, raw = true)
                 }
                 Text(
                     "Suche und starte Filme, Serien und Sender am Handy. Handy und Fernseher müssen im selben WLAN sein.",
                     color = Muted, fontSize = 15.sp
                 )
             }
-            PillButton("Schließen", Modifier.focusRequester(focus), light = true) { close() }
+            PillButton("Schließen", Modifier.focusRequester(focus)) { close() }
         }
+    }
     }
 }

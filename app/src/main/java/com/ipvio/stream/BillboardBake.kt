@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -28,7 +30,14 @@ import coil.Coil
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -38,19 +47,25 @@ import kotlin.math.roundToInt
  */
 class BillboardShades(bg: Color, cinema: Boolean, readShade: Boolean, private val dim: Float) {
     /** T-220: reading shade from the left, behind title, meta line and description. */
-    private val read: Brush? = if (readShade) Brush.horizontalGradient(*BillboardLogic.READ_SHADE.map { (x, a) -> x to bg.copy(alpha = a) }.toTypedArray()) else null
+    private val read: Brush? = if (readShade) sideGradient(*BillboardLogic.READ_SHADE.map { (x, a) -> x to bg.copy(alpha = a) }.toTypedArray()) else null
     private val fade: Brush = verticalBrush(bg, cinema)
 
     /** [k] scales the two gradients (1 - calm fade; 0 = none), [dimK] the darkening of the search. */
     /** T-320c (bit SHADE_LIVE): only the reading shade, scaled by [k], drawn over a picture that was baked without it. */
     fun drawRead(scope: DrawScope, k: Float) { if (k > 0f) read?.let { scope.drawRect(it, alpha = k) } }
 
-    fun draw(scope: DrawScope, k: Float, dimK: Float = 1f) {
+    /** T-524: with [box] the two gradients are drawn only inside it (same coordinates as over the whole window); the darkening is not cut. */
+    fun draw(scope: DrawScope, k: Float, dimK: Float = 1f, box: BillboardBakeLogic.Box? = null) {
         if (k > 0f) {
-            read?.let { scope.drawRect(it, alpha = k) }
-            scope.drawRect(fade, alpha = k)
+            if (box == null) gradients(scope, k)
+            else scope.clipRect(box.left.toFloat(), box.top.toFloat(), box.right.toFloat(), box.bottom.toFloat()) { gradients(this, k) }
         }
         if (dim > 0f && dimK > 0f) scope.drawRect(Color.Black, alpha = dim * dimK)
+    }
+
+    private fun gradients(scope: DrawScope, k: Float) {
+        read?.let { scope.drawRect(it, alpha = k) }
+        scope.drawRect(fade, alpha = k)
     }
 
     companion object {
@@ -62,7 +77,7 @@ class BillboardShades(bg: Color, cinema: Boolean, readShade: Boolean, private va
 
 /** T-318e: the two gradients of the Hero at the top of Home (stops as before; the radial vignette is gone). Drawn into the baked bitmap, or live while there is none. */
 class HeroShades(bg: Color) {
-    private val left = Brush.horizontalGradient(0f to bg, 0.28f to bg.copy(alpha = .9f), 0.5f to bg.copy(alpha = .45f), 0.72f to Color.Transparent)
+    private val left = sideGradient(0f to bg, 0.28f to bg.copy(alpha = .9f), 0.5f to bg.copy(alpha = .45f), 0.72f to Color.Transparent)
     private val vert = Brush.verticalGradient(0f to bg.copy(alpha = .55f), 0.22f to Color.Transparent, 0.62f to Color.Transparent, 0.88f to bg.copy(alpha = .85f), 1f to bg)
     fun draw(scope: DrawScope) { scope.drawRect(left); scope.drawRect(vert) }
 }
@@ -85,9 +100,13 @@ object BillboardBake {
         if (cache.maxSize() != n) cache.resize(n)
     }
 
-    fun peek(key: String): ImageBitmap? = cache.get(key)
+    /** Side of the text of the pictures in the caches: a change of the language makes them again (T-396). */
+    private var rtl: Boolean? = null
+    private fun checkSide() { val r = SidebarWidthLogic.isRtl(Lang.code()); if (rtl != r) { if (rtl != null) clear(); rtl = r } }
 
-    fun peekHero(key: String): ImageBitmap? = heroCache.get(key)
+    fun peek(key: String): ImageBitmap? { checkSide(); return cache.get(key) }
+
+    fun peekHero(key: String): ImageBitmap? { checkSide(); return heroCache.get(key) }
 
     fun clear() { cache.evictAll(); heroCache.evictAll() }
 
@@ -95,13 +114,16 @@ object BillboardBake {
     fun count(): Int = cache.size() + heroCache.size()
     fun bytes(): Long = (cache.snapshot().values + heroCache.snapshot().values).sumOf { it.asAndroidBitmap().allocationByteCount.toLong() }
 
-    /** The baked picture for [url], from the cache or made now (decoding by Coil, drawing on the default dispatcher); null if the picture cannot be loaded. */
+    /** The baked picture for [url], from the cache or made now (decoding by Coil, drawing on the default dispatcher); null if the picture cannot be loaded or made. */
     suspend fun bake(ctx: Context, url: String, key: String, windowW: Int, windowH: Int, cinema: Boolean, readShade: Boolean, dim: Float, bg: Color, half: Boolean = false): ImageBitmap? {
         cache.get(key)?.let { return it }
         val small = DevicePerf.profile.smallImages   // T-307d
         fit(small)
         val src = source(ctx, url, small, half) ?: return null
-        val out = withContext(Dispatchers.Default) { bbTrace("bb.bake") { render(src, windowW, windowH, cinema, readShade, dim, bg, small, half) } }
+        // T-579: no memory for the picture: none is shown (as when it cannot be loaded), instead of the end of the app
+        val out = withContext(Dispatchers.Default) {
+            BillboardBakeLogic.orNone(::clear) { bbTrace("bb.bake") { render(src, windowW, windowH, cinema, readShade, dim, bg, small, half) } }
+        } ?: return null
         cache.put(key, out)
         return out
     }
@@ -128,9 +150,9 @@ object BillboardBake {
         if (heroCache.maxSize() != n) heroCache.resize(n)
         val src = source(ctx, url, small) ?: return null
         val out = withContext(Dispatchers.Default) {
-            bbTrace("bb.bakeHero") {
+            BillboardBakeLogic.orNone(::clear) { bbTrace("bb.bakeHero") {
                 val size = BillboardBakeLogic.bakeSize(w, h, src.width, small)
-                val crop = BillboardBakeLogic.cropRect(src.width, src.height, size.w, size.h, 1f, 0f)
+                val crop = BillboardBakeLogic.cropRect(src.width, src.height, size.w, size.h, if (SidebarWidthLogic.isRtl(Lang.code())) 0f else 1f, 0f)
                 val img = ImageBitmap(size.w, size.h, ImageBitmapConfig.Argb8888, hasAlpha = false)
                 CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(img), Size(size.w.toFloat(), size.h.toFloat())) {
                     drawRect(bg)
@@ -138,8 +160,8 @@ object BillboardBake {
                     HeroShades(bg).draw(this)
                 }
                 finish(img)
-            }
-        }
+            } }
+        } ?: return null
         heroCache.put(key, out)
         return out
     }
@@ -161,7 +183,7 @@ object BillboardBake {
 
     private fun render(src: Bitmap, windowW: Int, windowH: Int, cinema: Boolean, readShade: Boolean, dim: Float, bg: Color, small: Boolean, half: Boolean = false): ImageBitmap {
         val size = BillboardBakeLogic.bakeSize(windowW, windowH, src.width, small, half)
-        val crop = BillboardBakeLogic.cropRect(src.width, src.height, size.w, size.h, if (cinema) 0.5f else 1f, if (cinema) 0.5f else 0f)
+        val crop = BillboardBakeLogic.cropRect(src.width, src.height, size.w, size.h, if (cinema) 0.5f else if (SidebarWidthLogic.isRtl(Lang.code())) 0f else 1f, if (cinema) 0.5f else 0f)
         val out = ImageBitmap(size.w, size.h, ImageBitmapConfig.Argb8888, hasAlpha = false)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(out), Size(size.w.toFloat(), size.h.toFloat())) {
             drawRect(bg)
@@ -176,36 +198,54 @@ object BillboardBake {
  * T-294: the baked pictures on screen. [cur] is the picture of the shown title (null: none, e.g. a live channel); while a title changes,
  * [prev] is the one before and [t] runs from 0 to 1 (same length and curve as the `Crossfade` before). The old picture stays until the new
  * one is baked: [show] is called only with a finished bitmap.
+ *
+ * T-579: a fade runs in a job of the deck, not in the effect that asked for it. The next title cancels that effect, and the half-done mix
+ * of two pictures stayed until its own picture was baked. The job ends with the page ([RememberObserver]), so use it with `remember`.
  */
 @Stable
-class BakedDeck {
+class BakedDeck : RememberObserver {
     var cur by mutableStateOf<ImageBitmap?>(null)
         private set
     var prev by mutableStateOf<ImageBitmap?>(null)
         private set
     val t = Animatable(1f)
 
+    private val job = SupervisorJob()
+    private var fade: Job? = null
+    /** The picture asked for last: [cur], or about to be. */
+    private var wanted: ImageBitmap? = null
+
+    /** Shows [img] and returns at once; the fade goes on by itself. The picture shown already changes nothing. */
     suspend fun show(img: ImageBitmap?, fadeMs: Int) {
-        if (img === cur) { if (prev != null) finish(); return }
-        prev = cur
-        cur = img
-        if (fadeMs <= 0 || prev == null) { finish(); return }
-        t.snapTo(0f)
-        t.animateTo(1f, tween(fadeMs))
-        prev = null
+        if (img === wanted) return
+        wanted = img
+        val before = fade
+        // the frame clock and the thread of the caller, but not its life
+        fade = CoroutineScope(currentCoroutineContext().minusKey(Job) + job).launch(start = CoroutineStart.UNDISPATCHED) {
+            before?.cancelAndJoin()   // from here to the first step of the fade nothing waits, so no frame shows a wrong mix
+            prev = cur
+            cur = img
+            if (fadeMs > 0 && prev != null) {
+                t.snapTo(0f)
+                t.animateTo(1f, tween(fadeMs))
+            } else t.snapTo(1f)
+            prev = null
+        }
     }
 
-    /** Ends a fade at once (also one that an interrupted effect left half done). */
-    suspend fun finish() {
-        t.snapTo(1f)
-        prev = null
-    }
+    override fun onRemembered() = Unit
+    override fun onForgotten() = job.cancel()
+    override fun onAbandoned() = job.cancel()
 }
 
 /**
  * T-296: lets the root background know that the billboard paints a rect opaque. [BakedBackdrop] sets [covers] while it is composed; the root
  * background asks it in its draw step. The answer reads Compose states (fade, hole, pictures), so it is right for the frame being drawn.
+ *
+ * T-470: [covers] itself is a Compose state too. The root keeps what it last drew until a state it read changes, and the window has no
+ * background of its own: with a plain field, a billboard that left a page inside its own layer (`screenEnter`) never made the root
+ * fill again, so old pages stayed on the screen under the next ones.
  */
 object BillboardCover {
-    @Volatile var covers: ((androidx.compose.ui.geometry.Rect) -> Boolean)? = null
+    var covers by mutableStateOf<((androidx.compose.ui.geometry.Rect) -> Boolean)?>(null)
 }

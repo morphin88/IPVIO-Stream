@@ -12,7 +12,7 @@ class DiscoverMenuLogicTest {
 
     @Test fun discoverIsTheNewLastId() {
         assertEquals(13, MenuLogic.DISCOVER)
-        assertEquals(14, MenuLogic.COUNT)
+        assertEquals(16, MenuLogic.COUNT)
         assertTrue(MenuLogic.DISCOVER in MenuLogic.DEFAULT_ORDER)
         assertEquals(MenuLogic.COUNT, MenuLogic.DEFAULT_ORDER.toSet().size)
         // Not hidden through menu_hidden: the Discover gate decides, the user's hidden list stays as it was
@@ -23,11 +23,11 @@ class DiscoverMenuLogicTest {
     @Test fun storedOrderFromBeforeStaysValid_discoverGoesInFrontOfSettings() {
         // The full default order of 1.x as stored before T-275e
         val old = "0,3,1,2,10,6,7,8,9,4,11,12,5"
-        assertEquals(listOf(0, 3, 1, 2, 10, 6, 7, 8, 9, 4, 11, 12, 13, 5), MenuLogic.parseOrder(old))
+        assertEquals(listOf(0, 3, 1, 2, 14, 15, 10, 6, 7, 8, 9, 4, 11, 12, 13, 5), MenuLogic.parseOrder(old))   // T-276f: Anime after Series
         // A user order with Settings in the middle: every old position is kept, Discover lands in front of Settings
-        assertEquals(listOf(0, 1, 13, 5, 3, 2, 10, 6, 7, 8, 9, 4, 11, 12), MenuLogic.parseOrder("0,1,5,3,2,10,6,7,8,9,4,11,12"))
+        assertEquals(listOf(0, 1, 13, 5, 3, 2, 14, 15, 10, 6, 7, 8, 9, 4, 11, 12), MenuLogic.parseOrder("0,1,5,3,2,10,6,7,8,9,4,11,12"))
         // An order that already holds Discover keeps its place
-        assertEquals(listOf(13, 0, 3, 1, 2, 10, 6, 7, 8, 9, 4, 11, 12, 5), MenuLogic.parseOrder("13,0,3,1,2,10,6,7,8,9,4,11,12,5"))
+        assertEquals(listOf(13, 0, 3, 1, 2, 14, 15, 10, 6, 7, 8, 9, 4, 11, 12, 5), MenuLogic.parseOrder("13,0,3,1,2,10,6,7,8,9,4,11,12,5"))
     }
 
     @Test fun storedHiddenListKeepsWorking() {
@@ -36,7 +36,7 @@ class DiscoverMenuLogicTest {
         assertEquals(listOf(4, 13), MenuLogic.parseHidden("4,13"))
         assertEquals(listOf(13), MenuLogic.toggle(emptyList(), MenuLogic.DISCOVER))
         // Ids beyond the menu are still dropped
-        assertEquals(listOf(4), MenuLogic.parseHidden("4,14,99"))
+        assertEquals(listOf(4), MenuLogic.parseHidden("4,16,99"))
     }
 
     @Test fun entryFollowsMainSwitchAndMenuOff() {

@@ -96,7 +96,6 @@ Kurdî¦Kurdî¦¦¦¦¦¦¦
 Tiếng Việt¦Tiếng Việt¦¦¦¦¦¦¦
 ไทย¦ไทย¦¦¦¦¦¦¦
 Filipino¦Filipino¦¦¦¦¦¦¦
-Boomer Mode¦Boomer Mode¦¦¦¦¦¦¦
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦The portal rejected the login. Check the address and MAC address.¦¦¦¦¦¦¦
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Create a backup, reinstall the app and restore the backup.¦¦¦¦¦¦¦
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦¦¦¦¦¦¦

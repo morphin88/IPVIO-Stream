@@ -15,3 +15,16 @@ object VariantPref {
         prefs(c).edit().putString(id, (q ?: "") + "|" + (lang ?: "") + "|" + (label ?: "")).apply()
     }
 }
+
+/** T-631: "Hide episode pictures" of a series, see [EpisodePicturesLogic]. */
+object EpisodePicturesPref {
+    private fun prefs(c: Context) = Profiles.sp(c, "ipvio_variants")
+
+    fun hidden(c: Context, seriesId: String): Boolean =
+        EpisodePicturesLogic.hidden(prefs(c).getString(EpisodePicturesLogic.key(seriesId), null))
+
+    fun set(c: Context, seriesId: String, hidden: Boolean) {
+        val k = EpisodePicturesLogic.key(seriesId)
+        prefs(c).edit().apply { if (hidden) putString(k, EpisodePicturesLogic.HIDDEN) else remove(k) }.apply()
+    }
+}

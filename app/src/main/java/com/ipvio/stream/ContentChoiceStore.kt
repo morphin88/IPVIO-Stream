@@ -40,6 +40,29 @@ object ContentChoiceStore {
     fun seen(c: Context, url: String): Set<String> =
         runCatching { seenFile(c, url).readLines().filter { it.isNotEmpty() }.toHashSet() }.getOrDefault(emptySet())
 
+    /**
+     * S16-14: copies the choice of [from], with its list of seen categories, to [to]: before the list of the new address is
+     * read. Returns the step that takes the copy back (the new address did not load), or null when [from] has no choice.
+     */
+    fun carry(c: Context, from: String, to: String): (() -> Unit)? {
+        val p = prefs(c)
+        val a = key(from)
+        val b = key(to)
+        val choice = p.getString(a, null) ?: return null
+        if (a == b) return null
+        val before = p.getString(b, null)
+        val beforeOnly = p.getBoolean(b + "_only", false)
+        val seenBefore = runCatching { seenFile(c, to).takeIf { it.exists() }?.readText() }.getOrNull()
+        p.edit().putString(b, choice).putBoolean(b + "_only", onlyChosen(c, from)).apply()
+        runCatching { seenFile(c, from).takeIf { it.exists() }?.copyTo(seenFile(c, to), overwrite = true) }
+        return {
+            val e = p.edit()
+            if (before == null) e.remove(b).remove(b + "_only") else e.putString(b, before).putBoolean(b + "_only", beforeOnly)
+            e.apply()
+            runCatching { if (seenBefore == null) seenFile(c, to).delete() else seenFile(c, to).writeText(seenBefore) }
+        }
+    }
+
     fun clear(c: Context, url: String) {
         prefs(c).edit().remove(key(url)).remove(key(url) + "_only").apply()
         runCatching { seenFile(c, url).delete() }

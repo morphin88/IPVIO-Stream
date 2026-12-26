@@ -20,10 +20,15 @@ object SectionSourceLogic {
     const val SECTION_LIVE = 3
 
     /** Can a playlist with content mode [mode] supply the section [section]? Live TV needs live channels, movies and series need VOD. */
-    fun eligible(mode: Int, section: Int): Boolean = when (section) {
-        SECTION_LIVE -> mode != MODE_VOD_ONLY
-        SECTION_MOVIES, SECTION_SERIES -> mode != MODE_LIVE_ONLY
-        else -> false
+    fun eligible(mode: Int, section: Int): Boolean {
+        // T-371: modes 3 to 6 are the other combinations of the three types ([PlaylistModeLogic]); 0 to 2 are as before
+        val types = PlaylistModeLogic.maskOf(mode)
+        return when (section) {
+            SECTION_LIVE -> types and PlaylistModeLogic.LIVE != 0
+            SECTION_MOVIES -> types and PlaylistModeLogic.MOVIES != 0
+            SECTION_SERIES -> types and PlaylistModeLogic.SERIES != 0
+            else -> false
+        }
     }
 
     /**

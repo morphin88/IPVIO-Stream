@@ -52,19 +52,14 @@ Was möchtest du sehen?¦ماذا تريد أن تشاهد؟
 Die Inhalte werden geladen …¦جارٍ تحميل المحتوى …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦لا يوجد شيء لعرضه هنا بعد. يُرجى إعداد الشاشة.
 Zum Beenden weiter halten …¦استمر بالضغط للإنهاء …
-Boomer Mode beenden¦إنهاء وضع Boomer
 Gib die PIN ein.¦أدخل رمز PIN.
 Dieser Sender ist gerade nicht verfügbar¦هذه القناة غير متاحة حاليًا
 Du kommst gleich wieder zur Auswahl.¦ستعود إلى الاختيار خلال لحظات.
 So sieht es aus¦هكذا يبدو
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦وضع Boomer محمي برمز PIN الخاص بالرقابة الأبوية.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦يحتاج وضع Boomer إلى رمز PIN من 4 أرقام، وهو يحمي الرقابة الأبوية أيضًا.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦واجهة بسيطة جدًا للآباء والأجداد: مربعات كبيرة مع صور، بلا قوائم أو بحث أو إعدادات. اضبط كل شيء هنا، وما على المستخدم سوى الاختيار.
-Boomer Mode jetzt starten¦بدء وضع Boomer الآن
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦سيتحول التطبيق فورًا إلى الواجهة البسيطة. اضبط كل شيء مسبقًا. للعودة إلى التطبيق العادي: اضغط زر الرجوع لمدة 10 ثوانٍ ثم أدخل رمز PIN.
 Automatischer Start nach dem Einschalten: bereit¦التشغيل التلقائي بعد التشغيل: جاهز
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦التشغيل التلقائي: إذن «العرض فوق التطبيقات الأخرى» مفقود
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦في وضع Boomer، يفتح IPVIO Stream تلقائيًا عند تشغيل التلفاز أو جهاز البث. بعض الأجهزة (مثل بعض طُرز Fire TV) قد تحظر ذلك رغم ذلك.
 Was der Bildschirm zeigt¦ما تعرضه الشاشة
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦فعّل الصفوف أو عطّلها، ورتّبها باستخدام «أعلى» و«أسفل». الصفوف الفارغة تُخفى تلقائيًا.
 Sender auswählen¦اختيار القنوات

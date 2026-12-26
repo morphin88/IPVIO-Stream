@@ -30,7 +30,7 @@ data class UpdateInfo(
  * "Update available" in the bell at the top right and installs on a button press. Android always asks once
  * (for apps outside the Play Store it does not work entirely without confirmation).
  *
- * A custom address (Settings > About) still works: either a GitHub API address
+ * A custom address (Settings > Updates) still works: either a GitHub API address
  * (https://api.github.com/repos/NAME/REPO/releases/latest) or a small JSON file
  * {"versionCode": 2, "versionName": "1.1", "apk": "ipvio.apk", "sha256": "(optional)", "notes": "What's new"}.
  *
@@ -150,6 +150,7 @@ object AppUpdate {
      * At most every 10 minutes, so quick restarts do not use up GitHub's request limit. Errors stay invisible.
      */
     suspend fun startCheck(c: Context) {
+        withContext(Dispatchers.IO) { runCatching { dropInstalledDownload(c) } }
         if (!auto(c)) return
         val now = System.currentTimeMillis()
         val last = prefs(c).getLong("last_start", 0L)
@@ -157,6 +158,21 @@ object AppUpdate {
         prefs(c).edit().putLong("last_start", now).apply()
         check(c)
     }
+
+    /**
+     * T-602: the downloaded update goes once it is installed (or older than the app). Only the app's own file; one that cannot be
+     * read (a broken download) or is newer stays, the next download replaces it.
+     */
+    private fun dropInstalledDownload(c: Context) {
+        val f = downloadFile(c)
+        if (!f.isFile) return
+        val pi = c.packageManager.getPackageArchiveInfo(f.path, 0) ?: return
+        if (pi.packageName != c.packageName) return
+        val code = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+        if (UpdateCacheLogic.done(code, currentCode(c))) f.delete()
+    }
+
+    private fun downloadFile(c: Context) = File(c.cacheDir, "updates/ipvio-update.apk")
 
     private fun remember(c: Context, u: UpdateInfo?) {
         val e = prefs(c).edit()
@@ -201,8 +217,8 @@ object AppUpdate {
     /** Downloads the APK into the cache; [onProgress] delivers percent (0..100) or -1 for unknown size. */
     suspend fun download(c: Context, info: UpdateInfo, onProgress: (Int) -> Unit): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val dir = File(c.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-            val out = File(dir, "ipvio-update.apk")
+            val out = downloadFile(c)
+            out.parentFile?.apply { mkdirs(); listFiles()?.forEach { it.delete() } }
             val client = Net.withTimeouts(15, 60)
             client.newCall(Request.Builder().url(info.apkUrl).header("User-Agent", "IPVIO Stream").build()).execute().use { r ->
                 if (!r.isSuccessful) error("Fehler ${r.code}")

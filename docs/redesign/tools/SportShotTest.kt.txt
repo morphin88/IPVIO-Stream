@@ -1,0 +1,204 @@
+package com.ipvio.stream
+
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The Sports Hub with invented leagues, teams, games, channels and programme. No network: every cache is filled, also with empty days. */
+abstract class SportShotBase : AppShotBase() {
+    private val far = System.currentTimeMillis() + 3_600_000L
+    private val now = System.currentTimeMillis() / 1000
+
+    private fun t(name: String, abbr: String, color: String, score: String? = null, win: Boolean = false) =
+        SportData.Team(name, name.substringAfter(' '), abbr, null, score, win, null, color, abbr)
+
+    protected fun g(id: String, league: String, state: Int, start: Long, detail: String, h: SportData.Team, a: SportData.Team, status: String = "") =
+        SportData.Game(id, league, "Fußball", start, state, detail, h, a, statusName = status, venue = "Halvern, Stadion am Deich")
+
+    private val channelNames = listOf("Arena Sport 1", "Arena Sport 2", "Sport Halvern HD", "Deich Sport", "Sport Nord", "Kontra Sport 3", "Sport Aktuell", "Sport Insel TV", "Lokal TV Halvern")
+    protected val channels = channelNames.mapIndexed { i, n -> Item("ch$i", Kind.LIVE, n, null, "", null, if (i < 8) "Sport" else "Lokal") }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <K, V> cache(o: Any, name: String = "cache") = o.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(o) as MutableMap<K, V>
+
+    /** The first sports channels get an archive of three days, so the Archive tab has days and channels. */
+    protected fun seedCatchup() = Catchup.javaClass.getDeclaredField("map").apply { isAccessible = true }
+        .set(Catchup, channels.take(4).associate { it.id to CatchupInfo(1, 3) })
+
+    /** [today] = games of today; null = the service does not answer. */
+    @Suppress("UNCHECKED_CAST")
+    protected fun seedSport(c: android.content.Context, today: Boolean = true, fails: Boolean = false, favs: Boolean = true) {
+        val leagues = listOf(SportData.League("Nordliga", "soccer/x.1", "Fußball"), SportData.League("Inselpokal", "soccer/x.2", "Fußball"), SportData.League("Hallenliga", "basketball/x", "Basketball", "basketball"), SportData.League("Eisliga", "hockey/x", "Eishockey", "nhl"))
+        (SportData.LEAGUES as MutableList<SportData.League>).apply { clear(); addAll(leagues) }
+        (SportData.POPULAR as MutableList<String>).let { p -> p.indices.forEach { i -> p[i] = leagues.getOrNull(i)?.name ?: "-" } }
+        SportHubFavs.init(c); SportLeagues.init(c)
+        val h = 3600L
+        val list = listOf(
+            g("1", "Nordliga", 1, now - h, "67'", t("FC Halvern", "HAL", "1f6feb", "2"), t("SV Grauwacht", "GRA", "d29922", "1")),
+            g("2", "Nordliga", 1, now - h, "71'", t("TSV Ostermoor", "OST", "238636", "0"), t("FC Kniephafen", "KNI", "a371f7", "0")),
+            g("3", "Hallenliga", 1, now - h, "Q3 4:12", t("BC Lindwarder", "LIN", "da3633", "88"), t("BG Möwensund", "MOE", "1f6feb", "104")),
+            g("4", "Inselpokal", 1, now - h, "HT", t("SC Wellenbrook-Uferstadt", "WEL", "238636", "3"), t("FC Turmdeich", "TUR", "da3633", "3")),
+            g("5", "Eisliga", 1, now - h, "P2 11:03", t("EC Frosthagen", "FRO", "1f6feb", "1"), t("EV Eisbüttel", "EIS", "d29922", "4")),
+            g("6", "Nordliga", 0, now + h, "", t("SV Marschfeld", "MAR", "1f6feb"), t("VfB Heidekrug", "HEI", "da3633")),
+            g("7", "Nordliga", 0, now + 2 * h, "", t("FC Brackwasser", "BRA", "1f6feb"), t("SG Torfmoor", "TOR", "da3633")),
+            g("8", "Hallenliga", 0, now + 3 * h, "", t("BC Dünenhof", "DUE", "1f6feb"), t("BG Leuchtfeuer", "LEU", "da3633")),
+            g("9", "Eisliga", 0, now + 4 * h, "", t("EC Nordkap", "NOR", "1f6feb"), t("EV Schollenau", "SCH", "da3633"), "STATUS_POSTPONED"),
+            g("10", "Nordliga", 2, now - 4 * h, "FT", t("FC Seegras", "SEE", "1f6feb", "4", true), t("SV Dornbusch", "DOR", "da3633", "2")),
+            g("11", "Hallenliga", 2, now - 5 * h, "Final", t("BC Klinkerhof", "KLI", "1f6feb", "97"), t("BG Hafenkante", "HAF", "da3633", "112", true))
+        ) + (12..31).map { k ->
+            val towns = listOf("Ahlbeck", "Birkenau", "Cramsted", "Dornum", "Elsfleth", "Fehmarn", "Garding", "Hooge", "Jever", "Kappeln", "Lunden", "Marne", "Norden", "Oldsum", "Pellworm", "Quern", "Rantum", "Schobüll", "Tating", "Uelsby", "Wyk")
+            g("$k", leagues[k % 4].name, 0, now + (4 + k / 3) * h, "", t("SV " + towns[k % 21], "A$k", "1f6feb"), t("FC " + towns[(k + 7) % 21], "B$k", "da3633"))
+        }
+        val games = cache<String, Pair<Long, List<SportData.Game>>>(SportData)
+        for (l in leagues) for (d in -9..15) {
+            val day = when { !today -> emptyList(); d == 0 -> list; d == -1 -> list.map { x -> g("y" + x.id, x.league, 2, x.start - 86400, "FT", x.home.let { SportData.Team(it.name, it.short, it.abbr, null, "3", true, null, it.color, it.id) }, x.away.let { SportData.Team(it.name, it.short, it.abbr, null, "1", false, null, it.color, it.id) }) }
+                d in 1..3 -> list.map { x -> g("z$d" + x.id, x.league, 0, x.start + 86400 * d, "", x.home, x.away) }; else -> emptyList() }
+            if (!fails) games[l.path + "|" + SportData.ymd(d, General.zone())] = far to day.filter { it.league == l.name }
+        }
+        if (fails) leagues.forEach { cache<String, SportStateLogic.LeagueState>(SportData, "states")[it.path] = SportStateLogic.LeagueState(0, System.currentTimeMillis()) }
+        val rows = list.filter { it.league == "Nordliga" }.flatMap { listOf(it.home, it.away) }.mapIndexed { i, x -> SportStandings.Row(x, "${i + 1}", listOf("${28 - i % 2}", "${19 - i}", "${3 + i % 4}", "${2 + i}", if (i < 5) "+${31 - 6 * i}" else "-${4 * i}", "${60 - 5 * i}")) }
+        leagues.forEach { l ->
+            cache<String, Pair<Long, Any>>(SportStandings)[l.path] = far to if (l.path == "hockey/x") emptyList() else listOf(SportStandings.Group("2026/27", listOf("Sp", "S", "U", "N", "TD", "Pkt"), rows))
+            cache<String, Pair<Long, Any>>(SportLeaders)[l.path] = far to emptyList<Any>()
+            cache<String, Pair<Long, Any>>(SportNews)[l.path] = far to if (l.path == "soccer/x.1") (1..4).map { SportNews.Article("Halvern verlängert mit der ganzen Abwehr bis zum Deichbau $it", "Text", null, "", l.name) } else emptyList()
+        }
+        if (favs) {
+            listOf(list[0].home, list[5].home, list[9].home).forEach { x -> if (!SportHubFavs.isTeam(x)) SportHubFavs.toggleTeam(c, leagues[0], x) }
+            val det = { x: SportData.Team -> SportTeamData.Detail("", "2. in Nordliga", "2", "55", "17 S · 4 U · 3 N", (1..5).map { k -> g("L$k" + x.id, "Nordliga", 2, now - 86400L * 7 * k, "FT", SportData.Team(x.name, x.short, x.abbr, null, "${k % 3}", k % 3 > 1, null, x.color, x.id), t("SV Dornbusch", "DOR", "da3633", "1", k % 3 < 1)) },
+                (1..3).map { k -> g("N$k" + x.id, "Nordliga", 0, now + 86400L * 7 * k, "", x, t("SG Torfmoor", "TOR", "da3633")) }, emptyList(), "", emptyList(), "Stadion am Deich") }
+            val td = cache<String, Pair<Long, Any>>(SportTeamData)
+            SportHubFavs.teamList().forEach { f -> td["soccer/x.1|" + f.id] = far to det(f.team()) }
+        }
+        val md = cache<String, Pair<Long, Any>>(SportMatch)
+        list.forEach { x -> val l = leagues.first { it.name == x.league }
+            md[l.path + "|" + x.id] = far to SportMatch.Detail(listOf(SportMatch.Stat("Ballbesitz", "58%", "42%"), SportMatch.Stat("Torschüsse", "12", "7")), null, null, listOf(SportMatch.Ev("12'", "Goal", "Tor durch Jella Osterkamp (Halvern)", true), SportMatch.Ev("38'", "Yellow Card", "Gelb für Tede Moorbach", false), SportMatch.Ev("55'", "Goal", "Ausgleich durch Pelle Grabenhorst", true)), emptyList(), "Stadion am Deich", "18.400", "Halvern führt nach einer starken ersten Halbzeit.", "", emptyList(), emptyList(), true) }
+        // Guide: each sports channel shows a game now and one later
+        val shows = channelNames.take(8).mapIndexed { i, n ->
+            val a = list[i % 5]; val b = list[5 + i % 3]
+            n to listOf(EpgEntry("Fußball live: " + a.home.name + " gegen " + a.away.name, "", now - h, now + h), EpgEntry("Fußball: " + b.home.name + " gegen " + b.away.name, "", b.start, b.start + 2 * h))
+        }.toMap()
+        Xmltv.javaClass.declaredMethods.first { it.name == "publish" }.apply { isAccessible = true }
+            .invoke(Xmltv, kotlinx.coroutines.Job(), EpgCacheLogic.Data(0L, 0L, System.currentTimeMillis(), shows, emptyMap(), channels.associate { it.id to it.title }, false), null)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportOverTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "over" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.OVERVIEW }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportLiveTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "live" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.LIVE }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportSchTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "sch" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.SCHEDULE }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportLeaTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "lea" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.LEAGUES }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportTeaTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "tea" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.TEAMS }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportFavTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "fav" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.FAVORITES }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportChaTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "cha" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.CHANNELS }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportArcTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "arc" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.ARCHIVE; HubMemory.archiveDay = -1; seedCatchup(); SportArchiveMemory.add((1..6).associate { k -> "Nordliga|y$k" to listOf(SportArchiveLogic.Hit(channels[0], EpgEntry("x", "", 0, 1), 0L)) }) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportOverFocusTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "foc" to listOf(F12, R, D, D, D, F12, F12), items = channels) { seedSport(it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportFilterTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "pop" to listOf(F12, R, R, R, R, R, R, R, R, R, OK, F12, F12, F12, D, D, OK, F12, F12, F12), items = channels) { seedSport(it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportAllTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "all" to listOf(F12, F12, F12, F12), "all1" to listOf(D, D, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.CHANNELS; HubMemory.keep = listOf(HubPage.AllChannels) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportEmptyTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "empty" to listOf(F12, F12, F12), items = channels) { seedSport(it, today = false) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportFailTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "fail" to listOf(F12, F12, F12), items = channels) { seedSport(it, fails = true, favs = false) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportTvWeakTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "weak" to listOf(R, android.view.KeyEvent.KEYCODE_F12, android.view.KeyEvent.KEYCODE_F12), weak = true, items = channels) { seedSport(it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class SportPhoneTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, true, "pho" to listOf(F12, F12, F12), items = channels) { seedSport(it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class SportPhoneAllTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, true, "phall" to listOf(F12, F12, F12), items = channels) { seedSport(it); HubMemory.keep = listOf(HubPage.AllChannels) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w392dp-h850dp-port-xhdpi")
+class SportUprightTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, true, "up" to listOf(F12, F12, F12), items = channels) { seedSport(it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class SportTabletTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, true, "tab" to listOf(F12, F12, F12), "tab1" to listOf(tap(300, 330), F12, F12, F12, F12), items = channels) { seedSport(it); HubMemory.tab = SportHubLogic.Tab.SCHEDULE }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportPagesTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "match" to listOf(F12, F12, F12, F12), items = channels) { seedSport(it); HubMemory.keep = listOf(HubPage.Match(SportData.peek(SportData.LEAGUES[0], SportData.ymd(0, General.zone()))!![0])) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class SportLeaguePageTest : SportShotBase() {
+    private val F12 = android.view.KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(MenuLogic.SPORT, false, "league" to listOf(F12, F12, F12, F12), items = channels) { seedSport(it); HubMemory.keep = listOf(HubPage.League(SportData.LEAGUES[0])) }
+}

@@ -221,19 +221,14 @@ Was möchtest du sehen?¦Co chcesz obejrzeć?
 Die Inhalte werden geladen …¦Wczytywanie zawartości …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Nie ma tu jeszcze nic do oglądania. Poproś kogoś o skonfigurowanie tego ekranu.
 Zum Beenden weiter halten …¦Trzymaj dalej, aby wyjść …
-Boomer Mode beenden¦Wyjdź z trybu Boomer
 Gib die PIN ein.¦Wpisz PIN.
 Dieser Sender ist gerade nicht verfügbar¦Ten kanał jest teraz niedostępny
 Du kommst gleich wieder zur Auswahl.¦Za chwilę wrócisz do wyboru.
 So sieht es aus¦Tak to wygląda
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦Tryb Boomer jest chroniony PIN-em kontroli rodzicielskiej.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦Tryb Boomer wymaga 4-cyfrowego PIN-u. Chroni on też kontrolę rodzicielską.
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Bardzo prosty ekran dla rodziców i dziadków: duże kafelki z obrazkami, bez menu, wyszukiwania i ustawień. Wszystko konfigurujesz tutaj, osoba przed telewizorem musi tylko wybrać.
-Boomer Mode jetzt starten¦Uruchom tryb Boomer teraz
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦Aplikacja od razu przełączy się na prosty ekran. Najpierw wszystko skonfiguruj. Powrót do zwykłej aplikacji: przytrzymaj przycisk Wstecz przez 10 sekund, potem wpisz PIN.
 Automatischer Start nach dem Einschalten: bereit¦Automatyczny start po włączeniu: gotowe
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatyczny start: brak uprawnienia „Wyświetlanie nad innymi aplikacjami”
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦W trybie Boomer IPVIO Stream otwiera się sam, gdy tylko telewizor lub przystawka zostanie włączona. Niektóre urządzenia (np. część modeli Fire TV) i tak to blokują.
 Was der Bildschirm zeigt¦Co pokazuje ekran
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦Włączaj lub wyłączaj wiersze i przesuwaj je „W górę” i „W dół”. Wiersze bez zawartości są automatycznie ukryte.
 Sender auswählen¦Wybierz kanały

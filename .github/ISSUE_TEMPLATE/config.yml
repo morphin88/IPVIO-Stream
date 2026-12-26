@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Fix a problem yourself (Troubleshooting)
+    url: https://github.com/Emrodev/IPVIO-Stream/blob/main/docs/TROUBLESHOOTING.md
+    about: Every error message of the app and what to do.
+  - name: Questions and tips (Reddit, r/ipvio)
+    url: https://www.reddit.com/r/ipvio
+    about: Ask how something works, or talk to other users.

@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -49,16 +51,32 @@ object Profiles {
     const val MAX = 5
     const val META = "ipvio_profiles"
 
-    /** Files that are separate per profile (cleared when a profile is deleted). T-275c: `ipvio_discover` (Discover settings and profile). */
+    /**
+     * Every file that is separate per profile (cleared when a profile is deleted: the next new profile gets the same id).
+     * A new `Profiles.sp` file belongs here; `ProfileScopedFilesTest` checks it.
+     */
     private val SCOPED = listOf(
-        "ipvio_settings", "ipvio_lib", "ipvio_quality", "ipvio_hist", "ipvio_watch", "ipvio_catfavs",
-        "ipvio_variants", "ipvio_guide", "ipvio_browse", "ipvio_cat", "ipvio_general", "ipvio_lang",
-        "ipvio_chlists", "ipvio_tracks", "ipvio_eprog", DiscoverPrefsLogic.FILE
+        "ipvio_settings", "ipvio_general", "ipvio_lib", "ipvio_quality", "ipvio_hist", "ipvio_watch", "ipvio_eprog", "ipvio_resumelog",
+        "ipvio_catfavs", "ipvio_vodcatfavs", "ipvio_chlists", "ipvio_importedlists", "ipvio_newep", "ipvio_trakt",
+        "ipvio_variants", "ipvio_tracks", "ipvio_guide", "ipvio_browse", "ipvio_browselang", "ipvio_cat", "ipvio_catorder",
+        "ipvio_lang", "ipvio_hidecats", "ipvio_ignored", "ipvio_privatecats",
+        "ipvio_fallbacks", "ipvio_side", "ipvio_homelayout", "ipvio_boomerlayout", "ipvio_boomer",
+        "ipvio_live", "ipvio_livequal", "ipvio_dual", "ipvio_playerbtns", "ipvio_audio", "ipvio_sync",
+        "ipvio_sportfavs", "ipvio_sportalerts", "ipvio_sportleagues", "ipvio_sporthub", "ipvio_sportfix", "ipvio_sportset",
+        DiscoverPrefsLogic.FILE, SmartCatPrefsLogic.FILE
     )
 
+    /** The logs of [LiveSync], one file for all profiles (`PREFS` there; `ProfileStoredDataTest` compares the names). */
+    private const val LIVE_LOGS = "ipvio_livesync"
+
     val list = mutableStateListOf<Profile>()
+    /** The profile of this process. It never changes while the process runs: a switch restarts the app. */
     var active = 0
         private set
+    /** The profile of the next start. Differs from [active] only between a switch and the end of this process. */
+    private var nextStart = 0
+    /** Files emptied with `apply()` in this process, see [awaitEmptied]. */
+    private val emptied = LinkedHashSet<SharedPreferences>()
     var askAtStart by mutableStateOf(true)
         private set
     private var ready = false
@@ -69,10 +87,11 @@ object Profiles {
         if (ready) return
         ready = true
         val m = meta(c)
-        val ids = (m.getString("ids", "0") ?: "0").split(",").mapNotNull { it.trim().toIntOrNull() }.ifEmpty { listOf(0) }
+        val ids = ProfileFilesLogic.ids(m.getString("ids", null))
         list.clear()
         ids.forEach { list.add(Profile(it, m.getString("name_$it", null) ?: defaultName(it))) }
         active = m.getInt("active", 0).takeIf { a -> list.any { it.id == a } } ?: 0
+        nextStart = active
         askAtStart = m.getBoolean("ask", true)
     }
 
@@ -96,7 +115,7 @@ object Profiles {
      * phone layout, playlists, reminders, Drive). Opening them only starts the read earlier; names and contents stay as they are.
      */
     private val START_SCOPED = listOf("ipvio_settings", "ipvio_general", "ipvio_lib", "ipvio_quality", "ipvio_hist", "ipvio_watch", "ipvio_chlists",
-        "ipvio_boomer", "ipvio_side", "ipvio_homelayout", "ipvio_boomerlayout", "ipvio_privatecats", "ipvio_sync", "ipvio_audio", "ipvio_lang", "ipvio_catfavs", "ipvio_eprog", "ipvio_catorder")
+        "ipvio_boomer", "ipvio_fallbacks", "ipvio_side", "ipvio_homelayout", "ipvio_boomerlayout", "ipvio_privatecats", "ipvio_sync", "ipvio_audio", "ipvio_lang", "ipvio_catfavs", "ipvio_eprog", "ipvio_catorder")
     private val START_PLAIN = listOf("ipvio_general", "ipvio_keys", "ipvio_playback", "ipvio_dead",
         "ipvio_tls", "ipvio_dns", "ipvio_livetv", "ipvio_mobile", "ipvio", "ipvio_reminders", "ipvio_drive")
 
@@ -117,7 +136,7 @@ object Profiles {
     private fun save(c: Context) {
         meta(c).edit().putString("ids", list.joinToString(",") { it.id.toString() })
             .also { e -> list.forEach { e.putString("name_${it.id}", it.name) } }
-            .putInt("active", active).putBoolean("ask", askAtStart).commit()
+            .putInt("active", nextStart).putBoolean("ask", askAtStart).commit()
     }
 
     fun setAsk(c: Context, v: Boolean) { askAtStart = v; save(c) }
@@ -135,6 +154,9 @@ object Profiles {
         init(c)
         if (list.size >= MAX) return false
         val id = (list.maxOfOrNull { it.id } ?: 0) + 1
+        // T-554: files left under this number (deleted by an older version, or a restored backup without this profile) are not the
+        // new profile's. Not when a backup restored in this process has just brought the profile: the stored list names it then.
+        if (id !in ProfileFilesLogic.ids(meta(c).getString("ids", null))) { clearFiles(c, id); awaitEmptied() }
         list.add(Profile(id, defaultName(id)))
         save(c)
         return true
@@ -150,35 +172,56 @@ object Profiles {
 
     /** Deletes a profile with its data. The main profile and the active profile remain. */
     fun remove(c: Context, id: Int): Boolean {
-        if (id == 0 || id == active) return false
+        if (id == 0 || id == active || id == nextStart) return false
         if (!list.removeAll { it.id == id }) return false
-        SCOPED.forEach { c.applicationContext.getSharedPreferences(scopedName(it, id), Context.MODE_PRIVATE).edit().clear().commit() }
-        // T-285c: the id is given to the next new profile; its home snapshot must not show this profile's rows
-        runCatching { PlaylistStore.deleteProfileHomeFiles(c.applicationContext, id) }
+        clearFiles(c, id)
         save(c)
         return true
     }
 
-    /** Set the active profile (without restart yet; only for the start before the data is loaded). */
-    fun select(c: Context, id: Int) {
-        init(c)
-        if (list.any { it.id == id }) { active = id; save(c) }
+    /**
+     * Empties everything stored for profile [id], which is not in [list] (never the main profile). In memory at once; the storage
+     * follows in the background, so the click does not wait for a write per file. If the process ends before that, [add] finds
+     * the rest.
+     */
+    private fun clearFiles(c: Context, id: Int) {
+        if (id <= 0) return
+        val app = c.applicationContext
+        // Opened first, then read: Android loads them in parallel
+        SCOPED.map { app.getSharedPreferences(scopedName(it, id), Context.MODE_PRIVATE) }
+            .forEach { if (it.all.isNotEmpty()) { it.edit().clear().apply(); emptied += it } }
+        // T-554: with the old logs, live sync would take the empty lists of the next profile with this id for "everything deleted"
+        // and delete them on the other devices too
+        val live = app.getSharedPreferences(LIVE_LOGS, Context.MODE_PRIVATE)
+        val logs = ProfileFilesLogic.liveLogKeys(live.all.keys, id)
+        if (logs.isNotEmpty()) { live.edit().also { e -> logs.forEach { e.remove(it) } }.apply(); emptied += live }
+        // T-285c: the id is given to the next new profile; its home snapshot must not show this profile's rows
+        runCatching { PlaylistStore.deleteProfileHomeFiles(c.applicationContext, id) }
+    }
+
+    /** Waits until [emptied] is on the storage (a commit waits for the writes before it), so no old data returns under a new profile. */
+    private fun awaitEmptied() {
+        emptied.forEach { it.edit().commit() }
+        emptied.clear()
     }
 
     /** Switch profile: the app restarts so all data is loaded cleanly from the new profile. */
     fun switchTo(c: Context, id: Int) {
         init(c)
-        if (id == active || list.none { it.id == id }) return
-        active = id
+        if (id == nextStart || list.none { it.id == id }) return
+        // T-554: [active] stays: until this process has ended, what it writes belongs to the old profile
+        nextStart = id
         save(c)
         meta(c).edit().putBoolean("skip", true).commit()
         restart(c)
     }
 
-    fun restart(c: Context) {
+    /** [note]: optional `BackupFlowLogic.NOTE_*` code (T-376d). It rides on the launch intent only; nothing is stored. */
+    fun restart(c: Context, note: String? = null) {
         val ctx = c.applicationContext
         val next = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
         next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        if (note != null) next.putExtra(BackupFlowLogic.EXTRA_NOTE, note)
         ctx.startActivity(
             Intent(ctx, RestartActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("next", next).putExtra("pid", android.os.Process.myPid())
@@ -213,7 +256,7 @@ fun ProfilePicker(onPick: (Int) -> Unit) {
     val pid = pending
     val askFor = needs.firstOrNull()
     if (pid != null && askFor != null) {
-        Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Bg).keepCursor(), contentAlignment = Alignment.Center) {
             Box(Modifier.width(420.dp)) {
                 val leaving = askFor == Profiles.active
                 val askName = Profiles.list.firstOrNull { it.id == askFor }?.let { Profiles.displayName(it) } ?: ""
@@ -248,9 +291,9 @@ fun ProfilePicker(onPick: (Int) -> Unit) {
         delay(150)
         repeat(8) { if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; delay(80) }
     }
-    Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Bg).keepCursor(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(36.dp)) {
-            Text("Wer schaut?", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Wer schaut?", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Profiles.list.forEachIndexed { i, p ->
                     var f by remember { mutableStateOf(false) }
@@ -264,18 +307,18 @@ fun ProfilePicker(onPick: (Int) -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Box(
-                            Modifier.size(110.dp).clip(CircleShape).background(if (f) Accent2 else Surf2)
-                                .border(3.dp, if (f) Color.White else DS.Overlay2, CircleShape),
+                            Modifier.size(110.dp).clip(CircleShape).background(focusFill(f, Surf2)).focusOutline(f, CircleShape)
+                                .then(if (f) Modifier.border(DS.PictureFocusBorder, Color.White, CircleShape) else Modifier),
                             contentAlignment = Alignment.Center
                         ) {
                             androidx.compose.foundation.text.BasicText(
                                 Profiles.displayName(p).take(1).uppercase(),
-                                style = androidx.compose.ui.text.TextStyle(color = if (f) Color.Black else Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
+                                style = androidx.compose.ui.text.TextStyle(color = if (f) focusInk() else Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
                             )
                         }
                         androidx.compose.foundation.text.BasicText(
                             Profiles.displayName(p),
-                            style = androidx.compose.ui.text.TextStyle(color = if (f) Color.White else Muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            style = androidx.compose.ui.text.TextStyle(color = if (f) Color.White else Tok.TextMid, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         )
                     }
                 }
@@ -283,3 +326,6 @@ fun ProfilePicker(onPick: (Int) -> Unit) {
         }
     }
 }
+
+/** T-601 (S19-02): the picker covers the page, so the cursor does not leave it. It stays drawn where it is. */
+private fun Modifier.keepCursor(): Modifier = focusProperties { onExit = { cancelFocusChange() } }.focusGroup()

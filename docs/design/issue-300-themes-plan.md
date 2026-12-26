@@ -1,5 +1,7 @@
 # Issue #300 – Modern UI themes and customizable app styles: plan and design proposal (T-212)
 
+> **Superseded (December 2026):** the look described here is not current. [DESIGN.md](../DESIGN.md) is the binding design system.
+
 Status: **approved as recommended (maintainer, 10 Dec 2026); in implementation.** T-212a (model and storage), T-212b (style tab), T-212c (treatments) and T-212d (docs, `docs/DESIGN.md` 2.6) are done, and so are the follow-up tasks T-213 to T-217 from decision D8 (findings F3, F4, F5, F9, F10, F11 resolved); not device tested; see section 7 for the decisions. Task file: `docs/tasks/T-212-issue-300-ui-styles-plan.md`.
 
 Issue #300 asks for "several modern UI themes and styles the user can choose from", for example a clean minimalist style, a modern dark theme and a premium-looking interface for large screens, covering layout, colour scheme, menu style and home screen design.

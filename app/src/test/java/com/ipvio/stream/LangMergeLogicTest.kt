@@ -130,4 +130,49 @@ class LangMergeLogicTest {
         assertEquals("a b", LangMergeLogic.normKey("a\tb"))
         assertEquals("a-b", LangMergeLogic.normKey("a\u2013b"))
     }
+
+    // T-356: the audio language decides the shown version, then the second audio language, then the app language
+    @Test fun audioLanguageComesBeforeTheAppLanguage() {
+        assertEquals(listOf("en", "fr", "de"), LangMergeLogic.pref("en", "fr", "de"))
+        assertEquals(listOf("de"), LangMergeLogic.pref("", "", "de"))
+        assertEquals(listOf("en"), LangMergeLogic.pref("en", "", "en"))
+    }
+
+    @Test fun englishAudioWithGermanMenusShowsTheEnglishVersion() {
+        val list = listOf(V("1", "michael", "fr"), V("2", "michael", "en"), V("3", "michael", "hi"))
+        assertEquals(listOf("2"), merge(list, LangMergeLogic.pref("en", "", "de")).map { it.id })
+    }
+
+    // T-356 series (device test on a Shield, 2026-12-17): "The Cage (French)" was on page 1 of "FRENCH | SERIES", the English
+    // version deep in "ENGLISH | TV SHOWS". The series page opened and played French although the audio language was English.
+
+    @Test fun seriesInAnotherLanguageOpensThePreferredVersion() {
+        assertEquals("en", LangMergeLogic.preferredVersionLang("fr", listOf("fr", "en"), listOf("en", "de"), chosen = false))
+    }
+
+    @Test fun seriesAlreadyInAPreferredLanguageStays() {
+        assertEquals(null, LangMergeLogic.preferredVersionLang("de", listOf("de", "en"), listOf("en", "de"), chosen = false))
+    }
+
+    @Test fun firstPreferredLanguageThatExistsWins() {
+        assertEquals("de", LangMergeLogic.preferredVersionLang("fr", listOf("fr", "de", "hi"), listOf("en", "de"), chosen = false))
+    }
+
+    @Test fun versionChosenByHandIsKept() {
+        assertEquals(null, LangMergeLogic.preferredVersionLang("fr", listOf("fr", "en"), listOf("en"), chosen = true))
+    }
+
+    @Test fun noVersionInAPreferredLanguageKeepsTheShownOne() {
+        assertEquals(null, LangMergeLogic.preferredVersionLang("fr", listOf("fr", "hi"), listOf("en", "de"), chosen = false))
+        assertEquals(null, LangMergeLogic.preferredVersionLang("fr", listOf("fr", "en"), emptyList(), chosen = false))
+    }
+
+    // T-356: Stalker series versions share their id ("s_the cage"); the loaded episodes of one must not be shown for the other
+
+    @Test fun languageVersionsOfOneSeriesGetTheirOwnEpisodeCacheKey() {
+        val fr = LangMergeLogic.versionKey("s_the cage", "fr")
+        val en = LangMergeLogic.versionKey("s_the cage", "en")
+        assertTrue(fr != en)
+        assertEquals("s_the cage", LangMergeLogic.versionKey("s_the cage", ""))
+    }
 }

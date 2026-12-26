@@ -3,6 +3,7 @@ package com.ipvio.stream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class StalkerLinkTest {
@@ -157,5 +158,45 @@ class StalkerLinkTest {
         assertNull(StalkerLink.address(ep, mac, mapOf("cmd" to "?token=abc"), "vod", "http://h/a.m3u8?x=1"))
         assertNull(StalkerLink.address(ep, mac, mapOf("cmd" to "?token=abc", "error" to "nothing_to_play"), "vod", sent))
         assertNull(StalkerLink.address(ep, mac, mapOf("cmd" to "?token=abc"), "vod", "/media/5.mpg"))
+    }
+
+    @Test fun maskHidesALoginWithoutTheUsualFolder() {
+        fun m(t: String) = StalkerLink.mask(t, mac, "")
+        assertEquals("ffmpeg http://SERVER/USER/PASS/123", m("ffmpeg http://s.example:8080/marie/geheim/123"))
+        assertEquals("http://SERVER/USER/PASS/123.ts?x=1", m("http://s.example/marie/geheim/123.ts?x=1"))
+        assertEquals("http://SERVER/a/USER/PASS/123.ts", m("http://s.example/a/marie/4711/123.ts"))
+        assertEquals("""{"cmd":"http://SERVER/USER/PASS/9"}""", m("""{"cmd":"http:\/\/s.example\/marie\/geheim\/9"}"""))
+        assertEquals("/USER/PASS/5.mp4", m("/marie/geheim/5.mp4"))
+        // As before
+        assertEquals("http://SERVER/live/USER/PASS/123.ts", m("http://s.example/live/marie/geheim/123.ts"))
+        assertEquals("ffrt http://SERVER/ch/123_", m("ffrt http://localhost/ch/123_"))
+        assertEquals("http://SERVER/ch/123", m("http://localhost/ch/123"))
+        assertEquals("/media/file_9.mpg", m("/media/file_9.mpg"))
+        assertEquals("/media/77.mpg", m("/media/77.mpg"))
+    }
+
+    @Test fun theLogLineOfALinkHasNoAddressAndNoText() {
+        assertEquals("own host, play_token", StalkerLink.shape("http://P:8000/live/u/p/1.ts?play_token=abc", "http://p:8080/portal.php"))
+        assertEquals("other host, no play_token", StalkerLink.shape("https://cdn.example/1.ts", "http://p:8080/portal.php"))
+        assertEquals("no address", StalkerLink.reason(mapOf("cmd" to "")))
+        assertEquals("error nothing_to_play", StalkerLink.reason(mapOf("error" to "nothing_to_play")))
+        assertEquals("error", StalkerLink.reason(mapOf("error" to "Hello Marie, 4711")))
+    }
+
+    @Test fun theShapeOfAGuideAnswerHasFieldNamesOnly() {
+        assertEquals("object, 900 bytes, fields: data, id, ch_id, name",
+            StalkerLink.answerShape("""{"js":{"data":{"17":[{"id":"1","ch_id":"17","name":"The secret: show"},{"id":"2","na""", 900))
+        assertEquals("list, size unknown, fields: none", StalkerLink.answerShape("""{"js":[]}""", -1))
+        assertEquals("no usable answer (Authorization failed)", StalkerLink.answerShape("Authorization failed.", 21))
+        assertEquals("no usable answer (no list)", StalkerLink.answerShape("""{"js":false}""", 12))
+    }
+
+    // S4-17: a list read page by page stops at the page limit; that is noted
+    @Test fun aListCutAtThePageLimitIsKnown() {
+        assertTrue(StalkerLogic.cutAtPageLimit(nextPage = 801, got = 11200, max = 30000, total = 20000, per = 14))
+        assertTrue(StalkerLogic.cutAtPageLimit(801, 11200, 30000, total = 0, per = 14))
+        assertFalse(StalkerLogic.cutAtPageLimit(801, 11200, 30000, total = 11200, per = 14))
+        assertFalse(StalkerLogic.cutAtPageLimit(50, 700, 30000, total = 700, per = 14))
+        assertFalse(StalkerLogic.cutAtPageLimit(801, 30000, 30000, total = 40000, per = 40))
     }
 }

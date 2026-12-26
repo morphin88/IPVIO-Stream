@@ -1,0 +1,115 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The real player without a stream (nothing plays, the address is invalid), over a white or black picture (`shot.picture`, see shots.sh). */
+abstract class PlayerShotBase : PartShotBase() {
+    /** Unused key: gives the page a moment. In this tool the first arrow key after it only brings the focus into the player, so TV lists start with one more. */
+    protected val W = KeyEvent.KEYCODE_F12; protected val M = KeyEvent.KEYCODE_MENU; protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val B = KeyEvent.KEYCODE_BACK
+    protected val eps = (1..8).map { Episode(1, it, "Folge $it", "http://server.example.invalid/$it.mkv") }
+    protected val series = Item("s1", Kind.SERIES, "Nebel über Halvern", null, "", null, "Serien", episodes = eps)
+
+    /** Opens the menu "Settings" of a series; the pauses let the focus arrive. */
+    protected val OPEN = listOf(W, D, D, W, R, R, R, R, R, KeyEvent.KEYCODE_DPAD_CENTER, W, W)
+
+    @Composable
+    protected fun Live(picture: String? = "white") {
+        System.setProperty("shot.picture", picture ?: "")
+        PlayerScreen(PlayReq(live[1].title, "http://server.example.invalid/live.ts", live[1].id, true, 0L), live, live) {}
+    }
+    @Composable
+    protected fun Show(picture: String? = "white") {
+        System.setProperty("shot.picture", picture ?: "")
+        PlayerScreen(PlayReq("Nebel über Halvern S1E3", eps[2].url, "s1", false, 0L, season = 1, episode = 3), emptyList(), live, series) {}
+    }
+    protected fun seed() {
+        seedGuide()
+        @Suppress("UNCHECKED_CAST")
+        runCatching {
+            val full = EpgFull::class.java.getDeclaredField("cache").apply { isAccessible = true }.get(EpgFull) as LruCache<String, Pair<Long, List<EpgEntry>>>
+            val c = Epg::class.java.getDeclaredField("cache").apply { isAccessible = true }.get(Epg)
+            live.forEach { ch -> full[ch.id]?.let { e -> val v = System.currentTimeMillis() + 3_600_000 to e.second.filter { it.end > System.currentTimeMillis() / 1000 }; (c as LruCache<String, Pair<Long, List<EpgEntry>>>)[ch.id] = v } }
+        }.onFailure { println("SHOT epg: $it") }
+    }
+}
+
+private const val TV = "de-w960dp-h540dp-land-television-xhdpi"
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class PlayerVodTest : PlayerShotBase() {
+    @Test fun shot() { seed(); parts(false,
+        Part("vod0", listOf(W, D, D)) { Show() },
+        Part("vod1", listOf(W, D, D, R, R)) { Show(null) },
+        Part("vod2", listOf(W, D, M, U)) { Show() },
+        Part("menu0", OPEN) { Show() },
+        Part("menu1", OPEN + List(7) { D } + listOf(W)) { Show() }) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class PlayerLiveTest : PlayerShotBase() {
+    @Test fun shot() { seed(); parts(false,
+        Part("live0", listOf(W, D, KeyEvent.KEYCODE_DPAD_CENTER)) { Live() },
+        Part("live1", listOf(W, D, KeyEvent.KEYCODE_DPAD_CENTER, R, R, R)) { Live(null) },
+        Part("chan0", listOf(W, D, L, D)) { Live() },
+        Part("chan1", listOf(W, D, L, W, L, W)) { Live() },
+        Part("zap", listOf(W, D, D)) { Live() }) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class PlayerWeakTest : PlayerShotBase() {
+    @Test fun shot() { seed(); parts(false,
+        Part("wvod", listOf(W, D, D)) { Show() },
+        Part("wlive", listOf(W, D, KeyEvent.KEYCODE_DPAD_CENTER)) { Live() },
+        Part("wzap", listOf(W, D, D)) { Live() }, weak = true) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class PlayerPhoneTest : PlayerShotBase() {
+    @Test fun shot() { seed(); parts(true,
+        Part("phvod", listOf(W, W, W, M)) { Show() },
+        Part("phlive", listOf(W, W, W, M)) { Live() },
+        Part("phchan", listOf(W, W, W, M, L, L, KeyEvent.KEYCODE_DPAD_CENTER)) { Live() },
+        Part("phmenu") { Box(Modifier.fillMaxSize().background(Color.White)) { ClockPanel(androidx.compose.ui.platform.LocalContext.current, "Zurück schließt das Menü", false, androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }) {} } }) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class PlayerPiecesTest : PlayerShotBase() {
+    @Composable private fun White(c: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) = Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = androidx.compose.ui.Alignment.Center, content = c)
+    @Test fun shot() { seed(); parts(false,
+        Part("pieces") { White { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dpv), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            PlayerLoading(); PlayerFlash(PIcon.Pause, null); PlayerFlash(PIcon.Forward, "+30 s"); PlayerMessage("Keine Verbindung zum Server", detail = "http 502", big = true); PlayerMessage("Untertitel geladen: Deutsch", icon = AIcon.Info)
+            PSkipPill("Intro überspringen  (OK)") {}; PLiveChip(behindSec = 80); PRecChip() } } },
+        Part("arch") { White { ArchivePanel(live[0], live, null, androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }, {}) { _, _ -> } } },
+        Part("multi", listOf(W, D, D)) { MultiViewScreen(live) {} }) }
+    private val Int.dpv get() = androidx.compose.ui.unit.Dp(this.toFloat())
+}
+
+/** The one-level menu of a series: scrolled down, a sub page, back again; the keys at the ends of the film bar (T-450). */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class PlayerMenuTest : PlayerShotBase() {
+    private val OK2 = KeyEvent.KEYCODE_DPAD_CENTER
+    /** Row 10 of the series menu is "Seek step". */
+    private val step = OPEN + List(10) { D } + listOf(W)
+    @Test fun shot() { seed(); parts(false,
+        Part("sub", step + listOf(OK2, W)) { Show() },
+        Part("subback", step + listOf(OK2, W, L, W, W)) { Show() },
+        Part("end", OPEN + List(16) { D } + listOf(W)) { Show() },
+        Part("vodfirst", listOf(W, D, D, W, L, L)) { Show() },
+        Part("vodlast", listOf(W, D, D, W, R, R, R, R, R)) { Show() }) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class PlayerRtlTest : PlayerShotBase() {
+    @Test fun shot() { seed(); parts(false, Part("rtl", listOf(W, D, KeyEvent.KEYCODE_DPAD_CENTER, W, L)) { Live() }, rtl = true) }
+}

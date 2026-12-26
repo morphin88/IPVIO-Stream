@@ -210,7 +210,7 @@ Das Laden wurde mehrmals unterbrochen. Deine Angaben sind gespeichert – drück
 Meine Sprache zeigen¦Mostrar meu idioma
 Welche Inhalte möchtest du sehen?¦Qual conteúdo você quer assistir?
 Diese Playlist ist sehr groß: {#0} Titel in {#1} Sprachen.¦Esta lista é muito grande: {#0} títulos em {#1} idiomas.
-Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Sprachen.¦Escolha os idiomas desejados – o app exibirá apenas filmes, séries e canais nesses idiomas. O carregamento será muito mais rápido e usará menos memória. Você pode alterar isso em Configurações > Listas.
+Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Playlists > Sprachen der Inhalte.¦Escolha os idiomas desejados – o app exibirá apenas filmes, séries e canais nesses idiomas. O carregamento será muito mais rápido e usará menos memória. Você pode alterar isso em Configurações > Listas > Idiomas do conteúdo.
 Alles laden¦Carregar tudo
 „Alles laden“ lädt alle {#0} Titel. Das kann einige Minuten dauern.¦„Carregar tudo“ carrega todos os {#0} títulos. Isso pode levar alguns minutos.
 Markiere die Sprachen, deren Titel du sehen möchtest. Erkannt wird die Kennzeichnung deines Anbieters (z. B. „DE |“ oder „[TR]“) – bei IPTV ist das die Sprache der Tonspur, nicht das Herkunftsland.¦Marque os idiomas que deseja exibir. O app reconhece as identificações do provedor (ex: „BR |“ ou „[PT]“) – no IPTV isso indica o idioma do áudio.

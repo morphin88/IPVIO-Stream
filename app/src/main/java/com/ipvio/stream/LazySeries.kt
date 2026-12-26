@@ -11,10 +11,12 @@ import java.util.concurrent.ConcurrentHashMap
  * tens of thousands while loading. The result is remembered for the session.
  */
 object LazySeries {
-    private class Hit(val item: Item, val at: Long)
+    private class Hit(val item: Item, val at: Long) { @Volatile var used = RecentLogic.next() }
 
     private val done = ConcurrentHashMap<String, Hit>()
-    private const val MAX_AGE = 30 * 60_000L
+
+    /** T-356: cache key per language version (Stalker series versions share their id). */
+    private fun ck(i: Item) = LangMergeLogic.versionKey(i.id, i.lang)
 
     fun isStub(i: Item): Boolean = XtreamLogic.isLazy(i) || StalkerLogic.isLazy(i) || fromDb(i) || XtreamLogic.hasPlaceholder(i)
 
@@ -27,14 +29,23 @@ object LazySeries {
     /** The series with its real episodes if already loaded; otherwise the series itself. */
     fun full(i: Item): Item {
         if (!isStub(i)) return i
-        val h = done[i.id] ?: return i
-        return if (System.currentTimeMillis() - h.at < MAX_AGE) h.item else i
+        val h = done[ck(i)] ?: return i
+        if (!LazyCacheLogic.fresh(h.at, System.currentTimeMillis())) return i
+        h.used = RecentLogic.next()
+        return h.item
     }
 
     fun loaded(i: Item): Boolean = !isStub(i) || full(i) !== i
 
-    /** Forget everything (new playlist loaded). */
-    fun clear() = done.clear()
+    /** Remembers the loaded episodes of [i]; entries that are no longer used leave the memory (T-589). */
+    private fun keep(i: Item, loaded: Item) {
+        val now = System.currentTimeMillis()
+        LazyCacheLogic.dropOld(done, now) { it.at }
+        done[ck(i)] = Hit(loaded, now)
+    }
+
+    /** T-606: new list or low memory: only the series used last stay (one of them may be open). */
+    fun trim() = RecentLogic.keepRecent(done) { it.used }
 
     /** Load episodes. null = the provider does not respond (network, login). */
     suspend fun load(ctx: Context, i: Item): Item? {
@@ -44,10 +55,10 @@ object LazySeries {
             // R2: the episodes from the database; a provider placeholder among them is then loaded as before
             val r = withContext(Dispatchers.IO) { DbMatch.byId(i.id) } ?: return null
             if (r.episodes.isEmpty()) return null
-            if (XtreamLogic.isLazy(r) || StalkerLogic.isLazy(r)) return load(ctx, r)?.also { done[i.id] = Hit(it, System.currentTimeMillis()) }
+            if (XtreamLogic.isLazy(r) || StalkerLogic.isLazy(r)) return load(ctx, r)?.also { keep(i, it) }
             // #104: a placeholder the login cannot be read from is not an episode: report "not loaded" instead of showing it
             if (XtreamLogic.hasPlaceholder(r)) { Diag.note("Series episodes: placeholder could not be resolved (database)"); return null }
-            done[i.id] = Hit(r, System.currentTimeMillis())
+            keep(i, r)
             return r
         }
         // Stalker portal: seasons and episodes via the portal's API
@@ -61,7 +72,7 @@ object LazySeries {
             val e = eps ?: return@withContext null
             if (e.isEmpty()) return@withContext null
             val r = i.copy(episodes = e)
-            done[i.id] = Hit(r, System.currentTimeMillis())
+            keep(i, r)
             r
         }
         val parts = XtreamLogic.lazyParts(i)
@@ -82,7 +93,7 @@ object LazySeries {
             val e = eps ?: return@withContext null
             if (e.isEmpty()) return@withContext null
             val r = i.copy(episodes = e)
-            done[i.id] = Hit(r, System.currentTimeMillis())
+            keep(i, r)
             r
         }
     }

@@ -34,6 +34,13 @@ object Lang {
 
     private fun register() {
         val t0 = android.os.SystemClock.elapsedRealtime()
+        registerDictionaries()
+        loadMs = android.os.SystemClock.elapsedRealtime() - t0
+        loaded = true
+    }
+
+    /** Every dictionary the app has, without Android, so JVM tests see the same texts as the app (T-477). */
+    internal fun registerDictionaries() {
         I18nCore.load(DictW, DictA, DictB, DictC, DictD, DictE, DictF, DictG, DictH, DictI, DictJ, DictK, DictL, DictM, DictN, DictO, DictP, DictEn1, DictEn2, DictEn3, DictEn4, DictPm, DictT051, DictT055, DictSport, DictT031, DictAudio, DictPhone, DictT070, DictT071, DictT078, DictT079, DictTrailer, DictT080, DictT081, DictT082, DictT083, DictT084, DictRel153, DictT106, DictT109, DictT160, DictLastMod, DictT153, DictT180, DictMdbList, DictT234, DictT275)
         // UI loop texts (DictUi.kt): settings search, home block, live row, sidebar, player and settings names
         loadUiTexts()
@@ -58,8 +65,53 @@ object Lang {
         loadT262fTexts()  // T-262f: Sports Hub Favorites and Channels texts
         loadT262gTexts()  // T-262g: Sports Hub Archive texts
         loadT262hTexts()  // T-262h: Sports Hub quick settings texts
+        loadT363Texts()  // T-363: portal look-up note next to the search hit count
+        loadT365Texts()  // T-365: progress of the portal's own search
+        loadT385Texts()  // T-385: slow title index of a Stalker portal
         loadT321Texts()  // T-321a: Sports Hub Live tab texts
+        loadT369Texts()  // T-369: category quick settings texts
+        loadT361Texts()  // T-361: Watch Next switch
         loadT343Texts()  // T-343: Choose content texts (last, wins over the English-only rows of DictPhone)
+        loadT382Texts()  // T-382: phone remote texts
+        loadT506Texts()  // T-506: colour key player actions
+        loadT532Texts()  // T-532: own fallback channels
+        loadT612Texts()  // T-612: recordings that broke off
+        loadT617Texts()  // T-617: working memory label (the storage page is called "Storage" again)
+        loadT527aTexts()  // T-527a/b: rewind time and buffer place
+        loadT527cTexts()  // T-527c: rewind bar of the live player
+        loadT371Texts()  // T-371: content type switch texts
+        loadT375Texts()  // T-375: quick menu hints of the Categories screen
+        loadT376Texts()  // T-376: backup and restore flow texts
+        loadT377Texts()  // T-377: guided Discover flow texts
+        loadT379Texts()  // T-379b: honest 403 texts of the player
+        loadT387Texts(); loadT388Texts(); loadT389Texts(); loadT390Texts(); loadT391Texts(); loadT392Texts(); loadT393Texts(); loadT394Texts(); loadT396Texts(); loadT397Texts(); loadT400Texts(); loadT402Texts(); loadT430Texts(); loadT403Texts()  // T-387: shared quick settings panel
+        loadT405Texts()
+        loadT404Texts(); loadT473Texts(); loadT476Texts(); loadT477Texts()
+        loadT481Texts()  // T-481: help QR codes and Settings > Help
+        loadT483Texts()  // T-483: series label of the search
+        loadT492Texts()  // T-492: settings pages Downloads and Updates, deleting one API key
+        loadT493Texts()  // T-493: autostart guide, Google Drive note
+        loadT490Texts()  // T-490: channel window of the Sports Hub
+        loadT497Texts()  // T-497: complete ready-made designs
+        loadT502Texts()  // T-502: phone as keyboard for input fields on the TV
+        loadT489Texts()  // T-489: ways out when the player is stuck for good
+        loadT624Texts()  // T-624: notification while a recording is copied to Google Drive
+        loadT534Texts()  // T-534: kept places under one minute
+        loadT533Texts()  // T-533: original language first
+        loadT633Texts()  // T-633: start page without channels, language list
+        loadT637Texts()  // T-637: title sort per category
+        loadT648Texts()  // T-648: waiting page of the phone
+        loadT649Texts()  // T-649: filters of the channel search
+        loadT652Texts()  // T-652: hide prefixes before titles
+        loadT656Texts()  // T-656: settings tabs, trailer hint
+        loadT632Texts()  // T-632: new channels category
+        loadT631Texts()  // T-631: hide the episode pictures of a series
+        loadT630Texts()  // T-630: TV guide without data
+        loadT628Texts()  // T-628: own identifier per playlist
+        loadT362Texts()  // T-362: "Always show playback options" switch
+        loadT276Texts()  // T-276d: smart categories
+        loadT479Texts()  // T-479: settings search words for what came from dev
+        loadT647Texts()  // T-647: sports of the extra sources
         // 1.4.5: only registered here; I18nCore parses a language the first time it is used (German: never)
         I18nCore.loadColumn(I18nCore.CODES.indexOf("nl"), DictNl1, DictNl2, DictNl3, DictNl4, DictNl5, DictNl6, DictEnNl, DictNlW, DictT051Nl, DictT055Nl, DictT070Nl, DictT071Nl, DictT078Nl, DictT079Nl, DictTrailerNl, DictT080Nl, DictT081Nl, DictT106Nl, DictT109Nl, DictLastModNl)
         I18nCore.loadColumn(I18nCore.CODES.indexOf("ar"), DictAr1, DictAr2, DictAr3, DictAr4, DictAr5, DictAr6, DictEnAr, DictT051Ar, DictT055Ar, DictT070Ar, DictT071Ar, DictT078Ar, DictT079Ar, DictTrailerAr, DictT080Ar, DictT081Ar, DictT106Ar, DictT109Ar, DictLastModAr)
@@ -120,8 +172,6 @@ object Lang {
             I18nCore.loadColumn(I18nCore.CODES.indexOf(code), block)
         // T-223: last, so these translations win over older columns for the same German key (applyColumns: later blocks win)
         loadT223Texts()
-        loadMs = android.os.SystemClock.elapsedRealtime() - t0
-        loaded = true
     }
 
     /**
@@ -195,7 +245,7 @@ fun Text(
 ) {
     val merged = style.merge(
         TextStyle(
-            color = if (color != Color.Unspecified) color else if (style.color != Color.Unspecified) style.color else Color.Black,
+            color = onFocusInk(if (color != Color.Unspecified) color else if (style.color != Color.Unspecified) style.color else Color.Black),
             fontSize = fontSize, fontWeight = fontWeight, fontStyle = fontStyle,
             fontFamily = fontFamily ?: (if (style.fontFamily == null) General.fontFamily() else null),
             letterSpacing = letterSpacing, textDecoration = textDecoration,

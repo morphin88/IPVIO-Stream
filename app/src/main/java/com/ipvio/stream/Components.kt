@@ -84,55 +84,67 @@ fun rememberMetaState(item: Item): MetaState {
 fun rememberMeta(item: Item): Meta? = rememberMetaState(item).meta
 
 /**
- * Pill button. [danger] = true marks a data-removing action: red outline and red text at rest (focus stays white like every
- * button). Ignored when [light] is set.
+ * Pill button. [light] = the main button of its place. [danger] = true marks a data-removing action: red outline and red text,
+ * also with the white focus; it is never drawn as the main button.
  */
 @Composable
 fun PillButton(text: String, modifier: Modifier = Modifier, light: Boolean = false, icon: AIcon? = null, trailing: AIcon? = null, raw: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val pulse = rememberPulse()
     val s by animateFloatAsState(if (f) focusScale(1.07f) else 1f, focusTween(), label = "pill")
-    val shape = RoundedCornerShape(DS.RadiusPillPercent)
-    val c = buttonColors(f, primary = light)
-    val redAtRest = danger && !light && !f
-    val lineColor = if (redAtRest) DS.Danger else c.line
-    val textColor = if (redAtRest) DS.Danger else c.text
-    Box(
-        modifier.focusZoom { s * pulse.scale }
-            .clip(shape)
-            .background(c.bg)
-            .border(DS.Line, lineColor, shape)
-            .onFocusChanged { f = it.isFocused }
-            .clickable(onClick = { pulse.pulse(); onClick() })
-            .touchTarget()   // T-224a: 48 real dp on touch, unchanged on TV
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        IconLabel(icon, text, textColor, 17.sp, FontWeight.SemiBold, iconSize = 18.dp, trailing = trailing, raw = raw)
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    // T-491: a button that removes something is never the filled main one
+    val main = light && !danger
+    val inGroup = keyInGroup()
+    val c = keyButtonColors(f, main, keyStepsBack(f, main))
+    val lineColor = if (danger) DS.Danger else c.line
+    val textColor = if (KeyGroupLogic.redInk(danger, f, FocusLogic.darkInk(Look.focusStyle))) DS.Danger else c.text
+    FocusInkScope(f) {
+        Box(
+            modifier.focusZoom { s * pulse.scale }
+                .keyRing(KeyGroupLogic.ring(f, main, inGroup), DS.RadiusKey)
+                .clip(shape)
+                .background(c.bg)
+                .keyEdge()
+                .border(DS.Line, lineColor, shape).focusOutline(KeyGroupLogic.outline(f, main, inGroup), shape)
+                .onFocusChanged { f = it.isFocused }
+                .clickable(onClick = { pulse.pulse(); onClick() })
+                .touchTarget()   // T-224a: 48 real dp on touch, unchanged on TV
+                .padding(horizontal = 24.dp, vertical = settingsMetrics().buttonPadV.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            IconLabel(icon, text, textColor, settingsMetrics().buttonText.sp, FontWeight.SemiBold, iconSize = 18.dp, trailing = trailing, raw = raw)
+        }
     }
 }
 
+/** [danger] = a button that removes something: red edge and text, as on [PillButton]. */
 @Composable
-fun SmallPill(text: String, modifier: Modifier = Modifier, icon: AIcon? = null, trailing: AIcon? = null, compact: Boolean = false, onClick: () -> Unit) {
+fun SmallPill(text: String, modifier: Modifier = Modifier, icon: AIcon? = null, trailing: AIcon? = null, compact: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val pulse = rememberPulse()
     val s by animateFloatAsState(if (f) focusScale(1.07f) else 1f, focusTween(), label = "small")
-    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: small buttons are rectangles, pills stay on PillButton
-    val c = buttonColors(f, primary = false)
+    val shape = RoundedCornerShape(DS.RadiusKey)   // B-132: small buttons are rectangles, pills stay on PillButton
+    val inGroup = keyInGroup()
+    val c = keyButtonColors(f, primary = false)
     // Decision (B-131): the default is a touch target of 48 dp with 15 sp text. compact = true keeps the old
     // 14 sp / about 34 dp look; the player guide and multi view use it so the protected player is not changed.
     // T-224a: on touch at least 48 real dp, compact or not (touchHeight is the TV value on TV)
-    Box(
-        modifier.focusZoom { s * pulse.scale }
-            .clip(shape)
-            .defaultMinSize(minHeight = touchHeight(if (compact) 0.dp else 48.dp))
-            .background(c.bg)
-            .border(DS.Line, c.line, shape)
-            .onFocusChanged { f = it.isFocused }
-            .clickable(onClick = { pulse.pulse(); onClick() })
-            .padding(horizontal = 16.dp, vertical = if (compact) 7.dp else 12.dp),
-        contentAlignment = Alignment.Center
-    ) { IconLabel(icon, text, c.text, if (compact) DS.TextSmall else DS.TextHint, FontWeight.SemiBold, iconSize = 15.dp, trailing = trailing) }
+    FocusInkScope(f) {
+        Box(
+            modifier.focusZoom { s * pulse.scale }
+                .keyRing(KeyGroupLogic.ring(f, false, inGroup), DS.RadiusKey)
+                .clip(shape)
+                .defaultMinSize(minHeight = touchHeight(if (compact) 0.dp else settingsMetrics().smallButtonHeight.dp))
+                .background(c.bg)
+                .keyEdge()
+                .border(DS.Line, if (danger) DS.Danger else c.line, shape).focusOutline(KeyGroupLogic.outline(f, false, inGroup), shape)
+                .onFocusChanged { f = it.isFocused }
+                .clickable(onClick = { pulse.pulse(); onClick() })
+                .padding(horizontal = 16.dp, vertical = if (compact) 7.dp else settingsMetrics().smallButtonPadV.dp),
+            contentAlignment = Alignment.Center
+        ) { IconLabel(icon, text, if (KeyGroupLogic.redInk(danger, f, FocusLogic.darkInk(Look.focusStyle))) DS.Danger else c.text, if (compact) DS.TextSmall else DS.TextHint, FontWeight.SemiBold, iconSize = 15.dp, trailing = trailing) }
+    }
 }
 
 /**
@@ -141,6 +153,11 @@ fun SmallPill(text: String, modifier: Modifier = Modifier, icon: AIcon? = null, 
  */
 @Composable
 fun Badge(text: String, bg: Color = Color.Transparent, fg: Color = Color.White, icon: AIcon? = null, iconTint: Color = fg) {
+    // Key look: a mark with a surface is a light label with dark ink; LIVE is red, a warning keeps its colour
+    if (bg != Color.Transparent) {
+        KeySign(text, icon, if (fg == DS.LiveRed) DS.SignLive else if (fg == DS.Warning) DS.Warning else DS.SignFill, if (fg == DS.LiveRed) Color.White else DS.SignInk)
+        return
+    }
     val shape = RoundedCornerShape(DS.RadiusBadge)
     val line = fg.copy(alpha = 0.6f)
     if (icon == null) Text(
@@ -155,9 +172,21 @@ fun Badge(text: String, bg: Color = Color.Transparent, fg: Color = Color.White, 
     }
 }
 
+/** Label on a picture in the key look (docs/redesign, 24.3). */
+@Composable
+fun KeySign(text: String, icon: AIcon? = null, fill: Color = DS.SignFill, ink: Color = DS.SignInk, small: Boolean = false) = Row(
+    Modifier.clip(RoundedCornerShape(DS.RadiusSign)).background(fill).padding(horizontal = if (small) 5.dp else 8.dp, vertical = if (small) 1.dp else 3.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically
+) {
+    FocusInkScope(false) {   // own fill: its ink stays
+        if (icon != null) AppIcon(icon, ink, size = 13.dp)
+        if (text.isNotEmpty()) Text(text, color = ink, fontSize = if (small) DS.TextCaption else DS.TextSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
 /** Rating as a badge: star symbol + number. */
 @Composable
-fun RatingBadge(r: Double, bg: Color = DS.Scrim) = Badge(String.format("%.1f", r), bg, DS.Gold, AIcon.Star)
+fun RatingBadge(r: Double, bg: Color = DS.Scrim) = Badge(remember(r) { String.format("%.1f", r) }, bg, DS.Gold, AIcon.Star)
 
 @Composable
 fun QualityBadge(q: String) {
@@ -176,11 +205,11 @@ fun SectionHeader(title: String) {
 /** Subtitle of a series card, e.g. "5 Staffeln · 62 Folgen" (German key text). */
 fun seriesInfo(item: Item): String {
     // Series with a placeholder: seasons and episodes are not known yet (loaded on opening)
-    if (XtreamLogic.isLazy(item) || StalkerLogic.isLazy(item)) return ""
+    if (!episodesKnown(item)) return ""
     val sc = seasonCount(item)
     val ec = item.episodes.size
     val a = if (sc == 1) "1 Staffel" else "$sc Staffeln"
-    return if (ec <= 0) a else a + " · " + (if (ec == 1) "1 Folge" else "$ec Folgen")
+    return a + " · " + (if (ec == 1) "1 Folge" else "$ec Folgen")
 }
 
 /** For cards the smaller TMDB image size is enough (w342 instead of w500): less data, faster, less memory. T-070: w185 with "Weak device". */
@@ -191,7 +220,9 @@ fun PosterCard(
     item: Item, onClick: () -> Unit, modifier: Modifier = Modifier,
     progress: Float? = null, subtitle: String? = null,
     fixedPosterHeight: Dp? = null, onFocus: () -> Unit = {}, titleLines: Int = 1,
-    kindBadge: Boolean = true
+    kindBadge: Boolean = true,
+    /** T-405: the kind mark as a small label, readable on a narrow card in every language. */
+    smallKind: Boolean = false
 ) {
     val st = rememberMetaState(item)
     val m = st.meta
@@ -239,7 +270,7 @@ fun PosterCard(
             Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 // Broken (on playback "no longer available" or failed several times): warning icon instead of artwork
                 // kindBadge = false inside a list whose heading already names the kind (search results)
-                if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) Badge("Gestört", DS.Scrim, DS.Warning, AIcon.Warning) else if (kindBadge) Badge(kindLabel(item.kind), DS.Scrim)
+                if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) Badge("Gestört", DS.Scrim, DS.Warning, AIcon.Warning) else if (kindBadge) { if (smallKind) KeySign(kindLabel(item.kind), small = true) else Badge(kindLabel(item.kind), DS.Scrim) }
             }
             qualityOf(item)?.let { Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { QualityBadge(it) } }
             m?.rating?.let {
@@ -253,7 +284,7 @@ fun PosterCard(
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0f, 1f)).height(DS.ProgressHeight).background(Accent2))
             }
         }
-        Text(raw = true, text = item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = titleLines,
+        Text(raw = true, text = item.shownTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = titleLines,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         val sub = subtitle ?: when (item.kind) {
             Kind.SERIES -> seriesInfo(item)
@@ -269,39 +300,34 @@ fun LiveCard(item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onL
     val ctx = LocalContext.current
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, focusTween(), label = "live")
-    val border = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "lborder")   // T-096: read in the draw phase; T-113: white
-    val shape = RoundedCornerShape(DS.RadiusCard)
-    Column(
-        modifier.focusZoom { s }
-            .focusGlow(f, shape)
-            .clip(shape).background(Surf)
-            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { border.value }
-            .onFocusChanged { f = it.isFocused }
-            // Long OK: toggles the favorite, unless the row gives its own action (e.g. remove from "Recently watched")
-            .favKeys { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }
-            // T-224a: a long press on touch does the same as the long OK
-            .tapOrHold(onLong = { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }, onClick = onClick)
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(110.dp)
-                .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .8f), Surf2))),
-            contentAlignment = Alignment.Center
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    FocusInkScope(f) {
+        Column(
+            modifier.focusZoom { s }
+                .keyClip(shape) { f }.background(keySurface(f)).focusOutline(f, shape)
+                .onFocusChanged { f = it.isFocused }
+                // Long OK: toggles the favorite, unless the row gives its own action (e.g. remove from "Recently watched")
+                .favKeys { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }
+                // T-224a: a long press on touch does the same as the long OK
+                .tapOrHold(onLong = { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }, onClick = onClick)
         ) {
-            if (item.logo != null) ArtImage(item.logo, item.title, Modifier.fillMaxSize().padding(20.dp), contentScale = ContentScale.Fit)
-            else Text(raw = true, text = item.title.take(2).uppercase(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-            // T-113: outline badge like every mark (before: red surface)
-            Box(Modifier.align(Alignment.TopStart).padding(10.dp)) { Badge("LIVE", DS.Scrim, DS.LiveRed) }
-            if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
-            else qualityOf(item)?.let { Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { QualityBadge(it) } }
-            if (DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.BottomEnd).padding(8.dp), 20.dp)
-        }
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(raw = true, text = item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // Search (T-051b): the running show and a progress bar; otherwise the channel group
-            if (nowTitle != null) Text(raw = true, text = nowTitle, color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            else Text(raw = true, text = item.group, color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // T-113: hairline without track
-            if (progress != null) Box(Modifier.padding(top = 6.dp).fillMaxWidth(progress.coerceIn(0f, 1f)).height(DS.ProgressHeight).background(Accent2))
+            LogoPlate(Modifier.fillMaxWidth().height(110.dp), DS.Overlay1) {
+                if (item.logo != null) ArtImage(item.logo, item.title, Modifier.fillMaxSize().padding(20.dp), contentScale = ContentScale.Fit)
+                else Text(raw = true, text = item.shownTitle.take(2).uppercase(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                // T-113: outline badge like every mark (before: red surface)
+                Box(Modifier.align(Alignment.TopStart).padding(10.dp)) { Badge("LIVE", DS.Scrim, DS.LiveRed) }
+                if (Library.isFav(item.id)) AppIcon(AIcon.Star, DS.Gold, Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
+                else qualityOf(item)?.let { Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { QualityBadge(it) } }
+                if (DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.BottomEnd).padding(8.dp), 20.dp)
+            }
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(raw = true, text = item.shownTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Search (T-051b): the running show and a progress bar; otherwise the channel group
+                if (nowTitle != null) Text(raw = true, text = nowTitle, color = if (f) Color.White else Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else Text(raw = true, text = item.group, color = if (f) Color.White else Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // T-113: hairline without track
+                if (progress != null) KeyProgress(progress, f, Modifier.padding(top = 6.dp))
+            }
         }
     }
 }

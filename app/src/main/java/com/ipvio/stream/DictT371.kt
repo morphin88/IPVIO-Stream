@@ -1,0 +1,15 @@
+package com.ipvio.stream
+
+// T-371 (issue #440): the two texts of the content type switches (Live TV, Movies, Series) of a playlist. The labels of the switches
+// reuse the existing keys "Live TV", "Filme", "Serien", "An", "Aus". Format: de ¦ en ¦ tr ¦ bs ¦ hr ¦ sr ¦ es ¦ fr ¦ it ¦ nl ¦ ar ¦ pl ¦ zh ¦ pt ¦ he ¦ uk.
+// Written by the assistant; not yet checked by native speakers.
+
+/** Registers the rows of DictT371. Called once at app start (see Lang.kt). */
+fun loadT371Texts() {
+    I18nCore.load(DictT371)
+}
+
+val DictT371 = """
+Abgeschaltete Inhalte werden aus dieser Playlist nicht geladen. Einzelne Kategorien wählst du weiter unter „Inhalte wählen“.¦Switched-off content is not loaded from this playlist. You can still pick single categories under "Choose content".¦Kapalı içerikler bu listeden yüklenmez. Tek tek kategorileri yine "İçerik seç" altından seçebilirsin.¦Isključeni sadržaji se ne učitavaju iz ove playliste. Pojedinačne kategorije i dalje biraš u "Odaberi sadržaj".¦Isključeni sadržaji ne učitavaju se iz ovog popisa. Pojedine kategorije i dalje biraš u „Odaberi sadržaj”.¦Isključeni sadržaji se ne učitavaju iz ove plejliste. Pojedinačne kategorije i dalje biraš u „Izaberi sadržaj“.¦El contenido desactivado no se carga de esta lista. Puedes seguir eligiendo categorías sueltas en «Elegir contenido».¦Les contenus désactivés ne sont pas chargés depuis cette liste. Tu peux toujours choisir des catégories une par une dans « Choisir le contenu ».¦I contenuti disattivati non vengono caricati da questa playlist. Puoi sempre scegliere le singole categorie in «Scegli i contenuti».¦Uitgeschakelde inhoud wordt niet uit deze afspeellijst geladen. Losse categorieën kies je nog steeds onder „Inhoud kiezen”.¦لا يتم تحميل المحتوى المعطّل من قائمة التشغيل هذه. يمكنك مواصلة اختيار فئات منفردة ضمن «اختيار المحتوى».¦Wyłączone treści nie są ładowane z tej playlisty. Pojedyncze kategorie nadal wybierzesz w „Wybierz zawartość”.¦已关闭的内容不会从此播放列表加载。你仍可在“选择内容”中单独挑选分类。¦Conteúdo desativado não é carregado desta playlist. Você ainda pode escolher categorias individuais em "Escolher conteúdo".¦תוכן שכובה לא ייטען מהפלייליסט הזה. עדיין אפשר לבחור קטגוריות בודדות תחת "בחירת תוכן".¦Вимкнений вміст не завантажується з цього плейлиста. Окремі категорії, як і раніше, можна вибрати в розділі «Вибрати вміст».
+Mindestens ein Inhaltstyp muss eingeschaltet bleiben.¦At least one content type must stay on.¦En az bir içerik türü açık kalmalı.¦Barem jedna vrsta sadržaja mora ostati uključena.¦Barem jedna vrsta sadržaja mora ostati uključena.¦Barem jedna vrsta sadržaja mora ostati uključena.¦Al menos un tipo de contenido debe quedar activado.¦Au moins un type de contenu doit rester activé.¦Almeno un tipo di contenuto deve restare attivo.¦Minstens één type inhoud moet ingeschakeld blijven.¦يجب أن يبقى نوع واحد على الأقل من المحتوى قيد التشغيل.¦Co najmniej jeden typ treści musi pozostać włączony.¦至少要保持开启一种内容类型。¦Pelo menos um tipo de conteúdo deve continuar ativado.¦לפחות סוג תוכן אחד חייב להישאר פעיל.¦Принаймні один тип вмісту має залишатися ввімкненим.
+"""

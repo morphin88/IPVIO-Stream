@@ -1,10 +1,27 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Spacer
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +42,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +54,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -51,8 +71,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.Indication
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,85 +84,237 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Round control button. Focus = white surface with a dark icon (easily recognizable from 3 m). */
+/**
+ * The player button of the live and the film bar (T-420, T-450): a round black key with a fine edge, the name below while it
+ * has the focus (on touch always). [main] is the accent key, [on] marks a thing that is switched on.
+ * H11 (T-500): only the key with the cursor is filled (T-653: no ring around it); on a remote the [main] key steps back to a
+ * dark key with accent icon and edge while the cursor is anywhere else, the timeline too ([KeyGroupLogic.playerStepsBack]).
+ * T-471: a [compact] key (film bar) is drawn smaller; its content is scaled with it and on touch the target stays at least
+ * 48 real dp.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun PRoundButton(
+fun PDiscButton(
     modifier: Modifier = Modifier,
     size: Dp = PT.BtnSize,
     enabled: Boolean = true,
     label: String = "",
+    caption: String? = null,
+    main: Boolean = false,
+    on: Boolean = false,
+    compact: Boolean = false,
     onLabel: (String) -> Unit = {},
     onClick: () -> Unit,
     content: @Composable (Color) -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (f) focusScale(1.12f) else 1f, animationSpec = tween(140), label = "pbtn")
-    Box(
-        modifier
-            .focusProperties { canFocus = enabled }
-            // T-231 (focus audit B5): zoom drawn inside the focus node, so the focus search sees the real size (see FocusZoom.kt)
-            .focusZoom { sc }
-            .size(maxOf(size, touchMin()))   // T-224h (V17): at least 48 real dp on touch, 0.dp on TV = unchanged
-            .clip(CircleShape)
-            .background(if (f) Color.White else PT.BtnBg)
-            .onFocusChanged { f = it.isFocused; if (it.isFocused) onLabel(label) }
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        content(if (!enabled) Color(0x59FFFFFF) else if (f) PT.Ink else Color.White)
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val hot = f || pressed
+    val sc by animateFloatAsState(if (f) focusScale(1.06f) else 1f, focusTween(), label = "pbtn")
+    val touch = isTouch()
+    // A compact key (T-471) shows less than 48 real dp on touch, only its target keeps that size
+    val h = if (compact) { if (touch) maxOf(size, touchMin() * (size.value / PT.BtnSize.value)) else size }
+        else if (touch && main) touchMin() + 12.dp else touchHeight(size)   // T-224h (V17): at least 48 real dp on touch
+    val hit = if (compact) maxOf(h, touchMin()) else h
+    val radius = h / 2
+    val shape = RoundedCornerShape(radius)
+    val back = KeyGroupLogic.playerStepsBack(main, hot && enabled, touch, keyStepsBack(hot && enabled, main))
+    val c = if (main) keyButtonColors(hot && enabled, true, back) else discColors(hot && enabled, on)
+    val spoken = Lang.tr(label)
+    Box {
+        FocusInkScope(hot && enabled) {
+            val base = modifier
+                .focusProperties { canFocus = enabled }
+                // T-231 (focus audit B5): zoom drawn inside the focus node, so the focus search sees the real size (see FocusZoom.kt)
+                .focusZoom { sc }
+            val look = Modifier
+                // T-653: the filled key alone shows the cursor; the ring stays only with "Outline only", where it is the whole focus look
+                .keyRing(f && FocusLogic.ring(Look.focusStyle), radius)
+                .size(h)
+                .keyClip(shape) { f }
+                .background(if (enabled) c.bg else Bg.copy(alpha = 0.6f))
+                .border(DS.Line, if (main && !back) Color.Transparent else c.line, shape)
+            fun Modifier.press(indication: Indication?) = this
+                .onFocusChanged { f = it.isFocused; if (it.isFocused) onLabel("") }   // the line of the bar is free for the name of this key
+                .semantics { contentDescription = spoken }
+                .clickable(press, indication, enabled = enabled, role = Role.Button, onClick = onClick)
+            val ink = if (!enabled) Tok.TextLow.copy(alpha = 0.6f) else if (on && !hot) Accent2 else c.text
+            val inside: @Composable () -> Unit = {
+                if (compact) Box(Modifier.scale(PlayerBarLogic.contentScale(h.value, (if (main) PT.BtnPrimary else PT.BtnSize).value))) { content(ink) }
+                else content(ink)
+            }
+            // The target is larger than the drawn key only for compact keys on touch: then the press shows in the key colour alone
+            if (hit > h) Box(base.size(hit).press(null), contentAlignment = Alignment.Center) { Box(look, contentAlignment = Alignment.Center) { inside() } }
+            else Box(base.then(look).press(LocalIndication.current), contentAlignment = Alignment.Center) { inside() }
+        }
+        if (touch) { if (caption != null) KeyCaption(caption, hit) }
+        else if (f && label.isNotEmpty()) KeyName(label, hit)
     }
 }
 
-/** Small info badge, e.g. "4K", "HEVC", "Staffel 2". */
+/**
+ * T-471: the keys of the film bar. [transport] stands exactly in the middle of the width, [side] at its end in the same line
+ * (mirrored in right-to-left languages). Where [side] does not fit beside the middle group (narrow phones), it gets its own
+ * line below, still at the end.
+ */
+@Composable
+fun PFilmKeys(modifier: Modifier, gap: Dp, sideGap: Dp, transport: @Composable () -> Unit, side: @Composable () -> Unit) {
+    Layout(
+        contents = listOf<@Composable () -> Unit>(
+            { Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) { transport() } },
+            { Row(horizontalArrangement = Arrangement.spacedBy(sideGap), verticalAlignment = Alignment.CenterVertically) { side() } }
+        ),
+        modifier = modifier
+    ) { (mains, sides), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val m = mains.first().measure(loose)
+        val r = sides.first().measure(loose)
+        val width = constraints.maxWidth
+        val oneLine = PlayerBarLogic.sideFits(width, m.width, r.width, PT.FilmGroupGap.roundToPx())
+        val height = if (oneLine) maxOf(m.height, r.height) else m.height + PT.FilmBtnGap.roundToPx() + r.height
+        layout(width, height) {
+            // Same line: both groups centred on the middle of the keys (names on touch hang below and do not shift them)
+            m.placeRelative((width - m.width) / 2, if (oneLine) (height - m.height) / 2 else 0)
+            r.placeRelative(width - r.width, if (oneLine) (height - r.height) / 2 else height - r.height)
+        }
+    }
+}
+
+/**
+ * T-495 (H6): the key hints of the player, a fixed quiet plate in the bottom start corner (mirrored in right-to-left
+ * languages). [stacked] (films): one line per part, never wider than the room left of the centred transport keys.
+ */
+@Composable
+fun PKeyHints(text: String, stacked: Boolean, modifier: Modifier = Modifier) {
+    if (text.isBlank()) return
+    val shown = Lang.tr(text)
+    Column(
+        modifier.padding(bottom = PT.HintBottom)
+            .layout { m, c ->
+                val margin = PT.MarginX.roundToPx()
+                val max = if (!stacked) c.maxWidth - 2 * margin
+                    else PlayerBarLogic.hintWidth(c.maxWidth, PT.FilmTransport.roundToPx(), margin, PT.FilmBtnGap.roundToPx() * 2)
+                val p = m.measure(Constraints(maxWidth = (max + margin).coerceAtLeast(0)))
+                layout(p.width, p.height) { p.placeRelative(0, 0) }
+            }
+            .padding(start = PT.MarginX).playerSurface(DS.RadiusKey).padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        for (line in if (stacked) PlayerBarLogic.hintLines(shown) else listOf(shown))
+            Text(line, color = PT.T2, fontSize = DS.TextSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, raw = true)
+    }
+}
+
+/** T-420: colours of a round key: black with a fine edge at rest, the chosen focus look with the cursor. */
+private fun discColors(focused: Boolean, on: Boolean): ButtonColors = ButtonColors(
+    focusFill(focused, DS.KeyBlack),
+    if (focused && FocusLogic.darkInk(Look.focusStyle)) DS.FocusInk else Color.White,
+    when {
+        focused -> if (Look.focusStyle == FocusLogic.ACCENT) Accent2 else Color.Transparent
+        on -> AccentMark
+        else -> DS.KeyBlackLine
+    }
+)
+
+/** Name of the focused key: hangs below it without taking room and never runs past the edge of the screen. */
+@Composable
+private fun BoxScope.KeyName(label: String, h: Dp) = Text(
+    label, color = Tok.TextHi, fontSize = DS.TextBody, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.align(Alignment.TopStart).clearAndSetSemantics { }.layout { m, _ ->
+        val p = m.measure(Constraints(maxWidth = 640.dp.roundToPx()))
+        layout(0, 0) {
+            val at = coordinates
+            val rel = if (at == null) (h.roundToPx() - p.width) / 2f else {
+                // Zero size: in a mirrored layout this node sits at the right end of the key
+                val key = at.positionInRoot().x - if (layoutDirection == LayoutDirection.Rtl) h.toPx() else 0f
+                PlayerBarLogic.labelX(key, h.roundToPx(), p.width, at.findRootCoordinates().size.width, PT.MarginX.roundToPx()) - at.positionInRoot().x
+            }
+            p.place(rel.roundToInt(), (h + 5.dp).roundToPx())
+        }
+    }
+)
+
+/** Short name below a key on touch: always there, at most two lines, centred. */
+@Composable
+private fun BoxScope.KeyCaption(text: String, h: Dp) {
+    // T-504: with "Very large" a long word gets the width it needs, so it does not break in the middle
+    val roomy = LocalDensity.current.fontScale > 1.2f
+    Text(
+    text, color = Tok.TextHi, fontSize = DS.TextSmall, lineHeight = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.align(Alignment.TopStart).clearAndSetSemantics { }.layout { m, _ ->
+        val usual = (h + PT.CaptionExtra).roundToPx()
+        val p = m.measure(Constraints.fixedWidth(if (roomy) maxOf(usual, m.minIntrinsicWidth(Constraints.Infinity)) else usual))
+        layout(0, 0) { p.placeRelative((h.roundToPx() - p.width) / 2, (h + 4.dp).roundToPx()) }
+    }
+    )
+}
+
+/** Small mark in the bar, e.g. "HEVC", "Staffel 2"; [filled] = the light label for the best quality. */
 @Composable
 fun PChip(text: String, modifier: Modifier = Modifier, filled: Boolean = false, icon: AIcon? = null, raw: Boolean = false) {
     Box(
-        modifier.height(26.dp).clip(RoundedCornerShape(DS.RadiusXs))
-            .background(if (filled) Color.White else Color(0x29FFFFFF))
-            .padding(horizontal = 10.dp),
+        modifier.height(26.dp).clip(RoundedCornerShape(DS.RadiusSign)).background(if (filled) DS.SignFill else Surf2).padding(horizontal = 9.dp),
         contentAlignment = Alignment.Center
     ) {
-        IconLabel(icon, text, if (filled) PT.Ink else Color.White, 14.sp, FontWeight.Bold, iconSize = 15.dp, raw = raw)
+        FocusInkScope(false) { IconLabel(icon, text, if (filled) DS.SignInk else Color.White, DS.TextSmall, FontWeight.Bold, iconSize = 15.dp, raw = raw) }
     }
 }
 
+/** LIVE: red at the live picture; behind it a quiet key colour with the distance. */
 @Composable
 fun PLiveChip(modifier: Modifier = Modifier, behindSec: Long = 0L) {
     val behind = behindSec >= 3
-    Box(
-        modifier.height(26.dp).clip(RoundedCornerShape(DS.RadiusXs)).background(if (behind) Color(0xFF555B6E) else PT.Live).padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            if (behind) "LIVE  −" + (behindSec / 60) + ":" + (behindSec % 60).toString().padStart(2, '0') else "LIVE",
-            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1
-        )
+    FocusInkScope(false) {
+        Box(
+            modifier.height(26.dp).clip(RoundedCornerShape(DS.RadiusSign)).background(if (behind) Surf2 else PT.Live).padding(horizontal = 9.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                if (behind) "LIVE  −" + (behindSec / 60) + ":" + (behindSec % 60).toString().padStart(2, '0') else "LIVE",
+                color = Color.White, fontSize = DS.TextSmall, fontWeight = FontWeight.Bold, style = TNUM, maxLines = 1
+            )
+        }
     }
 }
 
-/** Subtle skip button (intro, recap, credits → next episode): small, translucent, in the style of the app. */
+/** "REC" while this channel is recorded: a dot and the word on the solid mark. */
+@Composable
+fun PRecChip() = Row(
+    Modifier.height(26.dp).clip(RoundedCornerShape(DS.RadiusSign)).background(Surf2).padding(horizontal = 9.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+) {
+    AppIcon(AIcon.Dot, DS.Error, size = 20.dp)
+    Text("REC", raw = true, color = Color.White, fontSize = DS.TextSmall, fontWeight = FontWeight.Bold)
+}
+
+/** Skip button (intro, recap, credits → next episode): one solid key over the picture. "OK" at its end says that OK presses it. */
 @Composable
 fun PSkipPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val sc by animateFloatAsState(if (f) focusScale(1.05f) else 1f, animationSpec = tween(120), label = "skip")
-    val shape = RoundedCornerShape(DS.RadiusPillPercent)
-    Row(
-        modifier
-            // T-231 (focus audit B5): zoom drawn inside the focus node, so the focus search sees the real size (see FocusZoom.kt)
-            .focusZoom { sc }
-            .height(touchHeight(38.dp)).clip(shape)   // T-224h (V17)
-            // C15: glass token of the theme (was a fixed black); used by the skip and next-episode pills
-            .background(if (f) DS.FocusFill else Tok.Glass)
-            .border(if (f) 3.dp else 1.dp, if (f) DS.FocusFill else Color(0x59FFFFFF), shape)
-            .onFocusChanged { f = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        PlayerIcon(PIcon.NextEp, if (f) DS.FocusInk else Color.White, size = 16.dp)
-        Text(Lang.tr(text.removeSuffix("(OK)").trimEnd()) + (if (f || text.endsWith("(OK)")) "  (OK)" else ""), raw = true, color = if (f) DS.FocusInk else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val sc by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "skip")
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    val c = keyButtonColors(f || pressed, primary = false)
+    val ok = (f || text.endsWith("(OK)")) && !isTouch()
+    FocusInkScope(f || pressed) {
+        Row(
+            modifier
+                // T-231 (focus audit B5): zoom drawn inside the focus node, so the focus search sees the real size (see FocusZoom.kt)
+                .focusZoom { sc }
+                .height(touchHeight(46.dp)).keyClip(shape) { f }   // T-224h (V17)
+                .background(c.bg).keyEdge().focusOutline(f || pressed, shape)
+                .border(DS.Line, if (f || pressed) c.line else PT.PanelBorder, shape)
+                .onFocusChanged { f = it.isFocused }
+                .clickable(press, LocalIndication.current, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PlayerIcon(PIcon.NextEp, c.text, size = 18.dp)
+            Text(Lang.tr(text.removeSuffix("(OK)").trimEnd()), raw = true, color = c.text, fontSize = DS.TextBody, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1)
+            if (ok) KeySign("OK")
+        }
     }
 }
 
@@ -152,7 +328,7 @@ fun PSeekTrack(
     pos: () -> Long, dur: () -> Long, buffered: () -> Long, segs: () -> List<Seg>,
     focused: Boolean
 ) {
-    val fp by animateFloatAsState(if (focused) 1f else 0f, animationSpec = tween(120), label = "seekfocus")
+    val fp by animateFloatAsState(if (focused) 1f else 0f, focusTween(), label = "seekfocus")
     Canvas(modifier) {
         val d = dur().coerceAtLeast(1L).toFloat()
         val w = size.width
@@ -166,8 +342,6 @@ fun PSeekTrack(
         if (bw > 0f) drawRoundRect(PT.Buffered, Offset(0f, top), Size(bw, th), rad)
         val frac = (pos().toFloat() / d).coerceIn(0f, 1f)
         val pw = frac * w
-        // Round 17b: green glow under the played part (cinematic, only drawn, no effect on the video)
-        if (pw > 0f) drawRoundRect(Accent1.copy(alpha = 0.22f), Offset(0f, top - th * 0.7f), Size(pw, th * 2.4f), CornerRadius(th * 1.2f))
         if (pw > 0f) drawRoundRect(Accent1, Offset(0f, top), Size(pw, th), rad)
         for (s in segs()) {
             val x1 = (s.start.toFloat() / d).coerceIn(0f, 1f) * w
@@ -184,7 +358,6 @@ fun PSeekTrack(
 /** Time bubble above the slider (follows the position). */
 @Composable
 private fun PTimeBubble(pos: () -> Long, dur: () -> Long) {
-    val shape = RoundedCornerShape(DS.RadiusXs)
     Box(
         Modifier
             .layout { m, c ->
@@ -195,11 +368,11 @@ private fun PTimeBubble(pos: () -> Long, dur: () -> Long) {
                 val x = (cx - p.width / 2f).toInt().coerceIn(0, (barW - p.width).coerceAtLeast(0))
                 layout(p.width, p.height) { p.place(x, -(p.height + 6.dp.roundToPx())) }
             }
-            .clip(shape).background(Surf).border(1.dp, PT.PanelBorder, shape)
-            .height(28.dp).padding(horizontal = 10.dp),
+            .playerSurface(DS.RadiusBadge)
+            .height(30.dp).padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(fmtTime(pos()), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, style = TNUM, maxLines = 1)
+        Text(fmtTime(pos()), raw = true, color = Color.White, fontSize = DS.TextBody, fontWeight = FontWeight.Bold, style = TNUM, maxLines = 1)
     }
 }
 
@@ -252,15 +425,17 @@ fun PMiniSeek(
     }
 }
 
-/** Row under the timeline: elapsed time on the left, remaining time on the right. */
+/** Row under the timeline: elapsed time on the left, remaining time on the right, [end] (the clock time it ends) before it. */
 @Composable
-fun PTimeRow(pos: () -> Long, dur: () -> Long) {
+fun PTimeRow(pos: () -> Long, dur: () -> Long, end: (@Composable () -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().height(20.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().height(22.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(fmtTime(pos()), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1)
-        Text("−" + fmtTime((dur() - pos()).coerceAtLeast(0L)), color = PT.T2, fontSize = 16.sp, style = TNUM, maxLines = 1)
+        Text(fmtTime(pos()), raw = true, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        end?.invoke()
+        Text("−" + fmtTime((dur() - pos()).coerceAtLeast(0L)), raw = true, color = PT.T2, fontSize = 16.sp, style = TNUM, maxLines = 1)
     }
 }
 
@@ -271,7 +446,7 @@ private fun OverlayText(text: String, size: Int, opacity: Int, bg: Boolean, bgOp
     Text(
         text, color = Color.White.copy(alpha = opacity / 100f), fontSize = sp.sp, fontWeight = FontWeight.SemiBold, style = TNUM, maxLines = 1,
         modifier = modifier
-            .then(if (bg) Modifier.background(Color.Black.copy(alpha = bgOpacity / 100f), RoundedCornerShape(10.dp)) else Modifier)
+            .then(if (bg) Modifier.background(Color.Black.copy(alpha = bgOpacity / 100f), RoundedCornerShape(DS.RadiusKey)) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     )
 }
@@ -323,7 +498,7 @@ private fun EndTimeText(pos: () -> Long, dur: () -> Long, speed: () -> Float, mo
 /** Preview of the clock in the settings: only the clock in real size and opacity in front of a picture background (without corner pattern). */
 @Composable
 fun ClockSample(modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(DS.RadiusKey)
     Box(
         modifier.width(220.dp).height(84.dp).clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3A5A8C), Color(0xFFB07A3C), Color(0xFF1E3A2F))))
@@ -337,7 +512,7 @@ fun PEndsAt(pos: () -> Long, dur: () -> Long, speed: () -> Float) {
     val remain = (dur() - pos()).coerceAtLeast(0L)
     Text(
         Lang.tr("Endet um {0}").replace("{0}", hhmm(endClockSec(System.currentTimeMillis(), remain, speed()))),
-        color = Muted, fontSize = 14.sp, style = TNUM, maxLines = 1
+        color = PT.T2, fontSize = 16.sp, style = TNUM, maxLines = 1
     )
 }
 
@@ -352,27 +527,29 @@ fun BoxScope.PPanelFrame(
     modifier: Modifier = Modifier,
     /** T-224h (V6): on touch the rows scroll when the panel is higher than the screen. Not for panels that hold a LazyColumn. */
     scroll: Boolean = false,
+    /** T-576 (S7-10): the same on a TV. */
+    scrollTv: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val touch = isTouch()
     // T-224h (V6): on touch the real screen height is converted to app dp (the density is scaled); TV: as before
     val maxH = PlayerTouchLogic.panelMaxDp(touch, LocalConfiguration.current.screenHeightDp, LocalUiFactor.current, 64, 240).dp
-    val shape = RoundedCornerShape(PT.PanelRadius)
     Column(
         Modifier.align(Alignment.TopEnd).padding(top = PT.MarginY, end = PT.MarginY)
             .width(width).heightIn(max = maxH)
-            .clip(shape).background(PT.PanelBg).border(1.dp, PT.PanelBorder, shape)
+            .playerSurface()
             // W-006: the focus never leaves an open menu with the arrow keys (Down at the end used to close it).
             // "exit" is called only when the focus would leave the menu; only Back (or Left in a submenu) closes it.
             .focusProperties { exitTo { FocusRequester.Cancel } }
             .focusGroup()
             .then(modifier)
             .touchSwallow()   // T-224h (V5): a tap inside the panel does not close it
-            .padding(24.dp)
+            .padding(20.dp)
     ) {
-        Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(hint, color = Muted, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp, bottom = 16.dp))
+        Text(title, color = Tok.TextHi, fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
+        Text(hint, color = PT.T2, fontSize = DS.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 14.dp))
         if (touch && scroll) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
+        else if (!touch && scrollTv) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
         else content()
     }
 }
@@ -386,6 +563,8 @@ fun BoxScope.PSimplePanel(
     width: Dp, title: String, hint: String, onClose: () -> Unit, leftBack: Boolean = false,
     /** T-224h (V6): true only for panels of plain rows; a panel that holds a LazyColumn must not (it scrolls itself). */
     scroll: Boolean = false,
+    /** T-576 (S7-10): the rows scroll on a TV as well. For panels whose number of plain rows is not known. */
+    scrollTv: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     PPanelFrame(
@@ -396,44 +575,76 @@ fun BoxScope.PSimplePanel(
             }
             // Swallow Right only after the rows: rows with an arrow open their submenu with it, otherwise the focus stays in the menu
             .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight },
-        scroll = scroll,
+        scroll = scroll, scrollTv = scrollTv,
         content = content
     )
 }
 
-/** A menu row: 52 dp high, 17 sp. Chosen = bold + turquoise check mark, focus = white with dark text. */
+/**
+ * A menu row. A plain entry of a list has no surface at rest, a setting with a value (or [chevron], [tinted]) is a solid row. Chosen = accent
+ * colour, bold and a check mark; focus = deep accent fill, the text stays light. [switch] shows a switch in place of the word in [trailing].
+ */
 @Composable
 fun PPanelRow(
     text: String, selected: Boolean, modifier: Modifier = Modifier,
     trailing: String? = null, chevron: Boolean = false, tinted: Boolean = false,
-    trailingIcon: AIcon? = null, raw: Boolean = false, nameSize: TextUnit = 17.sp, onClick: () -> Unit
+    trailingIcon: AIcon? = null, raw: Boolean = false, nameSize: TextUnit = 17.sp, switch: Boolean? = null, onClick: () -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusS)
-    Row(
-        modifier.fillMaxWidth().height(PT.RowHeight).clip(shape)
-            .background(if (f) Color.White else if (tinted) DS.Overlay1 else Color.Transparent)
-            .onFocusChanged { f = it.isFocused }
-            .then(if (chevron || trailing != null) Modifier.onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onClick(); true } else false
-            } else Modifier)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text, color = if (f) PT.Ink else Color.White, fontSize = nameSize,
-            fontWeight = if (selected || f) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), raw = raw
-        )
-        if (trailing != null) {
-            Text(trailing, color = if (f) PT.InkSoft else PT.T2, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val hot = f || pressed
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    val solid = tinted || chevron || trailing != null
+    FocusInkScope(hot) {
+        Row(
+            modifier.fillMaxWidth().height(touchHeight(PT.RowHeight)).clip(shape)
+                .background(focusFill(hot, if (solid) Surf else Color.Transparent))
+                    .focusOutline(hot, shape)
+                .onFocusChanged { f = it.isFocused }
+                .then(if (chevron || trailing != null) Modifier.onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onClick(); true } else false
+                } else Modifier)
+                .semantics { if (switch != null) toggleableState = ToggleableState(switch) else if (!solid) this.selected = selected }
+                .clickable(press, LocalIndication.current, role = if (switch != null) Role.Switch else Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text, color = if (selected && !hot) Accent2 else Color.White, fontSize = nameSize,
+                fontWeight = if (selected) FontWeight.Bold else if (solid) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), raw = raw
+            )
+            if (switch != null) QuickSwitchMark(switch, hot)
+            else if (trailing != null) {
+                Text(
+                    trailing, color = if (hot) Color.White else if (PlayerMenuLogic.isActive(trailing)) Accent2 else PT.T2, fontSize = DS.TextBody, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)
+                )
+            }
+            if (trailingIcon != null) AppIcon(trailingIcon, if (hot) Color.White else PT.Gold, size = 18.dp)
+            if (chevron) PlayerIcon(PIcon.Chevron, if (hot) Color.White else PT.T2, size = 18.dp)
+            else if (selected) PlayerIcon(PIcon.Check, if (hot) Color.White else Accent2, size = 20.dp)
         }
-        if (trailingIcon != null) AppIcon(trailingIcon, if (f) PT.InkSoft else PT.Gold, Modifier.padding(start = 12.dp), 18.dp)
-        if (chevron) {
-            PlayerIcon(PIcon.Chevron, if (f) PT.Ink else PT.T2, Modifier.padding(start = 8.dp), 20.dp)
-        } else if (selected) {
-            PlayerIcon(PIcon.Check, if (f) PT.Ink else Accent2, Modifier.padding(start = 8.dp), 20.dp)
+    }
+}
+
+/** T-576 (S7-10): the row a scrolling panel opens with: scrolled to once it has its place (the cursor may arrive before that). */
+@Composable
+fun Modifier.shownAtStart(): Modifier {
+    val row = remember { BringIntoViewRequester() }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(placed) { if (placed) row.bringIntoView() }
+    return bringIntoViewRequester(row).onPlaced { placed = true }
+}
+
+/** T-576 (S7-10): the rows of [PChoiceList] without a scrolling of their own, for a panel that scrolls as a whole. [first] = it opens with these rows. */
+@Composable
+fun PChoiceRows(options: List<String>, selected: Int, focus: FocusRequester, first: Boolean, onPick: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(PT.RowGap)) {
+        options.forEachIndexed { i, o ->
+            val start = i == maxOf(selected, 0)
+            PPanelRow(o, i == selected, if (!start) Modifier else if (first) Modifier.shownAtStart().focusRequester(focus) else Modifier.focusRequester(focus)) { onPick(i) }
         }
     }
 }
@@ -442,7 +653,7 @@ fun PPanelRow(
 @Composable
 fun PColumnHeader(text: String) {
     Text(
-        text, color = PT.T2, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-        modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+        text, color = PT.T2, fontSize = DS.TextHint, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp)
     )
 }

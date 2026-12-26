@@ -1,0 +1,92 @@
+name: Bug report
+description: Something in IPVIO Stream does not work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please write in English if you can.
+
+        Many problems have a known fix: see [Troubleshooting](https://github.com/Emrodev/IPVIO-Stream/blob/main/docs/TROUBLESHOOTING.md) first.
+
+        **Never post your playlist address, user name, password or MAC address**, also not in a photo. Issues are public.
+
+        An automatic helper (Claude) reads new issues and may answer first.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: "In the app: Settings > About IPVIO Stream."
+      placeholder: e.g. 1.5.8
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device type
+      options:
+        - Android TV / Google TV
+        - Fire TV
+        - TV box
+        - Phone or tablet
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Device model
+      placeholder: e.g. Fire TV Stick 4K Max, Nvidia Shield, Chromecast with Google TV
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Playlist type
+      options:
+        - Xtream Codes
+        - M3U address
+        - M3U file
+        - Stalker / Ministra portal
+        - Not related to a playlist
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: What you did, step by step, what you expected, and what happened instead. Copy an error message word for word.
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options:
+        - Every time
+        - Sometimes
+        - It happened once
+    validations:
+      required: true
+  - type: input
+    id: worked
+    attributes:
+      label: Did it work before?
+      description: If yes, in which version?
+      placeholder: e.g. yes, in 1.5.7
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostics report
+      description: |
+        The fastest way to a fix. In the app open Settings > Diagnostics > Open on phone right after the problem, then copy the text and paste it here.
+        It contains no addresses, user names or passwords, but the name of your playlist. Change that line if you want.
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send
+      options:
+        - label: My text and pictures contain no playlist address, login or MAC address.
+          required: true

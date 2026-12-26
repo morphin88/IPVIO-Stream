@@ -1,0 +1,187 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/** T-405: the Discover screen alone, with invented titles (the demo mode has no TMDB key, so it never shows results). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+abstract class DiscoverShotBase {
+    protected open val tv = true
+    protected val R = KeyEvent.KEYCODE_DPAD_RIGHT; protected val L = KeyEvent.KEYCODE_DPAD_LEFT
+    protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val D = KeyEvent.KEYCODE_DPAD_DOWN; protected val OK = KeyEvent.KEYCODE_DPAD_CENTER
+    private val watchdog = kotlin.concurrent.thread(isDaemon = true) { Thread.sleep(100_000); System.err.println("SHOT gave up: the page never comes to rest"); Runtime.getRuntime().halt(3) }
+    private fun pump(n: Int) = repeat(n) { Thread.sleep(25); ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS) }
+
+    protected val SWIPE = -1
+    /** The trailer's player reports "playing"; a plain view under the app stands for the picture. */
+    protected val PLAYING = -2
+    private fun webViews(v: android.view.View): List<android.webkit.WebView> = if (v is android.webkit.WebView) listOf(v)
+        else if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { webViews(v.getChildAt(it)) } else emptyList()
+    private fun playing(a: ComponentActivity) {
+        var tries = 0
+        while (webViews(a.window.decorView).isEmpty() && tries++ < 150) { views(a.window.decorView).forEach { it.requestLayout(); it.invalidate() }; pump(1) }
+        val w = webViews(a.window.decorView).firstOrNull() ?: run { System.err.println("SHOT no trailer player"); return }
+        w.webChromeClient?.onConsoleMessage(android.webkit.ConsoleMessage("IPVIO_TRAILER_STATE 1", "t", 1, android.webkit.ConsoleMessage.MessageLevel.LOG))
+        val picture = android.view.View(a).apply { setBackgroundColor(android.graphics.Color.rgb(40, 52, 74)) }
+        a.findViewById<android.view.ViewGroup>(android.R.id.content).addView(picture, 0)
+    }
+    /** A finger moving up in the lower half of the screen. */
+    private fun swipeUp(a: ComponentActivity) {
+        val d = a.resources.displayMetrics.density
+        val t = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, y: Int, at: Long) = a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + at, action, 420 * d, y * d, 0))
+        send(android.view.MotionEvent.ACTION_DOWN, 360, 0)
+        for (i in 1..8) send(android.view.MotionEvent.ACTION_MOVE, 360 - i * 35, i * 20L)
+        send(android.view.MotionEvent.ACTION_UP, 80, 200)
+    }
+
+    private val titles = listOf(
+        "Nebel über Halvern", "Die erstaunlich lange Überfahrt der Lotsin Marit durch das Nordmeer", "Küche ohne Strom",
+        "Wer zuletzt kocht", "Suppe um Mitternacht", "Das zweite Boot", "Kein Wind", "Ebbe"
+    )
+
+    @Suppress("UNCHECKED_CAST")
+    private fun data(ctx: android.content.Context, shown: Int, first: Int) {
+        val art = "file://" + java.io.File("../shot-art/art").canonicalPath
+        com.ipvio.stream.Config.save(ctx, "shot-key", "")
+        val items = titles.mapIndexed { i, t -> Item("m:$i", if (i % 3 == 2) Kind.SERIES else Kind.MOVIE, t, 2019 + i % 5, "http://example.invalid/$i.mp4", null, "Drama") }
+        val put = MetaRepo::class.java.getDeclaredMethod("memPut", String::class.java, Meta::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        items.forEachIndexed { i, it ->
+            put.invoke(MetaRepo, MetaRepo::class.java.getDeclaredMethod("key", Item::class.java).apply { isAccessible = true }.invoke(MetaRepo, it),
+                Meta(500 + i, it.kind == Kind.SERIES, "$art${i % 4}.png", "$art${(i + 1) % 4}.png",
+                    "Eine Lotsin meldet ein Schiff, das im Hafen niemand erwartet. An Bord brennt Licht, aber niemand antwortet auf den Funk. Sie geht allein an Deck.",
+                    6.4 + i % 4, "${2019 + i % 5}", listOf("Drama"), runtime = 112, trailerKey = if (i % 4 == 1) null else "abcdefghijk",
+                    genreIds = listOf(18), uiLang = Lang.code(), extended = true, checked = true, ageChecked = true), true)
+        }
+        PlaylistStore.showDemo(items)
+        DiscoverStore.setFlag(ctx, DiscoverPrefsLogic.K_ON, true)
+        val order = listOf(first) + items.indices.filter { it != first }
+        val scored = order.map { i ->
+            DiscoverLogic.Scored(DiscoverLogic.Candidate(items[i].id, DiscoverLogic.tmdbKey(500 + i, items[i].kind == Kind.SERIES), items[i].kind == Kind.SERIES, listOf(18), title = items[i].title), DiscoverLogic.Parts(1.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+        }
+        val ses = DiscoverSession
+        ses.profile = Profiles.active; ses.choice = DiscoverScreenLogic.DEFAULT; ses.stage = DiscoverScreenLogic.Stage.RESULTS; ses.started = true
+        ses.ranked = scored
+        ses.cards = scored.take(shown).mapIndexed { n, s -> DiscoverCard(items[order[n]], s, DiscoverLogic.Reason.FITS_MOOD) }
+        ses.markShown(ses.cards)
+    }
+
+    protected fun run(vararg steps: Pair<String, List<Int>>, shown: Int = 5, first: Int = 0, welcome: Boolean = false) {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.software.leanback", tv)
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.hardware.touchscreen", !tv)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!tv)
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val a = c.get()
+        Library.init(a); WatchStore.init(a)
+        data(a, shown, first)
+        if (welcome) DiscoverSession.stage = DiscoverScreenLogic.Stage.WELCOME
+        val wdp = if (tv) 960 else 850; val hdp = if (tv) 540 else 392
+        val factor = ThemeMath.uiFactor(Look.uiScale, wdp, hdp)
+        Design.k = if (tv) 960f / factor / Design.WIDTH else TouchLayoutLogic.scale(wdp.toFloat(), hdp.toFloat(), true)
+        a.setContent {
+            val d = LocalDensity.current
+            val cfg = android.content.res.Configuration(androidx.compose.ui.platform.LocalConfiguration.current)
+            cfg.screenHeightDp = hdp
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor, androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SmoothSpec, androidx.compose.ui.platform.LocalConfiguration provides cfg) {
+                Box(Modifier.fillMaxSize().holeBackground(Bg)) { DiscoverScreen(MenuLogic.DISCOVER, {}, {}, {}) }
+            }
+        }
+        c.windowFocusChanged(true)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        pump(20)
+        views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.requestFocus()
+        pump(60)
+        for ((name, keys) in steps) {
+            for (k in keys) if (k == SWIPE) { swipeUp(a); pump(30) } else if (k == PLAYING) { playing(a); pump(80) } else { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)); pump(14) }
+            captureScreenRoboImage("build/shots/$name.png")
+        }
+        c.pause().stop().destroy()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotDiscoverTest : DiscoverShotBase() {
+    // rest, Trailer focused, after Next (cursor stays), after "Not interested", after "More like this", a poster, poster chosen, header
+    @Test fun shot() = run(
+        "d0" to emptyList(), "d1" to listOf(R, R), "d2" to listOf(R, R, R, R, OK), "d3" to listOf(L, L, OK),
+        "d4" to listOf(L, OK), "d5" to listOf(D), "d6" to listOf(R, OK), "d7" to listOf(U, U)
+    )
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotDiscoverEdgeTest : DiscoverShotBase() {
+    // long title without a trailer and OK on the muted button; only one title left
+    @Test fun shot() = run("e0" to listOf(R, R), "e1" to listOf(OK), first = 1)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotDiscoverOneTest : DiscoverShotBase() {
+    @Test fun shot() = run("o0" to emptyList(), shown = 1)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotDiscoverWeakTest : DiscoverShotBase() {
+    @Test fun shot() {
+        DevicePerf.set(RuntimeEnvironment.getApplication(), DevicePerfLogic.WEAK)
+        run("w0" to emptyList(), "w1" to listOf(D))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotDiscoverWelcomeTest : DiscoverShotBase() {
+    @Test fun shot() = run("h0" to emptyList(), "h1" to listOf(U, R), welcome = true)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class ShotDiscoverPhoneTest : DiscoverShotBase() {
+    override val tv = false
+    @Test fun shot() = run("p0" to emptyList(), "p1" to listOf(SWIPE))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class ShotDiscoverPhoneWelcomeTest : DiscoverShotBase() {
+    override val tv = false
+    @Test fun shot() = run("ph0" to emptyList(), welcome = true)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotDiscoverTrailerTest : DiscoverShotBase() {
+    // Trailer asked and playing, then "Stop trailer": the cursor is back on "Trailer"
+    @Test fun shot() = run("t0" to listOf(R, R, OK, PLAYING), "t1" to listOf(OK))
+}

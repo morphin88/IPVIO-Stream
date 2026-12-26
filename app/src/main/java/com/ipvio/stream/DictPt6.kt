@@ -28,19 +28,14 @@ Was möchtest du sehen?¦O que você gostaria de assistir?
 Die Inhalte werden geladen …¦Carregando conteúdos …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦Ainda não há nada aqui. Solicite a configuração desta tela.
 Zum Beenden weiter halten …¦Continue segurando para sair …
-Boomer Mode beenden¦Sair do Modo Boomer
 Gib die PIN ein.¦Digite o PIN.
 Dieser Sender ist gerade nicht verfügbar¦Este canal está indisponível no momento
 Du kommst gleich wieder zur Auswahl.¦Você retornará à seleção em instantes.
 So sieht es aus¦Esta é a aparência
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦O Modo Boomer é protegido pelo PIN de controle parental.
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦O Modo Boomer exige um PIN de 4 dígitos (o mesmo do controle parental).
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦Interface simplificada para pais e avós: cards grandes com fotos, sem menus complexos ou configurações. Você configura tudo antes e o usuário só precisa escolher o canal.
-Boomer Mode jetzt starten¦Start Boomer Mode now
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦The app switches to the simple screen right away. Set everything up first. Back to the normal app: hold the Back button for 10 seconds, then enter the PIN.
 Automatischer Start nach dem Einschalten: bereit¦Automatic start after power-on: ready
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦Automatic start: the permission “Display over other apps” is missing
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦In Boomer Mode, IPVIO Stream opens by itself as soon as the TV or box is switched on. Some devices (e.g. certain Fire TV models) block this anyway.
 Was der Bildschirm zeigt¦What the screen shows
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦Switch rows on or off and move them with “Up” and “Down”. Rows without content stay hidden automatically.
 Sender auswählen¦Selecionar canal

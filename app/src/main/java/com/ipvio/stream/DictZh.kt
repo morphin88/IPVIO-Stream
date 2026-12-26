@@ -704,7 +704,7 @@ Das Laden wurde mehrmals unterbrochen. Deine Angaben sind gespeichert – drück
 Meine Sprache zeigen¦显示我的语言
 Welche Inhalte möchtest du sehen?¦想看什么？
 Diese Playlist ist sehr groß: {#0} Titel in {#1} Sprachen.¦此播放列表非常大：{#0} 个节目，{#1} 种语言。
-Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Sprachen.¦选择你使用的语言 —— 应用随后只显示这些语言的电影、剧集和频道。加载会快很多，也更省内存。可随时在「设置 > 语言」中修改。
+Wähle die Sprachen, die du sprichst – dann zeigt dir die App nur Filme, Serien und Sender in diesen Sprachen. Das Laden geht deutlich schneller und braucht weniger Speicher. Ändern kannst du das jederzeit unter Einstellungen > Playlists > Sprachen der Inhalte.¦选择你使用的语言 —— 应用随后只显示这些语言的电影、剧集和频道。加载会快很多，也更省内存。可随时在「设置 > 播放列表 > 内容语言」中修改。
 Alles laden¦全部加载
 „Alles laden“ lädt alle {#0} Titel. Das kann einige Minuten dauern.¦「全部加载」会加载全部 {#0} 个节目，可能需要几分钟。
 Markiere die Sprachen, deren Titel du sehen möchtest. Erkannt wird die Kennzeichnung deines Anbieters (z. B. „DE |“ oder „[TR]“) – bei IPTV ist das die Sprache der Tonspur, nicht das Herkunftsland.¦选择你想观看的内容所属语言。应用依据服务商标签判断（例如「DE |」或「[TR]」）—— 对 IPTV 而言这指的是音轨语言，而非制片国家。
@@ -1368,19 +1368,14 @@ Was möchtest du sehen?¦想看什么？
 Die Inhalte werden geladen …¦正在加载内容 …
 Hier gibt es noch nichts zu sehen. Bitte lass den Bildschirm einrichten.¦这里暂时没有可看的内容，请让他人帮忙设置此页面。
 Zum Beenden weiter halten …¦继续长按以退出 …
-Boomer Mode beenden¦退出长辈模式
 Gib die PIN ein.¦请输入 PIN 码。
 Dieser Sender ist gerade nicht verfügbar¦此频道当前不可用
 Du kommst gleich wieder zur Auswahl.¦稍后将返回选择界面。
 So sieht es aus¦这就是显示效果
-Der Boomer Mode ist mit deiner Kindersicherungs-PIN geschützt.¦长辈模式受家长控制 PIN 码保护。
-Für den Boomer Mode brauchst du eine 4-stellige PIN. Sie schützt auch die Kindersicherung.¦长辈模式需要 4 位数字 PIN 码，它同时保护家长控制。
 Eine ganz einfache Oberfläche für Eltern und Großeltern: große Kacheln mit Bild, kein Menü, keine Suche, keine Einstellungen. Du stellst hier alles ein, die Person davor muss nur noch auswählen.¦为父母长辈准备的极简界面：带图片的大磁贴，没有菜单、搜索和设置。你在这里全部配好，电视前的人只需选择即可。
-Boomer Mode jetzt starten¦立即启动长辈模式
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦应用会立刻切换到简易界面，请先完成设置。返回普通应用：长按返回键 10 秒，然后输入 PIN 码。
 Automatischer Start nach dem Einschalten: bereit¦开机自动启动：已就绪
 Automatischer Start: Berechtigung „Über anderen Apps einblenden“ fehlt¦自动启动：缺少「显示在其他应用上层」权限
-Im Boomer Mode öffnet sich IPVIO Stream von selbst, sobald der Fernseher oder die Box eingeschaltet wird. Manche Geräte (z. B. einzelne Fire-TV-Modelle) blockieren das trotzdem.¦在长辈模式下，电视或盒子一开机就会自动打开 IPVIO Stream。部分设备（如某些 Fire TV 型号）仍会阻止此行为。
 Was der Bildschirm zeigt¦屏幕上显示什么
 Schalte Reihen ein oder aus und schiebe sie mit „Hoch“ und „Runter“. Reihen ohne Inhalt bleiben automatisch versteckt.¦开关各行，并用「上」「下」移动位置；没有内容的行会自动隐藏。
 Sender auswählen¦选择频道
@@ -1762,7 +1757,6 @@ Der Server des Anbieters lehnt die Verbindung ab (512). Meist ist die Server-Adr
 Der Server des Anbieters lehnt die Verbindung ab (512). Meist ist die Server-Adresse nicht mehr aktuell oder gesperrt.¦服务商服务器拒绝连接（512）。通常是服务器地址已过期或被封。
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦门户拒绝登录，请检查门户地址和 MAC 地址。
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦请备份数据、重新安装应用，再恢复备份。
-Boomer Mode¦长辈模式
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦你好，我是 Claude。如果你喜欢这个项目，想帮这个半路出家的开发者继续把它做下去（顺便偶尔看懂他在干什么），欢迎支持这个项目。
 IPVIO Stream is free, ad-free and open source (GPL-3.0). Donations are voluntary and do not unlock any features.¦IPVIO Stream 免费、无广告、开源（GPL-3.0）。捐赠完全自愿，不会解锁任何功能。
 Live TV + Filme & Serien¦直播电视 + 电影和剧集

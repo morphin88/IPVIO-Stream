@@ -38,24 +38,41 @@ object LiveGenre {
             cached(live)?.let { return it }
             val r = compute(live)
             // Three results: a filtered source in Live TV no longer evicts the prepared result of all channels
-            synchronized(this) { last.add(0, live to r); while (last.size > 3) last.removeAt(last.size - 1) }
+            last.put(live, r)
             return r
         }
     }
 
     /** The stored result for this list object, or null. Never runs the pass: safe while composing (T-277). */
     fun cached(live: List<Item>): LinkedHashMap<String, List<Item>>? =
-        synchronized(this) { last.firstOrNull { it.first === live }?.second }
+        last.get(live)
 
     private val computeLock = Any()
-    private val last = ArrayList<Pair<List<Item>, LinkedHashMap<String, List<Item>>>>()
+    private val last = ListResults<Item, LinkedHashMap<String, List<Item>>>(max = 3)
 
+    /** T-569: frees the results of earlier lists ([ScreenCaches]); those of the list in use stay. */
+    internal val kept: ListResults<Item, *> get() = last
+
+    /** [matches] on a category or channel name alone ([g] without a pattern is the sports genre). */
+    private fun matchesName(g: Genre, name: String): Boolean = g.re?.containsMatchIn(name) ?: SportLogic.isSportName(name)
+
+    /**
+     * T-516: one pass over the channels for all genres; the category is matched once per category, the title only for the
+     * genres the category does not already give. Same genres and order as [matches] per genre.
+     */
     private fun compute(live: List<Item>): LinkedHashMap<String, List<Item>> {
-        val out = LinkedHashMap<String, List<Item>>()
-        for (g in ALL) {
-            val l = live.filter { matches(g, it) }
-            if (l.isNotEmpty()) out[g.key] = l
+        val found = List(ALL.size) { ArrayList<Item>() }
+        val byGroup = HashMap<String, BooleanArray>()
+        for (i in live) {
+            val group = byGroup.getOrPut(i.group) { BooleanArray(ALL.size) { matchesName(ALL[it], i.group) } }
+            for (n in ALL.indices) {
+                val g = ALL[n]
+                if (g.re == null && i.kind != Kind.LIVE) continue   // sport: channels only
+                if (group[n] || matchesName(g, i.title)) found[n].add(i)
+            }
         }
+        val out = LinkedHashMap<String, List<Item>>()
+        for (n in ALL.indices) if (found[n].isNotEmpty()) out[ALL[n].key] = found[n]
         return out
     }
 }

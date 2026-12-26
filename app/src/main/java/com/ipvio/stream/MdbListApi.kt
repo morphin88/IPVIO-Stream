@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The key is entered by the user (Settings > API keys) and stored encrypted with [Secrets] in its own file
  * "ipvio_mdblist". It is deliberately not in "ipvio_keys": that file travels in backups and syncs ([Backup]) and is
- * filled from the phone page. "ipvio_mdblist" is device-wide (not per profile, like "ipvio_keys" and "ipvio_trakt"),
+ * filled from the phone page. "ipvio_mdblist" is device-wide (not per profile, like "ipvio_keys"),
  * is not in the backup list and is not read by the phone remote pages. Without a keystore nothing is stored.
  * No BuildConfig fallback: empty key = feature off.
  *

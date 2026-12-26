@@ -68,6 +68,32 @@ object StalkerLink {
      */
     fun isFinal(error: String?): Boolean = error.equals("limit", ignoreCase = true)
 
+    /** T-542: a create_link answer without an address in short form for the log: the portal's error word, never its text. */
+    fun reason(f: Map<String, String>): String = error(f).let { e -> if (e == null) "no address" else if (ERROR_WORD.matches(e)) "error $e" else "error" }
+
+    private val ERROR_WORD = Regex("[a-z_]{1,30}")
+
+    /** T-542 (#504): what kind of play address it is, for the log: nothing of the address itself. */
+    fun shape(address: String, portal: String): String {
+        fun host(u: String) = origin(u)?.substringAfter("://")?.substringAfterLast('@')?.substringBefore(':')?.lowercase()
+        return (if (host(address) == host(portal)) "own host" else "other host") + (if ("play_token=" in address) ", play_token" else ", no play_token")
+    }
+
+    /**
+     * T-542: shape of a JSON answer from its first characters ([head]) for the log: object or list, size ([bytes], -1 = unknown)
+     * and names of its fields. No content: the log can be shown in public.
+     */
+    fun answerShape(head: String, bytes: Long): String {
+        if (head.contains("Authorization failed", ignoreCase = true)) return "no usable answer (Authorization failed)"
+        val start = JS_START.find(head) ?: return "no usable answer (no list)"
+        val names = FIELD.findAll(head, start.range.last).map { it.groupValues[1] }.distinct().take(20).toList()
+        return (if (start.groupValues[1] == "{") "object" else "list") + (if (bytes >= 0) ", $bytes bytes" else ", size unknown") +
+            ", fields: " + names.joinToString().ifEmpty { "none" }
+    }
+
+    private val JS_START = Regex(""""js"\s*:\s*([{\[])""")
+    private val FIELD = Regex(""""([A-Za-z_][A-Za-z0-9_]{0,30})"\s*:""")
+
     /** A bare video club command ("/media/<id>.mpg", "/media/file_<id>.mpg"): an identifier, not a path to play. */
     private val VIRTUAL_CMD = Regex("""^/media/(?:file_)?\d+\.mpg$""", RegexOption.IGNORE_CASE)
 
@@ -119,10 +145,14 @@ object StalkerLink {
         t = t.replace("\\/", "/")
         t = Regex("""(?i)(https?://)[^/\s"'?]+""").replace(t, "$1SERVER")
         t = Regex("""(?i)/(movie|series|live|timeshift)/[^/\s"]+/[^/\s"]+/""").replace(t, "/$1/USER/PASS/")
+        t = LOGIN_PATH.replace(t, "/USER/PASS/$1")   // T-542: the same address without "/live/"
         t = Regex("""(?i)\b(play_token|token|password|pass|passwd|username|user|login|mac|sn|key|sig|signature|auth)=([^&\s"']+)""").replace(t, "$1=…")
         t = Regex("""(?i)"(play_token|token|password|username|login|mac)"\s*:\s*"[^"]*"""").replace(t, "\"$1\":\"…\"")
         return t
     }
+
+    /** "/name/password/123.ts" at the end of an address. */
+    private val LOGIN_PATH = Regex("""(?<!/)/[^/\s"'?]+/[^/\s"'?]+/(\d+(?:\.\w{1,5})?)(?=[?&\s"'\\,}]|$)""")
 
     private val MEDIA_ID = Regex("""^(?:\S+\s+)?/media/(\d+)\.mpg$""")
 

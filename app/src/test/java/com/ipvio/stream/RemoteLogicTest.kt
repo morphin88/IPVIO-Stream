@@ -180,10 +180,10 @@ class RemoteLogicTest {
     }
 
     @Test fun setupTab_hasARowForTheApiKeys() {
-        // T-219: Setup on the phone remote links the /keys page
+        // T-219: Setup on the phone remote opens the keys form; T-655: with the code the page holds, so it is not asked again
         val p = RemoteLogic.page(1)
         assertTrue(p.contains("keys:'API keys'"))
-        assertTrue(p.contains("location.href='/keys'"))
+        assertTrue(p.contains("f.action='/keys/open'"))
     }
 
     @Test

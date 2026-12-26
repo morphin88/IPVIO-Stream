@@ -2,8 +2,6 @@ package com.ipvio.stream
 
 import android.app.Activity
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -29,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
 
 /**
  * T-049e: Settings > General > VPN: import a WireGuard file, connect, disconnect, remove.
@@ -42,6 +41,8 @@ internal fun VpnSection(ctx: Context) {
     // Recomputed whenever a configuration is stored or removed (also from the phone)
     val has = remember(AppVpn.configVersion) { AppVpn.hasConfig(ctx) }
     var noPicker by remember { mutableStateOf(false) }
+    // T-602: read once per stored configuration and off the main thread (it is encrypted)
+    val serverName by produceState<String?>(null, AppVpn.configVersion) { value = withContext(Dispatchers.IO) { AppVpn.server(ctx) } }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) scope.launch { AppVpn.connect(ctx) } else info = "Die VPN-Berechtigung wurde nicht erteilt."
@@ -64,7 +65,7 @@ internal fun VpnSection(ctx: Context) {
                     }
                 }.getOrNull()
             }
-            info = AppVpn.save(ctx, text.orEmpty()) ?: "Konfiguration gespeichert."
+            info = withContext(Dispatchers.IO) { AppVpn.save(ctx, text.orEmpty()) } ?: "Konfiguration gespeichert."
         }
     }
 
@@ -73,69 +74,77 @@ internal fun VpnSection(ctx: Context) {
     val ip = remember { PhoneImport.localIp() }
     val server = remember {
         PhoneImport { }.apply {
-            onVpn = { text -> Handler(Looper.getMainLooper()).post { info = AppVpn.save(ctx, text) ?: "Konfiguration gespeichert." } }
+            onVpn = { text -> scope.launch { info = withContext(Dispatchers.IO) { AppVpn.save(ctx, text) } ?: "Konfiguration gespeichert." } }
         }
     }
     DisposableEffect(Unit) { onDispose { server.stop() } }
 
     SectionTitle("VPN")
     Hint("Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.")
-    Hint("Oder die Datei vom Handy über das WLAN senden.")
-    if (!has) {
-        PillButton("WireGuard-Datei auswählen", light = true) {
-            try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { noPicker = true }
-        }
-    } else {
-        AppVpn.server(ctx)?.let { Text("Server: $it", color = Muted, fontSize = 15.sp, raw = true) }
-        val st = AppVpn.state
-        StatusLine(
-            when (st) {
-                AppVpn.St.ON -> "VPN verbunden"
-                AppVpn.St.CONNECTING -> "Verbinde …"
-                AppVpn.St.ERROR -> AppVpn.message ?: "Fehler"
-                AppVpn.St.OFF -> "VPN aus"
+    KeyGroup { group ->
+        Column(group, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!has) {
+                PillButton("WireGuard-Datei auswählen", light = true) {
+                    try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { noPicker = true }
+                }
+            } else {
+                serverName?.let { Text("Server: $it", color = Muted, fontSize = 15.sp, raw = true) }
+                val st = AppVpn.state
+                StatusLine(
+                    when (st) {
+                        AppVpn.St.ON -> "VPN verbunden"
+                        AppVpn.St.CONNECTING -> "Verbinde …"
+                        AppVpn.St.ERROR -> AppVpn.message ?: "Fehler"
+                        AppVpn.St.OFF -> "VPN aus"
+                    }
+                )
+                if (st == AppVpn.St.ON || st == AppVpn.St.CONNECTING) {
+                    PillButton("VPN trennen") { scope.launch { AppVpn.disconnect(ctx) } }
+                } else {
+                    PillButton("VPN verbinden", light = true) {
+                        // T-591 (S15-02): a device without Android's VPN window must not close the app (as with the file picker)
+                        try {
+                            val i = AppVpn.consentIntent(ctx)
+                            if (i == null) scope.launch { AppVpn.connect(ctx) } else consent.launch(i)
+                        } catch (e: Exception) { info = "Die VPN-Berechtigung wurde nicht erteilt." }
+                    }
+                }
+                PillButton("Andere Datei auswählen") {
+                    try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { noPicker = true }
+                }
+                // T-227 (audit A5): the buttons above go with the configuration; move the cursor down to the WLAN import button first,
+                // otherwise it fell into the sidebar
+                val fm = androidx.compose.ui.platform.LocalFocusManager.current
+                ConfirmPill("VPN-Konfiguration löschen") {
+                    fm.moveAway(androidx.compose.ui.focus.FocusDirection.Down)
+                    scope.launch { AppVpn.disconnect(ctx); AppVpn.remove(ctx); info = null }
+                }
             }
-        )
-        if (st == AppVpn.St.ON || st == AppVpn.St.CONNECTING) {
-            PillButton("VPN trennen") { scope.launch { AppVpn.disconnect(ctx) } }
-        } else {
-            PillButton("VPN verbinden", light = true) {
-                val i = AppVpn.consentIntent(ctx)
-                if (i == null) scope.launch { AppVpn.connect(ctx) } else consent.launch(i)
-            }
-        }
-        PillButton("Andere Datei auswählen") {
-            try { pick.launch(arrayOf("*/*")) } catch (e: Exception) { noPicker = true }
-        }
-        // T-227 (audit A5): the buttons above go with the configuration; move the cursor down to the WLAN import button first,
-        // otherwise it fell into the sidebar
-        val fm = androidx.compose.ui.platform.LocalFocusManager.current
-        ConfirmPill("VPN-Konfiguration löschen") {
-            fm.moveAway(androidx.compose.ui.focus.FocusDirection.Down)
-            scope.launch { AppVpn.disconnect(ctx); AppVpn.remove(ctx); info = null }
         }
     }
     if (noPicker) Text("Auf diesem Gerät gibt es keine Dateiauswahl. Nutze den Import im WLAN.", color = DS.Warning, fontSize = 15.sp)
 
-    if (!serving) PillButton("Import im WLAN starten", icon = AIcon.Phone) { serving = server.start() }
-    else {
-        Column(
-            Modifier.clip(RoundedCornerShape(DS.RadiusCard)).background(DS.Overlay1).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = DS.Warning, fontSize = 16.sp)
-            else {
-                Text("Am Handy (im selben WLAN) öffnen:", color = Muted, fontSize = 15.sp)
-                val addr = "http://$ip:${server.port}/"
-                Text(addr, color = Accent2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, raw = true)
-                QrWithLabel(addr)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Code", color = Muted, fontSize = 16.sp)
-                    Text(server.code, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, raw = true)
+    SettingBox {
+        Hint("Oder die Datei vom Handy über das WLAN senden.")
+        if (!serving) PillButton("Import im WLAN starten", icon = AIcon.Phone) { serving = server.start() }
+        else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = DS.Warning, fontSize = 16.sp)
+                else {
+                    Text("Am Handy (im selben WLAN) öffnen:", color = Muted, fontSize = 15.sp)
+                    val addr = "http://$ip:${server.port}/"
+                    Text(addr, color = Accent2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, raw = true)
+                    QrWithLabel(addr)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Code", color = Muted, fontSize = 16.sp)
+                        Text(server.code, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, raw = true)
+                    }
+                    Text("Am Handy „WireGuard-Konfiguration (VPN)“ wählen, den Code eingeben und die .conf-Datei hochladen.", color = Muted, fontSize = 15.sp)
                 }
-                Text("Am Handy „WireGuard-Konfiguration (VPN)“ wählen, den Code eingeben und die .conf-Datei hochladen.", color = Muted, fontSize = 15.sp)
+                PillButton("Import beenden") { server.stop(); serving = false }
             }
-            PillButton("Import beenden") { server.stop(); serving = false }
         }
     }
     StatusLine(info)

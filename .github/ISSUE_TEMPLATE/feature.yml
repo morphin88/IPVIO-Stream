@@ -1,0 +1,42 @@
+name: Idea or request
+description: Something you would like IPVIO Stream to do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English if you can. The function may exist already: see the [list of functions](https://github.com/Emrodev/IPVIO-Stream/blob/main/docs/FUNCTIONS.md).
+
+        An automatic helper (Claude) reads new issues and may answer first.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What you would like, and what it would help you do. A picture of another app that does it is welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of the app
+      multiple: true
+      options:
+        - Live TV and TV guide
+        - Movies and series
+        - Player, sound and subtitles
+        - Home screen, menu and look
+        - Sports Hub
+        - Playlists
+        - Settings, backup and sync
+        - Phone remote
+        - Other
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device you use
+      multiple: true
+      options:
+        - Android TV / Google TV
+        - Fire TV
+        - TV box
+        - Phone or tablet

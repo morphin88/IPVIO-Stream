@@ -74,6 +74,25 @@ object BbSwitch {
 }
 
 /**
+ * T-524: counts in test builds which way the billboard was drawn per frame, and the slow ones ([BillboardPathLogic]). The line goes to
+ * logcat with the tag of the device tests (`IPVIO-AUTO: BBPATH ...`). A release build does nothing here.
+ */
+object BbPath {
+    private val on = BillboardPerfLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE)
+    @Volatile private var path = BillboardPathLogic.NONE
+    private val counter = BillboardPathLogic.Counter()
+
+    /** Called by the billboard's draw step (main thread). */
+    fun drawn(way: Int) { if (on) path = way }
+
+    /** Called once per frame by the frame statistics thread. */
+    fun frame(durationNs: Long) {
+        if (!on) return
+        counter.add(path, durationNs, android.os.SystemClock.elapsedRealtime())?.let { android.util.Log.i("IPVIO-AUTO", it) }
+    }
+}
+
+/**
  * Perfetto section around [block] (`android.os.Trace`, no new dependency). Only for code that does not suspend: begin and end
  * must be on the same thread.
  */

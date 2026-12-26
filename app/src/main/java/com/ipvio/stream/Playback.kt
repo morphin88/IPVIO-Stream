@@ -91,6 +91,12 @@ object PlaybackPrefs {
     /** T-222: muted live preview of a highlighted channel on the home screen. On by default. */
     var homePreview by mutableStateOf(true)
         private set
+    /** T-379c: "Sound", [SoundModeLogic.AUTO] (as before) or [SoundModeLogic.DECODE] (decode in the app, no passthrough). Read when a player is built. */
+    var soundMode by mutableIntStateOf(SoundModeLogic.AUTO)
+        private set
+    /** T-379f: "Match frame rate: Always" (only counts while [AppSettings.autoFps] is on). Off by default: the old behaviour is "Only seamless". */
+    var fpsAlways by mutableStateOf(false)
+        private set
     /** Learned limit: 3 = at most Full HD (4K stuttered here several times), 0 = none. */
     var learnedCap by mutableIntStateOf(0)
         private set
@@ -114,6 +120,8 @@ object PlaybackPrefs {
         homePreview = DevicePerfLogic.homePreviewValue(
             if (p.contains("home_preview")) p.getBoolean("home_preview", true) else null, perfMode(c), Mem.tier(c)
         )
+        fpsAlways = p.getBoolean("fps_always", false)
+        soundMode = SoundModeLogic.clamp(p.getInt("sound_mode", SoundModeLogic.AUTO))
         learnedCap = p.getInt("learned_cap", 0)
         fails4k = p.getInt("fails_4k", 0)
     }
@@ -138,6 +146,8 @@ object PlaybackPrefs {
     fun setTunneling(c: Context, v: Boolean) { tunneling = v; prefs(c).edit().putBoolean("tunneling", v).apply() }
     fun setRetryLevel(c: Context, v: Int) { retryLevel = PlaybackTuningLogic.clamp(v); prefs(c).edit().putInt("retry_level", retryLevel).apply() }
     fun setLiveFallback(c: Context, v: Boolean) { liveFallback = v; prefs(c).edit().putBoolean("live_fallback", v).apply() }
+    fun setFpsAlways(c: Context, v: Boolean) { fpsAlways = v; prefs(c).edit().putBoolean("fps_always", v).apply() }
+    fun setSoundMode(c: Context, v: Int) { soundMode = SoundModeLogic.clamp(v); prefs(c).edit().putInt("sound_mode", soundMode).apply() }
     fun setHomePreview(c: Context, v: Boolean) { homePreview = v; prefs(c).edit().putBoolean("home_preview", v).apply() }
 
     /** 4K had to give way here (stutter/decoder). After two times the automatic mode plays at most Full HD. */
@@ -163,7 +173,16 @@ object TrackMemory {
     fun get(c: Context, id: String): Pair<String?, String?>? =
         TrackLogic.decode(prefs(c).getString(id, null)?.substringAfter('#'))
 
+    /** T-530: the language whose Play button was pressed, per title; until the app ends or a track is picked in the player. */
+    private val asked = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun ask(id: String, lang: String) { if (lang == LangTagLogic.UNKNOWN) asked.remove(id) else asked[id] = lang }
+
+    /** Audio language wanted for a title: the button pressed (T-530), otherwise the remembered track. */
+    fun audio(c: Context, id: String): String? = asked[id] ?: get(c, id)?.first
+
     fun set(c: Context, id: String, audio: String?, text: String?) {
+        asked.remove(id)
         val p = prefs(c)
         val e = p.edit().putString(id, System.currentTimeMillis().toString() + "#" + TrackLogic.encode(audio, text))
         val all = p.all
@@ -174,6 +193,7 @@ object TrackMemory {
 
     /** T-346 (#389): a language chosen on the detail page replaces the remembered audio track of this title; subtitles stay. */
     fun setAudio(c: Context, id: String, audio: String) {
+        asked.remove(id)
         TrackLogic.withAudio(get(c, id), audio)?.let { set(c, id, it.first, it.second) }
     }
 }
@@ -296,16 +316,19 @@ object Sources {
         // T-108e (E17): database mode: every entry of the title is in the database (memory holds the window). Read on the
         // detail page (background) and kept for Play, which runs on the main thread and must not read the database.
         if (PlaylistStore.dbKey != null && item.kind == Kind.MOVIE) {
-            dbAlts[item.id]?.let { return it }
+            dbAlts[item.id]?.let { return withFound(item, it, all) }
             if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
                 PlaylistStore.catalogNow()?.let { cat ->
-                    val rows = runCatching { cat.sameTitle(item.mk) }.getOrNull()
-                    if (rows != null) {
+                    val titleRows = runCatching { cat.sameTitle(item.mk) }.getOrNull()
+                    if (titleRows != null) {
                         val filter = PlaylistStore.shownFilter()
+                        // T-369: language versions with another title are found by the TMDB id (as in the memory mode)
+                        val byId = if (item.tmdb > 0) runCatching { cat.sameTmdb(item.tmdb, item.kind) }.getOrNull().orEmpty() else emptyList()
+                        val rows = MovieSourcesLogic.withTmdbRows(item, titleRows, byId)
                         val r = MovieSourcesLogic.fromRows(item, rows.filter(filter))
                         if (dbAlts.size > 100) dbAlts.clear()
                         dbAlts[item.id] = r
-                        return r
+                        return withFound(item, r, all)
                     }
                 }
             }
@@ -315,6 +338,25 @@ object Sources {
         if (item.kind != Kind.MOVIE || others.isEmpty()) return own
         return (own + others.flatMap { alternatives(it, all) }).distinctBy { it.id }
     }
+
+    /**
+     * T-356: [list] plus the versions of [item] in other languages that were found on the portal after the first load
+     * (database mode: they are not in the database, see [LangVersions.addFound]), each with its own sources.
+     */
+    private fun withFound(item: Item, list: List<Item>, all: List<Item>): List<Item> {
+        val others = LangVersions.others(item).filter { o -> list.none { it.id == o.id || it.lang == o.lang } }
+        return if (others.isEmpty()) list else (list + others.flatMap { alternatives(it, all).ifEmpty { listOf(it) } }).distinctBy { it.id }
+    }
+
+    /**
+     * T-530: before a movie is resumed outside its page: reads its sources in the database mode, so [WatchStore.target]
+     * (main thread, no database access) knows the version watched last. Nothing to do otherwise.
+     */
+    suspend fun prepareResume(item: Item, e: Entry) {
+        if (needsResumeRead(item, e)) kotlinx.coroutines.withContext(BgWork.io) { runCatching { withLanguages(item, PlaylistStore.channels) } }
+    }
+
+    fun needsResumeRead(item: Item, e: Entry): Boolean = PlaylistStore.dbKey != null && item.kind == Kind.MOVIE && e.url.isNotBlank() && e.url != item.url
 
     fun asVariants(list: List<Item>): List<Variant> {
         // Make labels unique (same quality in the same folder: "HD · Movies (2)") so they can be selected

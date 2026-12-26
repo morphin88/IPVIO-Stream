@@ -46,6 +46,15 @@ object LangFilter {
             }
             p.edit().putBoolean("script_migrated", true).apply()
         }
+        // T-531: the same for the languages added there (Malayalam, Bengali …): they used to be "?" as well.
+        if (!p.getBoolean("words_migrated", false)) {
+            val h = LangTagLogic.withNewLanguages(hidden)
+            if (h != hidden) {
+                hidden = h
+                p.edit().putString("hidden", LangTagLogic.encode(h)).apply()
+            }
+            p.edit().putBoolean("words_migrated", true).apply()
+        }
         version++
     }
 
@@ -70,7 +79,7 @@ object LangFilter {
 
     /**
      * Stores the selection and shortly afterwards parses the playlist again from the cache.
-     * Several quick clicks are merged; if a load is running, it is applied afterwards.
+     * Several quick clicks are merged; if a load is running, it is applied afterwards, however long the load takes (T-580).
      * Keeps running independently of the settings page, even if you leave it immediately.
      */
     fun setAndApply(c: Context, h: Set<String>) {
@@ -79,11 +88,7 @@ object LangFilter {
         job?.cancel()
         job = scope.launch {
             delay(600)
-            repeat(60) {
-                if (PlaylistStore.savedUrl(app) == null) return@launch
-                if (PlaylistStore.reapplyLanguages(app)) return@launch
-                delay(500)
-            }
+            StoreWorkLogic.untilDone(wanted = { PlaylistStore.savedUrl(app) != null }) { PlaylistStore.reapplyLanguages(app) }
         }
     }
 }

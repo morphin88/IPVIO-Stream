@@ -26,7 +26,7 @@ fun HomeQuickMenu(item: Item, onClose: () -> Unit) {
         Triple(HomeQuickLogic.favLabel(Library.isFav(item.id)), AIcon.Star) { Library.toggleFav(ctx, item.id) },
         Triple(HomeQuickLogic.listLabel(Library.isWatch(item.id)), AIcon.Plus) { Library.toggleWatch(ctx, item.id) },
         Triple(HomeQuickLogic.seenLabel(isSeries, seen), AIcon.Check) { markSeen(ctx, item, seen) }
-    )
+    ) + (if (MetaRepo.enabled() && item.kind != Kind.LIVE) listOf(Triple("Trailer", AIcon.Play) { Billboard.ask(item) }) else emptyList())   // T-643: last
     OptionPopup(acts.map { it.first }, -1, onClose, acts.map { it.second }) { i -> onClose(); acts[i].third() }
 }
 

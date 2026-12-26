@@ -97,6 +97,24 @@ object ThemeMath {
         return fill to hi
     }
 
+    /** White text on the focus fill of the key look reaches at least this contrast. */
+    const val FOCUS_FILL_MIN = 5.0
+
+    /**
+     * Focus fill of the key look: the hue of [accent] at the brightness where white text reads well ([FOCUS_FILL_MIN]). Bright
+     * accents are darkened, dark ones brightened, so the focus is equally strong in every colour theme.
+     */
+    fun focusFillRgb(accent: Int): Int {
+        val (h, s0, v0) = rgbToHsv(accent)
+        var s = s0
+        var v = v0
+        fun c() = contrast(0xFFFFFF, hsv(h, s, v))
+        while (c() < FOCUS_FILL_MIN && v > 0.05f) v -= 0.01f
+        while (v < 1f && contrast(0xFFFFFF, hsv(h, s, (v + 0.01f).coerceAtMost(1f))) >= FOCUS_FILL_MIN) v = (v + 0.01f).coerceAtMost(1f)
+        while (v >= 1f && s > 0.01f && contrast(0xFFFFFF, hsv(h, s - 0.01f, v)) >= FOCUS_FILL_MIN) s -= 0.01f
+        return hsv(h, s, v)
+    }
+
     /** Dark text for very light accent colors (e.g. neon green): company color navy. */
     const val INK = 0x0B0F19
 
@@ -112,6 +130,24 @@ object ThemeMath {
         if (cf >= MARK_MIN) return fill
         return if (contrast(high, bg) > cf) high else fill
     }
+
+    /** T-396: smallest contrast of an accent surface (main button, checked box) against the page. Every built-in colour theme reaches it on every background. */
+    const val FILL_MIN = 1.75
+
+    /**
+     * T-396: colour 1 as a surface on [bg]. A freely chosen colour can be almost as dark as the page, then the main button was darker than the buttons next
+     * to it. Such a colour is lifted in its own hue (first brighter, then paler) until it stands out; every other colour is returned unchanged.
+     */
+    fun visibleFillRgb(fill: Int, bg: Int): Int {
+        if (contrast(fill, bg) >= FILL_MIN) return fill
+        val (h, s0, v0) = rgbToHsv(fill)
+        var s = s0
+        var v = v0
+        while (v < 1f && contrast(hsv(h, s, v), bg) < FILL_LIFT) v = (v + 0.01f).coerceAtMost(1f)
+        while (s > 0f && contrast(hsv(h, s, v), bg) < FILL_LIFT) s = (s - 0.01f).coerceAtLeast(0f)
+        return hsv(h, s, v)
+    }
+    private const val FILL_LIFT = 2.2
 
     /**
      * Text color on an accent surface: white as long as it is well readable (contrast >= 4), otherwise the better readable

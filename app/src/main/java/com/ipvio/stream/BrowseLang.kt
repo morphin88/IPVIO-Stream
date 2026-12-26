@@ -16,10 +16,7 @@ object BrowseLangPrefs {
         prefs(c).edit().putString(kind?.name ?: "ALL", code ?: "").apply()
     }
 
-    /** Language codes present in [items], most frequent first; "?" (no tag) last. */
-    fun available(items: List<Item>): List<String> = availableOf(items.map { it.lang })
-
-    /** T-099: the same for a list of language codes (one per title version). */
+    /** T-099: language codes present in [langs] (one per title version), most frequent first; "?" (no tag) last. */
     fun availableOf(langs: List<String>): List<String> {
         val counts = HashMap<String, Int>()
         for (l in langs) counts[l] = (counts[l] ?: 0) + 1

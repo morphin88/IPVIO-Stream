@@ -95,8 +95,8 @@ class DictT321Test {
         I18nCore.loadColumn(I18nCore.CODES.indexOf("nl"), DictT321Nl)
         val en = I18nCore.CODES.indexOf("en")
         val nl = I18nCore.CODES.indexOf("nl")
-        assertEquals("Search team … (phone keyboard works)", I18nCore.translate("Team suchen … (Handy-Tastatur funktioniert)", en))
-        assertEquals("Team zoeken … (telefoontoetsenbord werkt)", I18nCore.translate("Team suchen … (Handy-Tastatur funktioniert)", nl))
+        assertEquals("Search team …", I18nCore.translate("Team suchen …", en))
+        assertEquals("Team zoeken …", I18nCore.translate("Team suchen …", nl))
     }
 
     @Test fun favoritesTextsInEnglishAndDutch() {

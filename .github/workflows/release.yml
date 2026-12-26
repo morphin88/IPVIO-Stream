@@ -19,11 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
       - name: Unit tests
@@ -51,11 +51,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
@@ -106,6 +106,24 @@ jobs:
             echo "::error::Repository secret TRAKT_CLIENT_ID is missing (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+
+      - name: Require the Google client ID and secret
+        # Without both values the release has no Google Drive backup and no live sync (T-499). app/build.gradle.kts keeps only
+        # letters, digits and - . _ of a value, so a value without any letter or digit counts as missing too (also for Trakt).
+        # Only the names of the secrets are printed, never a value.
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+        run: |
+          FAILED=0
+          for NAME in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TRAKT_CLIENT_ID; do
+            if [[ ! "${!NAME}" =~ [A-Za-z0-9] ]]; then
+              echo "::error::Repository secret $NAME is missing or has no letter or digit (Settings > Secrets and variables > Actions)."
+              FAILED=1
+            fi
+          done
+          exit "$FAILED"
 
       - name: Build signed release APK
         # Google sign-in for Drive and live sync: without these the release hides the Drive section (see app/build.gradle.kts)

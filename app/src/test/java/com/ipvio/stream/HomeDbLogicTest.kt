@@ -64,6 +64,16 @@ class HomeDbLogicTest {
         assertTrue(HomeDbLogic.trendOf(m, s, emptySet()).isEmpty())
     }
 
+    /** T-645: titles added from the title index of a portal are only in memory. */
+    @Test
+    fun trendingTitlesOnlyInMemoryJoinTheOnesOfTheDatabase() {
+        val all = gen(5, 400).distinctBy { it.kind.name + LibMatch.norm(it.title) }
+        val db = all.take(20)
+        assertEquals(all.take(25).map { it.id }, HomeDbLogic.joinTrend(db, all.subList(10, 25)).map { it.id })
+        assertTrue("nothing new: the same list, so the rows are not built again", HomeDbLogic.joinTrend(db, all.take(5)) === db)
+        assertTrue(HomeDbLogic.joinTrend(null, all) === all)
+    }
+
     @Test
     fun genresFollowTheWholePlaylistInTheDatabaseMode() {
         assertTrue(HomeDbLogic.genresAllowed(10_000, null, 60_000))

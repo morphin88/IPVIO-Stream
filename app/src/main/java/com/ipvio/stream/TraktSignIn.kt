@@ -54,6 +54,4 @@ object TraktSignIn {
             Diag.note("Trakt sign-in: result $r")
             r
         }
-
-    fun cancel() { pending = null }
 }

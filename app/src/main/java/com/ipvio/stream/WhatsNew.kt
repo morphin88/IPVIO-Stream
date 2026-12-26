@@ -1,6 +1,5 @@
 package com.ipvio.stream
 
-import androidx.compose.foundation.border
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -13,21 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -37,8 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 /** Pure rules for the "What's new" popup after an update (W-004), without Android so they can be tested. */
@@ -187,23 +177,19 @@ fun WhatsNewHost() {
     if (!WhatsNew.show) return
     val ctx = LocalContext.current
     val notes = WhatsNew.NOTES[WhatsNew.name].orEmpty()
-    val focus = remember { FocusRequester() }
     // The list can be longer than the screen: Up/Down on the OK button scrolls it (texts cannot take the focus)
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { focus.requestFocus() }.getOrDefault(false) } }   // T-230 (C2): as soon as it can take the focus
-    Dialog(onDismissRequest = { WhatsNew.dismiss(ctx) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.widthIn(max = 760.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(28.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Was ist neu", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text(Lang.tr("Version") + " " + WhatsNew.name, color = Tok.TextMid, fontSize = 18.sp, raw = true)
+    AppDialog({ WhatsNew.dismiss(ctx) }) {
+        val focus = rememberStartFocus()
+        Box(Modifier.fillMaxSize().background(DS.Scrim), contentAlignment = Alignment.Center) {
+            WindowCard(760.dp, Modifier.fillMaxHeight(0.92f), gap = 10.dp) {
+                WindowTitle("Was ist neu")
+                Text(Lang.tr("Version") + " " + WhatsNew.name, color = Tok.TextMid, fontSize = 17.sp, raw = true)
                 Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (n in notes) {
                         if (n.startsWith("## ")) Text(n.removePrefix("## "), color = Accent2, fontSize = 20.sp, fontWeight = FontWeight.Bold, raw = true, modifier = Modifier.padding(top = 12.dp))
-                        else Text("•  " + Lang.tr(n), color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, raw = true)
+                        else Text("•  " + Lang.tr(n), color = Tok.TextHi, fontSize = 17.sp, lineHeight = 24.sp, raw = true)
                     }
                 }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

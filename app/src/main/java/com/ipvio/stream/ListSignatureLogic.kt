@@ -64,9 +64,10 @@ object ListSignatureLogic {
      * @param sameLanguages the language selection (with the content mode) is the one the shown list was made with
      * @param utf8 the download is UTF-8 (the stored copy is always UTF-8, so only then the bytes are comparable)
      * @param questionOpen a language or content question is due (the full load must run)
+     * @param sameRules the stored list was read with today's language detection ([LangTagLogic.RULES], T-531)
      */
-    fun unchanged(stored: Sig?, fresh: Sig, shown: Boolean, sameLanguages: Boolean, utf8: Boolean, questionOpen: Boolean): Boolean =
-        stored != null && stored == fresh && shown && sameLanguages && utf8 && !questionOpen
+    fun unchanged(stored: Sig?, fresh: Sig, shown: Boolean, sameLanguages: Boolean, utf8: Boolean, questionOpen: Boolean, sameRules: Boolean = true): Boolean =
+        stored != null && stored == fresh && shown && sameLanguages && utf8 && !questionOpen && sameRules
 
     private fun le32(b: ByteArray, o: Int): Long =
         (b[o].toLong() and 0xFF) or ((b[o + 1].toLong() and 0xFF) shl 8) or

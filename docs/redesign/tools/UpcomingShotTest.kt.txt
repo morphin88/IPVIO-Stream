@@ -1,0 +1,58 @@
+package com.ipvio.stream
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** T-472: the coming shows below the preview of Live TV: many, one, none, no guide, long titles, midnight, 12-hour clock, large text. */
+abstract class UpcomingShotBase : PartShotBase() {
+    private val names = listOf("Halvern TV", "Kanal Nord", "Deich Eins", "Insel Plus", "Hafen Info", "Moor Kino")
+    protected val channels = (0..11).map { Item("u$it", Kind.LIVE, names[it % 6] + " $it", null, "", "http://x/$it", "Allgemein") }
+    private val long = "Die sehr lange Nacht der vergessenen Leuchttürme an der Nordküste – Teil zwei der neuen Reihe"
+
+    @Suppress("UNCHECKED_CAST")
+    protected fun seed() {
+        val c = Epg::class.java.getDeclaredField("cache").apply { isAccessible = true }.get(Epg) as LruCache<String, Pair<Long, List<EpgEntry>>>
+        val now = System.currentTimeMillis() / 1000
+        val later = System.currentTimeMillis() + 3_600_000
+        fun list(n: Int, len: Long) = (0 until n).map { k -> val s = now - 600 + k * len; EpgEntry(if (k == 2) long else listOf("Nebel über Halvern", "Küche ohne Strom", "Lage am Abend", "Wer zuletzt kocht", "Suppe um Mitternacht")[k % 5], "Eine Lotsin meldet ein Schiff, das im Hafen niemand erwartet. An Bord brennt Licht, aber niemand antwortet auf den Funk.", s, s + len) }
+        channels.forEachIndexed { i, ch -> c[ch.id] = later to list(8, 1800) }
+        c[channels[3].id] = later to list(8, 4 * 3600)   // over midnight
+        c[channels[4].id] = later to list(2, 3600)       // one coming show
+        c[channels[5].id] = later to list(1, 3600)       // none
+        c[channels[6].id] = later to emptyList()         // no guide
+    }
+
+    protected fun live(name: String, channel: Int, textFactor: Float = 1f, before: () -> Unit = {}) = Part(name) {
+        remember { before(); LiveMemory.setSel(RuntimeEnvironment.getApplication(), "ALL"); LastFocus.pending = channels[channel].id }
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * textFactor)) { LiveTab(channels, mapOf("Allgemein" to channels), emptyList(), {}) }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class UpcomingTvTest : UpcomingShotBase() {
+    @Test fun shot() {
+        moreMs = 200_000; seed()
+        parts(false, live("up-many", 0), live("up-midnight", 3), live("up-one", 4), live("up-none", 5), live("up-noguide", 6),
+            live("up-large", 0, 1.3f), live("up-12h", 3) { set(General, "timeFmt", 2) })
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class UpcomingWeakTest : UpcomingShotBase() {
+    @Test fun shot() { seed(); parts(false, live("up-weak", 0), weak = true) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class UpcomingPhoneTest : UpcomingShotBase() {
+    @Test fun shot() { seed(); parts(true, live("up-phone", 0)) }
+}

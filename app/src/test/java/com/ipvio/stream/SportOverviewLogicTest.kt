@@ -49,4 +49,32 @@ class SportOverviewLogicTest {
         assertEquals(4, seen.filterKeys { it.startsWith("G") }.size)
         assertTrue(seen.filterKeys { it.startsWith("G") }.values.all { it == 1 })
     }
+
+    // ───────── T-390: featured game and order of "Live now" ─────────
+
+    private fun c(g: String, state: Int, fav: Boolean = false, pop: Int = 99, start: Long = 0, solo: Boolean = false, scheduled: Boolean = true) =
+        SportOverviewLogic.Candidate(g, state, scheduled, solo, fav, pop, start)
+
+    @Test fun featured_aWatchableGameBeatsAMoreImportantOneWithoutAChannel() =
+        assertEquals("small", SportOverviewLogic.featured(listOf(c("top", 1, pop = 0), c("small", 1, pop = 50))) { it == "small" })
+
+    @Test fun featured_runningFavouriteThenTopThenNextFavourite() {
+        val all = listOf(c("next", 0, pop = 0, start = 5), c("nextFav", 0, fav = true, start = 9), c("live", 1, pop = 3), c("liveFav", 1, fav = true))
+        assertEquals("liveFav", SportOverviewLogic.featured(all) { true })
+        assertEquals("live", SportOverviewLogic.featured(all.dropLast(1)) { true })
+        assertEquals("nextFav", SportOverviewLogic.featured(all.take(2)) { true })
+        assertEquals("next", SportOverviewLogic.featured(all.take(1)) { true })
+    }
+
+    @Test fun featured_withoutAnyChannelTheSameOrderOverAllGames() =
+        assertEquals("live", SportOverviewLogic.featured(listOf(c("next", 0, pop = 0), c("live", 1, pop = 3))) { false })
+
+    @Test fun featured_postponedGamesAreLeftOutAndTheLatestResultIsLast() {
+        assertEquals("late", SportOverviewLogic.featured(listOf(c("off", 0, scheduled = false), c("early", 2, start = 1), c("late", 2, start = 9))) { false })
+        assertEquals("race", SportOverviewLogic.featured(listOf(c("race", 1, solo = true), c("done", 2))) { false })
+        assertNull(SportOverviewLogic.featured(emptyList<SportOverviewLogic.Candidate<String>>()) { true })
+    }
+
+    @Test fun liveNowShowsWatchableGamesFirstAndKeepsTheOrder() =
+        assertEquals(listOf("b", "d", "a", "c"), SportOverviewLogic.watchableFirst(listOf("a", "b", "c", "d")) { it == "b" || it == "d" })
 }

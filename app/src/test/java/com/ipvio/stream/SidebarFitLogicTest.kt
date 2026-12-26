@@ -31,4 +31,29 @@ class SidebarFitLogicTest {
         val s = SidebarFitLogic.STEPS.first()
         assertTrue(SidebarFitLogic.needed(12, s) > SidebarFitLogic.needed(11, s))
     }
+
+    private fun groupH(n: Int, s: SidebarFitLogic.Step) = n * s.itemH + (n - 1) * s.gap
+
+    @Test fun fewEntriesSitInTheMiddleOfTheScreen() {
+        val s = SidebarFitLogic.STEPS.first()
+        val top = SidebarFitLogic.topSpace(1080f, 6, s)
+        // the area of the entries is the screen without the top space and the phone search below; the group is centred in it
+        val area = 1080f - top - (s.itemH + SidebarFitLogic.FOOTER_PAD)
+        val groupTop = top + (area - groupH(6, s)) / 2
+        assertEquals(1080f / 2, groupTop + groupH(6, s) / 2, 0.5f)
+    }
+
+    @Test fun manyEntriesNeverReachThePhoneSearchOrLeaveTheScreen() {
+        for (n in 1..14) for (h in 700..1200 step 10) {
+            val s = SidebarFitLogic.choose(h.toFloat(), n)
+            if (SidebarFitLogic.needed(n, s) > h) continue
+            val top = SidebarFitLogic.topSpace(h.toFloat(), n, s)
+            assertTrue(top >= SidebarFitLogic.HEADER)
+            assertTrue(top + groupH(n, s) + s.itemH + SidebarFitLogic.FOOTER_PAD <= h)
+        }
+    }
+
+    @Test fun aColumnWithoutRoomKeepsTheSmallestTopSpace() {
+        assertEquals(SidebarFitLogic.HEADER, SidebarFitLogic.topSpace(300f, 14, SidebarFitLogic.STEPS.last()), 0f)
+    }
 }

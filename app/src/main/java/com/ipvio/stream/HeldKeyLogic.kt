@@ -26,11 +26,17 @@ object HeldKeyLogic {
     /** Least time between two let-through repeats of one key: at most about nine steps per second while a key is held. */
     const val STEP_MS = 110L
 
+    /**
+     * T-506: least time between two let-through repeats in the channel lists and the TV guide. A remote repeats a held key
+     * about every 50 ms, so every second repeat moves the focus (about ten rows per second).
+     */
+    const val LIST_STEP_MS = 80L
+
     /** Android key codes of the D-pad arrows: up, down, left, right. */
     fun isDpad(keyCode: Int): Boolean = keyCode in 19..22
 
     /** One tracker per list or row: the last let-through press and the last release of each key code. */
-    class Tracker {
+    class Tracker(private val stepMs: Long = STEP_MS, private val throttleQuick: Boolean = true) {
         private val lastPassed = HashMap<Int, Long>()
         private val lastUp = HashMap<Int, Long>()
 
@@ -60,10 +66,11 @@ object HeldKeyLogic {
         fun press(keyCode: Int, repeatCount: Int, nowMs: Long): Boolean {
             val upAt = lastUp[keyCode]
             val quick = repeatCount == 0 && upAt != null && nowMs - upAt < REPEAT_GAP_MS
-            val isRepeat = repeatCount > 0 || quick
+            // T-506: a list that does not throttle new presses lets them all through, as the TV guide does
+            val isRepeat = repeatCount > 0 || (quick && throttleQuick)
             if (!isRepeat) quickRun[keyCode] = 0
             val passedAt = lastPassed[keyCode]
-            if (isRepeat && passedAt != null && nowMs - passedAt < STEP_MS) {
+            if (isRepeat && passedAt != null && nowMs - passedAt < stepMs) {
                 // R-12: the first quick re-press in a row is a fast double tap, not a held key
                 if (!(quick && (quickRun[keyCode] ?: 0) == 0)) return true
             }

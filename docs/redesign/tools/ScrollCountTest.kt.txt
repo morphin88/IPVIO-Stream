@@ -1,0 +1,167 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/**
+ * Counts what is composed again by one step of the cursor (Down) in the channel list of Live TV and in the TV guide.
+ * Run: docs/redesign/tools/shots.sh /tmp/x.png '*ScrollCount*'; the numbers are written to build/shots/count-*.txt of the copy.
+ * Counts executions of composable functions (skipped ones do not count), through the tracer of the Compose compiler.
+ */
+@OptIn(InternalComposeTracingApi::class)
+abstract class ScrollCountBase {
+    private val watchdog = kotlin.concurrent.thread(isDaemon = true) { Thread.sleep(400_000); System.err.println("SHOT gave up"); Runtime.getRuntime().halt(3) }
+    private val counts = HashMap<String, Int>()
+    private val frame = HashMap<String, Int>()
+    private val frameMax = HashMap<String, Int>()
+    @Volatile private var on = false
+    private var page: android.app.Activity? = null
+    /** Robolectric lays out only while drawing: lay out after every step of the clock, as a device does after every frame. */
+    private fun lay() { val a = page ?: return; views(a.window.decorView).forEach { (it as? androidx.compose.ui.node.RootForTest)?.measureAndLayoutForTest() } }
+    protected val live = (0..299).map { Item("p$it", Kind.LIVE, listOf("Halvern TV", "Kanal Nord", "Deich Eins", "Insel Plus", "Hafen Info", "Moor Kino")[it % 6] + " $it", null, "", "http://x/$it", if (it % 2 == 0) "Allgemein" else "Regional") }
+
+    @Suppress("UNCHECKED_CAST")
+    protected fun seed() {
+        val now = System.currentTimeMillis() / 1000
+        fun cache(o: Any) = o.javaClass.getDeclaredField("cache").apply { isAccessible = true }.get(o) as LruCache<String, Pair<Long, List<EpgEntry>>>
+        val short = cache(Epg); val full = cache(EpgFull)
+        live.forEachIndexed { i, ch ->
+            var s = now - 900 - 300L * (i % 5)
+            val l = (0..11).map { k -> val len = listOf(1800L, 2700L, 3600L, 1500L)[(i + k) % 4]; EpgEntry("Show $i-$k", "Description of the show.", s, s + len).also { s += len } }
+            short[ch.id] = (System.currentTimeMillis() + 3_600_000) to l.take(8)
+            full[ch.id] = (System.currentTimeMillis() + 3_600_000) to l
+        }
+    }
+
+    private fun tick(ms: Long) {
+        ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+        lay()
+        for ((k, v) in frame) if (v > (frameMax[k] ?: 0)) frameMax[k] = v
+        frame.clear()
+    }
+    private fun pump(n: Int) = repeat(n) { Thread.sleep(5); tick(16) }
+
+    private fun key(a: android.app.Activity, k: Int) { for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) a.dispatchKeyEvent(KeyEvent(e, k)) }
+
+    protected fun run(name: String, rows: List<String>, warm: Int, steps: Int, weak: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).let { it.setSystemFeature("android.software.leanback", true); it.setSystemFeature("android.hardware.touchscreen", false) }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        if (weak) DevicePerf.set(app, DevicePerfLogic.WEAK)
+        Composer.setTracer(object : CompositionTracer {
+            override fun isTraceInProgress() = true
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                if (!on) return
+                counts.merge(info, 1, Int::plus); frame.merge(info, 1, Int::plus)
+            }
+            override fun traceEventEnd() {}
+        })
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val a = c.get()
+        Library.init(a)
+        val cfg = a.resources.configuration
+        val factor = ThemeMath.uiFactor(Look.uiScale, cfg.screenWidthDp, cfg.screenHeightDp)
+        Design.k = cfg.screenWidthDp / factor / Design.WIDTH
+        a.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor) {
+                Box(Modifier.fillMaxSize().background(Bg)) { content() }
+            }
+        }
+        c.windowFocusChanged(true)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        page = a
+        pump(20)
+        views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.takeIf { !it.hasFocus() }?.requestFocus()
+        pump(10); captureScreenRoboImage("build/shots/$name-first.png"); pump(60)
+        repeat(warm) { key(a, KeyEvent.KEYCODE_DPAD_DOWN); pump(20) }
+        pump(60)
+        captureScreenRoboImage("build/shots/$name-before.png")
+        counts.clear(); frameMax.clear(); frame.clear(); on = true
+        // one step = one press and half a second, long enough for the focus animation and the delayed info panel
+        repeat(steps) { key(a, KeyEvent.KEYCODE_DPAD_DOWN); pump(32) }
+        on = false
+        captureScreenRoboImage("build/shots/$name-after.png")
+        page = null
+        fun short(i: String) = i.removePrefix("com.ipvio.stream.")
+        val out = StringBuilder("$name: $steps steps, per step (executions) | most in one frame\n")
+        for (r in rows) {
+            val hit = counts.keys.filter { short(it).startsWith(r) }
+            out.append("ROW $r: ${"%.1f".format(hit.sumOf { counts[it]!! } / steps.toDouble())} | ${hit.maxOfOrNull { frameMax[it] ?: 0 } ?: 0}\n")
+        }
+        out.append("all app composables: ${"%.0f".format(counts.filterKeys { it.startsWith("com.ipvio") }.values.sum() / steps.toDouble())}\n")
+        for ((k, v) in counts.entries.sortedByDescending { it.value }.filter { it.key.startsWith("com.ipvio") }.take(40)) out.append("  ${"%.1f".format(v / steps.toDouble())} | ${frameMax[k]} | ${short(k)}\n")
+        java.io.File("build/shots/count-$name.txt").writeText(out.toString())
+        c.pause().stop().destroy()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class ScrollCountLiveTest : ScrollCountBase() {
+    @Test fun count() {
+        seed()
+        val app = RuntimeEnvironment.getApplication()
+        LiveMemory.setSel(app, "ALL")
+        LastFocus.pending = live[20].id   // back from the player: the list opens with the cursor on this channel
+        run("live", listOf("ChannelLine ", "KeyChannelContent ", "ChannelRowLines ", "LiveNowPanel ", "LiveBackdrop ", "LiveTab "), warm = 12, steps = 10) {
+            LiveTab(live, live.groupBy { it.group }, emptyList(), {})
+        }
+    }
+}
+
+/** The TV guide, driven like PartGuideTest: the guide only comes to rest when it is laid out by drawing. */
+@OptIn(InternalComposeTracingApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class ScrollCountGuideTest : PartShotBase() {
+    @Test fun count() {
+        moreMs = 450_000; java.io.File("../progress.txt").appendText("start ${System.currentTimeMillis() % 10_000_000}\n")
+        seedGuide()
+        val channels = live
+        val counts = HashMap<String, Int>()
+        var on = false
+        Composer.setTracer(object : CompositionTracer {
+            override fun isTraceInProgress() = true
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { if (on) counts.merge(info, 1, Int::plus) }
+            override fun traceEventEnd() {}
+        })
+        val f = FocusRequester()
+        val steps = 3
+        // the first part moves down until the list scrolls with every further step, the second one is counted
+        val down = List(3) { D }
+        beforeKey = { java.io.File("../progress.txt").appendText("key $it ${System.currentTimeMillis() % 10_000_000} ${counts.values.sum()}\n"); if (it == down.size) on = true }
+        parts(false,
+            Part("gwarm", down + List(steps) { D }) {
+                Guide(channels, channels[1].id, f, {}) {}
+                androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); runCatching { f.requestFocus() } }
+            })
+        fun short(i: String) = i.removePrefix("com.ipvio.stream.")
+        val out = StringBuilder("guide: $steps steps, per step (executions)\n")
+        for (r in listOf("GuideRow ", "Guide ", "GuideDetailPanel ", "GuideCatRow ", "Text ")) out.append("ROW $r: ${"%.1f".format(counts.filterKeys { short(it).startsWith(r) }.values.sum() / steps.toDouble())}\n")
+        out.append("all app composables: ${"%.0f".format(counts.filterKeys { it.startsWith("com.ipvio") }.values.sum() / steps.toDouble())}\n")
+        for ((k, v) in counts.entries.sortedByDescending { it.value }.filter { it.key.startsWith("com.ipvio") }.take(40)) out.append("  ${"%.1f".format(v / steps.toDouble())} | ${short(k)}\n")
+        java.io.File("build/shots/count-guide.txt").writeText(out.toString())
+    }
+}

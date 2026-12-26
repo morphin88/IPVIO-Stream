@@ -26,6 +26,27 @@ class BackgroundReleaseLogicTest {
         assertTrue(BackgroundReleaseLogic.DELAY_MS >= 5_000L)
     }
 
+    @Test fun aShortTimeAwayKeepsTheLiveBuffer() {
+        assertEquals(5 * 60_000L, BackgroundReleaseLogic.BUFFER_DELAY_MS)
+        assertTrue(BackgroundReleaseLogic.BUFFER_DELAY_MS > BackgroundReleaseLogic.DELAY_MS)
+    }
+
+    @Test fun releasesTheLiveBufferOnlyInTheBackgroundWithTheDecoderReleased() {
+        assertTrue(BackgroundReleaseLogic.shouldReleaseBuffer(stopped = true, released = true))
+        assertFalse(BackgroundReleaseLogic.shouldReleaseBuffer(stopped = false, released = true))
+        assertFalse(BackgroundReleaseLogic.shouldReleaseBuffer(stopped = true, released = false))
+    }
+
+    @Test fun aReleasedBufferIsNotStartedAgainInTheBackground() {
+        assertFalse(BackgroundReleaseLogic.mayReconnect(bufferReleased = true, foreground = false))
+        assertTrue(BackgroundReleaseLogic.mayReconnect(bufferReleased = true, foreground = true))
+        assertTrue(BackgroundReleaseLogic.mayReconnect(bufferReleased = false, foreground = false))
+    }
+
+    @Test fun noteSaysWhenTheBufferWasReleased() {
+        assertEquals("Player: live buffer released after 5 min in the background", BackgroundReleaseLogic.bufferReleasedNote())
+    }
+
     @Test fun resumeDoesNothingWhenNothingWasReleased() {
         assertEquals(Resume.NONE, BackgroundReleaseLogic.onResume(released = false, live = true, archive = false))
     }

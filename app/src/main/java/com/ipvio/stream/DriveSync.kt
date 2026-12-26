@@ -5,8 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -27,7 +31,7 @@ import java.net.URLEncoder
  * (see [DriveLogic.fileName]), so no device overwrites another one. Restoring is always a manual step in the UI.
  *
  * Needs an own OAuth client (type "TVs and Limited Input devices") in secrets.properties, see docs/GOOGLE_DRIVE.md.
- * Without it the section stays hidden.
+ * Without it Backup only says that Google Drive is not set up in this build (T-493).
  */
 object DriveSync {
     private const val SCOPE = "https://www.googleapis.com/auth/drive.file"
@@ -340,9 +344,21 @@ object DriveSync {
      * #280: uploads the file [file] into the app folder as [name] with a resumable upload in pieces of [DriveLogic.CHUNK];
      * [onProgress] gets the bytes sent and the total. The local file is not touched. A failure starts the upload again from the
      * beginning (no resume after an error yet).
+     *
+     * T-624: when the caller is cancelled or [stop] turns true, no further request is sent and the running one is broken off.
+     * [onDone] is called as soon as Drive has the complete file, also when the caller is cancelled in that moment.
      */
-    suspend fun uploadFile(c: Context, file: java.io.File, name: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<Unit> =
-        withContext(Dispatchers.IO) {
+    suspend fun uploadFile(
+        c: Context, file: java.io.File, name: String, stop: () -> Boolean = { false }, onDone: () -> Unit = {},
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val job = coroutineContext.job
+        val client = StoppableCalls(DriveSync.client) { !job.isActive || stop() }
+        // Runs from the start, so that a cancellation reaches the request that is on the way
+        val breakOff = launch(start = CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { if (job.isCancelled) client.cancel() }
+        }
+        try {
             runCatching {
                 net {
                     val t = token(c)
@@ -358,32 +374,18 @@ object DriveSync {
                         if (!r.isSuccessful) throw DriveException(Reason.GOOGLE, r.code)
                         r.header("Location") ?: throw DriveException(Reason.GOOGLE, 0, "no upload address")
                     }
-                    var offset = 0L
-                    java.io.RandomAccessFile(file, "r").use { raf ->
-                        val buf = ByteArray(DriveLogic.CHUNK)
-                        while (offset < total) {
-                            val n = minOf(buf.size.toLong(), total - offset).toInt()
-                            raf.seek(offset); raf.readFully(buf, 0, n)
-                            val put = Request.Builder().url(loc)
-                                .put(buf.toRequestBody("video/mp2t".toMediaType(), 0, n))
-                                .header("Content-Range", DriveLogic.contentRange(offset, offset + n - 1, total)).build()
-                            client.newCall(put).execute().use { r ->
-                                when {
-                                    r.code == 200 || r.code == 201 -> offset = total
-                                    r.code == 308 -> offset = maxOf(offset + n, DriveLogic.nextOffset(r.header("Range")))
-                                    else -> throw DriveException(Reason.GOOGLE, r.code)
-                                }
-                            }
-                            onProgress(offset, total)
-                        }
-                    }
+                    DriveUploadLogic.send(client, loc, file, total, onProgress = onProgress)
+                    onDone()
                 }
             }
+        } finally {
+            breakOff.cancel()
         }
+    }
 
     /** #279: the daily automatic backup is on (off by default). Stored in the Drive settings file of this device only. */
-    fun autoBackup(c: Context): Boolean = prefs(c).getBoolean("auto", false)
-    fun setAutoBackup(c: Context, on: Boolean) { prefs(c).edit().putBoolean("auto", on).apply() }
+    fun autoBackup(c: Context): Boolean = DriveSwitches.daily(prefs(c))
+    fun setAutoBackup(c: Context, on: Boolean) = DriveSwitches.setDaily(prefs(c), on)
     /** Short result of the last automatic backup that failed ("" = none or it worked). */
     fun autoError(c: Context): String = prefs(c).getString("auto_err", "") ?: ""
     fun setAutoError(c: Context, s: String) { prefs(c).edit().putString("auto_err", s).apply() }

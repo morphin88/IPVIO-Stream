@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,11 +22,13 @@ import kotlinx.coroutines.withContext
  *   mode), as the Trakt sync does.
  * - Refresh: automatically at most once a day after the start-up wait, on "Refresh lists now", and for a list right after it
  *   was added. A failure keeps the last matched titles.
+ * - One refresh at a time: a list added while one runs is read right after it ([MdbListQueueLogic]).
  */
 object MdbListLists {
     private const val PREFS = "ipvio_mdblist"
     private const val LISTS = "lists"
     private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
+    private val queue = MdbListQueueLogic()
 
     enum class Result { OK, NO_KEY, NO_PLAYLIST, NETWORK }
 
@@ -62,7 +65,7 @@ object MdbListLists {
             MdbListListsLogic.AddResult.FULL -> return "Höchstens 10 Listen."
             MdbListListsLogic.AddResult.OK -> {}
         }
-        val key = MdbListApi.currentKey(app)
+        val key = withContext(BgWork.io) { MdbListApi.currentKey(app) }   // decryption off the main thread
         val url = MdbListListsLogic.infoUrl(ref!!, key) ?: return "Schlüssel ungültig"
         val now = System.currentTimeMillis()
         if (MdbListApi.paused(now)) return "MDBList ist gerade nicht erreichbar. Später erneut versuchen."
@@ -102,37 +105,53 @@ object MdbListLists {
     /** App start: refresh when there are lists, a key and a playlist, and the last refresh is a day old. */
     fun autoRefresh(c: Context) {
         val app = c.applicationContext
-        if (running || refs(app).isEmpty() || MdbListApi.currentKey(app).isEmpty()) return
+        MdbListApi.init(app)   // only whether a key is stored: it is decrypted in the run, off the main thread
+        if (running || refs(app).isEmpty() || !MdbListApi.hasKey) return
         if (!MdbListListsLogic.refreshDue(System.currentTimeMillis(), ImportedLists.listSyncMs(app))) return
         if (PlaylistStore.channels.isEmpty()) return
         refreshAsync(app)
     }
 
-    /** "Refresh lists now" ([only] = null: all lists) and right after a list was added. */
+    /** "Refresh lists now" ([only] = null: all lists) and right after a list was added. Main thread. */
     fun refreshAsync(c: Context, only: MdbListListsLogic.ListRef? = null) {
         val app = c.applicationContext
-        if (running) return
+        if (!queue.start(only)) return
         running = true
         scope.launch {
-            val r = try { run(app, only) } catch (e: Exception) { Result.NETWORK } finally { running = false }
-            status = when (r) {
-                Result.OK -> if (only != null) "Liste hinzugefügt" else "Listen aktualisiert"
-                Result.NO_KEY -> ""
-                Result.NO_PLAYLIST -> "Erst eine Playlist laden, dann synchronisieren."
-                Result.NETWORK -> "MDBList ist gerade nicht erreichbar. Später erneut versuchen."
+            var work = only?.let { listOf(it) }
+            var result = Result.OK
+            var ended = false
+            try {
+                while (!ended) {
+                    val r = try { run(app, work) } catch (e: Exception) { Result.NETWORK }
+                    // a failure of an earlier run stays on the page when a waiting list was read after it
+                    if (result != Result.NETWORK) result = r
+                    withContext(Dispatchers.Main) {
+                        status = when (result) {
+                            Result.OK -> if (work != null) "Liste hinzugefügt" else "Listen aktualisiert"
+                            Result.NO_KEY -> ""
+                            Result.NO_PLAYLIST -> "Erst eine Playlist laden, dann synchronisieren."
+                            Result.NETWORK -> "MDBList ist gerade nicht erreichbar. Später erneut versuchen."
+                        }
+                        val next = queue.next(refs(app))
+                        if (next == null) { running = false; ended = true } else work = next
+                    }
+                }
+            } finally {
+                if (!ended) { queue.reset(); running = false }
             }
         }
     }
 
-    private suspend fun run(c: Context, only: MdbListListsLogic.ListRef?): Result {
+    private suspend fun run(c: Context, only: List<MdbListListsLogic.ListRef>?): Result {
         val key = MdbListApi.currentKey(c)
         if (key.isEmpty()) return Result.NO_KEY
-        val lists = if (only != null) listOf(only) else refs(c)
+        val lists = only ?: refs(c)
         if (lists.isEmpty()) return Result.OK
         val items = PlaylistStore.channels
         if (items.isEmpty() && PlaylistStore.dbKey == null) return Result.NO_PLAYLIST
         // T-108 (E20): database mode: matched against the whole database in one pass (memory holds only the window)
-        val hits = DbMatch.hits(c) ?: { rows: List<ListImportLogic.Row> -> ListImportLogic.hitsChunks(rows, sequenceOf(items)) }
+        val hits = DbMatch.hits(c) ?: { rows: List<ListImportLogic.Row> -> ListImportLogic.hitsChunks(rows, sequenceOf(items), if (PrivateCats.active) PrivateCats::isPrivate else null) }
         val found = LinkedHashMap<MdbListListsLogic.ListRef, List<String>>()
         var failed = false
         for (ref in lists) {
@@ -143,10 +162,11 @@ object MdbListLists {
             }
             found[ref] = MdbListListsLogic.hitIds(hits(rows))
         }
-        withContext(kotlinx.coroutines.Dispatchers.Main) {
-            // A failed list keeps its last titles; only lists that were read are replaced
-            for ((ref, ids) in found) ImportedLists.setList(c, MdbListListsLogic.storeKey(ref), ids)
-            if (found.isNotEmpty()) PlaylistStore.syncRefs(c)   // database mode: the found titles join the in-memory window
+        withContext(Dispatchers.Main) {
+            // A failed list keeps its last titles; only lists that were read and were not removed meanwhile are replaced
+            val write = MdbListQueueLogic.stillStored(found, refs(c))
+            for ((ref, ids) in write) ImportedLists.setList(c, MdbListListsLogic.storeKey(ref), ids)
+            if (write.isNotEmpty()) PlaylistStore.syncRefs(c)   // database mode: the found titles join the in-memory window
         }
         if (only == null && !failed) ImportedLists.setListSyncMs(c, System.currentTimeMillis())
         Diag.note("MDBList lists: ${found.size} of ${lists.size} read, ${found.values.sumOf { it.size }} titles found in the playlist")

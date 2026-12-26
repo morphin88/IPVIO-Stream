@@ -41,7 +41,10 @@ private fun Modifier.longOkKeys(onMenu: () -> Unit, onLong: () -> Unit): Modifie
     val scope = rememberCoroutineScope()
     return this.onPreviewKeyEvent { e ->
         when {
-            e.key == Key.Menu && e.type == KeyEventType.KeyDown -> { onMenu(); true }
+            e.key == Key.Menu && e.type == KeyEventType.KeyDown -> {
+                if (MenuKeyLogic.acts(e.nativeKeyEvent.repeatCount)) onMenu()
+                true   // the repeats of a held key are used up here (T-590)
+            }
             e.key == Key.DirectionCenter && e.type == KeyEventType.KeyDown -> {
                 if (e.nativeKeyEvent.repeatCount == 0) {
                     // New press: also clears a state left over when the release went to another element

@@ -25,7 +25,7 @@ class DictT343Test {
 
     @Test
     fun theKeysAreExactlyTheTextsOfTheScreen() {
-        val code = java.io.File("src/main/java/com/ipvio/stream/ContentChoiceScreen.kt").takeIf { it.exists() }?.readText() ?: return
+        val code = java.io.File("src/main/java/com/ipvio/stream/ContentChoiceScreen.kt").takeIf { it.exists() }?.readText() ?: error("source not found")
         rows(DictT343).forEach { r -> assertTrue("not in ContentChoiceScreen: " + r[0], code.contains(r[0])) }
     }
 

@@ -46,6 +46,15 @@ While something plays on the TV, the phone shows a control panel:
 
 Use it when the TV is out of reach, for example from the couch next to the phone or from the kitchen.
 
+### Type with the phone
+
+When the cursor is on an input field on the TV, the phone page shows a card at the top, **Type with your phone**, with the name of that field. What you type, paste or dictate appears on the TV at once; **Done** takes it over and closes the field. The search page offers its field also while you use the on-screen keyboard.
+
+- Fields for addresses, logins, keys and passwords: the TV never sends their content to the phone. The field on the phone starts empty and what you type replaces the content. **Done** without typing keeps it.
+- PIN entry (parental control, profiles, Simple Mode) is not possible from the phone.
+- The card disappears when the cursor leaves the field. Text meant for an earlier field is refused.
+- The page asks the TV about every two seconds, only while it is visible. The connection is not encrypted: use it only on your own network ([SECURITY.md](SECURITY.md)).
+
 ## 4. Categories on the phone
 
 The category settings can be changed from the phone, separately for Live TV, movies and series:

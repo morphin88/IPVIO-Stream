@@ -22,14 +22,6 @@ class SportArchiveLogicTest {
         assertEquals(0..0, SportArchiveLogic.range(-2))
     }
 
-    @Test fun chipsAreNewestFirst() = assertEquals(listOf(0, -1, -2, -3), SportArchiveLogic.chips(-3..0))
-
-    @Test fun clampKeepsTheDayInsideTheRange() {
-        assertEquals(-3, SportArchiveLogic.clampDay(-6, -3..0))
-        assertEquals(0, SportArchiveLogic.clampDay(2, -3..0))
-        assertEquals(-1, SportArchiveLogic.clampDay(-1, -3..0))
-    }
-
     @Test fun onlyFinishedGamesAreCandidates() {
         assertTrue(SportArchiveLogic.isCandidate(2, 2))
         assertFalse(SportArchiveLogic.isCandidate(1, 1))
@@ -100,21 +92,9 @@ class SportArchiveLogicTest {
         assertEquals(listOf("a", "y", "z", "b"), SportArchiveLogic.order(l, { it.s }, { it.p }, { it.n }).map { it.n })
     }
 
-    @Test fun dayKindNamesTodayYesterdayAndOlder() {
-        assertEquals(0, SportArchiveLogic.dayKind(0)); assertEquals(1, SportArchiveLogic.dayKind(-1)); assertEquals(2, SportArchiveLogic.dayKind(-4))
-    }
-
-    @Test fun archiveTabIsReadyAndInTheBar() {
-        assertTrue(SportHubLogic.ARCHIVE_READY)
-        assertTrue(7 in SportHubLogic.visible(emptySet()))
-        assertTrue(SportFilterLogic.usesBar(SportHubLogic.ARCHIVE))
-        assertEquals(listOf(0, 1, 2, 7, 3, 4, 5, 6), SportHubLogic.visible(emptySet()))
-    }
-
-    @Test fun hiddenArchiveStaysHiddenAndOldSettingsKeepTheirMeaning() {
-        assertFalse(7 in SportHubLogic.visible(setOf(7)))
-        assertEquals(setOf(0, 3), SportHubLogic.decode("0,3"))   // an install from before step 7
-        assertEquals(1, SportHubLogic.resolve(1, emptySet()))
+    @Test fun theArchiveIsATabOfItsOwnAgain() {
+        assertEquals(SportHubLogic.Tab.ARCHIVE, SportHubLogic.tabOf(7))
+        assertTrue(SportHubLogic.Tab.ARCHIVE !in SportHubLogic.visible(setOf(7)))
     }
 
     @Test fun hideResultsAppliesToFinishedGames() {

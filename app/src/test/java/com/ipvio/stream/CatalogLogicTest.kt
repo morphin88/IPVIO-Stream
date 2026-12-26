@@ -18,7 +18,7 @@ class CatalogLogicTest {
             listOf(true, false).flatMap { cat -> listOf(true, false).map { rev -> CatalogLogic.pageSql(s, cat, rev) } }
         } + listOf(
             CatalogLogic.byIdsSql(1), CatalogLogic.byIdsSql(CatalogLogic.MAX_ARGS), CatalogLogic.byRowidsSql(3),
-            CatalogLogic.VERSIONS_SQL, CatalogLogic.EPISODES_SQL, CatalogLogic.EPISODES_BY_ID_SQL, CatalogLogic.META_SQL,
+            CatalogLogic.VERSIONS_SQL, CatalogLogic.TMDB_VERSIONS_SQL, CatalogLogic.EPISODES_SQL, CatalogLogic.EPISODES_BY_ID_SQL, CatalogLogic.META_SQL,
             CatalogLogic.PREFIX_SQL, CatalogLogic.GROUPS_SQL, CatalogLogic.COUNT_SQL
         )
 

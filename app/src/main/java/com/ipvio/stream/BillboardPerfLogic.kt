@@ -199,12 +199,14 @@ object BillboardBakeMask {
      * the picture in the 72 % box at the top right with two fades, no bake, no cross-fade, no trailer. Not one of the bake candidates.
      */
     const val LIGHT_BACKDROP = 16
+    /** T-524 (diagnosis): the still live pieces and the preview's gradients are drawn over the whole window in every frame, as before. */
+    const val STILL_OLD = 32
 
     /** The four bake candidates together (T-320c). */
     const val ALL_CANDIDATES = BAKE_HALF or SETTLE_LONG or SHADE_LIVE or BAKE_IDLE
 
     /** Every bit that exists in mask2; a larger number is cut to these. */
-    const val ALL_BITS = ALL_CANDIDATES or LIGHT_BACKDROP
+    const val ALL_BITS = ALL_CANDIDATES or LIGHT_BACKDROP or STILL_OLD
 
     fun has(mask2: Int, bit: Int): Boolean = mask2 and bit != 0
 
@@ -221,6 +223,7 @@ object BillboardBakeMask {
         if (has(mask2, SHADE_LIVE)) add("reading shade drawn live")
         if (has(mask2, BAKE_IDLE)) add("bake waits for key rest")
         if (has(mask2, LIGHT_BACKDROP)) add("light backdrop")
+        if (has(mask2, STILL_OLD)) add("still pieces drawn every frame")
     }
 
     /**
@@ -246,6 +249,16 @@ object BillboardBakeMask {
         0 to 0,
         BillboardPerfLogic.NO_BB_BACKDROP to 0,
         0 to LIGHT_BACKDROP
+    )
+
+    /**
+     * T-524, `-Preset Still` of `t320-gpu-sweep.ps1` (same list there): the default (0), the whole backdrop off (16384, the floor) and the
+     * old every-frame drawing of the live pieces (mask2 32). 3 runs.
+     */
+    fun stillSweepPairs(): List<Pair<Int, Int>> = listOf(
+        0 to 0,
+        BillboardPerfLogic.NO_BB_BACKDROP to 0,
+        0 to STILL_OLD
     )
 }
 

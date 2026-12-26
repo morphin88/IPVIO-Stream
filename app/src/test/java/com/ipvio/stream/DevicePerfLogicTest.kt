@@ -25,8 +25,8 @@ class DevicePerfLogicTest {
     @Test
     fun automaticOnLowMemoryUsesSmallImagesAndDoesNotKeepHome() {
         val p = DevicePerfLogic.profile(DevicePerfLogic.AUTO, 0)
-        // T-307c: smaller card images and no kept home, the look is otherwise unchanged
-        assertFalse(p.reduceVisuals)
+        // T-396: the plain look comes by itself; T-307c: smaller card images and no kept home
+        assertTrue(p.reduceVisuals)
         assertTrue(p.smallImages)
         assertFalse(p.keepHome)
         assertFalse(p.searchOnDemand)

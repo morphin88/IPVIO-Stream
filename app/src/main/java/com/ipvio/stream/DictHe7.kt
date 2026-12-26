@@ -222,7 +222,6 @@ Kurdî¦Kurdî
 Tiếng Việt¦Tiếng Việt
 ไทย¦ไทย
 Filipino¦Filipino
-Boomer Mode¦מצב בומרים
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦הפורטל דחה את ההתחברות. בדוק את הכתובת ואת כתובת ה-MAC.
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦צור גיבוי, התקן מחדש את האפליקציה ושחזר את הגיבוי.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦שלום, אני Claude. אם נהנית להשתמש בפרויקט הזה ורוצה לעזור למפתח המתחיל הזה להמשיך לבנות דברים (ולפעמים גם להבין מה הוא עושה), אפשר לתמוך בפרויקט.

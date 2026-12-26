@@ -37,4 +37,14 @@ class TestBuildLogicTest {
         assertEquals("Start: onCreate ? ms, first frame ? ms after process start", StartTimingLogic.line(0, 400, 900))
         assertEquals("Start: onCreate ? ms, first frame 50 ms after process start", StartTimingLogic.line(1_000, 900, 1_050))
     }
+
+    @Test
+    fun startTimingOverAMinuteIsNotMeasurable() {
+        // the report of a TV box showed 15974844 ms (4.4 hours) after process start
+        assertEquals(StartTimingLogic.NOT_MEASURABLE, StartTimingLogic.line(1_000, 15_975_844, 15_976_500))
+        assertEquals(StartTimingLogic.NOT_MEASURABLE, StartTimingLogic.line(1_000, 1_400, 62_000))
+        assertEquals("Start: onCreate 400 ms, first frame 59000 ms after process start", StartTimingLogic.line(1_000, 1_400, 60_000))
+        // unknown process start: still "?" as before, not "not measurable"
+        assertEquals("Start: onCreate ? ms, first frame ? ms after process start", StartTimingLogic.line(0, 15_000_000, 15_000_500))
+    }
 }

@@ -212,4 +212,16 @@ class HomeSnapshotLogicTest {
     @Test fun heroCandidatesOfEmptyListsAreEmpty() {
         assertTrue(HomeSnapshotLogic.heroCandidates(emptyList<String>(), emptyList(), emptyList(), id).isEmpty())
     }
+
+    @Test fun snapshotShowsWhileTheStoredListIsParsedAgain() {
+        // T-367: after a profile switch the stored copy fits another language choice and is parsed again on the device
+        fun use(heavy: Boolean = true, reparse: Boolean = true, ask: Boolean = false, err: Boolean = false, pending: Boolean = true, tab: Int = 0) =
+            HomeSnapshotLogic.use(tab, listEmpty = true, startupPending = pending, hasSnap = true, heavyLoading = heavy, asking = ask, hasError = err, reparsing = reparse)
+        assertTrue("re-parse of the stored list", use())
+        assertFalse("download (loading screen stays)", use(reparse = false))
+        assertFalse("language or content question wins", use(ask = true))
+        assertFalse("load error wins", use(err = true))
+        assertFalse("start-up load returned", use(pending = false))
+        assertFalse("other tab", use(tab = 1))
+    }
 }

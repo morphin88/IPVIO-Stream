@@ -73,7 +73,14 @@ class TitleYearLogicTest {
         val b = E("Dune", 2021, "en")
         val key = TitleYearLogic.keyFn(listOf(a, b), { it.title }, { it.year })
         assertEquals(key(a), key(b))
-        assertEquals("", key(E("Other", 1999)))
+    }
+
+    /** T-552: an entry the list does not hold gets the key of its own name and year, not one empty key for all of them. */
+    @Test fun keyFn_unknownEntry_getsItsOwnNameAndYear() {
+        val key = TitleYearLogic.keyFn(listOf(E("Dune", 2021)), { it.title }, { it.year })
+        assertEquals("other|1999", key(E("Other", 1999)))
+        assertEquals("heat|0", key(E(" Heat ", null)))
+        assertEquals("heat|0", key(E("Heat", 0)))
     }
 
     /**

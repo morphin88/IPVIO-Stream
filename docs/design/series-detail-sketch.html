@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Series detail – layout sketch</title>
+<!-- Planning sketch only. Not app code. Layout from the maintainer's reference; colours, type, radii, focus from docs/DESIGN.md
+     (IPVIO green on deep blue, white focus). Pictures are neutral placeholders. 1920x1080 = one TV screen.
+     Open with ?f=1 (rest), ?f=2 (More popup), ?f=3 (episode focus). -->
+<style>
+@font-face{font-family:Inter;font-weight:300;src:url(../../app/src/main/res/font/inter_regular.otf)}
+@font-face{font-family:Inter;font-weight:400;src:url(../../app/src/main/res/font/inter_regular.otf)}
+@font-face{font-family:Inter;font-weight:500;src:url(../../app/src/main/res/font/inter_medium.otf)}
+@font-face{font-family:Inter;font-weight:600;src:url(../../app/src/main/res/font/inter_semibold.otf)}
+@font-face{font-family:Inter;font-weight:700;src:url(../../app/src/main/res/font/inter_bold.otf)}
+@font-face{font-family:Outfit;font-weight:700;src:url(../../app/src/main/res/font/outfit_bold.ttf)}
+@font-face{font-family:Outfit;font-weight:400;src:url(../../app/src/main/res/font/outfit_regular.ttf)}
+:root{--bg:#070B14;--acc:#4ADE80;--acc2:#86EFAC;--hi:#F4F6FB;--mid:#D3D7E2;--low:#A0A6B8;--ov1:rgba(255,255,255,.08);--ov2:rgba(255,255,255,.13);--line:rgba(255,255,255,.10);--glass:rgba(255,255,255,.25);--ink:#0B0F19}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--hi);position:relative}
+svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* backdrop (placeholder) */
+.art{position:absolute;left:700px;top:0;width:1220px;height:860px;background:
+ radial-gradient(ellipse 260px 330px at 62% 30%,#c9a98a 0,#8d6e56 45%,transparent 70%),
+ linear-gradient(185deg,#4d6f8f 0%,#6f6a78 38%,#8a6a4c 62%,#2a2230 100%)}
+.fadeL{position:absolute;left:640px;top:0;width:900px;height:900px;background:linear-gradient(to right,var(--bg) 0,rgba(7,11,20,.92) 30%,rgba(7,11,20,0) 100%)}
+.fadeB{position:absolute;left:0;right:0;top:520px;height:420px;background:linear-gradient(to top,var(--bg) 8%,rgba(7,11,20,0))}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.35) 100%)}
+/* left column */
+.left{position:absolute;left:48px;top:104px;width:790px}
+.kick{font-size:17px;letter-spacing:4px;font-weight:600;color:var(--acc2)}
+.ttl{font-family:Outfit,Inter;font-weight:700;font-size:96px;line-height:1;margin:14px 0 22px;letter-spacing:-1px}
+.meta{display:flex;align-items:center;gap:14px;font-size:20px;color:var(--mid);font-weight:500;white-space:nowrap}
+.meta .y{color:var(--acc2)}.meta .d{width:1px;height:20px;background:var(--glass)}
+.desc{font-size:22px;font-weight:300;line-height:1.5;color:var(--hi);margin:24px 0 28px;width:740px}
+.btns{display:flex;gap:12px;align-items:center;padding-left:6px;margin-left:-6px}
+.pill{flex:none;height:54px;border-radius:999px;display:flex;align-items:center;gap:10px;padding:0 26px;font-size:19px;font-weight:600;border:1px solid var(--glass);background:rgba(11,15,25,.72);white-space:nowrap}
+.pill svg{font-size:22px}
+.pill.main{padding:0 30px}
+.pill.round{width:54px;padding:0;justify-content:center}
+.pill.f{background:#fff;color:var(--ink);border-color:#fff;transform:scale(1.04)}
+.sec{font-family:Outfit,Inter;font-weight:700;font-size:26px;margin:0 0 14px;display:flex;justify-content:space-between;width:740px}
+.sec i{font-style:normal;font-family:Inter;font-weight:600;font-size:15px;color:var(--low);align-self:center}
+.cast{display:flex;gap:26px}
+.pp{width:104px;text-align:center}
+.ph{width:92px;height:92px;border-radius:50%;margin:0 auto 8px;border:1px solid var(--line)}
+.pp b{display:block;font-size:15px;font-weight:600;line-height:1.2;color:var(--hi)}
+.pp span{display:block;font-size:15px;color:var(--low);line-height:1.2;margin-top:2px}
+.sim{margin-top:34px}
+.posters{display:flex;gap:12px}
+.po{width:108px;height:162px;border-radius:6px;border:1px solid var(--line);position:relative}
+/* right column */
+.seasons{position:absolute;left:925px;top:330px;width:947px;display:flex;gap:12px;align-items:center}
+.sp{height:50px;border-radius:999px;padding:0 28px;display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600;border:1px solid var(--glass);background:rgba(11,15,25,.72);color:var(--mid)}
+.sp.act::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--acc)}
+.sp.act{color:var(--hi)}
+.sp.f{background:#fff;color:var(--ink);border-color:#fff;transform:scale(1.04)}.sp.f::before{background:var(--ink)}
+.edge{margin-left:auto;font-size:26px;color:var(--mid)}
+.panel{position:absolute;left:925px;top:412px;width:947px;height:720px;border-radius:22px;background:rgba(14,20,34,.86);border:1px solid var(--line);padding:26px 22px}
+.ph2{display:flex;justify-content:space-between;align-items:center;margin:0 8px 20px}
+.ph2 h2{font-family:Outfit,Inter;font-weight:700;font-size:26px}
+.ph2 h2 span{font-family:Inter;font-weight:600;font-size:15px;color:var(--low);margin-left:12px}
+.jump{height:44px;border-radius:999px;padding:0 20px;display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;border:1px solid var(--glass);background:rgba(255,255,255,.06)}
+.ep{display:flex;gap:22px;align-items:center;height:132px;border-radius:6px;padding:10px 24px 10px 10px;margin-bottom:12px;background:var(--ov1);border:1px solid var(--line)}
+.th{width:212px;height:119px;border-radius:6px;position:relative;flex:none;overflow:hidden}
+.th .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc2)}
+.th .seen{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--hi)}
+.ep.f .th{outline:4px solid #fff;outline-offset:-1px}
+.ep.f{background:var(--ov2);transform:scale(1.02)}
+.et{flex:1;min-width:0}
+.et h3{font-size:22px;font-weight:600;margin-bottom:6px}
+.et .m{font-size:15px;font-weight:600;color:var(--low);margin-bottom:6px}
+.et p{font-size:17px;font-weight:300;color:var(--mid);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.go{width:50px;height:50px;border-radius:50%;border:1.5px solid var(--glass);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--mid);flex:none}
+.ep.f .go{background:#fff;color:var(--ink);border-color:#fff}
+.pop{position:absolute;left:556px;top:506px;width:290px;border-radius:6px;background:#161C2B;padding:8px;box-shadow:none}
+.pop div{display:flex;gap:14px;align-items:center;height:50px;padding:0 16px;border-radius:6px;font-size:18px;font-weight:500}
+.pop div svg{font-size:21px}
+.pop .f{background:#fff;color:var(--ink)}
+</style></head><body>
+<div class="art"></div><div class="fadeL"></div><div class="fadeB"></div><div class="vig"></div>
+<div id="app"></div>
+<script>
+const f=+(new URLSearchParams(location.search).get('f')||1);
+const I={play:'<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" style="fill:currentColor;stroke:none"/></svg>',
+plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+heart:'<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.4-7 10-7 10z"/></svg>',
+check:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" style="fill:currentColor"/><circle cx="12" cy="12" r="1.2" style="fill:currentColor"/><circle cx="19" cy="12" r="1.2" style="fill:currentColor"/></svg>',
+down:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+right:'<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+ext:'<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></svg>',
+dl:'<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+back:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>'};
+const C=['#5d5446','#46566b','#6b5560','#4f6a5a','#6a5a46','#4b4f6b'];
+const people=[['Director','Bill Lawrence'],['Zach Braff','J.D.'],['Sarah Chalke','Elliot Reid'],['Donald Faison','Turk'],['Judy Reyes','Carla']];
+const eps=[['1. My First Day','8.3','23 min','John Dorian, "J.D.", is a boyishly handsome guy who is about to start his first day as an intern at Sacred Heart Hospital.',100],
+['2. My Mentor','8.0','21 min','J.D. tries to impress Dr. Cox, but his attempts to win a mentor over lead to a very public embarrassment.',40],
+['3. My Best Friend\'s Mistake','8.1','22 min','J.D. and Turk face their first real test as friends when a patient\'s case goes wrong.',0],
+['4. My Old Lady','8.2','22 min','J.D. meets a patient who reminds him of someone, and Elliot struggles with a diagnosis.',0]];
+let h=`<div class="left"><div class="kick">SERIES</div><div class="ttl">Desert Lab</div>
+<div class="meta"><span class="y">2008</span><i class="d"></i><span>Drama</span><i class="d"></i><span>5 seasons · 62 episodes</span><i class="d"></i><span>TV-MA</span><i class="d"></i><span>IMDb 9.5</span></div>
+<p class="desc">A high school chemistry teacher diagnosed with terminal illness teams up with a former student to build an unconventional mobile laboratory in the New Mexico desert.</p>
+<div class="btns"><div class="pill main ${f==1?'f':''}" style="${f==1?'':'background:var(--acc);color:#052e16;border-color:var(--acc)'}">${I.play}Play S1 · E1</div>
+<div class="pill">${I.plus}My list</div><div class="pill">${I.heart}Add to favorites</div><div class="pill">${I.check}Watched</div>
+<div class="pill round ${f==2?'f':''}">${I.more}</div></div>
+<div class="sec" style="margin-top:46px">Cast &amp; director<i>5</i></div><div class="cast">`;
+people.forEach((p,i)=>h+=`<div class="pp"><div class="ph" style="background:radial-gradient(circle at 50% 38%,${C[i]} 0 30%,#1a2030 31%)"></div><b>${p[1]}</b><span>${p[0]}</span></div>`);
+h+=`</div><div class="sim"><div class="sec">Similar titles in your playlist<i>12</i></div><div class="posters">`;
+for(let i=0;i<6;i++)h+=`<div class="po" style="background:linear-gradient(160deg,${C[i]},#161c2b)"></div>`;
+h+=`</div></div></div>
+<div class="seasons">`;
+for(let i=1;i<=4;i++)h+=`<div class="sp ${i==1?'act':''}">Season ${i}</div>`;
+h+=`<span class="edge">${I.right}</span></div>
+<div class="panel"><div class="ph2"><h2>Episodes<span>24</span></h2><div class="jump">${I.down}Jump to episode</div></div>`;
+eps.forEach((e,i)=>h+=`<div class="ep ${f==3&&i==1?'f':''}"><div class="th" style="background:linear-gradient(150deg,${C[i]},#1b2233)">${e[4]==100?`<div class="seen">${I.check}</div>`:''}${e[4]>0&&e[4]<100?`<div class="bar" style="width:${e[4]}%"></div>`:''}</div>
+<div class="et"><h3>${e[0]}</h3><div class="m">IMDb ${e[1]} · ${e[2]}</div><p>${e[3]}</p></div><div class="go">${I.play}</div></div>`);
+h+=`</div>`;
+if(f==2)h+=`<div class="pop" style="left:600px;top:${104+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0}px"></div>`;
+document.getElementById('app').innerHTML=h;
+if(f==2){const b=document.querySelector('.pill.round').getBoundingClientRect();
+ const p=document.createElement('div');p.className='pop';p.style.left=(b.left-236)+'px';p.style.top=(b.bottom+10)+'px';
+ p.innerHTML=`<div class="f">${I.play}Trailer</div><div>${I.ext}External</div><div>${I.dl}Download season</div><div>${I.back}From start</div>`;
+ document.body.appendChild(p);document.querySelectorAll('.pop')[0].remove();}
+</script></body></html>

@@ -39,12 +39,21 @@ object Diag {
         onMain { history = DiagLogic.append(history, now, msg) }
     }
 
-    fun report(msg: String) {
+    /** T-379g: the errors since the start as kind and channel tag (no address, no name), for the grouped summary in the report. */
+    private val errors = ArrayList<DiagLogic.Err>()
+
+    /** The grouped summary of the errors since the start, e.g. "HTTP 403 ×97 on 23 channels, decoder ×5". */
+    fun errorSummary(): String = DiagLogic.summarize(errors.toList(), errorCount)
+
+    /** [channel] = [DiagLogic.channelTag] of the channel the error belongs to, when there is one. */
+    fun report(msg: String, channel: String? = null) {
         val now = System.currentTimeMillis()
         onMain {
             lastError = msg.take(160)
             lastErrorAt = now
             errorCount++
+            errors.add(DiagLogic.Err(DiagLogic.errorKind(msg), channel))
+            if (errors.size > DiagLogic.MAX_ERRORS) errors.removeAt(0)
             history = DiagLogic.append(history, now, msg)
         }
     }

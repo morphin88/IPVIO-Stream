@@ -26,8 +26,19 @@ object NewEpisodeLogic {
                 notices.add(Notice(s.id, s.title, last.first, last.second, n - old))
             }
         }
-        // Forget series that are no longer in favorites
         return Result(out, notices)
+    }
+
+    /**
+     * Forgets the stored counts of series that are no longer favorites. [favorites] = all favorites of the profile, also those
+     * that are not in the shown list now; [checked] = the IDs under which the list knows the favorite series.
+     * True when something was forgotten.
+     */
+    fun forget(known: MutableMap<String, Int>, favorites: Collection<String>, checked: Set<String>): Boolean {
+        if (known.isEmpty()) return false
+        val keep = HashSet(favorites)
+        keep.addAll(checked)
+        return known.keys.retainAll(keep)
     }
 
     /** Text for the bell, e.g. "New episode · Season 3, Episode 5" or "3 new episodes · up to Season 3, Episode 8". */

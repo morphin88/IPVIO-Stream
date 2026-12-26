@@ -10,7 +10,7 @@ package com.ipvio.stream
  */
 object ColourKeyLogic {
     /** Actions a colour key can run. [id] is stored, so it never changes. [de] is the German text (translation key). */
-    enum class Action(val id: String, val de: String, val needsArg: Boolean = false) {
+    enum class Action(val id: String, val de: String, val needsArg: Boolean = false, val player: Boolean = false) {
         NONE("none", "Keine"),
         LAST_CHANNEL("last", "Letzter Sender"),
         CONTINUE("cont", "Weiterschauen"),
@@ -31,7 +31,19 @@ object ColourKeyLogic {
         /** Opens the categories page of movies or series (argument: "m" or "s"). */
         CATEGORIES("cats", "Kategorien", true),
         /** Opens one category (argument: kind "l", "m" or "s", then "|" and the category name). */
-        CATEGORY("cat", "Eine Kategorie …", true);
+        CATEGORY("cat", "Eine Kategorie …", true),
+        // T-506: actions for the running player; without a player they do nothing
+        PLAYER_INFO("pinfo", "Technische Infos", player = true),
+        PLAYER_END_TIME("pend", "Endzeit ein/aus", player = true),
+        PLAYER_SUBS("psubs", "Untertitel ein/aus", player = true),
+        PLAYER_SUB_SEARCH("psubsearch", "Untertitel online suchen", player = true),
+        PLAYER_AUDIO("paudio", "Nächste Tonspur", player = true),
+        PLAYER_ASPECT("paspect", "Bildformat wechseln", player = true),
+        PLAYER_SLEEP("psleep", "Sleep-Timer weiterschalten", player = true),
+        PLAYER_SCORE("pscore", "Score-Overlay einstellen", player = true),
+        PLAYER_CHANNELS("pchannels", "Senderliste im Player", player = true),
+        PLAYER_GUIDE("pguide", "TV-Programm im Player", player = true),
+        PLAYER_FAV("pfav", "Sender als Favorit ein/aus", player = true);
 
         companion object {
             fun of(id: String?): Action? = entries.firstOrNull { it.id == id }
@@ -123,7 +135,9 @@ object ColourKeyLogic {
     /** Actions without an argument, in the order of the choice list (TV Settings and phone). */
     val SIMPLE: List<Action> = listOf(
         Action.NONE, Action.LAST_CHANNEL, Action.CONTINUE, Action.FAVORITES, Action.MY_LIST, Action.HISTORY, Action.GUIDE,
-        Action.LIVE, Action.MOVIES, Action.SERIES, Action.HOME, Action.SPORTS, Action.MUTE, Action.PHONE, Action.SURPRISE
+        Action.LIVE, Action.MOVIES, Action.SERIES, Action.HOME, Action.SPORTS, Action.MUTE, Action.PHONE, Action.SURPRISE,
+        Action.PLAYER_INFO, Action.PLAYER_END_TIME, Action.PLAYER_SUBS, Action.PLAYER_SUB_SEARCH, Action.PLAYER_AUDIO, Action.PLAYER_ASPECT,
+        Action.PLAYER_SLEEP, Action.PLAYER_SCORE, Action.PLAYER_CHANNELS, Action.PLAYER_GUIDE, Action.PLAYER_FAV
     )
 
     /**

@@ -1,0 +1,250 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+internal fun views(v: android.view.View): List<android.view.View> =
+    listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
+
+/** One screen drawn alone, with invented data. One test class per picture series (each class runs in its own JVM). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+abstract class DetailShotBase {
+    /** false = phone or tablet (no cursor). */
+    protected open val tv = true
+    /** Step keys that are no keys: no key for a while; the trailer's player reports "playing" (black or bright picture). */
+    protected val SWIPE = -4; protected val REST = -1; protected val PLAYING = -2; protected val PLAYING_BRIGHT = -3
+    private fun webViews(v: android.view.View): List<android.webkit.WebView> = if (v is android.webkit.WebView) listOf(v)
+        else if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { webViews(v.getChildAt(it)) } else emptyList()
+    private fun playing(a: ComponentActivity, bright: Boolean) {
+        var tries = 0
+        while (webViews(a.window.decorView).isEmpty() && tries++ < 150) { views(a.window.decorView).forEach { it.requestLayout(); it.invalidate() }; pump(1) }
+        val w = webViews(a.window.decorView).firstOrNull() ?: run { System.err.println("SHOT no trailer player"); return }
+        w.webChromeClient?.onConsoleMessage(android.webkit.ConsoleMessage("IPVIO_TRAILER_STATE 1", "t", 1, android.webkit.ConsoleMessage.MessageLevel.LOG))
+        // Robolectric draws no page: a plain view under the app stands for the picture
+        val picture = android.view.View(a).apply { setBackgroundColor(if (bright) android.graphics.Color.rgb(225, 228, 232) else android.graphics.Color.rgb(40, 52, 74)) }
+        a.findViewById<android.view.ViewGroup>(android.R.id.content).addView(picture, 0)
+    }
+    protected val art = "file://" + java.io.File("../shot-art/art").canonicalPath
+    /** A page that requests a frame without end keeps the paused clock from advancing: give up after 100 s, the pictures so far are kept. */
+    private val watchdog = kotlin.concurrent.thread(isDaemon = true) { Thread.sleep(100_000); System.err.println("SHOT gave up: the page never comes to rest"); Runtime.getRuntime().halt(3) }
+    private fun pump(n: Int) = repeat(n) { Thread.sleep(25); ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS) }
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> field(n: String): T = MetaRepo::class.java.getDeclaredField(n).apply { isAccessible = true }.get(MetaRepo) as T
+
+    protected fun run(item: Item, meta: Meta, vararg steps: Pair<String, List<Int>>) = run(item, meta, emptyList(), *steps)
+    protected fun run(item: Item, meta: Meta, others: List<Item>, vararg steps: Pair<String, List<Int>>) {
+        val app = RuntimeEnvironment.getApplication()
+        // 60 frames per second instead of 1000 (the Robolectric default)
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.software.leanback", tv)
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.hardware.touchscreen", !tv)
+        field<LruCache<String, Meta>>("provMem")["P|" + item.mk] = meta
+        val names = listOf("Ein Licht im Hafen", "Die Funkstille", "Das zweite Boot", "Kein Wind", "Die Lotsin", "Ebbe")
+        val seasons = field<LruCache<String, List<EpMeta>>>("seasons")
+        for (s in 1..9) for (l in listOf("de", "en")) seasons["99|$s||$l"] = names.mapIndexed { i, n ->
+            EpMeta(i + 1, n, if (i == 4) null else "An Bord brennt Licht, aber niemand antwortet auf den Funk. Die Lotsin geht allein an Deck und findet das Logbuch des Kapitäns, das seit drei Wochen nicht mehr geführt wurde.", "$art${i % 4}.png", 7.4, null, 44 + i, "12.03.2024")
+        }
+        if (others.isNotEmpty()) {
+            System.setProperty("shot.tmdb", "1")
+            // with TMDB on, the seeded provider info is only used for a title TMDB "did not find"
+            field<MutableSet<String>>("misses").add(item.mk)
+            val people = listOf("Mara Lind", "Jonas Feld", "Ada Brock", "Theo Rasmussen", "Lea Sommerfeld-Dahl", "Nils Orth", "Frida Kahl", "Emil Roth")
+            val cast = people.mapIndexed { i, n -> Person(100 + i, n, if (i % 3 == 0) "Kommissarin" else "Hafenmeister", if (i % 4 == 3) null else "$art${i % 4}.png") }
+            val refs = others.mapIndexed { i, o -> Ref(500 + i, o.kind == Kind.SERIES, o.title, null, o.year?.toString(), null) }
+            val f = CreditsRepo::class.java.getDeclaredField("mem").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST")
+            (f.get(CreditsRepo) as LruCache<String, Credits>)[(if (meta.isTv) "tv" else "movie") + meta.tmdbId + "_" + Lang.code()] = Credits(cast, listOf(Person(1, "Ines Holm", null, null)), refs)
+        }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!tv)
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val a = c.get()
+        Library.init(a); WatchStore.init(a)
+        Library.toggleWatch(a, item.id)
+        if (item.kind == Kind.SERIES) {
+            for (e in 1..2) EpProgress.put(a, item.id, 2, e, 2_800_000, 2_800_000)
+            EpProgress.put(a, item.id, 2, 3, 1_700_000, 2_700_000)
+            WatchStore.save(a, Entry(item.id, item.title + " S2E3", "http://example.invalid/23", 1_700_000, 2_700_000, 1L, 2, 3))
+        }
+        val wdp = if (tv) 960 else 850; val hdp = if (tv) 540 else 392
+        val factor = ThemeMath.uiFactor(Look.uiScale, wdp, hdp)
+        Design.k = if (tv) 960f / factor / Design.WIDTH else TouchLayoutLogic.scale(wdp.toFloat(), hdp.toFloat(), true)
+        a.setContent {
+            val d = LocalDensity.current
+            val cfg = android.content.res.Configuration(androidx.compose.ui.platform.LocalConfiguration.current)
+            cfg.screenHeightDp = hdp
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor, androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SmoothSpec, androidx.compose.ui.platform.LocalConfiguration provides cfg) {
+                Box(Modifier.fillMaxSize().holeBackground(Bg)) { DetailScreen(item, listOf(item) + others, { _, _, _ -> }, {}, {}, {}) }
+            }
+        }
+        c.windowFocusChanged(true)
+        // Frames only when the test moves the clock. Otherwise an endless-looking loop: frames follow each other without a layout in between
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        pump(20)
+        views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.requestFocus()
+        pump(60)
+        for ((name, keys) in steps) {
+            for (k in keys) {
+                if (k == SWIPE) {
+                    // one finger pushes the page up
+                    val d = a.resources.displayMetrics.density; val t = android.os.SystemClock.uptimeMillis()
+                    fun touch(action: Int, y: Float, at: Long) = android.view.MotionEvent.obtain(t, t + at, action, 420 * d, y * d, 0).let { a.dispatchTouchEvent(it) }
+                    touch(android.view.MotionEvent.ACTION_DOWN, 360f, 0)
+                    for (n in 1..10) { touch(android.view.MotionEvent.ACTION_MOVE, 360f - n * 30, n * 60L); pump(1) }
+                    touch(android.view.MotionEvent.ACTION_UP, 60f, 900); pump(20)
+                }
+                else if (k == REST) repeat(30) { views(a.window.decorView).forEach { it.requestLayout(); it.invalidate() }; pump(3) }
+                else if (k == PLAYING || k == PLAYING_BRIGHT) { playing(a, k == PLAYING_BRIGHT); pump(80) }
+                else {
+                    // the key goes to the window on top (menu or dialog), else to the page
+                    val top = android.view.inspector.WindowInspector.getGlobalWindowViews().lastOrNull { it !== a.window.decorView }
+                    for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) KeyEvent(e, k).let { if (top != null) top.dispatchKeyEvent(it) else a.dispatchKeyEvent(it) }
+                    pump(10)
+                }
+            }
+            captureScreenRoboImage("build/shots/$name.png")
+        }
+        c.pause().stop().destroy()
+    }
+    protected val R = KeyEvent.KEYCODE_DPAD_RIGHT; protected val D = KeyEvent.KEYCODE_DPAD_DOWN; protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val OK = KeyEvent.KEYCODE_DPAD_CENTER
+    protected val plot = "Eine Lotsin meldet ein Schiff, das im Hafen niemand erwartet. An Bord brennt Licht, aber niemand antwortet auf den Funk. "
+
+    protected val L = KeyEvent.KEYCODE_DPAD_LEFT; protected val BACK_KEY = KeyEvent.KEYCODE_BACK
+    protected val others by lazy { (1..9).map { Item("m:s$it", Kind.MOVIE, listOf("Das stille Haus", "Nordlicht", "Die letzte Fähre", "Kaltes Wasser", "Unter Glas", "Der Zeuge", "Sturmflut", "Windstill", "Zweite Heimat")[it - 1], 2020, "http://example.invalid/$it", "$art${it % 4}.png", "Krimi") } }
+    protected val serie = Item("s:1", Kind.SERIES, "Nebel über Halvern", 2024, "", null, "Krimi", (1..3).flatMap { s -> (1..6).map { Episode(s, it, "Folge $it", "http://example.invalid/$s$it") } })
+    protected val serieMeta = Meta(99, true, null, art + "1.png", plot.repeat(6), 7.8, "2024", listOf("Krimi"), trailerKey = "abcdefghijk", age = "FSK 16", extended = true, ageChecked = true)
+    protected val film = Item("m:1", Kind.MOVIE, "Unter Tannen", 2023, "http://example.invalid/movie/u/p/7.mp4", null, "Drama")
+    protected val filmMeta = Meta(98, false, null, art + "3.png", plot.repeat(2), 7.1, "2023", listOf("Drama"), runtime = 112, trailerKey = "abcdefghijk", age = "FSK 12", extended = true, ageChecked = true)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotSeriesTest : DetailShotBase() {
+    // s0 at rest; s1/s2 along the button row; s3 download menu; s4 season buttons; s5 an episode, grown; s6 the one without a
+    // description; s7 jump button; s8 jump field
+    @Test fun shot() = run(serie, serieMeta, others, "s0" to listOf(L, L, L, L, L, L, L, L, REST), "s1" to listOf(R, R, R, R, R, R, R), "s2" to listOf(OK, REST),
+        "s3" to listOf(KeyEvent.KEYCODE_BACK, R, R, R, OK, REST), "s4" to listOf(D, D, D, REST), "s5" to listOf(D, REST), "s6" to listOf(U, U, U, U, U, REST), "s7" to listOf(OK, REST))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotMenuTest : DetailShotBase() {
+    // d0 download focused; d1 its menu; d2 season choice
+    @Test fun shot() = run(serie, serieMeta, others, "d0" to listOf(L, L, L, L, L, L, L, L, R, R, R, R, R, R, REST), "d1" to listOf(OK, REST), "d2" to listOf(D, OK, REST))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotJumpTest : DetailShotBase() {
+    // j0 jump field open; j1 a number typed and done
+    @Test fun shot() = run(serie, serieMeta, others, "j" to listOf(L, L, L, L, L, L, L, L, R, R, R, R, R, R, R, OK, REST, U, REST),
+        "j0" to listOf(OK, REST), "j1" to listOf(KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_ENTER, REST))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotBelowTest : DetailShotBase() {
+    // k0 cast focused; k1 similar titles; k2 back up
+    @Test fun shot() = run(serie, serieMeta, others, "k0" to listOf(L, L, L, L, L, L, L, L, D, D, REST), "k1" to listOf(R, R, D, R, REST), "k2" to listOf(U, REST), "k3" to listOf(U, U, REST),
+        "k4" to listOf(R, R, R, R, R, R, R, R, R, R, R, OK, D, D, D, D, D, REST), "k5" to listOf(D, REST), "k6" to listOf(U, REST))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotOneManyTest : DetailShotBase() {
+    private fun show(n: Int) = Item("s:$n", Kind.SERIES, "Nebel über Halvern", 2024, "", null, "Krimi", (1..n).flatMap { s -> (1..6).map { Episode(s, it, "Folge $it", "http://example.invalid/$s$it") } })
+    @Test fun one() = run(show(1), serieMeta, "one" to listOf(REST))
+    @Test fun many() = run(show(9), serieMeta, "many" to listOf(REST))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotMovieTest : DetailShotBase() {
+    @Test fun below() = run(film, filmMeta, others, "f0" to listOf(D, REST), "f1" to listOf(D, R, REST))
+    @Test fun shot() = run(film, filmMeta, "m0" to emptyList(), "m1" to listOf(D), "m2" to listOf(L, L, L, L, L, L, L, L), "m3" to listOf(R, R), "m4" to listOf(R, R, R))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotWeakTest : DetailShotBase() {
+    @Test fun shot() {
+        DevicePerf.set(RuntimeEnvironment.getApplication(), DevicePerfLogic.WEAK)
+        run(serie, serieMeta, others, "w0" to listOf(REST), "w1" to listOf(R, R, R, R, R, R, R, R, R, R, D, D, REST))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotBigTest : DetailShotBase() {
+    // largest display size: the button row scrolls; g1 the last button with its name
+    @Test fun shot() {
+        Look.uiScale = 4
+        run(serie, serieMeta, others, "g0" to listOf(REST), "g1" to listOf(L, L, L, L, L, L, L, L, R, R, R, R, R, R, REST))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class ShotPhoneTest : DetailShotBase() {
+    override val tv = false
+    // p0 top of the page; p1 further down
+    @Test fun shot() = run(serie, serieMeta, others, "p0" to listOf(REST), "p1" to listOf(SWIPE, REST), "p2" to listOf(SWIPE, SWIPE, REST))
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotThemeTest : DetailShotBase() {
+    @Test fun shot() {
+        Look.bgIdx = 5; Look.accentIdx = 10
+        run(serie, serieMeta, "t0" to listOf(L, L, L, L, L, L, L, L), "t1" to listOf(R, R, R))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class ShotEpisodeWalkTest : DetailShotBase() {
+    // T-474: e1..e4 walk down the list (the cursor keeps the second place), e5 one up
+    @Test fun shot() = run(serie, serieMeta, others, "e0" to listOf(L, L, L, L, L, L, L, L, R, R, R, R, R, R, R, R, R, R, REST), "e1" to listOf(D, REST), "e2" to listOf(D, REST), "e3" to listOf(D, REST),
+        "e4" to listOf(D, REST), "e5" to listOf(D, REST), "e6" to listOf(D, REST), "e7" to listOf(D, REST), "e8" to listOf(D, REST), "e9" to listOf(D, REST), "e10" to listOf(U, REST), "e11" to listOf(U, REST))
+}

@@ -36,7 +36,7 @@ Adding a playlist with the TV remote is slow? Scan the QR code under *Playlists 
 - **Rewind live TV and record.** Pause and rewind the running channel with an on-device buffer (256 MB to 2 GB). Record the current show to internal storage or a USB stick.
 - **Catch-up.** Watch from the beginning or the archive, if your provider supplies it.
 - **Movies and series.** Rotating header, rows like *Continue watching*, *Top 10 today* and *Because you watched*, filters by genre, year, rating and country. Series with seasons, episodes and "go to episode" for very long series.
-- **Several playlists at once.** Combine playlists with *Also show*. Movies and series appear together, with the same title only once.
+- **Several playlists at once.** Tick them in the playlist button of Movies, Series and Live TV. Movies and series appear together, with the same title only once.
 - **Sports hub.** Sports on now and coming up, tables and all sports channels.
 - **Extra ratings and lists from MDBList.** Metacritic, Letterboxd and Trakt ratings on the detail page, and public MDBList lists as categories. Optional, with your own free key.
 - **Player.** Audio and subtitle choice (remembered per title), AC3/E-AC3/DTS sound (also over Bluetooth), skip intro and credits, next episode automatically, quality choice with fallback to another source on errors. HLS, MPEG-DASH and MPEG-TS.
@@ -54,7 +54,7 @@ These are the things that make IPVIO Stream different. Most of them are on by de
 
 ### Live sync between your TVs (Google Drive)
 
-Your favourites and history follow you from one device to another, automatically. Turn it on under **Settings > Storage > Google Drive** on each device. Sign in on the TV with the code it shows, and confirm on your phone at google.com/device; this works on Fire TV too. The app only sees the folder it creates itself in your Drive. Playlists and your API keys are optional, and they are encrypted with a sync password you choose. The parental-control PIN never leaves the device. Full description: [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md).
+Your favourites and history follow you from one device to another, automatically. Turn it on under **Settings > Backup > Google Drive** on each device. Sign in on the TV with the code it shows, and confirm on your phone at google.com/device; this works on Fire TV too. The app only sees the folder it creates itself in your Drive. Playlists and your API keys are optional, and they are encrypted with a sync password you choose. The parental-control PIN never leaves the device. Full description: [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md).
 
 ### Your own API keys for posters, ratings and subtitles
 
@@ -64,9 +64,9 @@ You can add free keys yourself: TMDB and OMDb for posters, descriptions, cast an
 
 *Audio & subtitles > Search subtitles online* searches SubDL and OpenSubtitles, lets you pick a file and attaches it to the running stream. A subtitle you chose once is attached automatically the next time.
 
-### Boomer mode
+### Simple mode
 
-A very simple interface for people who should not need the whole app: big channel tiles, no menu and no search. Set it up under **Settings > Boomer Mode**. In the player, only left and right change the channel.
+A very simple interface for people who should not need the whole app: channels, continue watching, movies and series as big tiles, no menu and no search. Set it up under **Settings > Simple Mode**. In the player the arrow keys change the channel. "Exit Simple Mode" is at the very end of the page; the PIN for it is optional.
 
 ### Your phone as the remote
 
@@ -292,13 +292,18 @@ Releases published before the attestation step was added have no attestation.
 
 | Document | For |
 |---|---|
-| [FAQ](docs/FAQ.md) | Common questions and problems |
+| [HOW-TO](docs/HOW-TO.md) | Step-by-step guides for every task |
+| [FAQ](docs/FAQ.md) | Short answers to common questions |
+| [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | Problems, every error message and its fix |
+| [FUNCTIONS](docs/FUNCTIONS.md) | All functions: where they are, defaults, limits |
 | [PHONE](docs/PHONE.md) | Phone search, quick playlist setup by QR code, phone control |
 | [SUBTITLES](docs/SUBTITLES.md) | SubDL and OpenSubtitles keys, step by step |
 | [SETTINGS](docs/SETTINGS.md) | Overview of every settings page |
 | [GOOGLE_DRIVE](docs/GOOGLE_DRIVE.md) | Live sync and backup over Google Drive |
 | [FEATURES](docs/FEATURES.md) | Feature list with the code locations |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | How the app is structured |
+| [CONTRIBUTING](CONTRIBUTING.md) | Branches, tests and the design standard for contributors |
+| [DESIGN](docs/DESIGN.md) | The binding design system for everything on screen |
 | [RELEASE](docs/RELEASE.md) | Signing, releases and in-app updates |
 | [SECURITY](docs/SECURITY.md) | Security notes and known open items |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |

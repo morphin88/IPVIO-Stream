@@ -6,11 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsResetLogicTest {
-    private val pages = SettingsResetLogic.RESETTABLE.toList()
+    private val pages = SettingsResetLogic.RESETTABLE.toList() + SettingsResetLogic.HOME
 
-    @Test fun resettablePages_areTheNineSettingsTabs() {
-        assertEquals((0..8).toList(), pages)
-        assertTrue(SettingsResetLogic.hasReset(SettingsResetLogic.DESIGN))
+    @Test fun resettablePages_areTheNineSettingsTabsAndCustomizeHome() {
+        assertEquals((0..8).toList() + 17, pages)
+        assertTrue(pages.all { SettingsResetLogic.hasReset(it) })
         // Playlists, profiles, about, reset-all and donate have no per-tab reset
         assertFalse(SettingsResetLogic.hasReset(9))
         assertFalse(SettingsResetLogic.hasReset(18))
@@ -39,7 +39,7 @@ class SettingsResetLogicTest {
     @Test fun designReset_coversColorsFontsAndScreenFit() {
         val app = SettingsResetLogic.appSettingsKeys(SettingsResetLogic.DESIGN)
         val general = SettingsResetLogic.generalKeys(SettingsResetLogic.DESIGN)
-        assertTrue(app.containsAll(listOf("look_accent", "look_custom", "look_custom2", "look_bg", "look_motion", "look_scale")))
+        assertTrue(app.containsAll(listOf("look_accent", "look_custom", "look_custom2", "look_bg", "look_motion", "look_scale", "look_focus")))
         // "font" is the old font key; init() falls back to it while "font2" is missing
         assertTrue(general.containsAll(listOf("font2", "font", "text_scale", "show_clock", "fit_x", "fit_y")))
     }
@@ -53,5 +53,12 @@ class SettingsResetLogicTest {
     @Test fun unknownPage_hasNoKeys() {
         assertTrue(SettingsResetLogic.appSettingsKeys(9).isEmpty())
         assertTrue(SettingsResetLogic.generalKeys(-1).isEmpty())
+    }
+
+    // T-388: settings moved between the Appearance pages; a reset covers exactly what the page shows, and nothing got lost
+    @Test fun appearancePages_resetWhatTheyShow() {
+        assertEquals(setOf("home_classic", "hero_sec", "card_size", "card_art"), SettingsResetLogic.generalKeys(SettingsResetLogic.HOME))
+        assertEquals(setOf("per_row", "kino_per_row", "preview_style"), SettingsResetLogic.generalKeys(SettingsResetLogic.VIEW))
+        assertTrue("browse_sort" in SettingsResetLogic.appSettingsKeys(SettingsResetLogic.VIEW))
     }
 }

@@ -60,4 +60,42 @@ class MovieSourcesLogicTest {
             assertEquals(MovieSourcesLogic.scan(it, big), idx.alternatives(it))
         }
     }
+
+    // T-369 (issue #436): language versions with another title are found by the TMDB id in the database mode
+    private fun movieT(id: String, title: String, lang: String, tmdb: Int, quality: String? = null) =
+        Item(id, Kind.MOVIE, title, 2020, "http://x/$id", null, "Movies", quality = quality, lang = lang, tmdb = tmdb)
+
+    @Test
+    fun otherLanguageWithAnotherTitleIsFoundByTmdbId() {
+        val en = movieT("1", "Movie X", "en", 55)
+        val fr = movieT("2", "Film X", "fr", 55)
+        val title = listOf(en)
+        val merged = MovieSourcesLogic.withTmdbRows(en, title, listOf(en, fr))
+        assertEquals(listOf("1", "2"), merged.map { it.id })
+        assertEquals(listOf("1", "2"), MovieSourcesLogic.fromRows(en, merged).map { it.id })
+    }
+
+    @Test
+    fun sameLanguageEntryWithTheSameTmdbIdIsNotAddedAsSource() {
+        val en = movieT("1", "Movie X", "en", 55)
+        val other = movieT("3", "Movie X Remastered", "en", 55)
+        assertEquals(listOf(en), MovieSourcesLogic.withTmdbRows(en, listOf(en), listOf(en, other)))
+    }
+
+    @Test
+    fun entriesAlreadyFoundByTitleAreNotRepeated() {
+        val en = movieT("1", "Movie X", "en", 55)
+        val de = movieT("4", "Movie X", "de", 55)
+        val merged = MovieSourcesLogic.withTmdbRows(en, listOf(en, de), listOf(en, de))
+        assertEquals(listOf("1", "4"), merged.map { it.id })
+    }
+
+    @Test
+    fun noTmdbRowsOrNoMovieChangesNothing() {
+        val en = movieT("1", "Movie X", "en", 0)
+        val rows = listOf(en)
+        assertEquals(rows, MovieSourcesLogic.withTmdbRows(en, rows, emptyList()))
+        val series = Item("9", Kind.SERIES, "S", 2020, "", null, "Series", lang = "en", tmdb = 5)
+        assertEquals(listOf(series), MovieSourcesLogic.withTmdbRows(series, listOf(series), listOf(movieT("2", "F", "fr", 5))))
+    }
 }

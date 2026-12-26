@@ -127,7 +127,7 @@ object Reminders {
             c.applicationContext, 4711, Intent(c.applicationContext, ReminderReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val next = ReminderLogic.nextAlarm(pruned.filter { it.key !in done }, now, leadMin * 60L)
+        val next = ReminderAlarmLogic.next(pruned.filter { it.key !in done }, now, leadMin * 60L, foreground)
         if (next == null) { am.cancel(pi); return }
         val at = next * 1000L
         try {

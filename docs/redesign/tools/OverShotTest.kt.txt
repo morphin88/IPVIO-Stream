@@ -1,0 +1,279 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val W = KeyEvent.KEYCODE_F12
+
+/**
+ * Every page in one look after the other: Over<Look><Page>Test draws <look><page><step>. Looks: Yel (bright accent, German),
+ * Dark (very dark accent, Ukrainian = long words), Ar (Arabic, mirrored, weak device), Ph (phone, Ukrainian), Pa (phone, Arabic), Tb (tablet, French).
+ */
+abstract class OverBase : SportShotBase() {
+    protected fun look(c: android.content.Context, accent: Int?, lang: String) {
+        c.getSharedPreferences("ipvio_settings", 0).edit().putInt("look_ver", 6).putInt("look_bg", 4).apply { if (accent != null) putInt("look_accent", Look.CUSTOM).putInt("look_custom", accent) }.commit()
+        c.getSharedPreferences("ipvio_general", 0).edit().putString("lang", lang).commit()
+    }
+    protected fun page(tab: Int, touch: Boolean, accent: Int?, lang: String, weak: Boolean, vararg steps: Pair<String, List<Int>>, sport: Boolean = false, before: () -> Unit = {}) =
+        app(tab, touch, *steps, weak = weak, items = if (sport) channels else null) { look(it, accent, lang); if (sport) seedSport(it); before() }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelHomeTest : OverBase() { @Test fun shot() { page(0, false, 0xFDD835, "de", false, "yelhome0" to listOf(W, W, W), "yelhome1" to listOf(R, W), "yelhome2" to listOf(D, W, W), "yelhome3" to listOf(D, W, W), "yelhome4" to listOf(D, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelMoviesTest : OverBase() { @Test fun shot() { page(1, false, 0xFDD835, "de", false, "yelmovies0" to listOf(W, W), "yelmovies1" to listOf(R, W), "yelmovies2" to listOf(D, W, W), "yelmovies3" to listOf(OK, W, W, W, W), "yelmovies4" to listOf(D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelSeriesTest : OverBase() { @Test fun shot() { page(2, false, 0xFDD835, "de", false, "yelseries0" to listOf(W, W), "yelseries1" to listOf(R, D, W), "yelseries2" to listOf(OK, W, W, W, W), "yelseries3" to listOf(D, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelLiveTest : OverBase() { @Test fun shot() { page(3, false, 0xFDD835, "de", false, "yellive0" to listOf(W, W), "yellive1" to listOf(R, W), "yellive2" to listOf(R, W), "yellive3" to listOf(D, W, W), "yellive4" to listOf(MENU, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelSearchTest : OverBase() { @Test fun shot() { page(4, false, 0xFDD835, "de", false, "yelsearch0" to listOf(W, W), "yelsearch1" to listOf(R, D, W) ) { SearchState.query = "ha" } } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelGuideTest : OverBase() { @Test fun shot() { page(6, false, 0xFDD835, "de", false, "yelguide0" to listOf(W, W, W), "yelguide1" to listOf(R, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelFavsTest : OverBase() { @Test fun shot() { page(7, false, 0xFDD835, "de", false, "yelfavs0" to listOf(W, W), "yelfavs1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelMyTest : OverBase() { @Test fun shot() { page(8, false, 0xFDD835, "de", false, "yelmy0" to listOf(W, W), "yelmy1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelHistTest : OverBase() { @Test fun shot() { page(9, false, 0xFDD835, "de", false, "yelhist0" to listOf(W, W), "yelhist1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelSportTest : OverBase() { @Test fun shot() { page(10, false, 0xFDD835, "de", false, "yelsport0" to listOf(W, W), "yelsport1" to listOf(R, D, W), "yelsport2" to listOf(OK, W, W, W, W), sport = true) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelDownTest : OverBase() { @Test fun shot() { page(11, false, 0xFDD835, "de", false, "yeldown0" to listOf(W, W), "yeldown1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelArchTest : OverBase() { @Test fun shot() { page(12, false, 0xFDD835, "de", false, "yelarch0" to listOf(W, W), "yelarch1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelDiscTest : OverBase() { @Test fun shot() { page(13, false, 0xFDD835, "de", false, "yeldisc0" to listOf(W, W, W), "yeldisc1" to listOf(R, W), "yeldisc2" to listOf(OK, W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelSetTest : OverBase() { @Test fun shot() { moreMs = 200_000; onStep = { n -> n.substringAfterLast("p").toIntOrNull()?.takeIf { "p" in n.removePrefix("yelset") }?.let { SettingsNav.openPage = it } }; page(5, false, 0xFDD835, "de", false, "yelset0" to listOf(W, W), "yelset1" to listOf(R, W), "yelsetp0" to listOf(W, W), "yelsetp1" to listOf(W, W), "yelsetp5" to listOf(W, W), "yelsetp6" to listOf(W, W), "yelsetp7" to listOf(W, W), "yelsetp8" to listOf(W, W), "yelsetp9" to listOf(W, W), "yelsetp10" to listOf(W, W), "yelsetp11" to listOf(W, W), "yelsetp12" to listOf(W, W), "yelsetp13" to listOf(W, W), "yelsetp14" to listOf(W, W), "yelsetp15" to listOf(W, W), "yelsetp18" to listOf(W, W), "yelsetp19" to listOf(W, W), "yelsetp20" to listOf(W, W), "yelsetp21" to listOf(W, W), "yelsetp22" to listOf(W, W), "yelsetp23" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkHomeTest : OverBase() { @Test fun shot() { page(0, false, 0x1A1040, "uk", false, "darkhome0" to listOf(W, W, W), "darkhome1" to listOf(R, W), "darkhome2" to listOf(D, W, W), "darkhome3" to listOf(D, W, W), "darkhome4" to listOf(D, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkMoviesTest : OverBase() { @Test fun shot() { page(1, false, 0x1A1040, "uk", false, "darkmovies0" to listOf(W, W), "darkmovies1" to listOf(R, W), "darkmovies2" to listOf(D, W, W), "darkmovies3" to listOf(OK, W, W, W, W), "darkmovies4" to listOf(D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkSeriesTest : OverBase() { @Test fun shot() { page(2, false, 0x1A1040, "uk", false, "darkseries0" to listOf(W, W), "darkseries1" to listOf(R, D, W), "darkseries2" to listOf(OK, W, W, W, W), "darkseries3" to listOf(D, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkLiveTest : OverBase() { @Test fun shot() { page(3, false, 0x1A1040, "uk", false, "darklive0" to listOf(W, W), "darklive1" to listOf(R, W), "darklive2" to listOf(R, W), "darklive3" to listOf(D, W, W), "darklive4" to listOf(MENU, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkSearchTest : OverBase() { @Test fun shot() { page(4, false, 0x1A1040, "uk", false, "darksearch0" to listOf(W, W), "darksearch1" to listOf(R, D, W) ) { SearchState.query = "ha" } } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkGuideTest : OverBase() { @Test fun shot() { page(6, false, 0x1A1040, "uk", false, "darkguide0" to listOf(W, W, W), "darkguide1" to listOf(R, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkFavsTest : OverBase() { @Test fun shot() { page(7, false, 0x1A1040, "uk", false, "darkfavs0" to listOf(W, W), "darkfavs1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkMyTest : OverBase() { @Test fun shot() { page(8, false, 0x1A1040, "uk", false, "darkmy0" to listOf(W, W), "darkmy1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkHistTest : OverBase() { @Test fun shot() { page(9, false, 0x1A1040, "uk", false, "darkhist0" to listOf(W, W), "darkhist1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkSportTest : OverBase() { @Test fun shot() { page(10, false, 0x1A1040, "uk", false, "darksport0" to listOf(W, W), "darksport1" to listOf(R, D, W), "darksport2" to listOf(OK, W, W, W, W), sport = true) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkDownTest : OverBase() { @Test fun shot() { page(11, false, 0x1A1040, "uk", false, "darkdown0" to listOf(W, W), "darkdown1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkArchTest : OverBase() { @Test fun shot() { page(12, false, 0x1A1040, "uk", false, "darkarch0" to listOf(W, W), "darkarch1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkDiscTest : OverBase() { @Test fun shot() { page(13, false, 0x1A1040, "uk", false, "darkdisc0" to listOf(W, W, W), "darkdisc1" to listOf(R, W), "darkdisc2" to listOf(OK, W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverDarkSetTest : OverBase() { @Test fun shot() { moreMs = 200_000; onStep = { n -> n.substringAfterLast("p").toIntOrNull()?.takeIf { "p" in n.removePrefix("darkset") }?.let { SettingsNav.openPage = it } }; page(5, false, 0x1A1040, "uk", false, "darkset0" to listOf(W, W), "darkset1" to listOf(R, W), "darksetp0" to listOf(W, W), "darksetp1" to listOf(W, W), "darksetp5" to listOf(W, W), "darksetp6" to listOf(W, W), "darksetp7" to listOf(W, W), "darksetp8" to listOf(W, W), "darksetp9" to listOf(W, W), "darksetp10" to listOf(W, W), "darksetp11" to listOf(W, W), "darksetp12" to listOf(W, W), "darksetp13" to listOf(W, W), "darksetp14" to listOf(W, W), "darksetp15" to listOf(W, W), "darksetp18" to listOf(W, W), "darksetp19" to listOf(W, W), "darksetp20" to listOf(W, W), "darksetp21" to listOf(W, W), "darksetp22" to listOf(W, W), "darksetp23" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArHomeTest : OverBase() { @Test fun shot() { page(0, false, null, "ar", true, "arhome0" to listOf(W, W, W), "arhome1" to listOf(R, W), "arhome2" to listOf(D, W, W), "arhome3" to listOf(D, W, W), "arhome4" to listOf(D, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArMoviesTest : OverBase() { @Test fun shot() { page(1, false, null, "ar", true, "armovies0" to listOf(W, W), "armovies1" to listOf(R, W), "armovies2" to listOf(D, W, W), "armovies3" to listOf(OK, W, W, W, W), "armovies4" to listOf(D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArSeriesTest : OverBase() { @Test fun shot() { page(2, false, null, "ar", true, "arseries0" to listOf(W, W), "arseries1" to listOf(R, D, W), "arseries2" to listOf(OK, W, W, W, W), "arseries3" to listOf(D, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArLiveTest : OverBase() { @Test fun shot() { page(3, false, null, "ar", true, "arlive0" to listOf(W, W), "arlive1" to listOf(R, W), "arlive2" to listOf(R, W), "arlive3" to listOf(D, W, W), "arlive4" to listOf(MENU, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArSearchTest : OverBase() { @Test fun shot() { page(4, false, null, "ar", true, "arsearch0" to listOf(W, W), "arsearch1" to listOf(R, D, W) ) { SearchState.query = "ha" } } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArGuideTest : OverBase() { @Test fun shot() { page(6, false, null, "ar", true, "arguide0" to listOf(W, W, W), "arguide1" to listOf(R, D, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArFavsTest : OverBase() { @Test fun shot() { page(7, false, null, "ar", true, "arfavs0" to listOf(W, W), "arfavs1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArMyTest : OverBase() { @Test fun shot() { page(8, false, null, "ar", true, "army0" to listOf(W, W), "army1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArHistTest : OverBase() { @Test fun shot() { page(9, false, null, "ar", true, "arhist0" to listOf(W, W), "arhist1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArSportTest : OverBase() { @Test fun shot() { page(10, false, null, "ar", true, "arsport0" to listOf(W, W), "arsport1" to listOf(R, D, W), "arsport2" to listOf(OK, W, W, W, W), sport = true) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArDownTest : OverBase() { @Test fun shot() { page(11, false, null, "ar", true, "ardown0" to listOf(W, W), "ardown1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArArchTest : OverBase() { @Test fun shot() { page(12, false, null, "ar", true, "ararch0" to listOf(W, W), "ararch1" to listOf(R, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArDiscTest : OverBase() { @Test fun shot() { page(13, false, null, "ar", true, "ardisc0" to listOf(W, W, W), "ardisc1" to listOf(R, W), "ardisc2" to listOf(OK, W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverArSetTest : OverBase() { @Test fun shot() { moreMs = 200_000; onStep = { n -> n.substringAfterLast("p").toIntOrNull()?.takeIf { "p" in n.removePrefix("arset") }?.let { SettingsNav.openPage = it } }; page(5, false, null, "ar", true, "arset0" to listOf(W, W), "arset1" to listOf(R, W), "arsetp0" to listOf(W, W), "arsetp1" to listOf(W, W), "arsetp5" to listOf(W, W), "arsetp6" to listOf(W, W), "arsetp7" to listOf(W, W), "arsetp8" to listOf(W, W), "arsetp9" to listOf(W, W), "arsetp10" to listOf(W, W), "arsetp11" to listOf(W, W), "arsetp12" to listOf(W, W), "arsetp13" to listOf(W, W), "arsetp14" to listOf(W, W), "arsetp15" to listOf(W, W), "arsetp18" to listOf(W, W), "arsetp19" to listOf(W, W), "arsetp20" to listOf(W, W), "arsetp21" to listOf(W, W), "arsetp22" to listOf(W, W), "arsetp23" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhHomeTest : OverBase() { @Test fun shot() { page(0, true, 0x1A1040, "uk", false, "phhome0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhMoviesTest : OverBase() { @Test fun shot() { page(1, true, 0x1A1040, "uk", false, "phmovies0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhSeriesTest : OverBase() { @Test fun shot() { page(2, true, 0x1A1040, "uk", false, "phseries0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhLiveTest : OverBase() { @Test fun shot() { page(3, true, 0x1A1040, "uk", false, "phlive0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhSearchTest : OverBase() { @Test fun shot() { page(4, true, 0x1A1040, "uk", false, "phsearch0" to listOf(W, W) ) { SearchState.query = "ha" } } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhGuideTest : OverBase() { @Test fun shot() { page(6, true, 0x1A1040, "uk", false, "phguide0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhFavsTest : OverBase() { @Test fun shot() { page(7, true, 0x1A1040, "uk", false, "phfavs0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhMyTest : OverBase() { @Test fun shot() { page(8, true, 0x1A1040, "uk", false, "phmy0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhHistTest : OverBase() { @Test fun shot() { page(9, true, 0x1A1040, "uk", false, "phhist0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhSportTest : OverBase() { @Test fun shot() { page(10, true, 0x1A1040, "uk", false, "phsport0" to listOf(W, W), sport = true) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhDownTest : OverBase() { @Test fun shot() { page(11, true, 0x1A1040, "uk", false, "phdown0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhArchTest : OverBase() { @Test fun shot() { page(12, true, 0x1A1040, "uk", false, "pharch0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhDiscTest : OverBase() { @Test fun shot() { page(13, true, 0x1A1040, "uk", false, "phdisc0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPhSetTest : OverBase() { @Test fun shot() { moreMs = 200_000; onStep = { n -> n.substringAfterLast("p").toIntOrNull()?.takeIf { "p" in n.removePrefix("phset") }?.let { SettingsNav.openPage = it } }; page(5, true, 0x1A1040, "uk", false, "phset0" to listOf(W, W), "phsetp0" to listOf(W, W), "phsetp1" to listOf(W, W), "phsetp5" to listOf(W, W), "phsetp6" to listOf(W, W), "phsetp7" to listOf(W, W), "phsetp8" to listOf(W, W), "phsetp9" to listOf(W, W), "phsetp10" to listOf(W, W), "phsetp11" to listOf(W, W), "phsetp12" to listOf(W, W), "phsetp13" to listOf(W, W), "phsetp14" to listOf(W, W), "phsetp15" to listOf(W, W), "phsetp18" to listOf(W, W), "phsetp19" to listOf(W, W), "phsetp20" to listOf(W, W), "phsetp21" to listOf(W, W), "phsetp22" to listOf(W, W), "phsetp23" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaHomeTest : OverBase() { @Test fun shot() { page(0, true, null, "ar", false, "pahome0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaMoviesTest : OverBase() { @Test fun shot() { page(1, true, null, "ar", false, "pamovies0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaSeriesTest : OverBase() { @Test fun shot() { page(2, true, null, "ar", false, "paseries0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaLiveTest : OverBase() { @Test fun shot() { page(3, true, null, "ar", false, "palive0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaSearchTest : OverBase() { @Test fun shot() { page(4, true, null, "ar", false, "pasearch0" to listOf(W, W) ) { SearchState.query = "ha" } } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaGuideTest : OverBase() { @Test fun shot() { page(6, true, null, "ar", false, "paguide0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaFavsTest : OverBase() { @Test fun shot() { page(7, true, null, "ar", false, "pafavs0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaMyTest : OverBase() { @Test fun shot() { page(8, true, null, "ar", false, "pamy0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaHistTest : OverBase() { @Test fun shot() { page(9, true, null, "ar", false, "pahist0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaSportTest : OverBase() { @Test fun shot() { page(10, true, null, "ar", false, "pasport0" to listOf(W, W), sport = true) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaDownTest : OverBase() { @Test fun shot() { page(11, true, null, "ar", false, "padown0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaArchTest : OverBase() { @Test fun shot() { page(12, true, null, "ar", false, "paarch0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaDiscTest : OverBase() { @Test fun shot() { page(13, true, null, "ar", false, "padisc0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w850dp-h392dp-land-xhdpi")
+class OverPaSetTest : OverBase() { @Test fun shot() { moreMs = 200_000; onStep = { n -> n.substringAfterLast("p").toIntOrNull()?.takeIf { "p" in n.removePrefix("paset") }?.let { SettingsNav.openPage = it } }; page(5, true, null, "ar", false, "paset0" to listOf(W, W), "pasetp0" to listOf(W, W), "pasetp1" to listOf(W, W), "pasetp5" to listOf(W, W), "pasetp6" to listOf(W, W), "pasetp7" to listOf(W, W), "pasetp8" to listOf(W, W), "pasetp9" to listOf(W, W), "pasetp10" to listOf(W, W), "pasetp11" to listOf(W, W), "pasetp12" to listOf(W, W), "pasetp13" to listOf(W, W), "pasetp14" to listOf(W, W), "pasetp15" to listOf(W, W), "pasetp18" to listOf(W, W), "pasetp19" to listOf(W, W), "pasetp20" to listOf(W, W), "pasetp21" to listOf(W, W), "pasetp22" to listOf(W, W), "pasetp23" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbHomeTest : OverBase() { @Test fun shot() { page(0, true, 0xFDD835, "fr", false, "tbhome0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbMoviesTest : OverBase() { @Test fun shot() { page(1, true, 0xFDD835, "fr", false, "tbmovies0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbSeriesTest : OverBase() { @Test fun shot() { page(2, true, 0xFDD835, "fr", false, "tbseries0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbLiveTest : OverBase() { @Test fun shot() { page(3, true, 0xFDD835, "fr", false, "tblive0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbSearchTest : OverBase() { @Test fun shot() { page(4, true, 0xFDD835, "fr", false, "tbsearch0" to listOf(W, W) ) { SearchState.query = "ha" } } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbGuideTest : OverBase() { @Test fun shot() { page(6, true, 0xFDD835, "fr", false, "tbguide0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbFavsTest : OverBase() { @Test fun shot() { page(7, true, 0xFDD835, "fr", false, "tbfavs0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbMyTest : OverBase() { @Test fun shot() { page(8, true, 0xFDD835, "fr", false, "tbmy0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbHistTest : OverBase() { @Test fun shot() { page(9, true, 0xFDD835, "fr", false, "tbhist0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbSportTest : OverBase() { @Test fun shot() { page(10, true, 0xFDD835, "fr", false, "tbsport0" to listOf(W, W), sport = true) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbDownTest : OverBase() { @Test fun shot() { page(11, true, 0xFDD835, "fr", false, "tbdown0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbArchTest : OverBase() { @Test fun shot() { page(12, true, 0xFDD835, "fr", false, "tbarch0" to listOf(W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbDiscTest : OverBase() { @Test fun shot() { page(13, true, 0xFDD835, "fr", false, "tbdisc0" to listOf(W, W, W)) } }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+class OverTbSetTest : OverBase() { @Test fun shot() { moreMs = 200_000; onStep = { n -> n.substringAfterLast("p").toIntOrNull()?.takeIf { "p" in n.removePrefix("tbset") }?.let { SettingsNav.openPage = it } }; page(5, true, 0xFDD835, "fr", false, "tbset0" to listOf(W, W), "tbsetp0" to listOf(W, W), "tbsetp1" to listOf(W, W), "tbsetp5" to listOf(W, W), "tbsetp6" to listOf(W, W), "tbsetp7" to listOf(W, W), "tbsetp8" to listOf(W, W), "tbsetp9" to listOf(W, W), "tbsetp10" to listOf(W, W), "tbsetp11" to listOf(W, W), "tbsetp12" to listOf(W, W), "tbsetp13" to listOf(W, W), "tbsetp14" to listOf(W, W), "tbsetp15" to listOf(W, W), "tbsetp18" to listOf(W, W), "tbsetp19" to listOf(W, W), "tbsetp20" to listOf(W, W), "tbsetp21" to listOf(W, W), "tbsetp22" to listOf(W, W), "tbsetp23" to listOf(W, W)) } }
+
+/** Categories page from Movies: header tab "Categories", then the page. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class OverYelCatsTest : OverBase() { @Test fun shot() { page(1, false, 0xFDD835, "de", false, "yelcats0" to listOf(R, W), "yelcats1" to listOf(U, W), "yelcats2" to listOf(R, W), "yelcats3" to listOf(OK, W, W, W), "yelcats4" to listOf(D, W, W), "yelcats5" to listOf(R, W, W)) } }

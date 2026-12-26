@@ -147,4 +147,32 @@ object MediaProbeLogic {
         if (info.subtitles.isNotEmpty()) parts.add(subWord + ": " + info.subtitles.joinToString(", ") { langName(it) ?: it })
         return parts.joinToString("  ·  ")
     }
+
+    /** Order of the playlist quality names, low to high (unknown names last). */
+    private val QUALITY_ORDER = listOf("SD", "HD", "FHD", "2K", "4K")
+
+    /** Rank of a channel text from [channels]: "5.1" = 5, "7.1" = 7, "2.0" = 2, "3ch" = 3. */
+    private fun channelRank(c: String): Int = c.substringBefore('.').substringBefore("ch").toIntOrNull() ?: 0
+
+    /**
+     * T-380: the quality chip of the two-column series page, e.g. "HD · 4K · HEVC · 5.1": the qualities the playlist offers
+     * ([listQualities], low to high; without them the quality read from the file), then the video codec, HDR, and the most audio
+     * channels of one track. Null when nothing is known.
+     */
+    fun qualityChip(listQualities: List<String>, info: Info?): String? {
+        val parts = ArrayList<String>()
+        val qs = listQualities.distinct().sortedBy { q -> QUALITY_ORDER.indexOf(q).let { if (it < 0) QUALITY_ORDER.size else it } }
+        if (qs.isNotEmpty()) parts.addAll(qs) else info?.quality?.let { parts.add(it) }
+        info?.videoCodec?.let { parts.add(it) }
+        info?.hdr?.let { parts.addAll(it) }
+        info?.audio?.mapNotNull { it.channels }?.maxByOrNull { channelRank(it) }?.let { parts.add(it) }
+        return if (parts.isEmpty()) null else parts.joinToString(" · ")
+    }
+
+    /**
+     * T-380: the line under the meta chips of the two-column series page: only the audio tracks and the subtitles
+     * ("Audio: German (AC-3 2.0)    Subtitles: German"); quality, codec and HDR are in [qualityChip]. Empty = nothing to show.
+     */
+    fun tracksLine(info: Info, langName: (String) -> String?, audioWord: String, subWord: String): String =
+        line(Info(null, null, emptyList(), info.audio, info.subtitles), langName, audioWord, subWord).replace("  ·  ", "     ")
 }

@@ -1,6 +1,5 @@
 package com.ipvio.stream
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,12 +31,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -50,15 +51,22 @@ object HeaderFocus {
     val profile = FocusRequester()
     val firstTab = FocusRequester()
     /** Tab that is highlighted again after coming back (e.g. from "All movies"). */
-    var returnTo: String? = null
+    var returnTo: String?
+        get() = mark.id
+        set(v) { mark.id = v }
+    /** T-590: knows the area the tab belongs to; the sidebar of every screen reports the area shown. */
+    val mark = HeaderReturnLogic()
 }
 
 /** Tabs at the top next to the search (movies/series: All, Newly added, Top rated, Categories). */
-class HeaderTab(val label: String, val icon: AIcon, val id: String, val onClick: () -> Unit)
+class HeaderTab(val label: String, val icon: AIcon, val id: String,
+    /** T-276f: not null = one choice of a switch: keeps its label, and the chosen one is tinted. */
+    val selected: Boolean? = null,
+    val onClick: () -> Unit)
 
 /**
- * Header (round 14): search field, on movies/series the tabs, on the right "View" (card size/images), bell (reminders)
- * and the profile circle. The functions behind it already existed; only tabs and View are new.
+ * Header (round 14): search field, on movies/series the tabs, on the right bell (reminders)
+ * and the profile circle, last the quick settings button of the page (T-387).
  */
 @Composable
 fun HeaderBar(
@@ -68,7 +76,8 @@ fun HeaderBar(
     onProfile: () -> Unit,
     onNewEpisode: (String) -> Unit = {},
     tabs: List<HeaderTab> = emptyList(),
-    showView: Boolean = false,
+    /** T-387: panel of the quick settings button at the end of the header; null = this page has none. */
+    quick: (@Composable (close: () -> Unit, leave: () -> Unit) -> Unit)? = null,
     firstIsContent: Boolean = false,
     /** Area for the playlist selection: 1 movies, 2 series, otherwise the general switch. */
     areaTab: Int = -1,
@@ -77,60 +86,84 @@ fun HeaderBar(
     /** The search pill; false on the Settings tab, which has its own search for settings (T-163). */
     showSearch: Boolean = true
 ) {
+    // T-375: with several playlists and a clock the left group (search, tabs) was squeezed and cut. The header shrinks step by step:
+    // search as magnifier, narrower playlist pill, tabs as icons ([HeaderCompactLogic])
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    val touch = isTouch()
+    // T-394: held upright the tabs get a line of their own below the buttons
+    val below = Design.narrow && tabs.isNotEmpty()
+    val inline = if (below) emptyList() else tabs
+    // The widths below are for text at its design size; on touch it is larger, so there is less room
+    val room = maxWidth.value / Design.k * (if (touch) minOf(1f, 16f * Design.k / typeSize(16f)) else 1f)
+    val level = HeaderCompactLogic.level(
+        room, inline.map { Lang.tr(it.label).length }, showSearch,
+        PlaylistStore.lists.size > 1, General.showClock, quick != null, labelled = inline.count { it.selected != null }
+    )
+    val quickText = HeaderCompactLogic.quickText(
+        room, inline.map { Lang.tr(it.label).length }, showSearch,
+        PlaylistStore.lists.size > 1, General.showClock, Lang.tr(QUICK_TITLE).length
+    )
+    val clock = General.showClock && !Design.narrow   // T-394: held upright the search and the buttons need the room
+    val tabRow: @Composable () -> Unit = {
+                // T-230 (audit B7): Up from the content into the tabs goes to the last focused tab, not to the nearest one.
+                // HeaderFocus.returnTo (a direct request) keeps its own target.
+                val tabChoice = remember { FocusChoice() }
+                Row(
+                    Modifier.enterRemembered(tabChoice),
+                    horizontalArrangement = Arrangement.spacedBy(dpx(8)), verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEachIndexed { i, t ->
+                        NavTab(t, areaTab, if (i == 0) (if (firstIsContent) ContentFocus.req else HeaderFocus.firstTab) else null, tabChoice, iconOnly = HeaderCompactLogic.tabIcons(level, touch))
+                    }
+                }
+    }
+    Column {
     Row(
         // T-224a: on touch the row grows so its buttons reach 48 real dp, plus the 2 px frame of the bell group
         // (touchMin is 0 on TV, so the row stays 52 design px there)
-        modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(36), top = dpx(14)).height(maxOf(dpx(52), touchMin() + dpx(4))),
+        Modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(36), top = dpx(14)).height(maxOf(dpx(52), touchMin() + dpx(4))),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Left group with weight: a weighted child is measured after the fixed ones, so playlist, clock, bell and profile
         // keep their size. Before, a long playlist name squeezed the profile circle until it was almost invisible.
         // T-224d (M24): on touch the left group scrolls sideways, so the last tab is never cut off and unreachable
         Row(
-            Modifier.weight(1f).clipToBounds().then(if (isTouch()) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier),
+            Modifier.weight(1f).clipToBounds().then(if (touch) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (showSearch) SearchPill(if (tabs.isEmpty()) 467 else 330, onSearch, onLeftEdge)
-            if (tabs.isNotEmpty()) {
+            val magnifier = level >= 1 || Look.style.compactSearch   // T-430: some styles keep the search as a magnifier
+            if (showSearch) SearchPill(if (magnifier) HeaderCompactLogic.SEARCH_ICON else if (inline.isEmpty()) 467 else 330, onSearch, onLeftEdge, iconOnly = magnifier)
+            if (inline.isNotEmpty()) {
                 Spacer(Modifier.width(dpx(22)))
-                // T-230 (audit B7): Up from the content into the tabs goes to the last focused tab, not to the nearest one.
-                // HeaderFocus.returnTo (a direct request) keeps its own target.
-                val tabChoice = remember { FocusChoice() }
-                Row(Modifier.enterRemembered(tabChoice), horizontalArrangement = Arrangement.spacedBy(dpx(8)), verticalAlignment = Alignment.CenterVertically) {
-                    tabs.forEachIndexed { i, t ->
-                        NavTab(t, if (i == 0) (if (firstIsContent) ContentFocus.req else HeaderFocus.firstTab) else null, tabChoice)
-                    }
-                }
+                tabRow()
             }
         }
         Spacer(Modifier.width(dpx(14)))
-        if (showView) {
-            ViewButton()
-            Spacer(Modifier.width(dpx(14)))
-        }
         if (PlaylistStore.lists.size > 1) {
             // At most 280 design pixels wide: a long playlist name is cut instead of pushing the icons out
-            Box(Modifier.widthIn(max = dpx(280))) {
+            Box(Modifier.widthIn(max = dpx(if (level >= 2) HeaderCompactLogic.PLAYLIST_NARROW else 280))) {
                 if (areaTab in 1..2) AreaPlaylistPill(areaTab) else PlaylistSwitchButton()
             }
             Spacer(Modifier.width(dpx(14)))
         }
         // Time and date right next to the notification bell (the only clock on screen)
-        if (General.showClock) {
+        if (clock) {
             ClockPill()
             Spacer(Modifier.width(dpx(14)))
         }
-        // A6: bell and profile share one glass group (no surface per icon). Height 52 dp = header height.
-        Row(
-            Modifier.clip(RoundedCornerShape(DS.RadiusPillPercent))
-                .background(DS.Overlay1)
-                .border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusPillPercent))
-                .padding(dpx(2)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ReloadButton()   // T-171 (#232)
-            BellButton(onReminder, onNewEpisode)
-            ProfileCircle(onProfile)
+        // A6: reload, bell, profile and (T-387, always last) quick settings share one round pill. Height 52 dp = header height.
+        // T-501: see-through with a fine light edge, the one exception to "no glass" (docs/DESIGN.md 3); a plain colour, no blur
+        Box {
+            // The surface lies behind the buttons and is not their parent: the name of the quick settings button hangs below it, unclipped
+            val pill = RoundedCornerShape(DS.RadiusPillPercent)
+            Box(Modifier.matchParentSize().clip(pill).background(DS.PillFill).border(DS.Line, DS.GlassLine, pill))
+            Row(Modifier.padding(dpx(2)), horizontalArrangement = Arrangement.spacedBy(dpx(2)), verticalAlignment = Alignment.CenterVertically) {
+                ReloadButton()   // T-171 (#232)
+                BellButton(onReminder, onNewEpisode)
+                ProfileCircle(onProfile)
+                // On touch the name stands next to the icon only where the header has room for it
+                if (quick != null) QuickSettings(text = quickText, grouped = true, panel = quick)
+            }
         }
         // T-217: while the genre detection card shows at the top right (MetaBadge), keep room for it, as BrowseScreen does,
         // so the bell and profile buttons stay visible and reachable
@@ -138,38 +171,46 @@ fun HeaderBar(
             Spacer(Modifier.width(HeaderRoomLogic.reserveDp(MetaBadgeWidth.value, MetaBadgeEnd.value, dpx(36).value).dp))
         }
     }
-}
-
-@Composable
-private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean) {
-    var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: the search is an input field, a rectangle
-    Row(
-        // Left: into the sidebar. Without it Compose found nothing to the left and Android entered the screen again
-        // from the right edge, so the focus jumped to the profile circle.
-        Modifier.onPreviewKeyEvent { e ->
-            e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && SidebarPrefs.pos == SidebarPrefs.LEFT && onLeft()
-        }.width(dpx(w)).height(touchHeight(dpx(50))).clip(shape)   // T-224a
-            .background(if (f) DS.FocusFill else Color.Black.copy(alpha = 0.8f))
-            .border(1.dp, if (f) DS.FocusFill else DS.GlassLine, shape)
-            .onFocusChanged { f = it.isFocused }
-            .trackFocus()
-            .clickable(onClick = onClick)
-            .padding(horizontal = dpx(20)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(dpx(14))
-    ) {
-        MenuIcon(4, if (f) DS.FocusInk else Tok.TextMid, Modifier.size(dpx(22)))
-        Text("Suche nach Sendern, Filmen, Serien …", color = if (f) DS.FocusInk else Tok.TextLow, fontSize = spx(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (below) Box(Modifier.fillMaxWidth().padding(top = dpx(10)).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = dpx(38))) { tabRow() }
+    }
     }
 }
 
-/** Tab: calm (text and icon on a light surface), selected: white surface with dark text. */
 @Composable
-private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?, choice: FocusChoice? = null) {
+private fun SearchPill(w: Int, onClick: () -> Unit, onLeft: () -> Boolean, iconOnly: Boolean = false) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) focusScale(1.05f) else 1f, focusTween(), label = "navtab")
-    val shape = RoundedCornerShape(DS.RadiusPillPercent)
+    val focus = focusColors()
+    val spoken = Lang.tr("Suche")
+    val shape = RoundedCornerShape(DS.RadiusKey)   // B-132: the search is an input field, a rectangle
+    FocusInkScope(f) {
+        Row(
+            // Left: into the sidebar. Without it Compose found nothing to the left and Android entered the screen again
+            // from the right edge, so the focus jumped to the profile circle.
+            Modifier.onPreviewKeyEvent { e ->
+                e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && SidebarPrefs.pos == SidebarPrefs.LEFT && onLeft()
+            }.width(dpx(w)).height(touchHeight(dpx(50))).clip(shape)   // T-224a
+                .background(focusFill(f, KeyWell)).focusOutline(f, shape)
+                .border(1.dp, if (f) focus.line else DS.FieldEdge, shape)
+                .onFocusChanged { f = it.isFocused }
+                .trackFocus()
+                .then(if (iconOnly) Modifier.semantics { contentDescription = spoken } else Modifier)
+                .clickable(onClick = onClick)
+                .padding(horizontal = dpx(20)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(dpx(14))
+        ) {
+            MenuIcon(4, if (f) focus.text else Tok.TextMid, Modifier.size(touchIcon(dpx(22))))
+            if (!iconOnly) Text("Suche nach Sendern, Filmen, Serien …", color = if (f) focus.text else Tok.TextLow, fontSize = spx(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Tab: one solid key with icon and text, the focus fills it. */
+@Composable
+private fun NavTab(t: HeaderTab, area: Int, fixedReq: FocusRequester?, choice: FocusChoice? = null, iconOnly: Boolean = false) {
+    var f by remember { mutableStateOf(false) }
+    val focus = focusColors()
+    val shape = RoundedCornerShape(DS.RadiusKey)
     // Back from "All …", "Newly added", "Top rated" or "Categories": highlight the same tab again
     // Only ONE focusRequester per element (two on one element: the return focus did not work for the first tab)
     val own = remember { FocusRequester() }
@@ -181,37 +222,46 @@ private fun NavTab(t: HeaderTab, fixedReq: FocusRequester?, choice: FocusChoice?
             focusSoon(4_000) { runCatching { back.requestFocus() }.getOrDefault(false) }
         }
     }
-    Row(
-        Modifier.focusZoom { s }.height(touchHeight(dpx(44))).clip(shape)   // T-224a
-            // T-113: glass pill with a hairline at rest, white on focus (docs/DESIGN.md 4.1)
-            .background(if (f) DS.FocusFill else DS.Overlay1)
-            .border(DS.Line, if (f) DS.FocusFill else DS.GlassLine, shape)
-            .onFocusChanged { f = it.isFocused; if (it.isFocused) choice?.target = back }   // T-230: remembered by the tab row
-            .trackFocus(back)
-            .clickable { HeaderFocus.returnTo = t.id; t.onClick() }
-            .padding(horizontal = dpx(18)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(dpx(9))
-    ) {
-        AppIcon(t.icon, if (f) DS.FocusInk else Tok.TextMid, size = dpx(18))
-        Text(t.label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1)
+    val spoken = Lang.tr(t.label)
+    FocusInkScope(f) {
+        Row(
+            Modifier.height(touchHeight(dpx(44))).solidKey(shape, f)   // T-224a; the focus fills the key without growing
+                // T-276f: the chosen part of a switch keeps an accent outline, accent ink and its label
+                .border(DS.Line, if (f) focus.line else if (t.selected == true) Accent2 else Color.Transparent, shape)
+                .then(if (t.selected != null) Modifier.semantics { selected = t.selected } else Modifier)
+                .onFocusChanged { f = it.isFocused; if (it.isFocused) choice?.target = back }   // T-230: remembered by the tab row
+                .trackFocus(back)
+                .then(if (iconOnly && !f) Modifier.semantics { contentDescription = spoken } else Modifier)
+                .clickable { HeaderFocus.mark.mark(t.id, area); t.onClick() }
+                .padding(horizontal = dpx(18)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(dpx(9))
+        ) {
+            AppIcon(t.icon, if (f) focus.text else if (t.selected == true) Accent2 else Tok.TextMid, size = maxOf(dpx(18), touchDp(16)))
+            if (!iconOnly || f || t.selected != null) Text(t.label, color = if (f) focus.text else if (t.selected == true) Accent2 else Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 
 @Composable
-private fun RoundHeaderButton(icon: AIcon, modifier: Modifier = Modifier, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
+private fun RoundHeaderButton(icon: AIcon, name: String, modifier: Modifier = Modifier, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
     var f by remember { mutableStateOf(false) }
-    Box(
-        modifier.size(touchHeight(dpx(48))).clip(CircleShape)   // T-224a: 48 real dp on touch
-            // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
-            .background(if (f) DS.FocusFill else Color.Transparent)
-            .onFocusChanged { f = it.isFocused }
-            .trackFocus()
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        AppIcon(icon, if (f) DS.FocusInk else Color.White, size = dpx(22))
-        extra()
+    val focus = focusColors()
+    val spoken = Lang.tr(name)
+    FocusInkScope(f) {
+        Box(
+            modifier.size(touchHeight(dpx(48))).clip(CircleShape)   // T-224a: 48 real dp on touch
+                // White icon only at rest (the pill behind is the surface), a filled circle on focus
+                .background(focusFill(f, Color.Transparent)).focusOutline(f, CircleShape)
+                .onFocusChanged { f = it.isFocused }
+                .trackFocus()
+                .semantics { contentDescription = spoken }
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIcon(icon, if (f) focus.text else Color.White, size = touchIcon(dpx(22)))
+            extra()
+        }
     }
 }
 
@@ -219,88 +269,21 @@ private fun RoundHeaderButton(icon: AIcon, modifier: Modifier = Modifier, onClic
 @Composable
 private fun TextHeaderButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    Box(
-        modifier.height(touchHeight(dpx(48))).clip(CircleShape)   // T-224a
-            // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
-            .background(if (f) DS.FocusFill else Color.Transparent)
-            .onFocusChanged { f = it.isFocused }
-            .trackFocus()
-            .clickable(onClick = onClick)
-            .padding(horizontal = dpx(20)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-/** "View": card size and image type of the rows (applies immediately, is remembered). */
-@Composable
-private fun ViewButton() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        RoundHeaderButton(AIcon.Sliders, onClick = { open = true })
-        if (open) {
-            val first = remember { FocusRequester() }
-            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-            Popup(
-                alignment = Alignment.TopEnd, offset = IntOffset(0, 140),
-                onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)
-            ) {
-                Column(
-                    Modifier.width(dpx(600)).clip(RoundedCornerShape(DS.RadiusPanel)).background(Tok.GlassStrong)
-                        .border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(dpx(22)),
-                    verticalArrangement = Arrangement.spacedBy(dpx(14))
-                ) {
-                    Text("Ansicht", color = Color.White, fontSize = spx(20), fontWeight = FontWeight.Bold)
-                    Text("Kartengröße", color = Muted, fontSize = spx(15))
-                    Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
-                        listOf("Klein", "Normal", "Groß").forEachIndexed { i, l ->
-                            ChoiceChip(l, General.cardSize == i, if (i == General.cardSize) Modifier.focusRequester(first) else Modifier) {
-                                General.setCardView(ctx, i, General.cardArt)
-                            }
-                        }
-                    }
-                    Text("Bilder bei Filmen und Serien", color = Muted, fontSize = spx(15))
-                    Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
-                        listOf("Cover", "Szenenbild").forEachIndexed { i, l ->
-                            ChoiceChip(l, General.cardArt == i, Modifier) { General.setCardView(ctx, General.cardSize, i) }
-                        }
-                    }
-                    Text("Vorschau beim Markieren", color = Muted, fontSize = spx(15))
-                    Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
-                        listOf("Infos auf dem Poster", "Breites Szenenbild").forEachIndexed { i, l ->
-                            ChoiceChip(l, General.previewStyle == i, Modifier) { General.setPreviewStyle(ctx, i) }
-                        }
-                    }
-                    Text("Schriftgröße (gilt für die ganze App)", color = Muted, fontSize = spx(15))
-                    Row(horizontalArrangement = Arrangement.spacedBy(dpx(8))) {
-                        General.TEXT_SCALES.forEachIndexed { i, l ->
-                            ChoiceChip(l, General.textScaleIdx == i, Modifier) { General.setTextScale(ctx, i) }
-                        }
-                    }
-                    Text("Zurück schließt dieses Fenster", color = Muted, fontSize = spx(15))
-                }
-            }
+    val focus = focusColors()
+    FocusInkScope(f) {
+        Box(
+            modifier.height(touchHeight(dpx(48))).clip(RoundedCornerShape(DS.RadiusKey))   // T-224a
+                // T-113: icon only at rest (no surface, no ring), white circle on focus (docs/DESIGN.md 4.1)
+                .background(focusFill(f, Surf2)).focusOutline(f, RoundedCornerShape(DS.RadiusKey))
+                .keyEdge()
+                .onFocusChanged { f = it.isFocused }
+                .trackFocus()
+                .clickable(onClick = onClick)
+                .padding(horizontal = dpx(20)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(label, color = if (f) focus.text else Color.White, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-    }
-}
-
-@Composable
-private fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
-    Row(
-        modifier.height(touchHeight(dpx(42))).clip(shape)   // T-224a
-            .background(if (f) DS.FocusFill else if (selected) AccentMark.copy(alpha = .22f) else DS.Overlay1)
-            .border(1.dp, if (f) DS.FocusFill else if (selected) AccentMark else Color.Transparent, shape)
-            .onFocusChanged { f = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = dpx(16)),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(8))
-    ) {
-        if (selected) AppIcon(AIcon.Check, if (f) DS.FocusInk else AccentMark, size = dpx(16))
-        Text(label, color = if (f) DS.FocusInk else Color.White, fontSize = spx(15), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -314,7 +297,7 @@ private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) ->
     val news = NewEpisodes.list.toList()
     val upd = AppUpdate.available
     Box {
-        RoundHeaderButton(AIcon.Bell, onClick = { open = true }) {
+        RoundHeaderButton(AIcon.Bell, "Benachrichtigungen", onClick = { open = true }) {
             // Dot: red for new episodes or an app update, otherwise in the design color once reminders are set
             if (list.isNotEmpty() || news.isNotEmpty() || upd != null) Box(Modifier.padding(start = dpx(22), bottom = dpx(22)).size(dpx(9)).clip(CircleShape).background(if (news.isNotEmpty() || upd != null) DS.Error else Accent1))
         }
@@ -350,7 +333,7 @@ private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) ->
 @Composable
 private fun ReloadButton() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    RoundHeaderButton(AIcon.Refresh, onClick = {
+    RoundHeaderButton(AIcon.Refresh, "Aktive Playlist neu laden", onClick = {
         if (PlaylistStore.reloadActiveAsync(ctx)) AppToast.show(ctx, Lang.tr("Aktive Playlist neu laden"))
     })
 }
@@ -366,13 +349,22 @@ private fun ClockPill() {
         }
     }
     val h24 = when (General.timeFmt) { 1 -> true; 2 -> false; else -> General.sys24 }
-    val fmt = java.text.SimpleDateFormat(if (h24) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
+    val fmt = java.text.SimpleDateFormat(if (h24) "HH:mm" else "h:mm a", Lang.locale())
     fmt.timeZone = General.zone()
-    val dfmt = java.text.SimpleDateFormat("EEE, d. MMM", java.util.Locale.getDefault())
+    val dfmt = java.text.SimpleDateFormat("EEE, d. MMM", Lang.locale())
     dfmt.timeZone = General.zone()
-    Column(horizontalAlignment = Alignment.End) {
-        Text(fmt.format(java.util.Date(now)), color = Color.White, fontSize = spx(20), fontWeight = FontWeight.SemiBold, maxLines = 1, raw = true)
-        Text(dfmt.format(java.util.Date(now)), color = Tok.TextLow, fontSize = spx(15), maxLines = 1, raw = true)
+    // No container: plain text; the shade keeps it readable on a bright banner picture
+    val shade = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(DS.TextShade, androidx.compose.ui.geometry.Offset(0f, 2f), 8f))
+    // T-504: with "Very large" the two lines ran into each other; smaller text sizes keep their place
+    val roomy = LocalDensity.current.fontScale > 1.2f
+    val timeH = if (roomy) textRoom(dpx(21)) else dpx(21)
+    val dateH = if (roomy) textRoom(dpx(17)) else dpx(17)
+    Column(
+        Modifier.height(maxOf(dpx(52), touchMin() + dpx(4))),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.End
+    ) {
+        Text(fmt.format(java.util.Date(now)), color = Color.White, fontSize = spx(18), lineHeight = spx(21), fontWeight = FontWeight.SemiBold, maxLines = 1, style = shade, raw = true, modifier = Modifier.height(timeH).wrapContentHeight(unbounded = true))
+        Text(dfmt.format(java.util.Date(now)), color = Color.White, fontSize = spx(14), lineHeight = spx(17), maxLines = 1, style = shade, raw = true, modifier = Modifier.height(dateH).wrapContentHeight(unbounded = true))
     }
 }
 
@@ -401,5 +393,5 @@ private fun PlaylistSwitchButton() {
 /** Profile: only a circle with a person icon (round 14, without "Hello, name"). */
 @Composable
 private fun ProfileCircle(onClick: () -> Unit) {
-    RoundHeaderButton(AIcon.Person, Modifier.focusRequester(HeaderFocus.profile), onClick = onClick)
+    RoundHeaderButton(AIcon.Person, "Profile", Modifier.focusRequester(HeaderFocus.profile), onClick = onClick)
 }

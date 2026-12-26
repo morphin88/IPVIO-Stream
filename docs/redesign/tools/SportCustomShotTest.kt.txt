@@ -1,0 +1,86 @@
+package com.ipvio.stream
+
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+// T-404: "Customize Sports Hub" (studio and the hub afterwards); uses SportShotBase of SportShotTest.kt.txt.
+
+private const val W = android.view.KeyEvent.KEYCODE_F12
+private const val TV = "de-w960dp-h540dp-land-television-xhdpi"
+
+private fun studio(layout: SportHubLogic.Layout? = null, c: android.content.Context) {
+    SportHubPrefs.init(c); if (layout != null) SportHubPrefs.apply(c, layout)
+    openSportStudio(MenuLogic.SPORT)
+}
+
+/** Rest, a row picked up and moved, a tab hidden. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false,
+        "c0" to listOf(W, W, W, W, W), "c1" to listOf(D, W, OK, W, D, W, D, W, W), "c2" to listOf(OK, W, R, W, OK, W, W, W), items = channels) { seedSport(it); studio(null, it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusNormalTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "n" to listOf(W, W, W, W), items = channels) { seedSport(it); studio(SportHubLogic.Layout(density = 1), it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusLargeTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "g" to listOf(W, W, W, W), items = channels) { seedSport(it); studio(SportHubLogic.Layout(density = 2), it) }
+}
+
+/** The rows at the end of the rail: line content off. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusLinesTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "z" to listOf(W, W, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, W, W, W), items = channels) {
+        seedSport(it); studio(SportHubLogic.Layout(crests = false, channel = false, league = false, yours = false), it)
+    }
+}
+
+/** Empty overview, in the studio and in the hub. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusEmptyTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "e" to listOf(W, W, W, W), items = channels) { seedSport(it); studio(SportHubLogic.Layout(sectionsOff = SportHubLogic.SECTIONS.map { s -> s.id }.toSet()), it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusHubEmptyTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "he" to listOf(R, W, W, W), items = channels) {
+        seedSport(it); SportHubPrefs.init(it); SportHubPrefs.apply(it, SportHubLogic.Layout(sectionsOff = SportHubLogic.SECTIONS.map { s -> s.id }.toSet()))
+    }
+}
+
+/** The hub after customizing: own order, two tabs hidden, news first, then the cursor on the Customize key. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusAfterTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "a" to listOf(W, W, W), "a1" to listOf(R, W, R, R, R, R, R, R, R, R, W, W), items = channels) {
+        seedSport(it); SportHubPrefs.init(it)
+        SportHubPrefs.apply(it, SportHubLogic.Layout(tabOrder = SportHubLogic.tabOrder("overview,schedule,live"), hidden = setOf(3, 7), sectionOrder = SportHubLogic.sectionOrder("live,upcoming,featured"), density = 1))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusWeakTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "w" to listOf(W, W, W, W), weak = true, items = channels) { seedSport(it); studio(null, it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class SportCusPhoneTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, true, "p" to listOf(W, W, W, W), items = channels) { seedSport(it); studio(null, it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV)
+class SportCusKeyTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "k" to listOf(R, W, R, R, R, R, R, R, R, R, W, W), "k1" to listOf(OK, W, W, W, W), items = channels) { seedSport(it) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "uk-w960dp-h540dp-land-television-xhdpi")
+class SportCusUkTest : SportShotBase() {
+    @Test fun shot() = app(MenuLogic.SPORT, false, "uk" to listOf(W, W, W), items = channels) {
+        seedSport(it); HubMemory.tab = SportHubLogic.Tab.SCHEDULE; General.setLang(it, "uk")
+    }
+}

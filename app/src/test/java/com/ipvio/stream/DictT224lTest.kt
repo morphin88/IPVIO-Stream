@@ -36,9 +36,7 @@ class DictT224lTest {
     fun theKeysAreExactlyTheTextsOfTheCode() {
         val keys = rows(DictT224l).map { it[0] }
         assertTrue(keys.contains(RestTouchLogic.donateQrKey(true)))
-        assertTrue(keys.contains(RestTouchLogic.layoutHintKey(true, "")))
-        assertTrue(keys.contains(RestTouchLogic.menuHintKey(true, "")))
         assertTrue(keys.contains("Keine App zum Öffnen des Links gefunden"))
-        assertEquals(4, keys.size)
+        assertEquals(2, keys.size)
     }
 }

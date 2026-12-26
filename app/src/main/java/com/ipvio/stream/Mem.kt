@@ -58,7 +58,7 @@ object Mem {
         val b = DefaultLoadControl.Builder().setBufferDurationsMs(p[0], p[1], p[2], p[3])
         val bytes = BufferLogic.byteLimit(p[4], Runtime.getRuntime().maxMemory())
         if (bytes > 0) b.setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false)
-        return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes)
+        return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes, p[0] * 1000L, Runtime.getRuntime().maxMemory())   // T-379e: min buffer and heap for the byte limit raise
     }
 
     /** True if the app's Java memory is used by more than [limit] (background work then stops instead of crashing). */
@@ -76,8 +76,11 @@ object Mem {
         trimTick++
         runCatching { Coil.imageLoader(ctx).memoryCache?.clear() }
         runCatching { MetaRepo.trim() }
+        runCatching { ProviderInfo.trim() }   // T-545: the index over the provider's series list (read again when needed)
         runCatching { Epg.trim(); EpgFull.trim(); CreditsRepo.trim() }
         runCatching { ScreenCaches.clear() }
+        runCatching { SmartCatTitles.trim() }
+        runCatching { SeriesMod.trim() }
         PlayerHandover.releaseKept("trim")   // T-342b (b4): the kept player is not worth memory on a shortage
         BillboardBake.clear()   // T-294: the baked billboard pictures (made again on the next title)
     }
@@ -87,13 +90,28 @@ object Mem {
  * T-069: lists kept for the next visit of Live TV, the player's channel list and the category pages, and the index of movie
  * sources for Play (T-069c). Emptied when memory is low ([Mem.trim]) and whenever the playlist changes (MainActivity), so
  * they never keep the titles of a previous playlist alive. They are rebuilt on the next visit.
+ * T-569: the genres and quality versions of Live TV and the language versions are not emptied here, only what belongs to an
+ * earlier list: their screens show less until the next background pass is done, and the new result may already be there.
  */
 object ScreenCaches {
     fun clear() {
         LiveListCache.clear()
-        ChannelOverlayCache.clear()
+        ChannelIndexes.clear()
+        GuideCats.clear()
+        PlayerOverlayLists.clear()
         CatFolderCache.v.clear()
+        CatPreviewCache.v.clear()
         Sources.clearIndex()
+        if (PlaylistStore.unfilteredChannels().isEmpty()) { LiveGenre.kept.clear(); LiveBundleLogic.kept.clear() }
+        else { LiveGenre.kept.dropGone(); LiveBundleLogic.kept.dropGone() }
+        LangVersions.dropOther()
+        LazySeries.trim()
+    }
+
+    /** T-569: frees the genres and quality versions of lists that were not made from [all], the shown list. Background only. */
+    fun dropOld(all: List<Item>) {
+        LiveGenre.kept.dropOthers(all) { PlaylistStore.channels === all }
+        LiveBundleLogic.kept.dropOthers(all) { PlaylistStore.channels === all }
     }
 }
 
@@ -115,8 +133,7 @@ object CrashLog {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching {
-                val frames = e.stackTrace.filter { it.className.startsWith("com.ipvio") }.take(4)
-                    .joinToString(" < ") { it.fileName + ":" + it.lineNumber }
+                val frames = CrashFramesLogic.line(e.stackTrace)
                 val kind = e.javaClass.simpleName + (if (e is OutOfMemoryError) " (Speicher voll)" else "")
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString("last", kind + (if (frames.isNotEmpty()) " · " + frames else ""))

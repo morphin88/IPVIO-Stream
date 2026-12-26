@@ -25,6 +25,12 @@ object LiveSettings {
         private set
     var bufferMb by mutableIntStateOf(512)
         private set
+    /** T-527a: rewind time in minutes ([TapLogic.REWIND_MIN]); 0 = the buffer is limited by size only. */
+    var rewindMin by mutableIntStateOf(0)
+        private set
+    /** T-527b: place of the live buffer: index into [LiveTaps.places], 0 = internal storage. */
+    var bufferDir by mutableIntStateOf(0)
+        private set
     /** Storage location of the recordings: index into [Recorder.dirs]. */
     var recDir by mutableIntStateOf(0)
         private set
@@ -48,22 +54,28 @@ object LiveSettings {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         timeshift = p.getBoolean("ts", false)
         bufferMb = p.getInt("mb", 512).takeIf { it in BUFFER_MB } ?: 512
+        rewindMin = TapLogic.rewindMin(p.getInt("ts_min", 0))
+        bufferDir = p.getInt("ts_dir", 0).coerceAtLeast(0)
         recDir = p.getInt("dir", 0).coerceAtLeast(0)
         recPad = p.getInt("pad", 3).coerceIn(0, 30)
         upIsNext = p.getBoolean("up_next", false)
         genres = p.getBoolean("genres", true)
         guidePreview = p.getBoolean("guide_preview", false)
+        LiveTaps.clearLeftovers(c)
     }
 
     private fun save(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         .putBoolean("ts", timeshift).putInt("mb", bufferMb).putInt("dir", recDir).putInt("pad", recPad)
-        .putBoolean("up_next", upIsNext).putBoolean("genres", genres).putBoolean("guide_preview", guidePreview).apply()
+        .putBoolean("up_next", upIsNext).putBoolean("genres", genres).putBoolean("guide_preview", guidePreview)
+        .putInt("ts_min", rewindMin).putInt("ts_dir", bufferDir).apply()
 
     fun setUpIsNext(c: Context, v: Boolean) { upIsNext = v; save(c) }
     fun setGenres(c: Context, v: Boolean) { genres = v; save(c) }
     fun setGuidePreview(c: Context, v: Boolean) { guidePreview = v; save(c) }
     fun setTimeshift(c: Context, v: Boolean) { timeshift = v; save(c) }
     fun setBufferMb(c: Context, v: Int) { bufferMb = v; save(c) }
+    fun setRewindMin(c: Context, v: Int) { rewindMin = v; save(c) }
+    fun setBufferDir(c: Context, v: Int) { bufferDir = v; save(c) }
     fun setRecDir(c: Context, v: Int) { recDir = v; save(c) }
     fun setRecPad(c: Context, v: Int) { recPad = v; save(c) }
 }
@@ -169,6 +181,10 @@ object LiveTimeshift {
     var tap: LiveTap? = null
         private set
     private var baseMs = 0L
+    /** T-623: the address of a buffer given up in the background; it is started again on return. */
+    private var parkedUrl: String? = null
+    private var appCtx: Context? = null
+    val parked: Boolean get() = parkedUrl != null
     /** Changes with every start/stop (UI). */
     var version by mutableIntStateOf(0)
         private set
@@ -180,10 +196,11 @@ object LiveTimeshift {
     fun wanted(url: String, forRecording: Boolean = false): Boolean = (LiveSettings.timeshift || forRecording) && TapLogic.tappable(url)
 
     /**
-     * Start a channel through the buffer. If a buffer already runs for this address (e.g. a recording), it is shared and
+     * Start a channel through the buffer. If a buffer already runs for this address or portal channel (e.g. a recording), it is shared and
      * joined shortly before the live picture. false = buffer not possible (too little memory) → play directly.
      */
     fun start(c: Context, player: ExoPlayer, url: String): Boolean {
+        parkedUrl = null
         val old = tap
         if (old != null && old.url == url && !old.closed) { goLive(player); return true }
         // T-054: release the previous channel's buffer before the new one is opened, so only one buffer fills at a time
@@ -200,10 +217,25 @@ object LiveTimeshift {
 
     /** Release the buffer (another channel without buffer, player closed). A running recording keeps it. */
     fun stop() {
+        parkedUrl = null
         val t = tap ?: return
         tap = null
         t.release()
         version++
+    }
+
+    /**
+     * T-623: after a while in the background: the player gives up the buffer, so nothing more is downloaded or written. A running
+     * recording keeps its own hold. A buffer that failed does not download and stays. true = released.
+     */
+    fun park(c: Context): Boolean {
+        val t = tap ?: return false
+        if (t.closed || t.failure != null) return false
+        val url = t.url
+        appCtx = c.applicationContext
+        stop()
+        parkedUrl = url
+        return true
     }
 
     private fun openAt(player: ExoPlayer, t: LiveTap, byte: Long): Boolean {
@@ -222,7 +254,11 @@ object LiveTimeshift {
     }
 
     /** Current position in buffer time. */
-    fun posMs(player: ExoPlayer): Long = baseMs + player.currentPosition.coerceAtLeast(0)
+    fun posMs(player: ExoPlayer): Long {
+        val at = baseMs + player.currentPosition.coerceAtLeast(0)
+        // T-527: a paused position that the buffer has passed reads on from the oldest data
+        return maxOf(at, tap?.oldestMs() ?: at)
+    }
 
     /** Distance to the live picture in ms. */
     fun behindMs(player: ExoPlayer): Long {
@@ -233,11 +269,17 @@ object LiveTimeshift {
     /** How far back the buffer reaches (ms). */
     fun spanMs(): Long { val t = tap ?: return 0; return (t.nowMs() - t.oldestMs()).coerceAtLeast(0) }
 
+    /** T-527a: chosen rewind time in ms, 0 = by size. */
+    fun limitMs(): Long = (tap?.rewindMin ?: LiveSettings.rewindMin) * 60_000L
+
+    /** T-527a: true when the free space, not the chosen time, cuts the buffer. */
+    val spaceLimited: Boolean get() = tap?.spaceLimited == true
+
     /** Jump by [deltaMs] (negative = back). Not beyond the live picture, not before the buffer. */
     fun seekBy(player: ExoPlayer, deltaMs: Long) {
         val t = tap ?: return
         val now = t.nowMs()
-        val target = (posMs(player) + deltaMs).coerceIn(t.oldestMs(), now - 1500)
+        val target = LiveSeekLogic.target(posMs(player), deltaMs, t.oldestMs(), now)
         if (now - target < 3000) { goLive(player); return }
         val wasPlaying = player.playWhenReady
         openAt(player, t, t.index.byteAt(target))
@@ -245,14 +287,57 @@ object LiveTimeshift {
     }
 
     /** Reconnect: with buffer to the live picture, without buffer as before. */
-    fun reconnect(player: ExoPlayer) {
+    fun reconnect(player: ExoPlayer) = keepingPlay({ player.playWhenReady }, { player.playWhenReady = it }) {
         val t = tap
+        val back = parkedUrl
         when {
+            // T-623: given up in the background: a new buffer (or the one of a recording), directly from the server if it cannot be made
+            back != null -> {
+                val c = appCtx
+                if (c == null || !start(c, player, back)) { stop(); openStream(player, back, 0L) }
+            }
             t != null && !t.closed && t.failure == null -> { t.kick(); goLive(player) }
             // Buffer failed (e.g. login rejected): continue directly from the server, without buffer
             t != null -> { val u = t.url; stop(); openStream(player, u, 0L) }
             else -> { player.seekToDefaultPosition(); player.prepare() }
         }
+    }
+
+    /** T-546: a recording reads from [t], alone or next to the player. */
+    fun recording(t: LiveTap): Boolean = tap !== t || t.users() > 1
+
+    /** T-543: what the player reads from right now, for the rule when a portal channel gets a new address. */
+    val buffer: PortalRetryLogic.Buffer get() {
+        val t = tap
+        // T-623: a recording still holds the channel: its one connection counts, as before the release
+        if (t == null && parkedUrl?.let { LiveTaps.holds(it) } == true) return PortalRetryLogic.Buffer.SHARED
+        return when {
+            t == null || t.closed || t.failure != null -> PortalRetryLogic.Buffer.NONE
+            t.users() > 1 -> PortalRetryLogic.Buffer.SHARED
+            else -> PortalRetryLogic.Buffer.OWN
+        }
+    }
+
+    /**
+     * T-543 (#504): reconnect a portal channel at the new address [url]. A buffer keeps the address it was made for, so a working one
+     * is replaced by a new one. false = the player has to open [url] itself: no buffer, or it failed (as in [reconnect]).
+     */
+    fun reconnectAt(c: Context, player: ExoPlayer, url: String): Boolean {
+        val t = tap
+        if (t == null) {
+            // T-623: the buffer given up in the background starts again at the new address
+            val again = parked && TapLogic.tappable(url)
+            parkedUrl = null
+            return again && start(c, player, url)
+        }
+        if (t.url == url) { reconnect(player); return true }
+        var opened = false
+        keepingPlay({ player.playWhenReady }, { player.playWhenReady = it }) {
+            opened = buffer != PortalRetryLogic.Buffer.NONE && TapLogic.tappable(url) && start(c, player, url)
+        }
+        if (opened) return true
+        stop()
+        return false
     }
 }
 

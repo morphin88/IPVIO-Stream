@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * T-124 (DESIGN.md 4.4): short messages as a glass pill at the bottom, like the sports alert. Replaces the system toast.
+ * T-124 (DESIGN.md 4.4): short messages at the bottom, a light label with dark ink (T-391), like the sports alert. Replaces the system toast.
  * [AppToastHost] sits above the app in `MainActivity`; as long as no host is on screen (or for the player files that stay
  * unchanged) the old system toast is used, so a message is never lost.
  */
@@ -65,10 +63,9 @@ fun AppToastHost() {
     Box(Modifier.fillMaxSize().padding(bottom = 48.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(visible = t != null, enter = fadeIn(focusTween()), exit = fadeOut(focusTween())) {
             Box(
-                Modifier.widthIn(max = 720.dp).clip(RoundedCornerShape(DS.RadiusField)).background(Tok.GlassStrong)
-                    .border(DS.Line, DS.GlassLine, RoundedCornerShape(DS.RadiusField)).padding(horizontal = 28.dp, vertical = 12.dp)
+                Modifier.widthIn(max = 720.dp).clip(RoundedCornerShape(DS.RadiusKey)).background(DS.SignFill).padding(horizontal = 24.dp, vertical = 12.dp)
             ) {
-                Text(raw = true, text = t ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(raw = true, text = t ?: "", color = DS.SignInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

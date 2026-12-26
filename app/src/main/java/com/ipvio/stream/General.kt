@@ -25,15 +25,18 @@ object General {
     var startChannel by mutableStateOf("")
     /** Resume the last watched movie / series at start at the remembered position. */
     var resumeVod by mutableStateOf(false)
+    /** T-361: show "Continue watching" on the Android TV home screen (Watch Next). Off by default. */
+    var watchNext by mutableStateOf(false)
+    var recommendRow by mutableStateOf(false)   // T-383
     var confirmExit by mutableStateOf(true)
     /** T-160c: binding per colour key, press and hold (8 slots, all empty at first, see [ColourKeyLogic]); stored as "colour_keys". */
     var colourKeys by mutableStateOf(ColourKeyLogic.DEFAULTS)
     /** #95: keep the screen awake while the app is open, not only during playback (default off = as before). */
     var keepAwakeBrowse by mutableStateOf(true)
-    /** Detail page: the trailer starts behind the header after 2 s, like Prime Video (default on). */
-    var trailerPreview by mutableStateOf(true)
-    /** Home screen: the trailer of the selected title plays behind the big picture (default off). */
-    var trailerHome by mutableStateOf(true)
+    /** Detail page: the trailer starts behind the header after 2 s, like Prime Video (default off since T-642). */
+    var trailerPreview by mutableStateOf(false)
+    /** Home screen: the trailer of the selected title plays behind the big picture (default off since T-642). */
+    var trailerHome by mutableStateOf(false)
     /** T-106: home screen "Classic" (the big preview as before T-103 / T-104); default: the new big preview. */
     var homeClassic by mutableStateOf(false)
     /** T-163: the tile row (Live TV, Movies, Series, ...) on the new home screen; default off, as the new home never showed it. */
@@ -43,7 +46,7 @@ object General {
     /** Live TV: show the quality variants of one channel (8K/4K/FHD/HD/SD) as a single row. */
     var bundleLive by mutableStateOf(true)
     /** Live TV channel row size: 0 = small, 1 = normal (default), 2 = large. */
-    var channelRowSize by mutableIntStateOf(1)
+    var channelRowSize by mutableIntStateOf(ChannelRowLogic.DEFAULT_SIZE)
     /** Playlist refresh: 0 = at every start, 1 = every X hours, 2 = daily, 3 = weekly, 4 = by hand only */
     var refreshMode by mutableIntStateOf(DEFAULT_REFRESH_MODE)
     var refreshInterval by mutableIntStateOf(12)
@@ -70,7 +73,7 @@ object General {
      */
     val ASPECT_NAMES = listOf("Einpassen", "Zuschneiden", "Strecken", "Zoom 115 %", "Zoom 133 %", "4:3", "16:9", "Originalgröße")
     /** Card size in the rows ("View" button at the top): 0 = small, 1 = normal, 2 = large. */
-    var cardSize by mutableIntStateOf(2)
+    var cardSize by mutableIntStateOf(CardSizeLogic.DEFAULT)
     /** Titles per row in rows, grid and categories ("View" button): 0 = automatic by card size. */
     var perRow by mutableIntStateOf(0)
     /** Titles per row in the cinema view (separate from the grid, 0 = automatic) */
@@ -88,7 +91,6 @@ object General {
     /** Adjust screen (1.2): margin in percent left/right and top/bottom so nothing is cut off at the TV edge. */
     var fitX by mutableIntStateOf(0)
     var fitY by mutableIntStateOf(0)
-    val FIT_STEPS = listOf(0, 1, 2, 3, 4, 5, 6, 8, 10)
 
     fun plan() = UpdatePlan(refreshMode, refreshInterval, refreshHour, refreshMinute, refreshDow)
     fun zone(): java.util.TimeZone = SettingsLogic.zoneOf(tzId)
@@ -138,21 +140,32 @@ object General {
         resumeLive = p.getBoolean("resume_live", false)
         startChannel = p.getString("start_channel", "") ?: ""
         resumeVod = p.getBoolean("resume_vod", false)
+        watchNext = p.getBoolean("watch_next", false)
+        recommendRow = p.getBoolean("recommend_row", false)   // T-383
         confirmExit = p.getBoolean("confirm_exit", true)
         colourKeys = ColourKeyLogic.parse(p.getString("colour_keys", null))
+        // T-642: off for new installs; existing installs keep "on" once (TrailerDefaultLogic). Must run before the writes below
+        val trailerMig = TrailerDefaultLogic.resolve(p.getBoolean(TrailerDefaultLogic.DONE_KEY, false), p.all.isEmpty())
+        if (trailerMig.keepOn || trailerMig.markDone) {
+            val e = p.edit()
+            if (trailerMig.keepOn) {
+                if (!p.contains("trailer_preview")) e.putBoolean("trailer_preview", true)
+                if (!p.contains("trailer_home")) e.putBoolean("trailer_home", true)
+            }
+            e.putBoolean(TrailerDefaultLogic.DONE_KEY, true).apply()
+        }
         // T-339: on for everyone once (new key marks it done), a later choice of the user stays
         val awake = KeepAwakeDefaultLogic.resolve(p.getBoolean(KeepAwakeDefaultLogic.DONE_KEY, false), if (p.contains("keep_awake_browse")) p.getBoolean("keep_awake_browse", true) else null)
         keepAwakeBrowse = awake.value
         if (awake.writeNow) p.edit().putBoolean("keep_awake_browse", true).putBoolean(KeepAwakeDefaultLogic.DONE_KEY, true).apply()
-        trailerPreview = p.getBoolean("trailer_preview", true)
-        // T-103: on unless switched off (before: off unless switched on). A stored choice stays; "Weak device" has no
-        // big preview at all, so no trailer there either
-        trailerHome = p.getBoolean("trailer_home", true)
+        trailerPreview = p.getBoolean("trailer_preview", false)
+        // T-103: a stored choice stays; "Weak device" has no big preview at all, so no trailer there either
+        trailerHome = p.getBoolean("trailer_home", false)
         homeClassic = p.getBoolean("home_classic", false)
         homeTiles = p.getBoolean("home_tiles", false)
         vodCats = p.getBoolean("vod_cats", false)
         bundleLive = p.getBoolean("bundle_live", true)
-        channelRowSize = p.getInt("channel_row_size", 1).coerceIn(0, 2)
+        channelRowSize = p.getInt("channel_row_size", ChannelRowLogic.DEFAULT_SIZE).coerceIn(0, 2)
         // Users who never chose a mode get "daily": the first start still loads the list once (lastRefresh = 0),
         // later starts use the cache. Before 1.4 the default was "at every start", which re-downloaded the whole line each time.
         // One-time switch for existing installs: "at every start" (0, the old default) becomes "daily" (maintainer decision,
@@ -168,6 +181,7 @@ object General {
         refreshMinute = p.getInt("refresh_minute", 0).coerceIn(0, 59)
         refreshDow = p.getInt("refresh_dow", java.util.Calendar.MONDAY).coerceIn(1, 7)
         lastRefresh = p.getLong("last_refresh", 0L)
+        langSwitch.cancel()
         lang = p.getString("lang", "") ?: ""
         tzId = p.getString("tz_id", "") ?: ""
         timeFmt = p.getInt("time_fmt", 0).coerceIn(0, 2)
@@ -182,7 +196,7 @@ object General {
         sportLive = p.getBoolean("sport_live", true)
         fitX = p.getInt("fit_x", 0).coerceIn(0, 10)
         fitY = p.getInt("fit_y", 0).coerceIn(0, 10)
-        cardSize = p.getInt("card_size", 2).coerceIn(0, 2)
+        cardSize = p.getInt("card_size", CardSizeLogic.DEFAULT).coerceIn(0, 2)
         perRow = p.getInt("per_row", 0).let { if (it == 0) 0 else it.coerceIn(3, 14) }
         kinoPerRow = p.getInt("kino_per_row", 0).let { if (it == 0) 0 else it.coerceIn(3, 14) }
         cardArt = p.getInt("card_art", 0).coerceIn(0, 1)
@@ -202,6 +216,8 @@ object General {
     fun setStartChannel(c: Context, id: String) { startChannel = id; prefs(c).edit().putString("start_channel", id).apply() }
     fun setResumeLive(c: Context, v: Boolean) { resumeLive = v; prefs(c).edit().putBoolean("resume_live", v).apply() }
     fun setResumeVod(c: Context, v: Boolean) { resumeVod = v; prefs(c).edit().putBoolean("resume_vod", v).apply() }
+    fun setWatchNext(c: Context, v: Boolean) { watchNext = v; prefs(c).edit().putBoolean("watch_next", v).apply() }
+    fun setRecommendRow(c: Context, v: Boolean) { recommendRow = v; prefs(c).edit().putBoolean("recommend_row", v).apply() }   // T-383
     fun setBundleLive(c: Context, v: Boolean) { bundleLive = v; prefs(c).edit().putBoolean("bundle_live", v).apply() }
     fun setChannelRowSize(c: Context, v: Int) { channelRowSize = v.coerceIn(0, 2); prefs(c).edit().putInt("channel_row_size", channelRowSize).apply() }
     fun setVodCats(c: Context, v: Boolean) { vodCats = v; prefs(c).edit().putBoolean("vod_cats", v).apply() }
@@ -218,7 +234,18 @@ object General {
             .putInt("refresh_minute", refreshMinute).putInt("refresh_dow", refreshDow).apply()
         Updater.apply(c)
     }
-    fun setLang(c: Context, v: String) { lang = v; prefs(c).edit().putString("lang", v).apply(); PlayerLocale.locale = Lang.locale() }
+    /** The chosen language, also while [lang] still waits for its dictionary ([setLang]). */
+    val langChosen: String get() = langSwitch.waiting ?: lang
+    private val langSwitch = LangSwitchLogic(
+        background = { block -> kotlin.concurrent.thread(name = "lang-switch") { block() } },
+        main = { block -> android.os.Handler(android.os.Looper.getMainLooper()).post { block() } }
+    )
+    /** Stores the language at once; the texts change when its dictionary was read in the background (T-590). */
+    fun setLang(c: Context, v: String) {
+        prefs(c).edit().putString("lang", v).apply()
+        val li = if (v.isBlank()) I18nCore.indexForSystem(java.util.Locale.getDefault().language) else I18nCore.CODES.indexOf(v)
+        langSwitch.start(v, prepare = { I18nCore.prepare(li) }) { lang = v; PlayerLocale.locale = Lang.locale() }
+    }
     fun setTz(c: Context, id: String) { tzId = id; prefs(c).edit().putString("tz_id", id).apply() }
     fun setTimeFmt(c: Context, v: Int) { timeFmt = v.coerceIn(0, 2); prefs(c).edit().putInt("time_fmt", timeFmt).apply() }
     fun setFont(c: Context, v: Int) { fontIdx = v.coerceIn(0, FONTS.lastIndex); prefs(c).edit().putInt("font2", fontIdx).apply() }
@@ -266,12 +293,13 @@ object General {
     // ---- Storage ----
     fun sizeOf(f: File): Long = if (!f.exists()) 0L else if (f.isFile) f.length() else (f.listFiles()?.sumOf { sizeOf(it) } ?: 0L)
 
-    class Area(val name: String, val note: String, val files: (Context) -> List<File>)
+    /** [inUse] = files that [clearArea] leaves because the running app reads or writes them. */
+    class Area(val name: String, val note: String, val inUse: (Context) -> (String) -> Boolean = { { false } }, val files: (Context) -> List<File>)
 
     val AREAS = listOf(
         Area("Titel-Infos", "Cover, Beschreibungen, Bewertungen") { listOf(File(it.filesDir, "meta3")) },
         Area("Besetzung", "Schauspieler, Regie, ähnliche Titel") { listOf(File(it.filesDir, "credits1")) },
-        Area("Playlist-Zwischenspeicher", "Schneller Start ohne Wartezeit") { c -> c.filesDir.listFiles { f -> f.name.startsWith("pl_") }?.toList() ?: emptyList() },
+        Area("Playlist-Zwischenspeicher", "Schneller Start ohne Wartezeit", ::playlistFileInUse) { c -> c.filesDir.listFiles { f -> f.name.startsWith("pl_") }?.toList() ?: emptyList() },
         Area("Bilder", "Zwischengespeicherte Cover und Hintergründe") { listOf(File(it.cacheDir, "image_cache")) }
     )
 
@@ -284,7 +312,17 @@ object General {
     }
 
     fun areaSize(c: Context, a: Area): Long = a.files(c).sumOf { sizeOf(it) }
-    fun clearArea(c: Context, a: Area) { a.files(c).forEach { runCatching { it.deleteRecursively() } } }
+    fun clearArea(c: Context, a: Area) {
+        val inUse = a.inUse(c)
+        a.files(c).forEach { if (!inUse(it.name)) runCatching { it.deleteRecursively() } }
+    }
+
+    /** S14-01: the database of the shown playlist stays while the app runs, and the files of a running load. Background thread. */
+    private fun playlistFileInUse(c: Context): (String) -> Boolean {
+        val keys = setOfNotNull(PlaylistStore.dbKey, PlaylistStore.savedUrl(c)?.let { PlaylistStore.key(it) })
+        val loading = PlaylistStore.loadRunning
+        return { StorageClearLogic.inUse(it, keys, loading) }
+    }
 
     fun clearHistory(c: Context) {
         History.ids.clear()

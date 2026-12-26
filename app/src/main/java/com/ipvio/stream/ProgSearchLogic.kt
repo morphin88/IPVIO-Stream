@@ -17,6 +17,9 @@ object ProgSearchLogic {
     /** Xtream channels without guide in the playlist: at most this many short guides are fetched per request (time limit of the phone request). */
     const val XTREAM_FETCH_PER_REQUEST = 40
 
+    /** T-518: after this many channels the search looks whether it was cancelled. */
+    const val CANCEL_CHECK_EVERY = 256
+
     /** Upcoming = starts after now and within this many seconds. */
     const val UPCOMING_SPAN_SEC = 24L * 3600L
 

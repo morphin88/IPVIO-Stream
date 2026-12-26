@@ -26,6 +26,33 @@ object ClassifierLogic {
     /** Whether the pass has to touch the title: new titles and titles that still lack a country. */
     fun needsWork(s: State): Boolean = s == State.NEW || s == State.NO_COUNTRY
 
+    /** T-381: the stored index is written after this many finished titles (before: every 2,400). */
+    const val SAVE_EVERY = 500
+    /** T-381: but not more often than this: each write holds the whole library (about 13 MB for 48,000 titles). */
+    const val SAVE_MIN_MS = 60_000L
+    fun saveDue(sinceSave: Int, msSinceSave: Long): Boolean = sinceSave >= SAVE_EVERY && msSinceSave >= SAVE_MIN_MS
+
+    /** T-381: attempts for a batch while TMDB does not answer. After the last one the open titles wait for the next pass. */
+    const val MAX_ATTEMPTS = 6
+    /** Wait before attempt [attempt] + 1: 5 s, doubled each time, at most 5 minutes. */
+    fun retryDelayMs(attempt: Int): Long = minOf(5_000L shl (attempt - 1).coerceIn(0, 16), 300_000L)
+
+    /** T-381: an answer that may be different later: too many requests or a server error. */
+    fun transientStatus(code: Int): Boolean = code == 429 || code >= 500
+    fun keyRejected(code: Int): Boolean = code == 401
+
+    class Step<T>(val finished: Int, val retry: List<T>)
+
+    /**
+     * T-381: what a batch achieved. Without a failed request every title counts (as before, also one TMDB cannot answer
+     * for good). With a failed request only the titles that are no longer [stillOpen] count; the others are tried again.
+     */
+    fun <T> settle(batch: List<T>, requestFailed: Boolean, stillOpen: (T) -> Boolean): Step<T> {
+        if (!requestFailed) return Step(batch.size, emptyList())
+        val open = batch.filter(stillOpen)
+        return Step(batch.size - open.size, open)
+    }
+
     data class Counts(val total: Int, val done: Int, val noCountry: Int, val notFound: Int, val new: Int)
 
     fun counts(states: List<State>): Counts = Counts(

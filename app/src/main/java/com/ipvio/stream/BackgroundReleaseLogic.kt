@@ -11,6 +11,17 @@ object BackgroundReleaseLogic {
     /** Time in the background before the decoder is released. Returning earlier cancels the release. */
     const val DELAY_MS = 8_000L
 
+    /** T-623: time in the background before the live buffer is released. Returning earlier keeps what can be rewound. */
+    const val BUFFER_DELAY_MS = 5 * 60_000L
+
+    /** T-623: at the end of that time. [released] makes sure the player is stopped and opens the channel again on return. */
+    fun shouldReleaseBuffer(stopped: Boolean, released: Boolean): Boolean = stopped && released
+
+    /** T-623: with the buffer given up, nothing that happens in the background (network back, a late retry) may start it again. */
+    fun mayReconnect(bufferReleased: Boolean, foreground: Boolean): Boolean = !bufferReleased || foreground
+
+    fun bufferReleasedNote(): String = "Player: live buffer released after ${BUFFER_DELAY_MS / 60_000} min in the background"
+
     /** At the end of the delay: release only if the app is still stopped, not released yet, and something is loaded. */
     fun shouldRelease(stopped: Boolean, released: Boolean, mediaItemCount: Int): Boolean =
         stopped && !released && mediaItemCount > 0

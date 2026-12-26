@@ -72,8 +72,9 @@ object AppVpn {
     private fun backend(c: Context): GoBackend = backend ?: GoBackend(c.applicationContext).also { backend = it }
 
     suspend fun connect(c: Context) {
-        val conf = text(c) ?: run { state = St.ERROR; message = "Keine Konfiguration gespeichert."; return }
         state = St.CONNECTING; message = null
+        // T-602: the key store is read off the main thread
+        val conf = withContext(Dispatchers.IO) { text(c) } ?: run { state = St.ERROR; message = "Keine Konfiguration gespeichert."; return }
         withContext(Dispatchers.IO) {
             try {
                 val cfg = Config.parse(ByteArrayInputStream(conf.toByteArray(Charsets.UTF_8)))

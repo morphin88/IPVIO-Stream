@@ -6,24 +6,40 @@ package com.ipvio.stream
  */
 object SportFilterLogic {
     /**
-     * Tabs (stored indices, see [SportHubLogic]) that show the sport bar. Grows as the plan steps wire a tab in:
-     * step 1 Live (1) and Schedule (2), step 2 Overview (0), step 5 Leagues (3) and Teams (4), step 6 Favorites (5) and Channels (6), step 7 Archive (7).
+     * T-390, T-403: text of the one filter button in the tab row: "All sports", "Football", "Sports · 3", "Football · Favorites",
+     * "Favorites only". [names] = the chosen sports; all parts are already in the user's language.
      */
-    val BAR_TABS: Set<Int> = setOf(0, 1, 2, 3, 4, 5, 6, 7)
+    fun filterLabel(names: List<String>, favOnly: Boolean, all: String, many: String, favOnlyText: String, favorites: String): String {
+        val sport = if (names.size > 1) "$many · ${names.size}" else names.firstOrNull()
+        return when {
+            sport != null && favOnly -> "$sport · $favorites"
+            sport != null -> sport
+            favOnly -> favOnlyText
+            else -> all
+        }
+    }
 
-    fun usesBar(tab: Int): Boolean = tab in BAR_TABS
+    /** T-390: score of the two sides for the aligned score columns of a row; null = no score to show (not started, or too long for the column). */
+    fun scoreParts(hideResults: Boolean, state: Int, home: String?, away: String?): Pair<String, String>? = when {
+        hidesScore(hideResults, state) -> "–" to "–"
+        state == 0 || (home == null && away == null) || longScore(home, away) -> null
+        else -> (home ?: "–") to (away ?: "–")
+    }
 
-    /** Items of the chosen sport ([sport] null = all) and, when [favOnly] is on, only favourites. Order is kept. */
-    fun <T> filter(items: List<T>, sport: String?, favOnly: Boolean, sportOf: (T) -> String, isFav: (T) -> Boolean): List<T> =
-        items.filter { (sport == null || sportOf(it) == sport) && (!favOnly || isFav(it)) }
+    /** T-390: channel column of a row: the first channel by name, then how many more there are ("Arena 1 +2"). */
+    fun channelText(names: List<String>): String = if (names.size <= 1) names.firstOrNull().orEmpty() else names[0] + " +" + (names.size - 1)
+
+    /** Items of the chosen sports ([sports] empty = all) and, when [favOnly] is on, only favourites. Order is kept. */
+    fun <T> filter(items: List<T>, sports: Set<String>, favOnly: Boolean, sportOf: (T) -> String, isFav: (T) -> Boolean): List<T> =
+        items.filter { (sports.isEmpty() || sportOf(it) in sports) && (!favOnly || isFav(it)) }
 
     /** Number of items per sport key (the chosen sport is not applied, so every chip shows its own number). */
     fun <T> counts(items: List<T>, favOnly: Boolean, sportOf: (T) -> String, isFav: (T) -> Boolean): Map<String, Int> =
         items.filter { !favOnly || isFav(it) }.groupingBy(sportOf).eachCount()
 
-    /** Sport keys that get a chip: the ones with games, in the order of [order], plus the chosen one even without games. */
-    fun chips(order: List<String>, counts: Map<String, Int>, sel: String?): List<String> =
-        order.filter { (counts[it] ?: 0) > 0 || it == sel }
+    /** Sport keys that are offered: the ones with games, in the order of [order], plus the chosen ones even without games. */
+    fun chips(order: List<String>, counts: Map<String, Int>, sel: Set<String>): List<String> =
+        order.filter { (counts[it] ?: 0) > 0 || it in sel }
 
     /**
      * T-262b "Your games today": the user's own games ([isFav]), live ones first, then the next kick-offs by start time,
@@ -109,22 +125,12 @@ object SportFilterLogic {
 
     // ───────── T-262f: Favorites and Channels ─────────
 
-    /** Outcome of a finished game for one side: 1 win, 0 draw, -1 loss; null when a score is missing. */
-    fun outcome(own: Int?, other: Int?): Int? = if (own == null || other == null) null else if (own > other) 1 else if (own < other) -1 else 0
-
-    /** Score text of the feed ("2") as a number, null for anything else (shoot-out notes, empty). */
-    fun scoreNumber(s: String?): Int? = s?.trim()?.toIntOrNull()
-
-    /** Form of a team: outcomes of its latest [n] finished games (those without an outcome are skipped), oldest first, newest last. */
-    fun <T> form(games: List<T>, startOf: (T) -> Long, outcomeOf: (T) -> Int?, n: Int = 5): List<Int> =
-        games.sortedByDescending(startOf).mapNotNull(outcomeOf).take(n).reversed()
-
     /** Same team: both ids known and equal, or (an id missing) the same name ignoring case. Blank names never match. */
     fun sameTeam(idA: String, nameA: String, idB: String, nameB: String): Boolean =
         if (idA.isNotBlank() && idB.isNotBlank()) idA == idB else nameA.isNotBlank() && nameA.trim().equals(nameB.trim(), ignoreCase = true)
 
     /** A team or item of an unknown sport ([itemSport] null) stays visible for every sport choice, so old favourites are never hidden. */
-    fun matchesSport(chosen: String?, itemSport: String?): Boolean = chosen == null || itemSport == null || itemSport == chosen
+    fun matchesSport(chosen: Set<String>, itemSport: String?): Boolean = chosen.isEmpty() || itemSport == null || itemSport in chosen
 
     /** Sport key (as in `SportData.SPORTS`) of a sport of the TV guide categories (`SportLogic.CATS` names); "other" when the bar has no chip for it. */
     fun sportKeyOfCat(catName: String): String = when (catName) {
@@ -180,7 +186,7 @@ object SportFilterLogic {
     // ───────── T-321c: Schedule row ─────────
 
     /** A status of more than this many characters does not fit the first column of a Schedule row as a badge. */
-    const val LEAD_MAX = 8
+    const val LEAD_MAX = 10
 
     /** First column of a Schedule row: [badge] is the short text in the outlined badge, [note] the full status shown small under the competition name (or null). */
     class Lead(val badge: String, val note: String?)
@@ -217,12 +223,12 @@ object SportFilterLogic {
 
     /**
      * T-321f: width in dp of one standings column on the Leagues tab. Providers send up to six columns (played, won, drawn, lost, goal
-     * difference, points); with five or more they get 34 dp so the team name keeps about 100 dp on half a 960 dp screen, otherwise 39 dp (draft).
+     * difference, points); with five or more they get 34 dp so the team name keeps about 100 dp on half a 960 dp screen, otherwise 39 dp (draft). [wide] (T-390) = the table has the whole page.
      */
-    fun standingsColDp(cols: Int): Int = if (cols <= 4) 39 else 34
+    fun standingsColDp(cols: Int, wide: Boolean = false): Int = if (wide) 58 else if (cols <= 4) 39 else 34
 
-    /** T-321f: text size in sp of the standings header and cells: 15 sp, 14 sp with five or more columns. */
-    fun standingsFontSp(cols: Int): Float = if (cols <= 4) 15f else 14f
+    /** T-390: width in dp of one period, quarter or set on the game page; baseball with extra innings has more than nine. */
+    fun periodColDp(n: Int): Int = if (n <= 5) 52 else if (n <= 9) 40 else 32
 
     /** T-321f: the group name of a standings table is shown only when there are several groups (conferences); one group is the season title. */
     fun showGroupName(groupCount: Int, name: String): Boolean = groupCount > 1 && name.isNotBlank()
@@ -246,29 +252,7 @@ object SportFilterLogic {
         return if (cut < 0) "" to line else line.substring(0, cut) to line.substring(cut)
     }
 
-    // ───────── T-321e: Archive row ─────────
-
-    /**
-     * Score column of an Archive row. With "Hide results" on, a finished game shows [HIDDEN_SCORE]; a game without any score shows it too
-     * (draft: "– : –"). Otherwise "2 – 1" (the same separator as `scoreLine`).
-     */
-    fun archiveScore(hideResults: Boolean, state: Int, home: String?, away: String?): String =
-        if (hidesScore(hideResults, state) || (home == null && away == null)) HIDDEN_SCORE else (home ?: "–") + " – " + (away ?: "–")
-
-    /**
-     * True when an Archive row puts the team scores under the team names (cricket: "277/5 (63.4 ov)"). Never while "Hide results" hides the
-     * score: that layout would show the result the viewer asked not to see.
-     */
-    fun archiveScoreBelow(hideResults: Boolean, state: Int, home: String?, away: String?): Boolean =
-        !hidesScore(hideResults, state) && longScore(home, away)
-
-    /** The "Archive" badge in capitals (draft: `ARCHIVE`); [text] is already in the user's language. */
-    fun archiveBadge(text: String): String = text.trim().uppercase()
-
     // ───────── T-321g: Favorites and Channels ─────────
-
-    /** Badge of a favourite team card (draft: "LIVE 34'"): the minute after "LIVE"; a status too long for a badge is just "LIVE". */
-    fun favLiveBadge(status: String): String = liveBadge(status).let { if (it == "LIVE") it else "LIVE $it" }
 
     /**
      * Day and time of a game in the favourites lists (draft: "Today 21:00", "Tue 22 · 21:00"). [rel] is the word for today in the user's
@@ -279,13 +263,6 @@ object SportFilterLogic {
         dot -> "$day · $time"
         else -> "$day $time"
     }
-
-    /** Line after the heading "My teams" (draft: "3 of 5 · Right: more"): null while every team is on screen ([total] at most [visible]). */
-    fun favSub(visible: Int, total: Int, ofText: String, moreText: String): String? =
-        if (total <= visible) null else ofText.replace("{0}", visible.toString()).replace("{1}", total.toString()) + " · " + moreText
-
-    /** Width of one team card of the favourites row: three cards, the "Add" tile and the gaps share [total] (all in dp). Never below 120. */
-    fun favCardWidth(total: Float, addWidth: Float, gap: Float): Float = maxOf(120f, (total - addWidth - gap * 3f) / 3f)
 
     // ───────── T-321i: Team Center ─────────
 

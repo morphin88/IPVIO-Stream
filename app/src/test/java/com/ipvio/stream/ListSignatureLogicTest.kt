@@ -59,6 +59,8 @@ class ListSignatureLogicTest {
         assertFalse(ListSignatureLogic.unchanged(s, s, shown = true, sameLanguages = false, utf8 = true, questionOpen = false))
         assertFalse(ListSignatureLogic.unchanged(s, s, shown = true, sameLanguages = true, utf8 = false, questionOpen = false))
         assertFalse(ListSignatureLogic.unchanged(s, s, shown = true, sameLanguages = true, utf8 = true, questionOpen = true))
+        // T-531: read with an older language detection: the list has to be read again once
+        assertFalse(ListSignatureLogic.unchanged(s, s, shown = true, sameLanguages = true, utf8 = true, questionOpen = false, sameRules = false))
     }
 
     @Test fun signature_of_a_large_text_is_stable() {

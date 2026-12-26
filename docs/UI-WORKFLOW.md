@@ -1,5 +1,7 @@
 # UI workflow (Impeccable plus project rules)
 
+> **Partly superseded (December 2026):** the look values, component names and screen order below are from before the redesign. [DESIGN.md](DESIGN.md) is binding; only the working steps here still apply.
+
 Status: **proposal for the maintainer, not yet used on a screen.** Written 2026-12-07. It sets no new design rule; `docs/DESIGN.md` stays the visual authority and only the maintainer edits it. It does not replace `CLAUDE.md`; where the two differ, `CLAUDE.md` wins.
 
 Companion files: `docs/DESIGN-REVIEW-2026-12-07.md` (setup findings, Android rule table, corrections to the first critique), `docs/DESIGN-CRITIQUE-2026-12-07.md`, `docs/DESIGN-PROPOSAL-2026-12-07.md`.

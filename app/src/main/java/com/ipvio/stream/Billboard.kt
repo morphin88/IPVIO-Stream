@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -65,11 +64,18 @@ object Billboard {
     var calmSel by mutableStateOf(BillboardLogic.CALM_PLAY)
     /** T-107: the user stopped the trailer of the title in [focused]; the next title plays again. */
     var trailerStopped by mutableStateOf(false)
+    /** T-643: id of the title whose trailer was asked for from the card menu; it ends when the focus moves to another title. */
+    var askedId by mutableStateOf<String?>(null)
     fun mark(item: Item) {
         // T-104: live channels too (channel info and a muted preview in the big picture); not in the classic home (T-106)
         if (item.kind == Kind.LIVE && !BillboardLogic.liveInPreview(General.homeClassic)) return
         cardFocus = true
-        if (focused?.id != item.id) { focused = item; trailerStopped = false }
+        if (focused?.id != item.id) { focused = item; trailerStopped = false; askedId = null }
+    }
+    /** T-643: "Trailer" in the card menu: the trailer of [item] plays in the big preview, also with the home switch off. */
+    fun ask(item: Item) {
+        mark(item)
+        askedId = item.id; trailerStopped = false; keyTick++
     }
 }
 
@@ -112,10 +118,11 @@ class PivotSpec(private val pivot: Float, private val list: () -> androidx.compo
  * one opaque bitmap per title ([BakedBackdrop]); the bit NO_BAKE of the measurement mask (T-292) brings back the old drawing way.
  */
 @Composable
-fun BillboardBackdrop(item: Item?, modifier: Modifier = Modifier, dim: Float = 0f, trailerOn: Boolean = false, liveOn: Boolean = false, calmFade: () -> Float = { 0f }, cinema: Boolean = false, readShade: Boolean = false, fade: (() -> Float)? = null) {
+fun BillboardBackdrop(item: Item?, modifier: Modifier = Modifier, dim: Float = 0f, trailerOn: Boolean = false, liveOn: Boolean = false, calmFade: () -> Float = { 0f }, cinema: Boolean = false, readShade: Boolean = false, fade: (() -> Float)? = null, onScreen: Boolean = true) {
+    // T-470: [onScreen] = false while the page stays composed but is not drawn; the root must not count on its picture then
     // T-295: [fade] is the fade-in and fade-out of the whole billboard (before: a graphicsLayer alpha in the caller's modifier)
     if (BbSwitch.off(BillboardPerfLogic.NO_BAKE)) LegacyBackdrop(item, if (fade == null) modifier else modifier.graphicsLayer { alpha = fade() }, dim, trailerOn, liveOn, calmFade, cinema, readShade)
-    else BakedBackdrop(item, modifier, dim, trailerOn, liveOn, calmFade, cinema, readShade, fade)
+    else BakedBackdrop(item, modifier, dim, trailerOn, liveOn, calmFade, cinema, readShade, fade, onScreen)
 }
 
 /**
@@ -132,16 +139,16 @@ internal fun backdropUrl(item: Item, m: Meta?, cinema: Boolean): String? {
 
 /** T-104: a live channel in the background: its logo where the video will be, the muted preview on top once it plays. */
 @Composable
-internal fun LiveBackdropBox(it0: Item, liveOn: Boolean) {
+internal fun LiveBackdropBox(it0: Item, liveOn: Boolean, onVideo: ((Boolean) -> Unit)? = null) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).aspectRatio(16f / 9f).background(Bg)) {
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(BillboardBakeLogic.VIDEO_W).aspectRatio(16f / 9f).background(Bg)) {
             // T-105: the last picture seen of the channel until the preview plays; without one the logo
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val still = remember(it0.id, LiveStills.version) { LiveStills.model(ctx, it0) }
             if (BbSwitch.off(BillboardPerfLogic.NO_BB_PIC)) { /* T-320b: no still, no logo */ }
             else if (still != null) AsyncImage(still, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else it0.logo?.let { l -> AsyncImage(l, null, Modifier.align(Alignment.Center).fillMaxWidth(0.34f).aspectRatio(16f / 9f), contentScale = ContentScale.Fit) }
-            if (!BbSwitch.off(BillboardPerfLogic.NO_LIVE_PREVIEW)) LivePreview(it0, liveOn, Modifier.fillMaxSize())
+            if (!BbSwitch.off(BillboardPerfLogic.NO_LIVE_PREVIEW)) LivePreview(it0, liveOn, Modifier.fillMaxSize(), onVideo = onVideo)
         }
     }
 }
@@ -167,13 +174,14 @@ private fun LegacyBackdrop(item: Item?, modifier: Modifier, dim: Float, trailerO
         if (trailerOn && !BbSwitch.off(BillboardPerfLogic.NO_TRAILER) && item != null && item.kind != Kind.LIVE) {
             val m = rememberFullMeta(item, rememberMeta(item))
             TrailerPreview(m?.trailerKey, active = true, trailerLang = m?.trailerLang,
+                delayMs = BillboardLogic.trailerDelayMs(Billboard.askedId == item.id), asked = Billboard.askedId == item.id,
                 // T-107: the trailer uses the whole screen, centred and not cut (largest 16:9 picture that fits)
                 modifier = Modifier.align(Alignment.Center).fillMaxSize().aspectRatio(16f / 9f))
         }
         // T-220 (DESIGN.md 4.6): reading shade from the left in the theme background, behind title, meta line and description;
         // it fades out with the calm trailer like the text does
         if (readShade && !BbSwitch.off(BillboardPerfLogic.NO_READ_SHADE)) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - calmFade() }
-            .background(Brush.horizontalGradient(*BillboardLogic.READ_SHADE.map { (x, a) -> x to Bg.copy(alpha = a) }.toTypedArray())))
+            .background(sideGradient(*BillboardLogic.READ_SHADE.map { (x, a) -> x to Bg.copy(alpha = a) }.toTypedArray())))
         // T-115 (DESIGN.md 4.6): the picture is free above; one fade from the bottom only, into the background (rows)
         // T-107: the calm trailer fades the gradient out too, so the video is seen as it is
         // Cinema view: the cover fills the screen; only a soft shade at the bottom (stops: BillboardLogic.verticalFade)
@@ -196,9 +204,9 @@ fun BillboardInfo(item: Item, modifier: Modifier = Modifier) {
             // description at most two lines. Otherwise it runs into the row title.
             // T-103: smaller than before (84 / 66 / 54), like the maintainer's reference picture; same font as the rest of the app
             val classic = General.homeClassic   // T-106
-            val tsz = BillboardLogic.titleSp(c.title.length, classic)
+            val tsz = BillboardLogic.titleSp(c.shownTitle.length, classic)
             Text(
-                raw = true, text = c.title, color = Tok.TextHi, fontSize = spx(tsz), lineHeight = spx(BillboardLogic.titleLineSp(tsz, classic)),
+                raw = true, text = c.shownTitle, color = Tok.TextHi, fontSize = spx(tsz), lineHeight = spx(BillboardLogic.titleLineSp(tsz, classic)),
                 fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             HeroMetaLine(c, m, dots = false)
@@ -216,14 +224,15 @@ fun BillboardInfo(item: Item, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun LiveBillboardInfo(c: Item) {
-    val epg by produceState(emptyList<EpgEntry>(), c.id) { value = runCatching { Epg.now(c) }.getOrDefault(emptyList()) }
+    val shows by cardShows(c)
+    val epg = shows.list.orEmpty()
     val nowE = Epg.current(epg)
     val next = nowE?.let { n -> epg.firstOrNull { it.start >= n.end } }
     Column(Modifier.widthIn(max = dpx(980)), verticalArrangement = Arrangement.spacedBy(dpx(14))) {
         Kicker("LIVE" + (qualityOf(c)?.let { "  ·  " + it.uppercase() } ?: ""))
-        val tsz = BillboardLogic.titleSp(c.title.length)
+        val tsz = BillboardLogic.titleSp(c.shownTitle.length)
         Text(
-            raw = true, text = c.title, color = Tok.TextHi, fontSize = spx(tsz), lineHeight = spx(BillboardLogic.titleLineSp(tsz)),
+            raw = true, text = c.shownTitle, color = Tok.TextHi, fontSize = spx(tsz), lineHeight = spx(BillboardLogic.titleLineSp(tsz)),
             fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
         if (nowE != null) {

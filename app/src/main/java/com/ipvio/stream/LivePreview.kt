@@ -55,9 +55,10 @@ private fun activityOf(c: Context): ComponentActivity? = when (c) {
  * the channel changes, when the app goes to the background, and when the full player starts ([LivePreviewHub]).
  * No sound: the audio track is not even selected. At most 720p and a small buffer. On an error it ends silently (the
  * channel logo stays). A TextureView is used so the preview's gradients and text are drawn over the video.
+ * [onVideo] (T-524) reports true while the video view is on screen (it redraws with every video frame) and false when it goes.
  */
 @Composable
-fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, startDelayMs: Long = BillboardLogic.LIVE_PREVIEW_DELAY_MS) {
+fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, startDelayMs: Long = BillboardLogic.LIVE_PREVIEW_DELAY_MS, onVideo: ((Boolean) -> Unit)? = null) {
     val ctx = LocalContext.current
     val lifecycle = remember(ctx) { activityOf(ctx) }?.lifecycle
     var resumed by remember { mutableStateOf(true) }
@@ -74,7 +75,9 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
     }
     val run = active && resumed && !DevicePerf.reduceVisuals && !DemoMode.active && item.kind == Kind.LIVE
     // T-320b (test builds): LIVE_KEYS = a key press resets the preview (it is disposed and waits again); LIVE_LATE = a longer rest first
-    val keyEpoch = LivePreviewLogic.keyEpoch(Billboard.keyTick, BbSwitch.off(BillboardPerfLogic.LIVE_KEYS))
+    // T-578: the key count is read only with that bit; read always, every key press recomposed the preview
+    val liveKeys = BbSwitch.off(BillboardPerfLogic.LIVE_KEYS)
+    val keyEpoch = LivePreviewLogic.keyEpoch(if (liveKeys) Billboard.keyTick else 0, liveKeys)
     val delayMs = LivePreviewLogic.startDelayMs(startDelayMs, BbSwitch.off(BillboardPerfLogic.LIVE_LATE))
     var started by remember(item.id, run, keyEpoch) { mutableStateOf(false) }
     LaunchedEffect(item.id, run, keyEpoch) {
@@ -110,11 +113,13 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
                 .setBufferDurationsMs(bp[0], bp[1], bp[2], bp[3])
                 .setTargetBufferBytes(bp[4])
                 .build()
+            val headerHolder = StreamHeaderHolder()   // T-379a
             ExoPlayer.Builder(ctx, SoftAudio.factory(ctx))
                 .setLoadControl(lc)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http)))))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http, headerHolder)))))
                 .build()
                 .also { p ->
+                    StreamHeaders.bind(p, headerHolder)
                     p.volume = 0f
                     p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
@@ -128,6 +133,12 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
                 }
         }.getOrNull()
     } ?: return
+    val videoNow = androidx.compose.runtime.rememberUpdatedState(onVideo)
+    val video = !failed
+    DisposableEffect(player, video) {
+        if (video) videoNow.value?.invoke(true)
+        onDispose { if (video) videoNow.value?.invoke(false) }
+    }
     DisposableEffect(player) {
         LivePreviewHub.player = player
         onDispose {

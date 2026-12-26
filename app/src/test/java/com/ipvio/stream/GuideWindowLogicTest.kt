@@ -88,5 +88,20 @@ class GuideWindowLogicTest {
         val win = day + 18 * 3600 + 1800
         assertEquals(false, GuideWindowLogic.leftGoesToChannel(day + 19 * 3600, win))
     }
-}
 
+    @Test fun nearestFirstGivesTheOrderOfSortingByDistance() {
+        for (size in listOf(0, 1, 2, 7, 50)) for (idx in 0 until maxOf(size, 1)) for (count in listOf(0, 1, 5, 17, 100)) {
+            val expected = (0 until size).sortedBy { kotlin.math.abs(it - idx) }.take(count)
+            assertEquals("size $size idx $idx count $count", expected, GuideWindowLogic.nearestFirst(size, idx, count))
+        }
+    }
+
+    @Test fun preloadStepsKeepTheOrderAndLoadTheScreenFirstEightAtATime() {
+        val order = (0 until 80).toList()
+        val steps = GuideWindowLogic.preloadSteps(order, 7)
+        assertEquals(order, steps.flatten())
+        assertEquals(listOf(8, 6), steps.take(2).map { it.size })
+        assertEquals(3, steps[2].size)
+        assertEquals(listOf(listOf(1, 2)), GuideWindowLogic.preloadSteps(listOf(1, 2), 7))
+    }
+}

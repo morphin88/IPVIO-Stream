@@ -10,3 +10,19 @@ bei 	piece of "at {#0} min": the whole text has a row (bei {#0} Min)
 und	ISO language code "und" (undetermined), compared with a track language
 Das Portal hat keine Sender geliefert{…}. MAC-Adresse und Abo beim Anbieter prüfen.	built with " (reason)" before the full stop; translated by the row with ({0}) in DictT247.kt
 Datum	label of the Sports Hub Schedule day picker: the pill has an icon, so DropdownPill shows only the value and never the label
+Angaben unvollständig	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+Backup-Server ungültig	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+gültige Adresse eingeben	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+zu groß für den Speicher	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+Keine Sender in der Playlist	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+M3U-Datei	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+Playlist-Datei	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+Server nicht gefunden	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+Playlist nicht gefunden	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+Ungültige Adresse	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+keine gültige Playlist	piece of an error text, compared by ImportFlowLogic.help; the whole text has a row
+highlights|highlight|zusammenfassung|kompakt|best of|resumen|resume|sintesi|ozet|skrot|rückblick|recap|alle tore|goals|обзор|ملخص|集锦	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown
+folge	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown
+der	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown
+das	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown
+männer	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown

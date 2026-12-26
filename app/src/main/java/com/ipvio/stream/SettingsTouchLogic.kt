@@ -15,9 +15,6 @@ object SettingsTouchLogic {
     /** P2: the phone-search card (QR, address, code) scrolls inside the screen on touch; on TV it is the fixed card. */
     fun cardScrolls(touch: Boolean): Boolean = touch
 
-    /** P6: height of the Live view panel controls (chips, segments, "Done") in design dp; touch raises it with `touchHeight`. */
-    const val LIVE_CONTROL_DP = 32
-
     /** P4: rows of long pills wrap onto the next line on touch; on TV they stay a single row. */
     fun wrapPillRows(touch: Boolean): Boolean = touch
 

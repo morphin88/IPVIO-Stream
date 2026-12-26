@@ -67,6 +67,8 @@ fun Modifier.returnLevel(): Modifier {
 }
 
 object LastFocus {
+    /** T-639: the live channel opened last, also when it did not play: Back from the player returns to it. */
+    @Volatile var channel: String? = null
     var pending: String? = null
 }
 
@@ -126,10 +128,10 @@ object AppNav {
     var pendingVodCats by androidx.compose.runtime.mutableIntStateOf(-1)
     /** Same for the "All movies" grid (consumed by the movie area). */
     var openBrowseSignal by androidx.compose.runtime.mutableIntStateOf(0)
-    /** View settings preview: scroll the home screen to the first of these block keys ("a|b"); "" = nothing, "top" = to the top. */
-    var homeScrollKey by androidx.compose.runtime.mutableStateOf("")
     /** Player open? Then the background refresh postpones reloading the playlist (no stutter in the middle of a movie). */
     @Volatile var playing = false
+    /** T-376d: `BackupFlowLogic.NOTE_*` code of the restart after a restore; shown once as a toast, then cleared. Never stored. */
+    @Volatile var restoreNote: String? = null
     /** Channel to be opened (tapping a reminder notification). */
     var openChannel by androidx.compose.runtime.mutableStateOf<String?>(null)
     @Volatile var leftByUser = false
@@ -143,6 +145,8 @@ object AppNav {
     var testOpenSignal by androidx.compose.runtime.mutableIntStateOf(0)
     /** Open the TV guide at the next start of the player (Live TV > "TV guide"). */
     @Volatile var openGuide = false
+    /** T-387: the TV guide asked for the settings page in [SettingsNav.openPage]: the player closes into the settings (read once). */
+    @Volatile var settingsAfterPlayer = false
     /** T-178: show of the Archive page to play from the archive as soon as the player has opened that channel (channel id, show). */
     @Volatile var archiveShow: Pair<String, EpgEntry>? = null
     /** T-160c: Live TV category a colour key asked for (consumed by LiveTab); null = none. */

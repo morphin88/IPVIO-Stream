@@ -113,4 +113,44 @@ class PhoneEditLogicTest {
         assertTrue(html.contains("00:1A:79:12:34:56"))
         assertFalse(html.contains("name=\"url\""))
     }
+
+    // ───── T-619: delete on the /edit page
+
+    private val two = listOf(
+        PhoneEditLogic.Row(7, "A <1>", "http://a.tld/get.php?username=u&password=secret", 0, emptyList(), PhoneEditLogic.KIND_XTREAM),
+        PhoneEditLogic.Row(8, "B", "http://user:secret@b.tld:8080/p.m3u", 0, emptyList(), PhoneEditLogic.KIND_M3U),
+    )
+
+    @Test
+    fun everyPlaylistHasItsOwnDeleteForm() {
+        val html = PhoneEditLogic.editPage(two, "4321", listOf("a", "b", "c"))
+        assertEquals(2, Regex("action=\"/edit/delete\"").findAll(html).count())
+        assertFalse(html.contains("name=\"confirm\""))
+    }
+
+    @Test
+    fun deleteAsksFirstAndDeletesOnlyWithConfirmation() {
+        val ask = PhoneEditLogic.deleteStep("code=4321&i=8", two)
+        assertEquals(PhoneEditLogic.DeleteStep.Ask(two[1]), ask)
+        assertEquals(PhoneEditLogic.DeleteStep.Ask(two[1]), PhoneEditLogic.deleteStep("code=4321&i=8&confirm=0", two))
+        assertEquals(PhoneEditLogic.DeleteStep.Delete(8), PhoneEditLogic.deleteStep("code=4321&i=8&confirm=1", two))
+    }
+
+    @Test
+    fun deleteOfAnUnknownPlaylistDoesNothing() {
+        assertEquals(PhoneEditLogic.DeleteStep.Gone, PhoneEditLogic.deleteStep("code=4321&confirm=1", two))
+        assertEquals(PhoneEditLogic.DeleteStep.Gone, PhoneEditLogic.deleteStep("code=4321&i=9&confirm=1", two))
+        assertEquals(PhoneEditLogic.DeleteStep.Gone, PhoneEditLogic.deleteStep("code=4321&i=x&confirm=1", two))
+    }
+
+    @Test
+    fun questionPageNamesThePlaylistWithoutItsLogin() {
+        val html = PhoneEditLogic.confirmDeletePage(two[0], "4321")
+        assertTrue(html.contains("A &lt;1&gt;"))
+        assertTrue(html.contains("a.tld"))
+        assertFalse(html.contains("secret"))
+        assertTrue(html.contains("name=\"confirm\" value=\"1\""))
+        assertTrue(html.contains("Cancel"))
+        assertEquals("b.tld:8080", PhoneEditLogic.hostLabel(two[1]))
+    }
 }

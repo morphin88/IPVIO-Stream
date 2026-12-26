@@ -4,13 +4,13 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 data class Person(val id: Int, val name: String, val role: String?, val photo: String?)
 data class Credits(val cast: List<Person>, val directors: List<Person>, val similar: List<Ref>)
@@ -28,11 +28,12 @@ object CreditsRepo {
     private const val IMG = "https://image.tmdb.org/t/p/"
     private const val TTL = 14L * 24 * 3600 * 1000
     private val client = Net.base
-    private val mem = ConcurrentHashMap<String, Credits>()
-    private val persons = ConcurrentHashMap<String, PersonInfo>()
+    // T-587: with a limit; the cast is also stored as a file, a person is asked for again
+    private val mem = LruCache<String, Credits>(100)
+    private val persons = LruCache<String, PersonInfo>(50)
     var lastError by mutableStateOf<String?>(null)
 
-    /** Clear on memory shortage (everything is also available as a file). */
+    /** Clear on memory shortage. */
     fun trim() { mem.clear(); persons.clear() }
 
     /** A person only once (several roles merged) – duplicate IDs made the cast row crash. */
@@ -42,10 +43,13 @@ object CreditsRepo {
             a.copy(role = if (roles.isEmpty()) null else roles.joinToString(" / "), photo = a.photo ?: b.photo)
         }
 
-    private fun httpGet(url: String): String? = try {
-        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+    /** Call on a background thread. Ends with the coroutine: leaving the page is no error (T-587). */
+    private suspend fun httpGet(url: String): String? = try {
+        client.newCall(Request.Builder().url(url).build()).readCancellable { r ->
             if (r.isSuccessful) { lastError = null; r.body?.string() } else { lastError = "TMDB antwortet mit Fehler ${r.code}"; null }
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         lastError = "Keine Verbindung zu TMDB (${e.javaClass.simpleName})"
         null
@@ -168,8 +172,8 @@ object CreditsRepo {
         val pk = id.toString() + Lang.code()
         persons[pk]?.let { return it }
         return withContext(Dispatchers.IO) {
-            val base = "https://api.themoviedb.org/3/person/$id?api_key=${Config.TMDB_KEY}&append_to_response=combined_credits"
-            val body = httpGet("$base&language=${Lang.tmdb()}") ?: return@withContext null
+            val base = "https://api.themoviedb.org/3/person/$id?api_key=${Config.TMDB_KEY}"
+            val body = httpGet("$base&append_to_response=combined_credits&language=${Lang.tmdb()}") ?: return@withContext null
             try {
                 val o = JSONObject(body)
                 var bio = o.s("biography")

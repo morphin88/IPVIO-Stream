@@ -80,6 +80,9 @@ object BillboardBakeLogic {
         "$url|${windowW}x$windowH|${if (cinema) "c" else "k"}|${if (readShade) "s" else "-"}|${Math.round(dim * 1000)}|$bgArgb" +
             (if (half) "|half" else "")   // T-320c: the half-size bake never mixes with the normal one; the normal key is unchanged
 
+    /** T-579: the result of [make]; null when there is no memory for it, after [freeUp] gave back what can be made again. */
+    inline fun <T : Any> orNone(freeUp: () -> Unit, make: () -> T): T? = try { make() } catch (e: OutOfMemoryError) { freeUp(); null }
+
     /**
      * T-295: share of the live shades (reading shade, fade from the bottom, darkening) that are drawn over the content, 0..1.
      * A baked picture carries its own shades, so none are drawn over it; with a hole for the trailer, without a baked picture (live channel,
@@ -99,6 +102,42 @@ object BillboardBakeLogic {
      */
     fun modulateAlpha(cheap: Boolean, hole: Boolean, hasPicture: Boolean, fading: Boolean, shadeLive: Boolean = false): Boolean =
         cheap && !hole && hasPicture && !fading && !shadeLive   // T-320c: a picture plus a shade over it are two draws, so only a group buffer gives the same pixels
+
+    /**
+     * T-524: true while the live pieces stand still (placeholder, channel still or logo, shades), so they are kept in one offscreen
+     * layer and only copied per frame: no baked picture and no fade between pictures, no trailer hole and no preview [videos].
+     */
+    fun stillLayer(hole: Boolean, hasPicture: Boolean, fading: Boolean, videos: Int): Boolean =
+        !hole && !hasPicture && !fading && videos == 0
+
+    /**
+     * T-524: true when the gradients may be drawn over the video box of a live channel only: a preview runs and everything else under
+     * them is the theme background, on which gradients of the same colour change nothing.
+     */
+    fun shadeVideoBoxOnly(live: Boolean, hole: Boolean, hasPicture: Boolean, fading: Boolean, videos: Int): Boolean =
+        live && !hole && !hasPicture && !fading && videos > 0
+
+    /** A part of the window in whole pixels. */
+    data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    /**
+     * T-524: the video box of `LiveBackdropBox` (72 % of the width, 16:9, at the top of the end side) in a window of [w] x [h] pixels,
+     * rounded outwards; null when it is higher than the window (then the layout sizes it differently and nothing is cut).
+     */
+    fun videoBox(w: Float, h: Float, rtl: Boolean): Box? {
+        if (w <= 0f || h <= 0f) return null
+        val bw = w * VIDEO_W
+        val bh = bw * 9f / 16f
+        if (bh > h) return null
+        val left = if (rtl) 0f else w - bw
+        return Box(
+            kotlin.math.floor(left.toDouble()).toInt() - 1, 0,
+            kotlin.math.ceil((left + bw).toDouble()).toInt() + 1, kotlin.math.ceil(bh.toDouble()).toInt() + 1
+        )
+    }
+
+    /** Width of the video box of a live channel, share of the window width. */
+    const val VIDEO_W = 0.72f
 
     /**
      * T-296: true when the billboard paints the whole root rect (r...) opaque in this frame, so the root background can be left out:

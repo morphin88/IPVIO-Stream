@@ -72,8 +72,8 @@ object HomeSnapshotLogic {
      * list is not there yet, and not while a heavy load (loading screen), a language or content question, or an error has to
      * be shown instead.
      */
-    fun use(tab: Int, listEmpty: Boolean, startupPending: Boolean, hasSnap: Boolean, heavyLoading: Boolean, asking: Boolean, hasError: Boolean): Boolean =
-        tab == 0 && listEmpty && startupPending && hasSnap && !heavyLoading && !asking && !hasError
+    fun use(tab: Int, listEmpty: Boolean, startupPending: Boolean, hasSnap: Boolean, heavyLoading: Boolean, asking: Boolean, hasError: Boolean, reparsing: Boolean = false): Boolean =
+        tab == 0 && listEmpty && startupPending && hasSnap && (!heavyLoading || reparsing) && !asking && !hasError
 
     /**
      * The snapshot is written only for one playlist shown on its own, without a sublist and without a playlist selection of

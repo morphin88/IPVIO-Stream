@@ -75,13 +75,6 @@ class BrowseTouchLogicTest {
     }
 
     @Test
-    fun yearGridShowsBothRowsOnTouch() {
-        assertEquals(64, BrowseTouchLogic.yearGridHeightDp(false, 48))
-        assertEquals(100, BrowseTouchLogic.yearGridHeightDp(true, 48))
-        assertEquals(144, BrowseTouchLogic.yearGridHeightDp(true, 70))
-    }
-
-    @Test
     fun cinemaHintOpensTheDetailOnlyOnTouchWithAShownTitle() {
         assertTrue(BrowseTouchLogic.hintOpensDetail(true, true, false))
         assertFalse(BrowseTouchLogic.hintOpensDetail(false, true, false))

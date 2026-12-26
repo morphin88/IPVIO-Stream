@@ -109,4 +109,34 @@ class ClassifierLogicTest {
     fun targetLineHasNumbersOnly() {
         assertEquals("Genre detection target: 6000 of 220394 titles, 123 TMDB requests so far", ClassifierLogic.targetLine(220_394, 6_000, 123))
     }
+
+    @Test fun withoutAFailedRequestTheWholeBatchCounts() {
+        val step = ClassifierLogic.settle(listOf("a", "b", "c"), requestFailed = false) { it == "b" }
+        assertEquals(3, step.finished)
+        assertEquals(emptyList<String>(), step.retry)
+    }
+
+    @Test fun withAFailedRequestOnlyAnsweredTitlesCountAndTheOthersAreRetried() {
+        val step = ClassifierLogic.settle(listOf("a", "b", "c"), requestFailed = true) { it != "a" }
+        assertEquals(1, step.finished)
+        assertEquals(listOf("b", "c"), step.retry)
+    }
+
+    @Test fun theWaitDoublesUpToFiveMinutes() {
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 80_000L), (1..5).map { ClassifierLogic.retryDelayMs(it) })
+        assertEquals(300_000L, ClassifierLogic.retryDelayMs(10))
+    }
+
+    @Test fun whichAnswersAreWorthAnotherTry() {
+        assertEquals(listOf(true, true, true), listOf(429, 500, 503).map { ClassifierLogic.transientStatus(it) })
+        assertEquals(listOf(false, false, false), listOf(200, 401, 404).map { ClassifierLogic.transientStatus(it) })
+        assertEquals(true, ClassifierLogic.keyRejected(401))
+        assertEquals(false, ClassifierLogic.keyRejected(404))
+    }
+
+    @Test fun theIndexIsSavedEvery500TitlesButNotWithinAMinute() {
+        assertEquals(false, ClassifierLogic.saveDue(499, 120_000))
+        assertEquals(false, ClassifierLogic.saveDue(500, 59_999))
+        assertEquals(true, ClassifierLogic.saveDue(500, 60_000))
+    }
 }

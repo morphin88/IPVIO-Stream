@@ -87,4 +87,34 @@ class MediaProbeLogicTest {
         assertEquals("5.1", MediaProbeLogic.channels(6))
         assertEquals("3ch", MediaProbeLogic.channels(3))
     }
+
+    // T-380: quality chip and tracks line of the two-column series page
+    @Test fun qualityChipListsPlaylistQualitiesLowToHighThenCodecAndChannels() {
+        val info = MediaProbeLogic.describe(listOf(
+            video(MediaProbeLogic.VIDEO_H265, 1920, 1080),
+            audio(MediaProbeLogic.AUDIO_AC3, 2, "de"),
+            audio(MediaProbeLogic.AUDIO_AC3, 6, "ja"),
+        ))
+        assertEquals("HD · 4K · HEVC · 5.1", MediaProbeLogic.qualityChip(listOf("4K", "HD"), info))
+    }
+
+    @Test fun qualityChipUsesTheFileQualityWithoutPlaylistQualities() {
+        val info = MediaProbeLogic.describe(listOf(video(MediaProbeLogic.VIDEO_H264, 1280, 720, MediaProbeLogic.TRANSFER_HLG)))
+        assertEquals("HD · H.264 · HLG", MediaProbeLogic.qualityChip(emptyList(), info))
+    }
+
+    @Test fun qualityChipWithoutAnyDataIsNull() {
+        assertNull(MediaProbeLogic.qualityChip(emptyList(), null))
+        assertEquals("FHD", MediaProbeLogic.qualityChip(listOf("FHD"), null))
+    }
+
+    @Test fun tracksLineHasOnlyAudioAndSubtitles() {
+        val info = MediaProbeLogic.describe(listOf(
+            video(MediaProbeLogic.VIDEO_H265, 3840, 2160),
+            audio(MediaProbeLogic.AUDIO_AC3, 2, "de"),
+            sub("text/vtt", "de"),
+        ))
+        assertEquals("Ton: Deutsch (AC-3 2.0)     Untertitel: Deutsch",
+            MediaProbeLogic.tracksLine(info, { names[it] }, "Ton", "Untertitel"))
+    }
 }

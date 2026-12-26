@@ -38,7 +38,7 @@ object TraktSync {
     var status by mutableStateOf("")
         private set
 
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(c: Context) = Profiles.sp(c, PREFS)
 
     fun lastSyncMs(c: Context): Long = prefs(c).getLong(LAST, 0L)
     fun lastSummary(c: Context): String = prefs(c).getString(SUMMARY, "") ?: ""
@@ -51,7 +51,7 @@ object TraktSync {
     /** App start: sync when connected, a playlist is loaded and the interval setting says it is due. */
     fun autoSync(c: Context) {
         val app = c.applicationContext
-        if (running || !TraktAuth.isConnected(app)) return
+        if (running || TraktAuth.stored(app) == null) return   // T-562: decrypted in the worker, not here on the main thread
         if (!TraktSyncLogic.autoDue(System.currentTimeMillis(), lastSyncMs(app), autoInterval(app))) return
         if (PlaylistStore.channels.isEmpty()) return
         syncAsync(app)
@@ -63,7 +63,7 @@ object TraktSync {
         if (running) return
         running = true
         scope.launch {
-            val r = try { run(app) } catch (e: Exception) { Result.NETWORK } finally { running = false }
+            val r = try { runCurrent(app) } catch (e: Exception) { Result.NETWORK } finally { running = false }
             status = when (r) {
                 Result.OK -> lastSummary(app)
                 Result.NOT_CONNECTED -> "Nicht mit Trakt verbunden."
@@ -77,31 +77,54 @@ object TraktSync {
     /** Disconnect: ends the sign-in at Trakt (best effort), deletes the tokens and the Trakt categories. Marks stay. */
     fun disconnect(c: Context) {
         val app = c.applicationContext
-        val t = TraktAuth.load(app)
+        val signIn = TraktAuth.stored(app)
         TraktAuth.signOut(app)
         for (st in ListImportLogic.Status.values()) ImportedLists.set(app, "Trakt", st, emptyList())
         prefs(app).edit().remove(LAST).remove(SUMMARY).apply()
         status = ""
-        if (t != null) scope.launch {
-            runCatching {
-                val body = JSONObject().put("token", t.access).put("client_id", BuildConfig.TRAKT_CLIENT_ID.trim()).toString()
-                Net.base.newCall(Request.Builder().url(TraktSyncLogic.API_URL + "/oauth/revoke").post(body.toRequestBody(JSON)).build()).execute().close()
-            }
+        if (signIn != null) scope.launch { TraktAuth.read(signIn)?.let { revoke(it.access) } }
+    }
+
+    /** Ends an access at Trakt (best effort). */
+    private fun revoke(access: String) {
+        runCatching {
+            val body = JSONObject().put("token", access).put("client_id", BuildConfig.TRAKT_CLIENT_ID.trim()).toString()
+            Net.base.newCall(Request.Builder().url(TraktSyncLogic.API_URL + "/oauth/revoke").post(body.toRequestBody(JSON)).build()).execute().close()
         }
     }
 
-    private suspend fun run(c: Context): Result {
-        var tokens = TraktAuth.load(c) ?: return Result.NOT_CONNECTED
+    /** T-562: "Disconnect" during a sync ends it without a trace; a new sign-in made in the meantime is synced instead. */
+    private suspend fun runCurrent(c: Context): Result {
+        while (true) run(c)?.let { return it }
+    }
+
+    /** One sync with the stored sign-in. Null when that sign-in was removed or replaced meanwhile; then nothing was written. */
+    private suspend fun run(c: Context): Result? {
+        val profile = Profiles.active   // T-526: a profile switch must not get this account's titles
+        var signIn = TraktAuth.stored(c) ?: return Result.NOT_CONNECTED   // T-562: changes with every renewal
+        var t = TraktAuth.read(signIn) ?: return Result.NOT_CONNECTED
         val clientId = BuildConfig.TRAKT_CLIENT_ID.trim()
         if (!TraktLogic.hasClientId(clientId)) return Result.NOT_CONNECTED
-        if (!TraktLogic.isAccessValid(System.currentTimeMillis(), tokens.expiresAtMs)) {
-            tokens = refresh(c, tokens, clientId) ?: return Result.SIGN_IN_AGAIN
+        /** Renews the access. Null when it worked, otherwise why not. */
+        fun renew(): TraktSignInLogic.Failure? {
+            val (code, n) = refresh(t, clientId)
+            val enc = n?.let { TraktAuth.renew(c, signIn, it) }
+            if (n != null && enc != null) { t = n; signIn = enc; return null }
+            val f = TraktSignInLogic.failure(code, same = TraktAuth.stored(c) == signIn)
+            if (n != null && f == TraktSignInLogic.Failure.CHANGED) revoke(n.access)   // nobody holds this access any more
+            return f
         }
-        val items = PlaylistStore.channels
+        fun resultOf(f: TraktSignInLogic.Failure): Result? = when (f) {
+            TraktSignInLogic.Failure.REFUSED -> Result.SIGN_IN_AGAIN
+            TraktSignInLogic.Failure.UNREACHABLE -> Result.NETWORK
+            TraktSignInLogic.Failure.CHANGED -> null
+        }
+        if (!TraktLogic.isAccessValid(System.currentTimeMillis(), t.expiresAtMs)) renew()?.let { return resultOf(it) }
+        // S16-12: private titles last, so a title that also exists in a normal category is found there
+        val items = ListImportLogic.privateLast(PlaylistStore.channels, if (PrivateCats.active) PrivateCats::isPrivate else null)
         if (items.isEmpty()) return Result.NO_PLAYLIST
 
         // On 401 the token is renewed once and the list read again
-        var t = tokens
         fun read(path: (Int) -> String): String? {
             val all = org.json.JSONArray()
             var page = 1
@@ -126,7 +149,7 @@ object TraktSync {
         var lists = readAll()
         if (lists == null) {
             // Either the network failed or the token was refused: renew once and try again
-            t = refresh(c, t, clientId) ?: return if (lastRefused) Result.SIGN_IN_AGAIN else Result.NETWORK
+            renew()?.let { return resultOf(it) }
             lists = readAll() ?: return Result.NETWORK
         }
 
@@ -135,21 +158,32 @@ object TraktSync {
         val watchlist = TraktSyncLogic.parseWatchlist(lists[2], false) + TraktSyncLogic.parseWatchlist(lists[3], true)
         // T-108 (E20): database mode: matched against the whole database in one pass (memory holds only the window)
         val hits = DbMatch.hits(c) ?: { rows: List<ListImportLogic.Row> -> ListImportLogic.hitsChunks(rows, sequenceOf(items)) }
+        // S16-12: private titles found stay in the stored lists (not shown), but get no watched mark and are not counted
+        val hidden = HashSet<String>()
         val plan = TraktSyncLogic.plan(
-            movies, shows, watchlist, hits,
+            movies, shows, watchlist, { rows -> hits(rows).also { found -> for (i in found) if (i != null && PrivateCats.isPrivate(i)) hidden.add(i.id) } },
             existing = { id -> EpProgress.of(c, id).keys.takeIf { it.isNotEmpty() } },
             stored = EpProgress.count(c),
             capacity = EpProgress.capacity(),
         )
-        withContext(Dispatchers.Main) {
+        val nWatched = plan.watchedIds.count { it !in hidden }
+        val nWatchlist = plan.watchlistIds.count { it !in hidden }
+        val marks = plan.marks.filterKeys { it !in hidden }
+        val summary = "$nWatched gesehen · $nWatchlist auf der Merkliste"
+        // T-562: checked and written on the main thread, where "Disconnect" runs too, so none of it can follow a disconnect
+        val same = withContext(Dispatchers.Main) {
+            if (profile != Profiles.active) return@withContext true
+            if (TraktAuth.stored(c) != signIn) return@withContext false
             ImportedLists.set(c, "Trakt", ListImportLogic.Status.WATCHED, plan.watchedIds)
             ImportedLists.set(c, "Trakt", ListImportLogic.Status.WATCHLIST, plan.watchlistIds)
-            for ((id, keys) in plan.marks) EpProgress.addWatched(c, id, keys)
+            for ((id, keys) in marks) EpProgress.addWatched(c, id, keys)
             PlaylistStore.syncRefs(c)   // T-108 (R3): database mode: the found titles join the in-memory window
+            prefs(c).edit().putLong(LAST, System.currentTimeMillis()).putString(SUMMARY, summary).apply()
+            true
         }
-        val summary = "${plan.watchedIds.size} gesehen · ${plan.watchlistIds.size} auf der Merkliste"
-        prefs(c).edit().putLong(LAST, System.currentTimeMillis()).putString(SUMMARY, summary).apply()
-        Diag.note("Trakt sync: ${plan.read} titles read, ${plan.watchedIds.size} watched and ${plan.watchlistIds.size} on the watchlist found in the playlist, ${plan.marks.size} titles got watched marks")
+        if (!same) return null
+        if (profile != Profiles.active) return Result.OK
+        Diag.note("Trakt sync: ${plan.read} titles read, $nWatched watched and $nWatchlist on the watchlist found in the playlist, ${marks.size} titles got watched marks")
         return Result.OK
     }
 
@@ -165,23 +199,18 @@ object TraktSync {
         null
     }
 
-    /** True when the last refresh was refused by Trakt (not a network error): the user must sign in again. */
-    @Volatile private var lastRefused = false
-
-    private fun refresh(c: Context, t: TraktLogic.Tokens, clientId: String): TraktLogic.Tokens? {
-        lastRefused = false
+    /** Asks Trakt for new tokens: the HTTP code (null = no answer) and the tokens (null = none usable). Stores nothing. */
+    private fun refresh(t: TraktLogic.Tokens, clientId: String): Pair<Int?, TraktLogic.Tokens?> {
         val body = TraktSyncLogic.refreshBody(t.refresh, clientId, TraktLogic.REDIRECT_URI).toRequestBody(JSON)
-        val raw = try {
+        val (code, raw) = try {
             Net.base.newCall(Request.Builder().url(TraktLogic.TOKEN_URL).header("User-Agent", "IPVIO Stream/" + BuildConfig.VERSION_NAME).post(body).build()).execute().use { r ->
-                if (!r.isSuccessful) { lastRefused = r.code in 400..499; return null }
-                r.body?.string().orEmpty()
+                if (!r.isSuccessful) return r.code to null
+                r.code to r.body?.string().orEmpty()
             }
         } catch (e: Exception) {
-            return null
+            return null to null
         }
-        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-        val n = TraktLogic.tokensFrom(o.optString("access_token"), o.optString("refresh_token"), o.optLong("expires_in", 0L), System.currentTimeMillis())
-            ?: return null
-        return if (TraktAuth.save(c, n)) n else null
+        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return code to null
+        return code to TraktLogic.tokensFrom(o.optString("access_token"), o.optString("refresh_token"), o.optLong("expires_in", 0L), System.currentTimeMillis())
     }
 }

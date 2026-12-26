@@ -9,8 +9,8 @@ package com.ipvio.stream
  */
 object PlayerUaLogic {
 
-    /** A shown playlist: its stored address and whether it opted into the app identifier. */
-    data class Source(val url: String, val native: Boolean)
+    /** A shown playlist: its stored address, whether it opted into the app identifier, and its own identifier (#507). */
+    data class Source(val url: String, val native: Boolean, val custom: String = "")
 
     private val HOST = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^/?#@]*@)?([^/:?#\\[\\]]+)")
 
@@ -29,16 +29,25 @@ object PlayerUaLogic {
         val extra = groups.flatMap { g ->
             val main = g.firstOrNull()?.let { hostOf(it) } ?: return@flatMap emptyList()
             val src = sources.firstOrNull { hostOf(it.url) == main } ?: return@flatMap emptyList()
-            g.drop(1).map { Source(it, src.native) }
+            g.drop(1).map { Source(it, src.native, src.custom) }
         }
         return sources + extra
+    }
+
+    /** T-628: the request [streamUrl] carries an identifier the user typed; no automatic other one replaces it after a 403. */
+    fun usesCustom(streamUrl: String, sources: List<Source>): Boolean {
+        val sent = forStream(streamUrl, sources, "")
+        return sources.any { it.custom.isNotEmpty() && it.custom == sent }
     }
 
     /** User-Agent for one stream request [streamUrl], given the shown playlists [sources] (first match wins). */
     fun forStream(streamUrl: String, sources: List<Source>, appVersion: String): String {
         val host = hostOf(streamUrl) ?: return PlaylistUaLogic.VLC
-        val src = sources.firstOrNull { hostOf(it.url) == host } ?: return PlaylistUaLogic.VLC
+        // T-628: an M3U list often streams from other hosts than its own. Those get an own identifier only when every shown
+        // playlist has that same one; otherwise it is not clear whose stream it is, and another provider must not get it.
+        val src = sources.firstOrNull { hostOf(it.url) == host }
+            ?: return sources.map { it.custom }.distinct().singleOrNull()?.ifEmpty { null } ?: PlaylistUaLogic.VLC
         if (StalkerLogic.isSource(src.url)) return StalkerLogic.UA
-        return PlaylistUaLogic.pick(src.native, appVersion)
+        return PlaylistUaLogic.pick(src.native, appVersion, src.custom)
     }
 }

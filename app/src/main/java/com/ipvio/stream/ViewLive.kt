@@ -1,256 +1,68 @@
 package com.ipvio.stream
 
-import android.content.Context
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.toSize
 
 /**
- * Live preview of the "View" settings: the real app stays visible (no dimming) and the settings sit in a slim bar at the
- * bottom (or top). One click on a choice applies it at once and the choice is clearly marked, so the home screen, the lists
- * and the sidebar change in front of your eyes with your own titles.
+ * State of the Appearance studio (T-388, [AppearanceStudio]): the settings pages View, Design and colour, Menu and Customize home
+ * show their settings in a rail and the real app, drawn smaller, next to it. The app behind reads [spot] to show the place that changes.
  */
 object ViewLive {
     var active by mutableStateOf(false)
-    /** Selected sub page of the View settings (0 cards, 1 sidebar, 2 grid, 3 home, 4 categories). Shared with the settings page. */
-    var tab by mutableIntStateOf(0)
-    /** Bar at the top instead of the bottom. */
-    var atTop by mutableStateOf(false)
-    /** Card that is shown highlighted (expanded preview) on the home screen while the cards are edited. */
+        private set
+    /** Open settings page (a page of [StudioLogic.PAGES]). */
+    var page by mutableIntStateOf(StudioLogic.HOME)
+        private set
+    /** Area that is open again when the studio closes. */
+    var returnTab = MenuLogic.SETTINGS
+        private set
+    var spot by mutableStateOf(StudioLogic.TOP)
+    /** Card that is shown highlighted (expanded preview) while "Preview on highlight" is edited. */
     var demoId by mutableStateOf<String?>(null)
+    /** The marked block is switched on but not on the home screen (it has no content). */
+    var missing by mutableStateOf(false)
+    /** Place of the app on the screen (px): the studio window covers everything around the preview, also next to a cutout. */
+    var area by mutableStateOf<Rect?>(null)
+    /** Tile of the settings overview that gets the focus when it opens again (-1 = the first one). Read once. */
+    var tile = -1
+
+    /** Row that gets the focus (settings search); null = the first one. */
+    var row: String? = null
+        private set
+
+    fun open(page: Int, from: Int, row: String? = null) {
+        this.page = page; this.row = row; returnTab = from; spot = StudioLogic.start(page); demoId = null; missing = false; active = true
+    }
+
+    /** T-430: size of one app dp the studio is drawn with (0 = not yet known); the preview frame keeps to it during a size trial. */
+    var dp by mutableFloatStateOf(0f)
+
+    fun close() { StudioTrial.end(); active = false; demoId = null; missing = false; Look.trial = null; dp = 0f }
+
+    /** T-389: the app behind is the simple mode screen, although the mode is off. */
+    val simple: Boolean get() = active && page == StudioLogic.BOOMER
+
+    /** The preview is quiet: no trailer and no channel preview runs in it. */
+    val demo: StudioLogic.Demo get() = if (active) spot.demo else StudioLogic.Demo.NONE
 }
 
-// T-224j (P6): chips, segments and "Done" use touchHeight (48 real dp on touch, 32 dp on TV)
-private val LIVE_TABS = listOf("Karten", "Seitenleiste", "Raster", "Startseite", "Kategorien")
-
-/** Small choice chip: the chosen one is filled and has a check mark, the highlighted one is white. */
-@Composable
-internal fun LChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusField)   // B-132: chips are rectangles
-    // T-114: glass with a 1 dp line at rest, white when focused (DESIGN.md 4.1)
-    Row(
-        Modifier.height(touchHeight(SettingsTouchLogic.LIVE_CONTROL_DP.dp)).clip(shape)
-            .background(if (f) DS.FocusFill else if (selected) Accent1 else DS.Overlay3)
-            .border(DS.Line, if (f) DS.FocusFill else if (selected) AccentMark else DS.GlassLine, shape)
-            .onFocusChanged { f = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        if (selected) AppIcon(AIcon.Check, if (f) DS.FocusInk else OnAccent, size = 14.dp)
-        Text(label, color = if (f) DS.FocusInk else if (selected) OnAccent else Color.White, fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-    }
-}
-
-/**
- * One setting: small label and its choices as one segmented control (T-163). The chosen segment is a lighter surface with bold text,
- * the focused one is white. The green check chips are gone: green with a check marked tabs, choices and "Done" alike.
- */
-@Composable
-private fun LRow(label: String, choices: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    val shape = RoundedCornerShape(DS.RadiusField)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = Muted, fontSize = 15.sp, maxLines = 1)
-        Row(Modifier.clip(shape).background(DS.Overlay1).border(DS.Line, DS.GlassLine, shape)) {
-            choices.forEachIndexed { i, c -> LSegment(c, selected == i) { onPick(i) } }
-        }
-    }
-}
-
-@Composable
-private fun LSegment(label: String, selected: Boolean, onClick: () -> Unit) {
-    var f by remember { mutableStateOf(false) }
-    Box(
-        Modifier.height(touchHeight(SettingsTouchLogic.LIVE_CONTROL_DP.dp)).clip(RoundedCornerShape(DS.RadiusField))
-            .background(if (f) DS.FocusFill else if (selected) DS.Overlay4 else Color.Transparent)
-            .onFocusChanged { f = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = if (f) DS.FocusInk else if (selected) Color.White else Muted, fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-    }
-}
-
-/** "Done": the one primary action of the bar, a white pill (an action is not a chosen state, so no green check). */
-@Composable
-internal fun LDone(onClick: () -> Unit) {
-    var f by remember { mutableStateOf(false) }
-    Row(
-        Modifier.height(touchHeight(SettingsTouchLogic.LIVE_CONTROL_DP.dp)).clip(RoundedCornerShape(DS.RadiusPillPercent)).background(if (f) Accent1 else Color.White)
-            .onFocusChanged { f = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        AppIcon(AIcon.Check, DS.FocusInk, size = 16.dp)
-        Text("Fertig", color = DS.FocusInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-/** A number with minus and plus. */
-@Composable
-private fun LStep(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = Muted, fontSize = 15.sp, maxLines = 1)
-        LChip("−", false, onMinus)
-        Text(value, color = Accent2, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp), maxLines = 1,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center, raw = true)
-        LChip("+", false, onPlus)
-    }
-}
-
-/** The chosen card look with one of your own titles: normal card (size, picture type) and the card as it looks when highlighted. */
-@Composable
-private fun CardPreview() {
-    val pick = remember(PlaylistStore.channels) { PlaylistStore.channels.firstOrNull { it.kind != Kind.LIVE && !it.logo.isNullOrBlank() } }
-    val meta = remember(pick) { pick?.let { MetaRepo.cached(it) } }
-    val poster: Any? = meta?.poster ?: pick?.logo
-    val back: Any? = meta?.backdrop ?: pick?.logo
-    val wide = General.previewStyle == 1
-    val land = General.cardArt == 1
-    val size = intArrayOf(86, 100, 116)[General.cardSize.coerceIn(0, 2)].dp
-    val shape = RoundedCornerShape(DS.RadiusCard)
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("So sieht eine Karte aus: normal und markiert", color = Muted, fontSize = 15.sp, maxLines = 1)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-            Box(Modifier.height(size).width(if (land) size * 16 / 9 else size * 2 / 3).clip(shape).background(DS.Overlay2)) {
-                coil.compose.AsyncImage(if (land) back else poster, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            }
-            Box(Modifier.height(size + 14.dp).width(if (wide) (size + 14.dp) * 16 / 9 else (size + 14.dp) * 2 / 3).clip(shape)
-                .border(DS.PictureFocusBorder, DS.FocusFill, shape).background(DS.Overlay2)) {
-                coil.compose.AsyncImage(if (wide) back else poster, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to Color.Transparent, 1f to DS.Scrim)))
-                Column(Modifier.align(Alignment.BottomStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(raw = true, text = pick?.title ?: "", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Box(Modifier.height(3.dp).width(54.dp).background(DS.Overlay4))
-                    Box(Modifier.height(3.dp).width(40.dp).background(DS.Overlay3))
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LiveControls(ctx: Context) {
-    CatPrefs.init(ctx); BrowsePrefs.init(ctx)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        when (ViewLive.tab) {
-            0 -> {
-                LRow("Größe", listOf("Klein", "Normal", "Groß"), General.cardSize) { General.setCardView(ctx, it, General.cardArt) }
-                LRow("Bild", listOf("Cover", "Szenenbild"), General.cardArt) { General.setCardView(ctx, General.cardSize, it) }
-                LRow("Beim Markieren", listOf("Infos auf dem Poster", "Breites Szenenbild"), General.previewStyle) { General.setPreviewStyle(ctx, it) }
-            }
-            1 -> {
-                LRow("Position", SidebarPrefs.POS_NAMES, SidebarPrefs.pos) { SidebarPrefs.set(ctx, pos = it) }
-                LRow("Texte", listOf("Immer zeigen", "Nur Symbole"), if (SidebarPrefs.labels) 0 else 1) { SidebarPrefs.set(ctx, labels = it == 0) }
-            }
-            2 -> {
-                LRow("Ansicht", listOf("Raster", "Kino"), if (BrowsePrefs.detail) 1 else 0) { BrowsePrefs.set(ctx, it == 1) }
-                // Titles per row: grid and cinema each have their own value (the same setting as the pill in "All movies")
-                val kino = BrowsePrefs.detail
-                val opts = if (kino) listOf(0, 5, 6, 7, 8, 10, 12) else listOf(0, 4, 5, 6, 8, 10, 12)
-                val cur = if (kino) General.kinoPerRow else General.perRow
-                fun set(v: Int) { if (kino) General.setKinoPerRow(ctx, v) else General.setPerRow(ctx, v) }
-                fun step(d: Int) = opts[((opts.indexOf(cur).let { if (it < 0) 0 else it }) + d).coerceIn(0, opts.lastIndex)]
-                LStep(if (kino) "Titel pro Zeile (Kino)" else "Titel pro Zeile", if (cur == 0) "Auto" else cur.toString(), { set(step(-1)) }, { set(step(1)) })
-            }
-            3 -> {
-                val opts = listOf(0, 6, 9, 15)
-                LRow("Banner wechselt", opts.map { if (it == 0) "nie" else "alle $it s" }, opts.indexOf(General.heroSec).coerceAtLeast(0)) { General.setHeroSec(ctx, opts[it]) }
-            }
-            else -> LRow("Ansicht", listOf("Liste mit Vorschau", "Kacheln"), if (CatPrefs.listView) 0 else 1) { CatPrefs.set(ctx, it == 0) }
-        }
-    }
-}
-
-/**
- * The settings bar: slim, full width, at the bottom or top. It is a dialog window so the remote control only moves inside
- * the bar; the app behind is not dimmed and follows the area you edit.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ViewLivePanel(ctx: Context, goTab: (Int) -> Unit, closeCats: () -> Unit, onDone: () -> Unit) {
-    // The app behind follows the area you are editing: it opens the screen where the change is visible
-    LaunchedEffect(ViewLive.tab) {
-        closeCats()
-        ViewLive.demoId = null
-        BrowsePrefs.forceGrid = false
-        when (ViewLive.tab) {
-            2 -> { goTab(1); delay(500); AppNav.openBrowseSignal++ }   // "All movies" in the chosen view
-            4 -> { goTab(1); delay(500); AppNav.openCatsSignal++ }      // the real categories screen
-            0 -> { goTab(0); delay(400); AppNav.homeScrollKey = "newm|topm|because|wl|trend|hist" } // a row of movie cards
-            3 -> { goTab(0); delay(400); AppNav.homeScrollKey = "resume|favch|trend|wl|because|newm" }   // home rows below the banner
-            else -> { goTab(0); delay(400); AppNav.homeScrollKey = "top" }
-        }
-    }
-    DisposableEffect(Unit) { onDispose { ViewLive.demoId = null } }
-    Dialog(
-        onDismissRequest = onDone,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
-    ) {
-        // No dimming: the app behind must look exactly as it will
-        (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
-        val fm = LocalFocusManager.current
-        // T-230 (audit B3): the first control of the bar as soon as it is laid out (before: after a fixed 250 ms)
-        LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(250)) { runCatching { fm.moveFocus(FocusDirection.Next) }.getOrDefault(false) } }
-        Box(Modifier.fillMaxSize(), contentAlignment = if (ViewLive.atTop) Alignment.TopCenter else Alignment.BottomCenter) {
-            Column(
-                Modifier.fillMaxWidth().background(Tok.GlassStrong).padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Live-Vorschau", color = Accent2, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    // Tabs side by side as in the Settings (T-163); the page behind follows the chosen tab
-                    Box(Modifier.weight(1f)) { SettingsTabBar(LIVE_TABS, ViewLive.tab) { ViewLive.tab = it } }
-                    LChip(if (ViewLive.atTop) "Leiste nach unten" else "Leiste nach oben", false) { ViewLive.atTop = !ViewLive.atTop }
-                    LDone { onDone() }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.weight(1f)) { LiveControls(ctx) }
-                    if (ViewLive.tab == 0) CardPreview()
-                }
-            }
-        }
+/** Draws the whole app smaller next to the rail while the studio is open. The layout stays the one of the full screen, so the preview is exact. */
+fun Modifier.studioFrame(): Modifier = if (!ViewLive.active) this else onGloballyPositioned { ViewLive.area = Rect(it.positionOnScreen(), it.size.toSize()) }.layout { m, c ->
+    val p = m.measure(c)
+    val f = StudioLogic.frame(p.width.toFloat(), p.height.toFloat(), ViewLive.dp.takeIf { it > 0f } ?: 1.dp.toPx(), layoutDirection == LayoutDirection.Rtl)
+    layout(p.width, p.height) {
+        p.placeWithLayer(f.x.toInt(), f.y.toInt()) { scaleX = f.scale; scaleY = f.scale; transformOrigin = TransformOrigin(0f, 0f) }
     }
 }

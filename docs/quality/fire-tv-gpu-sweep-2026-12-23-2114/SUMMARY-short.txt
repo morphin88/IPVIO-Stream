@@ -1,0 +1,38 @@
+﻿Short test, new run 51416735524 against dev run 51402354771, 2026-12-23 22:14
+
+HOME (0 = new drawing, 0-b32 = old drawing, 16384 = no picture at all):
+T-320a GPU sweep, CI run 51416735524, 2026-12-23 20:56
+device: AFTKM, Android 11
+key part top: Down and Up between the Hero and the first row; key part rows: Right and Left inside the rows; 30 s each, one key every 400 ms, wait 30 s after the start
+playlist added with the debug APK of run 51416735524 (exit code 1)
+build: CI run 51416735524, commit 7db4822451c7c63e5b74d5353f166103450036f6, bench (optimized, not debuggable)
+
+mask       name                       part   keys frames   p50   p95   p99 >=200ms mainP95 renderP95  gpuMed  gpuP95
+0          all on (default)           top      18    473    11    53   200      5     9,1     15,2    21,6    30,5
+0          all on (default)           rows     21   1252     9    16    19      0       3        7    16,5    18,8
+16384      billboard picture off      top      21    304    10    19    44      0     6,5      8,6     8,5    12,2
+16384      billboard picture off      rows     21    988     8    12    16      0     3,4      6,8    15,9    17,5
+0-b32      still pieces drawn every frame top      18    700    22    77   150      4     4,2       17    48,5    56,9
+0-b32      still pieces drawn every frame rows     21   1239     9    12    17      0     3,1      7,1    16,6    18,8
+
+billboard way per frame, frames/slow frames over 33 ms (T-511):
+mask 0 top: none=129/4 baked=0/0 still=42/26 box=285/111 full=0/0
+mask 0 rows: none=0/0 baked=1195/6 still=0/0 box=1/1 full=5/5
+mask 16384 top: none=284/5 baked=0/0 still=0/0 box=0/0 full=0/0
+mask 16384 rows: none=970/0 baked=0/0 still=0/0 box=0/0 full=0/0
+mask 0-b32 top: none=14/12 baked=0/0 still=0/0 box=0/0 full=648/621
+mask 0-b32 rows: none=0/0 baked=1190/25 still=0/0 box=0/0 full=4/4
+
+times in ms; p50/p95/p99 from gfxinfo of the whole part, main/render/GPU from framestats (the last 120 frames read every 8 s); GPU is empty before Android 8
+screenshots: shot-m<mask>-<part>.png (a switch that removes a drawing step may look wrong on purpose)
+
+PAGES (frame times in ms; comparable only when both builds got the same keys):
+page           build  frames    p50    p95    p99  >=200 ms
+detail         dev         2      9      9      9         0
+detail         new        23     10     15     18         0
+guide          dev       243     12     28    101         2
+guide          new       222     11     28     85         2
+search         dev       196     27     57    250         2
+search         new       198     14     48    250         2
+zap            dev       348      5     15     25         0
+zap            new      1099      5      7     23         0

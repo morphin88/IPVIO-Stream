@@ -1,0 +1,208 @@
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/** Windows and parts of a page, one after the other in the same activity: name, keys, content. Without the rest of the app, so it is quick. */
+abstract class PartShotBase {
+    protected class Part(val name: String, val keys: List<Int> = emptyList(), val content: @Composable () -> Unit)
+    /** More time for a run with many steps, on top of the 100 s. */
+    @Volatile protected var moreMs = 0L
+    private val watchdog = kotlin.concurrent.thread(isDaemon = true) { Thread.sleep(100_000); if (moreMs > 0) Thread.sleep(moreMs); System.err.println("SHOT gave up: the page never comes to rest"); Runtime.getRuntime().halt(3) }
+    protected val R = KeyEvent.KEYCODE_DPAD_RIGHT; protected val D = KeyEvent.KEYCODE_DPAD_DOWN; protected val L = KeyEvent.KEYCODE_DPAD_LEFT; protected val OK = KeyEvent.KEYCODE_DPAD_CENTER
+    protected val shows = listOf("Nebel über Halvern", "Küche ohne Strom", "Lage am Abend", "Wer zuletzt kocht", "Suppe um Mitternacht", "Kurz notiert")
+    protected val live = (0..13).map { Item("p$it", Kind.LIVE, listOf("Halvern TV", "Kanal Nord", "Deich Eins", "Insel Plus", "Hafen Info", "Moor Kino")[it % 6] + if (it < 6) "" else " $it", null, "", null, if (it % 2 == 0) "Allgemein" else "Regional") }
+
+    /** Invented programme for [live], channel 5 has none. */
+    @Suppress("UNCHECKED_CAST")
+    protected fun seedGuide() {
+        val c = EpgFull::class.java.getDeclaredField("cache").apply { isAccessible = true }.get(EpgFull) as LruCache<String, Pair<Long, List<EpgEntry>>>
+        val now = System.currentTimeMillis() / 1000
+        live.forEachIndexed { i, ch ->
+            var s = now - 5400 - 420L * (i % 4)
+            val l = (0..14).map { k -> val len = listOf(1500L, 2700L, 3600L, 900L, 5400L)[(i + k) % 5]; EpgEntry(shows[(i + k) % 6], "Eine Lotsin meldet ein Schiff, das im Hafen niemand erwartet. An Bord brennt Licht, aber niemand antwortet.", s, s + len).also { s += len } }
+            c[ch.id] = (System.currentTimeMillis() + 3_600_000) to if (i == 5) emptyList() else l
+        }
+    }
+    /** Sets a private `by mutableStateOf` property of an object. */
+    @Suppress("UNCHECKED_CAST")
+    protected fun set(o: Any, name: String, v: Any?) { (o.javaClass.getDeclaredField(name + "\$delegate").apply { isAccessible = true }.get(o) as androidx.compose.runtime.MutableState<Any?>).value = v }
+    /** Called before the n-th key of a part (ScrollCountTest starts counting with it). */
+    protected var beforeKey: (Int) -> Unit = {}
+    private fun pump(n: Int) = repeat(n) { Thread.sleep(20); ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS) }
+
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    protected fun parts(touch: Boolean, vararg parts: Part, rtl: Boolean = false, weak: Boolean = false) {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).let { it.setSystemFeature("android.software.leanback", !touch); it.setSystemFeature("android.hardware.touchscreen", touch) }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(touch)
+        if (weak) DevicePerf.set(app, DevicePerfLogic.WEAK)
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val a = c.get()
+        Library.init(a)
+        val cfg = a.resources.configuration
+        val factor = ThemeMath.uiFactor(Look.uiScale, cfg.screenWidthDp, cfg.screenHeightDp)
+        Design.k = cfg.screenWidthDp / factor / Design.WIDTH
+        var at by mutableIntStateOf(0)
+        a.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor, LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) { key(at) { parts[at].content() } }
+            }
+        }
+        c.windowFocusChanged(true)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        pump(15)
+        parts.forEachIndexed { i, p ->
+            at = i; pump(8)
+            views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.takeIf { !it.hasFocus() }?.requestFocus()
+            pump(16)
+            for ((n, k) in p.keys.withIndex()) {
+                beforeKey(n)
+                val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+                for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) KeyEvent(e, k).let { if (dialog != null) dialog.dispatchKeyEvent(it) else a.dispatchKeyEvent(it) }
+                pump(5)
+                captureScreenRoboImage("build/shots/${p.name}.png")   // the layout is only computed while drawing: without a picture the next key meets the old page
+            }
+            captureScreenRoboImage("build/shots/${p.name}.png")
+        }
+        c.pause().stop().destroy()
+    }
+
+    @Composable
+    protected fun Pin(error: String? = null) = Box(Modifier.padding(24.dp)) { PinPad("PIN eingeben", "Die Jugendschutz-Einstellungen sind mit einer PIN geschützt.", error, {}, {}) }
+    protected fun loading(total: Long, read: Long) { PlaylistStore.loading = true; set(PlaylistStore, "phase", "Playlist wird heruntergeladen"); set(PlaylistStore, "totalBytes", total); set(PlaylistStore, "bytesRead", read); set(PlaylistStore, "loadStarted", System.currentTimeMillis()) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class PartWindowsTest : PartShotBase() {
+    @Test fun shot() {
+        PlaylistStore.showDemo((0..45_210).map { live[it % live.size] })
+        parts(false,
+            Part("ask") { AskDialog("Alle Einstellungen zurücksetzen?", "Alle Einstellungen gehen auf die Standardwerte zurück. Playlists, Favoriten, Verlauf und Fortsetzen-Positionen bleiben erhalten. Das lässt sich nicht rückgängig machen.", "Zurücksetzen", {}) {} },
+            Part("tls") { set(TlsFallback, "pendingAsk", "server.example.invalid"); TlsConsentDialog() },
+            Part("pin", listOf(R, KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2)) { Pin("Falsche PIN. Noch 3 Versuche.") },
+            Part("load1") { loading(-1, 18_400_000); PlaylistLoadingOverlay() },
+            Part("load2") { loading(60_000_000, 38_400_000); PlaylistLoadingOverlay() },
+            Part("menu", listOf(D)) { OptionPopup(listOf("Zu Favoriten", "Meine Liste", "Gesehen"), -1, {}, listOf(AIcon.Star, AIcon.Plus, AIcon.Check)) {} })
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class PartGuideTest : PartShotBase() {
+    @Test fun shot() {
+        seedGuide(); val f = FocusRequester()
+        parts(false,
+            Part("guide0") { Guide(live, live[1].id, f, {}) {}; androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); runCatching { f.requestFocus() } } },
+            Part("guide1", listOf(R, R)) { Guide(live, live[1].id, f, {}) {}; androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); runCatching { f.requestFocus() } } },
+            Part("gsearch") { GuideSearchDialog(live, {}, {}) })
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class PartPhoneTest : PartShotBase() {
+    @Test fun shot() {
+        seedGuide(); val f = FocusRequester()
+        parts(true, Part("phguide") { Guide(live, live[1].id, f, {}) {} }, Part("phpin") { Pin() }, Part("phload") { loading(-1, 18_400_000); PlaylistLoadingOverlay() },
+            Part("phask") { AskDialog("Liste löschen?", "Abendprogramm", "Löschen", {}) {} })
+    }
+}
+
+/** Mirrored (Arabic, Hebrew): the test locale of the system stays left to right, like a TV set to another language than the app. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "en-w960dp-h540dp-land-television-xhdpi")
+class PartRtlTest : PartShotBase() {
+    @Test fun shot() = parts(false,
+        Part("rtlask") { General.lang = "ar"; AskDialog("Liste löschen?", "Abendprogramm", "Löschen", {}) {} },
+        Part("rtlquick") { QuickPanel("Live TV", listOf(QuickEntry.Switch("Vorschau", true) {}, QuickEntry.Choice("Größe", listOf("A", "B"), 0) {}), "Alle Einstellungen", {}, {}) },
+        Part("rtlpin") { Pin("Falsche PIN") }, rtl = true, weak = true)
+}
+
+/** Search and downloads in the whole app. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class AppSearchTest : AppShotBase() {
+    private val F12 = KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(4, false, "se0" to listOf(F12, F12, F12), "se1" to listOf(R, R, D, D), "se2" to listOf(R, R, R, R, R, R, R, R, R, F12, F12), "se3" to listOf(D, F12, F12)) { SearchState.query = "ha" }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class AppSearchNoneTest : AppShotBase() {
+    private val F12 = KeyEvent.KEYCODE_F12
+    @Test fun shot() = app(4, false, "none0" to listOf(F12, F12, F12, F12), weak = true) { SearchState.query = "xqzzw" }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w850dp-h392dp-land-xhdpi")
+class AppSearchPhoneTest : AppShotBase() {
+    @Test fun shot() = app(4, true, "phse0" to listOf(tap(845, 385), KeyEvent.KEYCODE_F12, KeyEvent.KEYCODE_F12)) { SearchState.query = "ha" }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class AppDownloadsTest : AppShotBase() {
+    @Test fun shot() = app(MenuLogic.DOWNLOADS, false, "dl0" to listOf(R, KeyEvent.KEYCODE_F12))
+}
+
+/** Larger windows and the small pages. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class PartPagesTest : PartShotBase() {
+    private fun catchup() {
+        val f = Catchup::class.java.declaredFields.first { it.name.startsWith("map") }.apply { isAccessible = true }
+        val m = live.take(8).associate { it.id to CatchupInfo(1, 7) }
+        val v = f.get(Catchup)
+        @Suppress("UNCHECKED_CAST")
+        if (v is androidx.compose.runtime.MutableState<*>) (v as androidx.compose.runtime.MutableState<Any?>).value = m else f.set(Catchup, m)
+    }
+    @Test fun shot() {
+        seedGuide(); catchup()
+        @Suppress("UNCHECKED_CAST")
+        (CreditsRepo::class.java.getDeclaredField("persons").apply { isAccessible = true }.get(CreditsRepo) as LruCache<String, PersonInfo>).let { m ->
+            for (l in listOf("de", "en")) m["1$l"] = PersonInfo(1, "Jella Osterkamp", "Jella Osterkamp wuchs am Deich auf und spielte zuerst Theater. ".repeat(8), null, "12.03.1984", "Halvern", "Acting", shows.mapIndexed { i, t -> Ref(i + 1, i % 2 == 0, t, null, "20${10 + i}", null) })
+        }
+        PlaylistStore.lists.add(PL("Halvern", "http://server.example.invalid/liste.m3u"))
+        parts(false,
+            Part("edit") { PlaylistEditDialog(androidx.compose.ui.platform.LocalContext.current, 0, androidx.compose.runtime.rememberCoroutineScope(), {}) {} },
+            Part("news") { set(WhatsNew, "show", true); set(WhatsNew, "name", "1.5.1"); WhatsNewHost() },
+            Part("archive", listOf(R)) { set(WhatsNew, "show", false); ArchivePage(live) { _, _, _ -> }; androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); runCatching { ContentFocus.req.requestFocus() } } },
+            Part("question") { DiscoverQuestion(DiscoverScreenLogic.DEFAULT, 1, true, true, null) { _, _ -> } },
+            Part("person") { PersonScreen(PersonRef(1, "Jella Osterkamp", null), emptyList(), {}, {}) },
+            Part("rows") { AppPopup(screenCenter, {}) { androidx.compose.foundation.layout.Column(Modifier.windowSurface().padding(20.dp)) { ToggleRow("Schalter", "Text", true) {}; ListButton("Eintrag", primary = true) {} } } })
+    }
+}
+
+/** Middle of the screen, for a popup without a button to hang on (was in Dropdown.kt until T-608). */
+private val screenCenter = object : androidx.compose.ui.window.PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize,
+    ) = androidx.compose.ui.unit.IntOffset(
+        ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0), ((windowSize.height - popupContentSize.height) / 2).coerceAtLeast(0))
+}

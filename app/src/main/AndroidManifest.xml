@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Detects when the network is back after a drop, so the stream reconnects immediately -->
@@ -16,13 +17,26 @@
     <!-- Recordings in live TV: foreground service, so Android does not stop the app during a recording -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- In-app update (Settings > About): allows opening the downloaded APK for installation -->
+    <!-- T-361: "Continue watching" on the Android TV home screen (Watch Next). Only used when switched on in Settings -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <!-- In-app update (Settings > Updates): allows opening the downloaded APK for installation -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Voice search: from Android 11 the app must declare that it looks for the system speech recognition -->
     <queries>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <!-- T-493: autostart looks up where these settings pages lead before it opens one (AutoStartLogic) -->
+        <intent>
+            <action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
         </intent>
     </queries>
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -36,9 +50,12 @@
         android:usesCleartextTraffic="true"
         android:largeHeap="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- T-361: singleTop, so a running app gets a new intent. A launcher replaces the flags of a Watch Next card with
+             NEW_TASK only; without this Android then only brings the app to the front and the card does nothing (B-410). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -68,6 +85,11 @@
             android:name=".RecordService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- T-624: WorkManager's own service; a long copy of a recording to Google Drive runs in it as a data transfer -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -1,0 +1,193 @@
+package com.ipvio.stream
+
+import android.app.Application
+import android.net.Uri
+import android.os.Looper
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** T-626: downloads per profile with the real Media3 engine and a local server (invented data). */
+@androidx.media3.common.util.UnstableApi
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [36])
+class DownloadOwnerTest {
+    private val c: Application = RuntimeEnvironment.getApplication()
+    private lateinit var server: HttpServer
+    private lateinit var base: String
+    private val size = 64 * 1024
+    /** The server breaks off in the middle of the file. */
+    @Volatile private var cut = false
+
+    @Before fun start() {
+        DownloadService.clearDownloadManagerHelpers()
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { x ->
+            x.sendResponseHeaders(200, size.toLong())
+            if (cut) { x.responseBody.write(ByteArray(size / 2) { 7 }); x.responseBody.flush(); runCatching { x.close() } }
+            else x.responseBody.use { it.write(ByteArray(size) { 7 }) }
+        }
+        server.start()
+        base = "http://127.0.0.1:${server.address.port}"
+        c.getSharedPreferences("ipvio_profiles", 0).edit().putString("ids", "0,1").commit()
+        profile(0)
+    }
+
+    @After fun stop() { release(); profile(0); c.getSharedPreferences("ipvio_profiles", 0).edit().clear().commit(); server.stop(0) }
+
+    private fun set(n: String, v: Any) = Profiles::class.java.getDeclaredField(n).apply { isAccessible = true }.set(Profiles, v)
+    private fun release() = DownloadStore::class.java.getDeclaredMethod("release").apply { isAccessible = true }.invoke(DownloadStore)
+
+    /** A profile switch: the process ends, the next one opens the engine again. */
+    private fun profile(id: Int) {
+        release()
+        set("ready", true); set("active", id)
+    }
+
+    private fun pump(ms: Long = 1500, until: () -> Boolean = { false }) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end && !until()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); Thread.sleep(20) }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun engine(): DownloadManager = DownloadStore.manager(c).also { it.requirements = Requirements(0); pump(5_000) { it.isInitialized } }
+    private fun stored(id: String) = engine().downloadIndex.getDownload(id)
+    private fun item(name: String) = Item(name, Kind.MOVIE, name, null, "", null, "g")
+    private fun request(id: String, name: String) = DownloadRequest.Builder(id, Uri.parse("$base/$name")).setData(name.toByteArray()).build()
+
+    /** Gives the engine what the app sent to the download service, which does not run here. */
+    private fun deliver(m: DownloadManager) {
+        pump(200)
+        @Suppress("DEPRECATION")
+        generateSequence { shadowOf(c).nextStartedService }.forEach { i ->
+            when (i.action) {
+                DownloadService.ACTION_ADD_DOWNLOAD -> m.addDownload(i.getParcelableExtra(DownloadService.KEY_DOWNLOAD_REQUEST)!!)
+                DownloadService.ACTION_REMOVE_DOWNLOAD -> m.removeDownload(i.getStringExtra(DownloadService.KEY_CONTENT_ID)!!)
+                DownloadService.ACTION_SET_STOP_REASON -> m.setStopReason(i.getStringExtra(DownloadService.KEY_CONTENT_ID), i.getIntExtra(DownloadService.KEY_STOP_REASON, 0))
+            }
+        }
+        pump(500)
+    }
+
+    private fun run(m: DownloadManager, name: String) {
+        m.resumeDownloads()
+        pump(15_000) { DownloadStore.progress["vod:$name"] == DownloadStore.DONE }
+    }
+
+    private fun ids() = DownloadStore.entries(c).map { it.id }.sorted()
+
+    @Test fun anUnfinishedDownloadStaysWithItsProfile() {
+        engine()
+        assertNull(DownloadStore.enqueue(c, item("a.mp4"), "$base/a.mp4"))
+        deliver(engine())   // paused engine: it stays queued
+        val own = DownloadOwnerLogic.engineId("vod:a.mp4", 0)
+        assertEquals(Download.STATE_QUEUED, stored(own)!!.state)
+        assertEquals(listOf("vod:a.mp4"), ids())
+
+        profile(1)
+        val m = engine(); pump()
+        assertEquals(emptyList<String>(), ids())
+        assertFalse(DownloadStore.progress.containsKey("vod:a.mp4"))
+        m.resumeDownloads(); pump(2_000)
+        assertEquals("held, not loaded into this folder", Download.STATE_STOPPED, stored(own)!!.state)
+        assertEquals(DownloadOwnerLogic.HELD, stored(own)!!.stopReason)
+
+        profile(0)
+        val back = engine(); pump()
+        assertEquals(listOf("vod:a.mp4"), ids())
+        run(back, "a.mp4")
+        assertEquals(Download.STATE_COMPLETED, stored(own)!!.state)
+        assertFalse(DownloadStore.entries(c).single().missing)
+    }
+
+    @Test fun aPausedDownloadStaysPaused() {
+        engine()
+        DownloadStore.enqueue(c, item("a.mp4"), "$base/a.mp4"); deliver(engine())
+        DownloadStore.pause(c, "vod:a.mp4"); deliver(engine())
+        profile(1); engine(); pump()
+        DownloadStore.resume(c, "vod:a.mp4"); deliver(engine())   // not listed here: nothing happens
+        profile(0); engine(); pump()
+        assertEquals(1, stored(DownloadOwnerLogic.engineId("vod:a.mp4", 0))!!.stopReason)
+        assertEquals(listOf(Download.STATE_STOPPED), DownloadStore.entries(c).map { it.state })
+    }
+
+    @Test fun theSameTitleInTwoProfilesAreTwoDownloads() {
+        engine(); DownloadStore.enqueue(c, item("a.mp4"), "$base/a.mp4"); deliver(engine())
+        profile(1); engine()
+        DownloadStore.enqueue(c, item("a.mp4"), "$base/a.mp4"); deliver(engine())
+        run(engine(), "a.mp4")
+        assertEquals(listOf("vod:a.mp4"), ids())
+        DownloadStore.removeId(c, "vod:a.mp4"); deliver(engine())
+        assertEquals(emptyList<String>(), ids())
+        profile(0); val m = engine(); pump()
+        assertEquals("the other profile keeps its own", listOf("vod:a.mp4"), ids())
+        run(m, "a.mp4")
+        assertFalse(DownloadStore.entries(c).single().missing)
+    }
+
+    /** What an existing user has: ids without a mark. */
+    @Test fun downloadsStoredBeforeStayAsTheyWere() {
+        val m = engine()
+        m.addDownload(request("vod:done.mp4", "done.mp4")); run(m, "done.mp4")
+        m.pauseDownloads(); m.addDownload(request("vod:wait.mp4", "wait.mp4")); pump()
+        val list = c.getSharedPreferences("ipvio_vod", 0).getString("done_list", null)
+        assertNotNull(list)
+
+        profile(1); engine(); pump()
+        assertEquals("unfinished ones without a mark are shown everywhere", listOf("vod:wait.mp4"), ids())
+        assertEquals(0, stored("vod:wait.mp4")!!.stopReason)
+
+        profile(0); engine(); pump()
+        assertEquals(listOf("vod:done.mp4", "vod:wait.mp4"), ids())
+        assertTrue(DownloadStore.entries(c).none { it.missing })
+        assertEquals(list, c.getSharedPreferences("ipvio_vod", 0).getString("done_list", null))
+        assertEquals("$base/done.mp4", DownloadStore.localUrlFor(c, item("done.mp4")))
+    }
+
+    /** Finished without a mark in the main profile, downloaded again in another one. */
+    @Test fun anOldFinishedDownloadIsNotTakenOverByAnotherProfile() {
+        val m = engine()
+        m.addDownload(request("vod:a.mp4", "a.mp4")); run(m, "a.mp4")
+        profile(1); engine(); pump()
+        assertEquals(emptyList<String>(), ids())
+        DownloadStore.enqueue(c, item("a.mp4"), "$base/a.mp4"); deliver(engine())
+        run(engine(), "a.mp4")
+        profile(1); engine(); pump()
+        assertEquals(listOf("vod:a.mp4"), ids())
+        profile(0); engine(); pump()
+        assertEquals(listOf("vod:a.mp4"), ids())
+        assertFalse(DownloadStore.entries(c).single().missing)
+        assertEquals("$base/a.mp4", DownloadStore.localUrlFor(c, item("a.mp4")))
+    }
+
+    /** The own download failed halfway: the old finished entry of the same title does not stand for it after a start. */
+    @Test fun anOwnUnfinishedDownloadIsNotShownAsFinished() {
+        val m = engine()
+        m.addDownload(request("vod:a.mp4", "a.mp4")); run(m, "a.mp4")
+        profile(1); val other = engine(); pump()
+        other.minRetryCount = 0
+        cut = true
+        DownloadStore.enqueue(c, item("a.mp4"), "$base/a.mp4"); deliver(other)
+        other.resumeDownloads()
+        pump(15_000) { DownloadStore.progress["vod:a.mp4"] == DownloadStore.FAILED }
+        profile(1); engine(); pump()
+        assertEquals(DownloadStore.FAILED, DownloadStore.progress["vod:a.mp4"])
+        assertEquals(listOf(Download.STATE_FAILED), DownloadStore.entries(c).map { it.state })
+    }
+}

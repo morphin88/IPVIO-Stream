@@ -1,11 +1,10 @@
 package com.ipvio.stream
 
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * T-275a: the recommendation engine of IPVIO Discover (MoodPicker). Pure logic, no Android imports, JVM-testable.
- * Not called anywhere yet; the candidate pool (T-275c) and the screen (T-275f) use it later.
+ * Used by the screen (`DiscoverScreen.kt`) and by the row on the TV home screen (`PreviewRow.kt`).
  *
  * Input is a list of [Candidate]s that are already playlist items. The output is [Pick]s that carry only the item id of
  * the playlist: TMDB ids are inputs for matching and scoring, never a play id (plan T-275, section 5).
@@ -297,12 +296,8 @@ object DiscoverLogic {
     }
 
     /** 1.0 for a TMDB "similar" hit of a liked title; else the best genre overlap with a liked title, at most [GENRE_SIMILARITY_SHARE]. */
-    fun similarShare(c: Candidate, taste: Taste): Double {
-        if (c.itemId in taste.similarToLiked) return 1.0
-        if (c.genreIds.isEmpty()) return 0.0
-        val best = taste.likedGenres.maxOfOrNull { jaccard(c.genreIds, it) } ?: 0.0
-        return best * GENRE_SIMILARITY_SHARE
-    }
+    fun similarShare(c: Candidate, taste: Taste, liked: LikedGenres = LikedGenres(taste.likedGenres)): Double =
+        if (c.itemId in taste.similarToLiked) 1.0 else liked.best(c.genreIds) * GENRE_SIMILARITY_SHARE
 
     /**
      * 1.0 inside the slot. Outside it falls off linearly and reaches 0 at a distance of the slot's own width (30 minutes for
@@ -340,14 +335,15 @@ object DiscoverLogic {
         return (h ushr 11).toDouble() / (1L shl 53).toDouble()
     }
 
-    fun score(c: Candidate, req: Request, taste: Taste): Scored {
+    /** [liked]: [Taste.likedGenres] prepared once for a whole ranking (T-585). */
+    fun score(c: Candidate, req: Request, taste: Taste, liked: LikedGenres = LikedGenres(taste.likedGenres)): Scored {
         val p = taste.personal
         val surprise = req.mood == Mood.SURPRISE
         val parts = Parts(
             genre = W_GENRE * (if (surprise) (if (p) noveltyShare(c, taste) else NEUTRAL) else genreShare(c, req.mood)),
             mood = W_MOOD * (if (surprise) ratingShare(c.rating, c.votes) else moodShare(c, req.mood)),
             personal = if (p) W_PERSONAL * personalShare(c, taste) else 0.0,
-            similar = if (p) W_SIMILAR * similarShare(c, taste) else 0.0,
+            similar = if (p) W_SIMILAR * similarShare(c, taste, liked) else 0.0,
             runtime = W_RUNTIME * runtimeShare(c.runtime, req.time),
             rating = W_RATING * ratingShare(c.rating, c.votes),
             jitter = if (surprise) W_SURPRISE_JITTER * jitter(req.seed, c.itemId) else 0.0
@@ -359,13 +355,15 @@ object DiscoverLogic {
      * Filters, scores and sorts. One entry per [Candidate.tmdbKey] (the best one), so a title in several languages gives
      * one card. Ties are broken by the seed, then by item id, so the order is stable for one request.
      */
-    fun rank(all: List<Candidate>, req: Request, taste: Taste, ex: Exclusions): List<Scored> =
-        filter(all, req.type, ex).filter { genreMatches(it, req.genre) }
-            .map { score(it, req, taste) }
+    fun rank(all: List<Candidate>, req: Request, taste: Taste, ex: Exclusions): List<Scored> {
+        val liked = LikedGenres(taste.likedGenres)
+        return filter(all, req.type, ex).filter { genreMatches(it, req.genre) }
+            .map { score(it, req, taste, liked) }
             .sortedWith(compareByDescending<Scored> { it.score }
                 .thenByDescending { jitter(req.seed, it.candidate.itemId) }
                 .thenBy { it.candidate.itemId })
             .distinctBy { it.candidate.tmdbKey }
+    }
 
     /**
      * Takes the best [n] from [ranked] with at most [MAX_PER_MAIN_GENRE] per main genre, counting [shown] (titles already
@@ -438,13 +436,4 @@ object DiscoverLogic {
 
     /** TMDB key of a title: "m:<id>" for movies, "t:<id>" for series. */
     fun tmdbKey(tmdbId: Int, isTv: Boolean): String = (if (isTv) "t:" else "m:") + tmdbId
-
-    private fun jaccard(a: List<Int>, b: List<Int>): Double {
-        if (a.isEmpty() || b.isEmpty()) return 0.0
-        val sa = a.toSet()
-        val sb = b.toSet()
-        val inter = sa.count { it in sb }
-        val union = sa.size + sb.size - inter
-        return if (union == 0) 0.0 else min(1.0, inter.toDouble() / union)
-    }
 }

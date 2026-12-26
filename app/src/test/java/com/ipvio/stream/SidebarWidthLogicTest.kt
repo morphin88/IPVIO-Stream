@@ -8,15 +8,15 @@ import org.junit.Test
 /** Issue 283: the open sidebar width follows the longest entry. */
 class SidebarWidthLogicTest {
     @Test fun widthGrowsWithLongestLabel() {
-        val short = SidebarWidthLogic.openWidthDp(40f, 0.68f)
-        val long = SidebarWidthLogic.openWidthDp(100f, 0.68f)
+        val short = SidebarWidthLogic.openWidthDp(60f, 0.68f)
+        val long = SidebarWidthLogic.openWidthDp(120f, 0.68f)
         assertEquals(long - short, 60f, 0.001f)
     }
 
     @Test fun chromeIsAddedToTheLabel() {
         // (2*16 + 17 + 26 + 18 + 10) design px = 103 design px = 70.04 dp at k 0.68
         val w = SidebarWidthLogic.openWidthDp(100f, 0.68f)
-        assertEquals(170.04f, w, 0.01f)
+        assertEquals(157.8f, w, 0.01f)
     }
 
     @Test fun neverNarrowerThanMinimum() {
@@ -55,5 +55,12 @@ class SidebarWidthLogicTest {
         assertEquals(false, SidebarWidthLogic.sideOnRight(barRight = false, rtl = false))
         assertEquals(false, SidebarWidthLogic.sideOnRight(barRight = true, rtl = true))
         assertEquals(true, SidebarWidthLogic.sideOnRight(barRight = true, rtl = false))
+    }
+
+    /** T-396: the shade behind a text starts at the side of the text. */
+    @Test fun shadeStartsAtTheText() {
+        val stops = listOf(0f to "dark", 0.75f to "light")
+        assertEquals(stops, SidebarWidthLogic.sideStops(stops, rtl = false))
+        assertEquals(listOf(0.25f to "light", 1f to "dark"), SidebarWidthLogic.sideStops(stops, rtl = true))
     }
 }

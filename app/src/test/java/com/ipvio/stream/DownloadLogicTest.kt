@@ -25,6 +25,13 @@ class DownloadLogicTest {
         assertFalse(DownloadLogic.supported("file:///storage/42.mp4"))
     }
 
+    // T-537: the series page offers "Download" only when an episode can be downloaded
+    @Test fun aSeriesNeedsOneEpisodeThatCanBeDownloaded() {
+        assertTrue(DownloadLogic.anySupported(listOf("stalker://vod/1", "http://x/series/a/b/1.mkv")))
+        assertFalse(DownloadLogic.anySupported(listOf("stalker://vod/1", "stalker://vod/2")))
+        assertFalse(DownloadLogic.anySupported(emptyList()))
+    }
+
     @Test fun roomIsCheckedAgainstTheFloor() {
         assertFalse(DownloadLogic.hasRoom(DownloadLogic.MIN_FREE_BYTES - 1))
         assertTrue(DownloadLogic.hasRoom(DownloadLogic.MIN_FREE_BYTES))

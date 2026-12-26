@@ -4,7 +4,6 @@ import android.content.Context
 import com.ipvio.stream.DiscoverLogic.Candidate
 import com.ipvio.stream.DiscoverPoolLogic as L
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,9 +32,8 @@ import java.io.File
  */
 object DiscoverPool {
     private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
-    private val lock = Any()
-    @Volatile private var running: Deferred<List<Candidate>?>? = null
-    @Volatile private var runningFor: L.Stamp? = null
+    /** The last pool in memory with its stamp (at most [L.MAX_POOL] entries) and the running build. Freed by [release] and [off]. */
+    private val mem = DiscoverKeep<L.Stamp, List<Candidate>>(scope) { built, now -> !L.stale(built, now) }
 
     /**
      * T-275f: TMDB coverage of the last build: shown movies and series with TMDB data (all language versions) and all
@@ -43,9 +41,6 @@ object DiscoverPool {
      */
     @Volatile var coverage: Pair<Int, Int>? = null
         private set
-
-    /** The last pool in memory with its stamp (at most [L.MAX_POOL] entries). Dropped by [release] and [off]. */
-    @Volatile private var mem: Pair<L.Stamp, List<Candidate>>? = null
 
     /**
      * The pool for the shown playlist, or null when Discover is off ([on] = effective main switch of the caller), no TMDB
@@ -58,26 +53,21 @@ object DiscoverPool {
             return null
         }
         val app = c.applicationContext
+        val visit = mem.visit()
         return withContext(BgWork.io) {
             val now = stampNow(app) ?: return@withContext null
-            mem?.let { (s, p) -> if (!L.stale(s, now.first)) return@withContext p }
-            val task = synchronized(lock) {
-                val r = running
-                if (r != null && r.isActive && runningFor?.let { !L.stale(it, now.first) } == true) r
-                else scope.async { load(app, now.first, now.second) }.also { running = it; runningFor = now.first }
-            }
-            task.await()
+            mem.get(visit, now.first) { keep -> load(app, now.first, now.second, keep) }
         }
     }
 
     /** Main switch off: stops a running build and frees the pool in memory. The cache file stays (it is only a cache). */
-    fun off() {
-        synchronized(lock) { running?.cancel(); running = null; runningFor = null }
-        mem = null
-    }
+    fun off() { mem.stop() }
 
-    /** Frees the pool in memory (e.g. when the Discover screen closes); the next [get] reads the cache file again. */
-    fun release() { mem = null }
+    /**
+     * Frees the pool in memory (e.g. when the Discover screen closes); the next [get] reads the cache file again. A build that is
+     * still running ends and writes that file, but its pool is not kept (T-585).
+     */
+    fun release() { mem.release() }
 
     /**
      * Runtime top-up (plan T-275, section 3.3): for the best titles of a request ([ranked], best first) with an unknown
@@ -95,7 +85,7 @@ object DiscoverPool {
                 items.map { i -> async { runCatching { MetaRepo.extended(app, i)?.runtime }.getOrNull()?.takeIf { it > 0 }?.let { i.id to it } } }
                     .awaitAll().filterNotNull().toMap()
             }
-            mem?.let { (s, p) -> mem = s to L.withRuntimes(p, got) }
+            mem.update { L.withRuntimes(it, got) }
             got
         }
     }
@@ -120,17 +110,17 @@ object DiscoverPool {
         return L.Stamp(source, filters, keys.size) to keys
     }
 
-    private suspend fun load(c: Context, stamp: L.Stamp, keys: List<String>): List<Candidate>? {
+    private suspend fun load(c: Context, stamp: L.Stamp, keys: List<String>, keep: (L.Stamp, List<Candidate>) -> Unit): List<Candidate>? {
         val db = dbMode()
         val key = PlaylistStore.dbKey
         if (db && key != null) readFile(c, key)?.let { (s, p) ->
-            if (!L.stale(s, stamp)) { mem = s to p; return p }
+            if (!L.stale(s, stamp)) { keep(s, p); return p }
         }
         val t0 = System.currentTimeMillis()
         val built = (if (db) buildDb(c, keys) else buildMem()) ?: return null
         val pool = L.cap(built)
         coroutineContextActive()
-        mem = stamp to pool
+        keep(stamp, pool)
         if (db && key != null) writeFile(c, key, stamp, pool)
         runCatching { Diag.note(L.buildLine(db, keys.size, pool.size, System.currentTimeMillis() - t0)) }
         return pool

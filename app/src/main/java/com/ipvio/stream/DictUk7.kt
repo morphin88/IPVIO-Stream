@@ -60,7 +60,6 @@ Kurdî¦Kurdî
 Tiếng Việt¦Tiếng Việt
 ไทย¦ไทย
 Filipino¦Filipino
-Boomer Mode¦Режим Boomer
 Das Portal hat die Anmeldung abgelehnt. Adresse und MAC-Adresse prüfen.¦Портал відхилив вхід. Перевір адресу й MAC-адресу.
 Erstelle ein Backup, installiere die App neu und stelle das Backup wieder her.¦Створи резервну копію, встанови застосунок заново і відновити копію.
 Hello, I'm Claude. If you enjoy using this project and want to help this wannabe developer keep building things (and occasionally understand what he's doing), feel free to support the project.¦Привіт, я Claude. Якщо тобі подобається цей проєкт і хочеться допомогти розробнику й далі його будувати (і час від часу розуміти, що він робить), можеш підтримати проєкт.

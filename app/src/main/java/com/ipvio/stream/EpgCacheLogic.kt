@@ -56,10 +56,28 @@ object EpgCacheLogic {
 
     /** Key of the live channels the guide is wanted for (ID, name, tvg-id); a different set means matching again. */
     fun channelSig(chans: List<EpgMatchLogic.Channel>): Long {
-        var h = 1125899906842597L
-        val parts = chans.map { it.id + "\u0001" + it.name + "\u0001" + (it.tvgId?.lowercase() ?: "") + "\u0001" + (it.lang ?: "") }.sorted()
-        for (p in parts) for (ch in p) h = 31 * h + ch.code
-        return (h * 31 + chans.size) * 31 + EpgMatchLogic.RULES
+        // T-566: one hash per channel, added up, so the order does not matter (before: a text per channel, all of them sorted)
+        var sum = 0L
+        for (c in chans) sum += mix(add(add(add(add(HASH_START, c.id), c.name), c.tvgId?.lowercase()), c.lang))
+        return (sum * 31 + chans.size) * 31 + EpgMatchLogic.RULES
+    }
+
+    private const val HASH_START = -3750763034362895579L   // FNV-1a, 64 bit
+    private const val HASH_PRIME = 1099511628211L
+
+    /** Adds a text and a mark for its end to the hash. */
+    private fun add(hash: Long, s: String?): Long {
+        var h = hash
+        if (s != null) for (ch in s) h = (h xor ch.code.toLong()) * HASH_PRIME
+        return (h xor 1L) * HASH_PRIME
+    }
+
+    /** Spreads a hash over all 64 bits, so that differences of two channels cannot cancel out in a sum. */
+    private fun mix(hash: Long): Long {
+        var h = hash
+        h = (h xor (h ushr 33)) * -49064778989728563L
+        h = (h xor (h ushr 33)) * -4265267296055464877L
+        return h xor (h ushr 33)
     }
 
     /** [header] = (addresses key, channels key, save time) from [readHeader], null if there is no stored copy. */
@@ -69,6 +87,21 @@ object EpgCacheLogic {
         if (age < 0 || age >= MAX_AGE_MS) return Use.CACHE_THEN_NETWORK
         return if (header.second == channelSig) Use.ONLY_CACHE else Use.CACHE_THEN_NETWORK
     }
+
+    /** T-566: a guide that is not complete counts as fresh this long, so a later start loads it again, but not every start. */
+    const val PART_AGE_MS = 3_600_000L
+
+    /**
+     * T-566: is a guide of which a file failed only a part, to be loaded again soon? [brokeOff] = a download ended in the middle:
+     * always. Another failure (address does not answer, damaged file): only while something is missing that the guide before had
+     * ([filled] channels came from it), or when there was none to compare with. An address that is dead for good therefore goes
+     * back to the normal time once the old shows are over.
+     */
+    fun isPart(brokeOff: Boolean, failed: Boolean, hadBefore: Boolean, filled: Int): Boolean =
+        brokeOff || failed && (!hadBefore || filled > 0)
+
+    /** T-566: save time for the guide: now, or for a [part] so long ago that [decide] loads it again after [PART_AGE_MS]. */
+    fun savedAt(nowMs: Long, part: Boolean): Long = if (part) nowMs - MAX_AGE_MS + PART_AGE_MS else nowMs
 
     // ------------------------------------------------------------------------------------------------------------ file
 
