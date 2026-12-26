@@ -39,7 +39,7 @@ val sharedUi = listOf(
 val sharedTests = listOf("BgSubLogicTest", "HlsLogicTest", "StalkerModelLogicTest", "XtreamLogicTest", "PlaylistLogicTest", "M3uGroupLogicTest", "StalkerLinkTest")
 
 val liveTests = listOf("BgSubLogicTest", "StalkerLinkTest")
-val liveShared = listOf("StalkerLogic", "StalkerKeepLogic", "StalkerFindLogic", "CatalogIndexLogic", "StalkerStreamLogic", "StreamHeaderLogic", "PlayerUaLogic", "SearchLogic", "StalkerModelLogic", "StalkerApi", "StalkerLink", "SubSearchLogic", "BgSubLogic")
+val liveShared = listOf("StalkerLogic", "StalkerKeepLogic", "StalkerFindLogic", "CatalogIndexLogic", "StalkerStreamLogic", "StreamHeaderLogic", "PlayerUaLogic", "PlaylistUaLogic", "SearchLogic", "StalkerModelLogic", "StalkerApi", "StalkerLink", "SubSearchLogic", "BgSubLogic")
 val pkg = "com/ipvio/stream"
 val syncMain = tasks.register<Sync>("syncSharedMain") {
     // The files the Windows app shares with the TV app come from a frozen copy (shared-snapshot, taken from the TV app of
