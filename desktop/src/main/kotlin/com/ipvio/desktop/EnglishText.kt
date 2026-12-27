@@ -2,6 +2,7 @@ package com.ipvio.desktop
 
 import com.ipvio.stream.I18nCore
 import com.ipvio.stream.Lang
+import com.ipvio.stream.loadT247Texts
 
 /**
  * The shared code words its messages in German (the German text is the translation key of the TV app). The Windows app is
