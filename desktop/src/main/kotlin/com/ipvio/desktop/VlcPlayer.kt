@@ -156,17 +156,22 @@ class VlcPlayer {
         }.start()
     }
 
-    /** Shows a subtitle file (UTF-8 text) on the running video. */
-    fun addSubtitle(file: File) {
+    /**
+     * Attaches a subtitle file (UTF-8 text) to the running video. With [select] false the file stays in the track list but libVLC
+     * does not draw it (the app draws the lines itself, see [SrtCues]).
+     */
+    fun addSubtitle(file: File, select: Boolean = true) {
         val sp = component.mediaPlayer().subpictures()
         sp.setDelay(0); delayMs = 0
         sp.setSubTitleFile(file)
-        // make sure the new track is the one shown (the file is a slave track added after the start)
+        // the file is a slave track added after the start: libVLC may or may not select it by itself
         Thread {
             runCatching {
                 Thread.sleep(1200)
-                val t = sp.trackDescriptions().filter { it.id() >= 0 }
-                if (t.isNotEmpty() && sp.track() != t.last().id()) sp.setTrack(t.last().id())
+                if (select) {
+                    val t = sp.trackDescriptions().filter { it.id() >= 0 }
+                    if (t.isNotEmpty() && sp.track() != t.last().id()) sp.setTrack(t.last().id())
+                } else sp.setTrack(-1)
             }
         }.start()
     }

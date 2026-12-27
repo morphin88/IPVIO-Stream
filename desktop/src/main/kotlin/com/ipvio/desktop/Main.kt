@@ -202,6 +202,22 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var searching by remember { mutableStateOf(false) }
     var tmdb by remember { Config.init(android.content.Context()); mutableStateOf(if (Config.tmdbOwn) Config.TMDB_KEY else "") }
     var keySaved by remember { mutableStateOf(Config.tmdbOwn) }
+    // Bulgarian subtitles drawn by the app under the picture: the lines of the attached file and the one that is on now
+    var subCues by remember { mutableStateOf<List<SrtCues.Cue>>(emptyList()) }
+    var subLine by remember { mutableStateOf("") }
+    var ownSubOn by remember { mutableStateOf(true) }
+    fun attachSub(v: VlcPlayer, f: java.io.File) {
+        val cues = runCatching { SrtCues.parse(f.readText()) }.getOrDefault(emptyList())
+        subCues = cues; ownSubOn = cues.isNotEmpty()
+        v.addSubtitle(f, select = cues.isEmpty())
+    }
+    LaunchedEffect(subCues, ownSubOn) {
+        while (subCues.isNotEmpty() && ownSubOn) {
+            subLine = runCatching { vlc?.let { SrtCues.at(subCues, it.timeMs() - it.delayMs) } }.getOrNull().orEmpty()
+            delay(120)
+        }
+        subLine = ""
+    }
 
     fun load(first: String, login: SavedLists.Saved?, job: suspend () -> List<Item>) {
         if (busy) return
@@ -293,6 +309,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             // libVLC can only draw into a panel that is already on screen: wait (at most 3 s) until the player page has shown it
             var waited = 0
             while (!vlc.component.isDisplayable && waited < 60) { delay(50); waited++ }
+            subCues = emptyList(); subLine = ""
             var started = false
             for (attempt in 1..3) {
                 try { vlc.play(addr, bufferMs, ua); started = true; break } catch (e: Throwable) {
@@ -305,7 +322,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             if (bgSubs && sub != null) {
                 status = "$title · searching Bulgarian subtitles…"
                 val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url, subSource)
-                out.found?.let { f -> delay(1500); vlc.addSubtitle(f.file) }
+                out.found?.let { f -> delay(1500); attachSub(vlc, f.file) }
                 val cues = out.found?.file?.let { f -> runCatching { "-->".toRegex().findAll(f.readText()).count() }.getOrDefault(0) } ?: 0
                 status = "$title · " + out.message + if (out.found != null) " ($cues lines)" else ""
             }
@@ -364,7 +381,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 val dir = BgSubtitles.defaultDir(); dir.mkdirs()
                 val out = java.io.File(dir, "manual_" + Integer.toHexString(f.absolutePath.hashCode()) + "." + f.extension.lowercase().ifBlank { "srt" })
                 out.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + text.removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
-                v.addSubtitle(out)
+                attachSub(v, out)
                 toast = "Subtitles loaded: " + f.name
             } catch (e: Exception) { toast = "Could not load the subtitle file: " + (e.message ?: e.javaClass.simpleName) }
         }
@@ -377,7 +394,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         scope.launch {
             toast = "Searching subtitles (${subSourceName(subSource)})…"
             val out = BgSubtitles.find(it0, BgSubtitles.defaultDir(), se, ep, lastKey, subSource)
-            out.found?.let { f -> v.addSubtitle(f.file) }
+            out.found?.let { f -> attachSub(v, f.file) }
             toast = out.message
         }
     }
@@ -387,6 +404,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         when (tp) {
             "sub" -> {
                 BasicText("Subtitles", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                if (subCues.isNotEmpty()) Chip((if (ownSubOn) "✓ " else "") + "Bulgarian text under the picture", ownSubOn) { ownSubOn = !ownSubOn }
                 if (trackList.isEmpty()) BasicText("No subtitle track yet.", style = DIM)
                 trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack("sub", t.id); trackCurrent = t.id } }
                 BasicText("Search online", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
@@ -550,6 +568,9 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 if (tp != null && !pip) Column(Modifier.width(280.dp).fillMaxHeight().background(PANEL).padding(10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MenuBody(tp)
                 }
+            }
+            if (subCues.isNotEmpty() && ownSubOn && !pip) Box(Modifier.fillMaxWidth().height(72.dp).background(Color.Black), contentAlignment = Alignment.Center) {
+                BasicText(subLine, style = TextStyle(color = Color.White, fontSize = 24.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 2)
             }
             if (controlsOn && !pip && (!full || barShown)) {
                 val cur2 = current
