@@ -327,6 +327,15 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Expected: RAR archives from subsunacs.net and subs.sab.bz are read in the release build.
 - Marker: `-keep class me.zhanghai.android.libarchive.** { *; }` in `app/src/main/keepRules/reflection.keep`
 - Test steps: in the release APK, download a subtitle whose archive is RAR: the subtitle shows. Not device tested.
+
+### B-F07 Fork: a Stalker portal that ended the subscription says so in the error
+
+- Expected: when the portal's profile for the MAC is blocked (status 1) and its expiry date lies in the past, adding the playlist fails with "The portal returned no channels (subscription expired <date>). Check the MAC address and subscription with your provider." instead of "(Authorization failed)". Other failures keep their old reason.
+- Marker: `fun expiredNote(status: Int, expiry: String, today: String): String?` in `app/src/main/java/com/ipvio/stream/StalkerLogic.kt`
+- Marker: `blockedWhy[src.key] = why` in `app/src/main/java/com/ipvio/stream/StalkerApi.kt`
+- Test steps: add a Stalker playlist with a MAC whose subscription has ended: the message names the date. A working MAC loads as before.
+- Status: JVM test `StalkerExpiryTest`; checked against a real portal answer in the browser only (the expiry date of an ended subscription was in its profile); **not device tested**.
+
 ### B-021 Playlist edit: the main server (address, Xtream login) can be changed; the settings move with it (T-082)
 
 - Expected: in the edit window of a playlist the address can be changed. The new address is checked first (its list is loaded);

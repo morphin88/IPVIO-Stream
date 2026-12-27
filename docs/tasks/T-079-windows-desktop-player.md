@@ -142,3 +142,4 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - 0.9.1: Stalker login sends metrics and hashes like current firmware (portal.wisp.cat answered "Old firmware, missing metrics or hash"; with them it returned 2061 channels in a browser test). Not tested on Windows.
 - 0.9.2: closing the window no longer hangs (player is freed on its own thread, forced exit after 2 s); the live status line wraps so the refusal reason is readable. Not tested on Windows.
 - 0.9.3: follows the TV app of upstream 1.6 (shared Stalker logic); the sync workflow now publishes the Windows app after every upstream release (next patch version). Not tested on Windows.
+- 0.9.4: full screen now works without Java's exclusive mode (a frameless window over the whole screen, set through Windows calls; falls back to the old way elsewhere); list errors (for example an ended Stalker subscription) are shown in English. Not tested on Windows.

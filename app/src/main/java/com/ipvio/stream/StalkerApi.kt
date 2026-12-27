@@ -31,6 +31,8 @@ object StalkerApi {
     private val gates = HashMap<Int, ReentrantLock>()
     /** API address that answered last time, per source: tried first, so a new login costs only a few requests. */
     private val knownEndpoint = HashMap<Int, String>()
+    /** Reason the portal itself gave for blocking this login ("subscription expired 2024-02-01"), per portal; guarded by [sessions]. */
+    private val blockedWhy = HashMap<Int, String>()
     /** T-542: API addresses at which a login gave up without an answer, per source: tried last, so the next login gets further. */
     private val silentEndpoints = HashMap<Int, Set<String>>()
     private const val SESSION_MS = 10 * 60_000L
@@ -167,7 +169,12 @@ object StalkerApi {
                 if (prof?.optInt("status") == 1) Diag.note("Stalker profile refused: " + prof.optString("msg").ifBlank { why }.take(80))
             }
             val s = Session(src, ep, token, System.currentTimeMillis())
-            synchronized(sessions) { sessions[src.key] = s; knownEndpoint[src.key] = ep; silentEndpoints.remove(src.key) }
+            val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            val why = StalkerLogic.expiredNote(prof?.optInt("status") ?: 0, prof?.optString("expirydate").orEmpty(), today)
+            synchronized(sessions) {
+                sessions[src.key] = s; knownEndpoint[src.key] = ep; silentEndpoints.remove(src.key)
+                if (why != null) blockedWhy[src.key] = why else blockedWhy.remove(src.key)
+            }
             return s
         }
         Diag.note(StalkerModelLogic.failNote(src.model, seen))
@@ -357,7 +364,10 @@ object StalkerApi {
         onCats(more)
         out.flush()
         if (n == 0) {
-            val why = if (note.isNotEmpty()) " ($note)" else ""
+            // The portal's own reason (ended subscription) is clearer than the bare "Authorization failed" of the later requests
+            val given = synchronized(sessions) { blockedWhy[s.src.key] }
+            val shown = if (given != null && (note.isEmpty() || note == "Authorization failed")) given else note
+            val why = if (shown.isNotEmpty()) " ($shown)" else ""
             Diag.note(StalkerModelLogic.failNote(s.src.model, note, "no channels"))
             throw PlaylistError("Das Portal hat keine Sender geliefert$why. MAC-Adresse und Abo beim Anbieter prüfen.")
         }

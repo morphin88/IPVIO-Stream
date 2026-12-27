@@ -98,7 +98,7 @@ fun main() = application {
         title = "IPVIO Stream Desktop",
         icon = painterResource(R.drawable.ic_brand_mark),
         state = winState
-    ) { App(player, winState, pip, setPip) }
+    ) { App(player, winState, pip, setPip, window) }
 }
 
 @Composable
@@ -118,7 +118,16 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.WindowState, pip: Boolean, onPip: (Boolean) -> Unit) {
+private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.WindowState, pip: Boolean, onPip: (Boolean) -> Unit, window: java.awt.Window) {
+    // Full screen: a window without a frame over the whole screen (WinFullscreen); the Compose placement only as a fallback
+    fun setFull(on: Boolean) {
+        if (!on) {
+            if (WinFullscreen.on) WinFullscreen.set(window, false)
+            else if (winState.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) winState.placement = androidx.compose.ui.window.WindowPlacement.Floating
+            return
+        }
+        if (!WinFullscreen.set(window, true)) winState.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
+    }
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(0) } // 0 = M3U, 1 = Stalker, 2 = saved
     var source by remember { mutableStateOf("") }
@@ -211,7 +220,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 screen = if (all.isNotEmpty()) 1 else 0
                 "${all.size} entries"
             } catch (e: Exception) {
-                PlaylistLogic.friendlyError(e)
+                EnglishText.of(PlaylistLogic.friendlyError(e))
             }
             busy = false
         }
@@ -503,7 +512,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             )
         }
         2 -> Column(Modifier.fillMaxSize().background(Color.Black)) {
-            val full = winState.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+            val full = WinFullscreen.on || winState.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
             // full screen: the bars hide and show again when the mouse touches the top edge
             var barShown by remember { mutableStateOf(true) }
             if (pip) Row(Modifier.fillMaxWidth().background(PANEL).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -513,7 +522,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 if (!full || barShown) Column(Modifier.onPointerEvent(PointerEventType.Exit) { if (full) barShown = false }) {
                     Row(Modifier.fillMaxWidth().background(PANEL).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Chip("← Back", false) {
-                            vlc?.stop(); winState.placement = androidx.compose.ui.window.WindowPlacement.Floating
+                            vlc?.stop(); setFull(false)
                             screen = if (openSeries != null) 3 else 1
                         }
                         val cur = current
@@ -523,10 +532,10 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         }
                         if (cur != null) Chip(if (cur.url in favs) "★ Favorite" else "☆ Favorite", cur.url in favs) { toggleFav(cur) }
                         Chip(if (full) "⤡ Exit full screen" else "⤢ Full screen", full) {
-                            winState.placement = if (full) androidx.compose.ui.window.WindowPlacement.Floating else androidx.compose.ui.window.WindowPlacement.Fullscreen
+                            setFull(!full)
                             barShown = false
                         }
-                        Chip("PiP", false) { onPip(true) }
+                        Chip("PiP", false) { if (full) setFull(false); onPip(true) }
                         BasicText(status, style = DIM, modifier = Modifier.weight(1f), maxLines = 1)
                     }
                 } else Box(Modifier.fillMaxWidth().height(8.dp).onPointerEvent(PointerEventType.Enter) { barShown = true })

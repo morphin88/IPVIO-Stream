@@ -129,6 +129,18 @@ object StalkerLogic {
 
     private fun hash(alg: String, s: String) = MessageDigest.getInstance(alg).digest(s.toByteArray()).joinToString("") { "%02X".format(it) }
 
+    /**
+     * The portal's own profile says when the subscription of this MAC ended: [status] 1 = the portal blocks the box, [expiry] is
+     * its "expirydate" (yyyy-MM-dd), [today] the same format. Returns the reason for the error text ("subscription expired
+     * 2024-02-01") only when the portal blocks the box and the date is really in the past; otherwise null.
+     */
+    fun expiredNote(status: Int, expiry: String, today: String): String? {
+        if (status != 1) return null
+        val d = expiry.trim().take(10)
+        if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(d) || d.startsWith("0000")) return null
+        return if (d < today) "subscription expired $d" else null
+    }
+
     /** Device identifiers some portals expect when fetching the profile (derived from the MAC, always the same). */
     fun profileExtra(mac: String): String = profileExtra(Source("", mac))
 
