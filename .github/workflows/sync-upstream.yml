@@ -20,6 +20,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write
 
 concurrency:
   group: sync-upstream
@@ -150,3 +151,23 @@ jobs:
           gh release create -R "$GITHUB_REPOSITORY" "$TAG-bg" "IPVIO-Stream-BG-$TAG.apk" --target bg \
             --title "$TAG with Bulgarian subtitles" \
             --notes "Upstream release $TAG from Emrodev/IPVIO-Stream plus Bulgarian subtitles (subsunacs.net, subs.sab.bz) and a Stalker portal form on the phone page. $NOTE"
+
+      - name: Publish the Windows app for this release
+        if: steps.up.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.up.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Once per upstream release: next patch version of the Windows app, then the Desktop workflow builds and publishes it.
+          LAST=$(cat desktop/UPSTREAM_TAG 2>/dev/null || true)
+          if [ "$LAST" = "$TAG" ]; then echo "Windows app already published for $TAG"; exit 0; fi
+          CUR=$(sed -n 's/^val appVersion = "\(.*\)"/\1/p' desktop/build.gradle.kts)
+          NEXT="${CUR%.*}.$(( ${CUR##*.} + 1 ))"
+          sed -i "s/^val appVersion = \".*\"/val appVersion = \"$NEXT\"/" desktop/build.gradle.kts
+          echo "$TAG" > desktop/UPSTREAM_TAG
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add desktop/build.gradle.kts desktop/UPSTREAM_TAG
+          git commit -m "Desktop $NEXT after upstream $TAG"
+          git push origin HEAD:bg
+          gh workflow run desktop.yml -R "$GITHUB_REPOSITORY" --ref bg -f publish=true
