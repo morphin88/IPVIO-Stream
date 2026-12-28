@@ -60,8 +60,12 @@ object DesktopUpdate {
     fun installAndExit(msi: File): Boolean {
         if (!System.getProperty("os.name").orEmpty().lowercase().contains("windows")) return false
         val exe = System.getProperty("jpackage.app-path")?.takeIf { File(it).isFile }
-        val again = if (exe != null) " & start \"\" \"$exe\"" else ""
-        ProcessBuilder("cmd.exe", "/c", "ping -n 4 127.0.0.1 >nul & msiexec /i \"${msi.absolutePath}\" /passive /norestart$again").start()
+        // msiexec is a window program: "start /wait" makes the script wait until the installation has finished
+        // (without it the old app started again at once, before the new files were in place). The log helps when it fails.
+        val inst = "%LOCALAPPDATA%\\IPVIO Stream Desktop\\IPVIO Stream Desktop.exe"
+        val again = if (exe != null) " & if exist \"$inst\" (start \"\" \"$inst\") else (start \"\" \"$exe\")" else ""
+        val log = "%TEMP%\\ipvio-update.log"
+        ProcessBuilder("cmd.exe", "/c", "ping -n 4 127.0.0.1 >nul & start /wait \"\" msiexec /i \"${msi.absolutePath}\" /passive /norestart /l*v \"$log\"$again").start()
         Runtime.getRuntime().halt(0)
         return true
     }
