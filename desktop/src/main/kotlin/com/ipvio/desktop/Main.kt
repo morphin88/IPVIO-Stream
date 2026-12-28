@@ -97,8 +97,9 @@ fun main() = application {
         onCloseRequest = { quitNow { player.getOrNull()?.release() } },
         title = "IPVIO Stream Desktop",
         icon = painterResource(R.drawable.ic_brand_mark),
-        state = winState
-    ) { App(player, winState, pip, setPip, window) }
+        state = winState,
+        onKeyEvent = { KeyNav.onKey(it) }
+    ) { KeyNavHost { App(player, winState, pip, setPip, window) } }
 }
 
 @Composable
@@ -111,7 +112,7 @@ private fun Field(value: String, hint: String, modifier: Modifier = Modifier, on
 
 @Composable
 private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) ACCENT else FIELD).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) ACCENT else FIELD).kbFocus(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
         BasicText(label, style = if (on) TEXT.copy(color = BG) else TEXT)
     }
 }
@@ -600,7 +601,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             BasicText(status, style = DIM)
             if (series != null) LazyColumn(Modifier.fillMaxSize()) {
                 items(episodes) { e ->
-                    Box(Modifier.fillMaxWidth().background(PANEL).clickable { play(series.title + " " + SeriesSource.label(e), e.url, series, e.season, e.num) }
+                    Box(Modifier.fillMaxWidth().background(PANEL).kbFocus().clickable { play(series.title + " " + SeriesSource.label(e), e.url, series, e.season, e.num) }
                         .padding(horizontal = 8.dp, vertical = 7.dp)) { BasicText(SeriesSource.label(e), style = TEXT, maxLines = 1) }
                 }
             }
@@ -653,7 +654,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                     LazyColumn(Modifier.fillMaxWidth().height(180.dp)) {
                         items(saved, key = { it.kind + it.value }) { s ->
                             Row(Modifier.fillMaxWidth().background(PANEL), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f).clickable { loadSaved(s) }.padding(8.dp)) { BasicText(s.name, style = TEXT, maxLines = 1) }
+                                Box(Modifier.weight(1f).kbFocus().clickable { loadSaved(s) }.padding(8.dp)) { BasicText(s.name, style = TEXT, maxLines = 1) }
                                 Box(Modifier.clickable { saved = saved.filterNot { it === s }; SavedLists.write(saved) }.padding(8.dp)) { BasicText("✕", style = DIM) }
                             }
                         }
@@ -683,7 +684,7 @@ fun subSourceName(s: String): String = when (s) { "subsbg" -> "SubsBG"; "unacs" 
 @Composable
 private fun RoundBtn(label: String, size: Int = 46, big: Boolean = false, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(size.dp).clip(CircleShape).background(if (big) Color(0xFFEDEDED) else if (on) ACCENT else Color(0x33FFFFFF)).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(size.dp).clip(CircleShape).background(if (big) Color(0xFFEDEDED) else if (on) ACCENT else Color(0x33FFFFFF)).kbFocus(CircleShape).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         BasicText(label, style = TextStyle(color = if (big || on) BG else if (enabled) Color.White else Color(0x66FFFFFF), fontSize = if (big) 24.sp else 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))

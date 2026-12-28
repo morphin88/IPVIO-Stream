@@ -192,7 +192,7 @@ private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: 
             g == null -> if (nav.asList) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(groups.size) { i ->
                     val (name, entries) = groups[i]
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF141A2A)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF141A2A)).kbFocus().clickable { nav.chosen[areaKey] = name }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         BasicText(name, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, modifier = Modifier.weight(1f))
                         BasicText("${entries.size}", style = NOTE)
                     }
@@ -204,7 +204,7 @@ private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: 
             ) {
                 items(groups, key = { it.first }) { (name, entries) ->
                     Column(
-                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A2A)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 18.dp, vertical = 16.dp),
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A2A)).kbFocus(RoundedCornerShape(14.dp)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 18.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         BasicText(name, style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
@@ -219,7 +219,7 @@ private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: 
 
 @Composable
 private fun Pill(label: String, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF1B2236)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF1B2236)).kbFocus(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
         BasicText(label, style = TextStyle(color = Color(0xFFE8EAED), fontSize = 14.sp))
     }
 }
@@ -232,7 +232,7 @@ private fun Entries(list: List<Item>, asList: Boolean, favs: Set<String>, onFav:
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         items(list.size) { i ->
             val e = list[i]
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF141A2A)).clickable { onPlay(e) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { onPlay(e) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicText(e.title, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, modifier = Modifier.weight(1f))
                 BasicText(listOfNotNull(e.year?.toString(), e.quality).joinToString(" · "), style = NOTE)
                 BasicText(if (e.url in favs) "★" else "☆", style = TextStyle(color = Color(0xFFFBBF24), fontSize = 20.sp), modifier = Modifier.clickable { onFav(e) }.padding(horizontal = 8.dp))
@@ -273,7 +273,7 @@ private fun LiveSplit(list: List<Item>, nav: ShellNav, favs: Set<String>, live: 
             }
             if (showGroups) LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 items(groups.size) { i ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (i == gi) Color(0xFF1F3A2E) else Color(0xFF141A2A)).clickable { go(i) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (i == gi) Color(0xFF1F3A2E) else Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { go(i) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
                         BasicText(groups[i].first, style = TextStyle(color = Color.White, fontSize = 14.sp), maxLines = 1, modifier = Modifier.weight(1f))
                         BasicText("${groups[i].second.size}", style = NOTE)
                     }
@@ -283,7 +283,7 @@ private fun LiveSplit(list: List<Item>, nav: ShellNav, favs: Set<String>, live: 
                     val e = g.second[i]
                     val on = e.url == live.playing?.url
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF1F3A2E) else Color(0xFF141A2A)).clickable { live.onPreview(e) }.padding(horizontal = 10.dp, vertical = 9.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF1F3A2E) else Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { live.onPreview(e) }.padding(horizontal = 10.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         BasicText("${i + 1}", style = NOTE, modifier = Modifier.width(30.dp))
