@@ -53,7 +53,8 @@ object BgSubtitles {
         try {
             val q = query(item, season, episode)
             // subsbg.com first: one catalog, plain SRT files, no archives. A problem there never stops the other sites.
-            (if (source == "auto" || source == "subsbg") subsBg(q, season, episode) else null)?.let { (name, data) ->
+            val subsBgTried = source == "auto" || source == "subsbg"
+            (if (subsBgTried) subsBg(q, season, episode) else null)?.let { (name, data) ->
                 dir.mkdirs()
                 val f = File(dir, localName(key, name))
                 f.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + BgSubLogic.decode(data, true).removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
@@ -73,7 +74,8 @@ object BgSubtitles {
                         }
                     }.awaitAll()
                 }
-                notes = results.map { (name, r) -> siteName(name) + ": " + r.first.size + (r.second?.let { " ($it)" } ?: "") }
+                notes = listOfNotNull(if (subsBgTried) "SubsBG: 0" else null) +
+                    results.map { (name, r) -> siteName(name) + ": " + r.first.size + (r.second?.let { " ($it)" } ?: "") }
                 hits = results.flatMap { it.second.first }
                 if (hits.isNotEmpty()) break
             }

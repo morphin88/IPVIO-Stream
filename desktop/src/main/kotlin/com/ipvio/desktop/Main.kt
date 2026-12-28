@@ -206,6 +206,11 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var subCues by remember { mutableStateOf<List<SrtCues.Cue>>(emptyList()) }
     var subLine by remember { mutableStateOf("") }
     var ownSubOn by remember { mutableStateOf(true) }
+    // what the subtitle search is doing, shown under the player and in the subtitle menu
+    var subStatus by remember { mutableStateOf("") }
+    fun subSummary(out: BgSubtitles.Outcome, cues: Int): String =
+        if (out.found != null) "Subtitles: found, " + out.message.removePrefix("Bulgarian subtitles: ") + " ($cues lines)"
+        else "Subtitles: not found. " + out.message
     fun attachSub(v: VlcPlayer, f: java.io.File) {
         val cues = runCatching { SrtCues.parse(f.readText()) }.getOrDefault(emptyList())
         subCues = cues; ownSubOn = cues.isNotEmpty()
@@ -319,12 +324,16 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             }
             if (!started) return@launch
             lastSub = sub?.let { Triple(it, season, episode) }; lastKey = url
+            if (sub == null) subStatus = ""   // a channel: nothing to search for
+            else if (!bgSubs) subStatus = "Subtitles: search at start is off (CC, then pick a site)"
             if (bgSubs && sub != null) {
                 status = "$title · searching Bulgarian subtitles…"
+                subStatus = "Subtitles: searching (" + subSourceName(subSource) + ")…"
                 val out = BgSubtitles.find(sub, BgSubtitles.defaultDir(), season, episode, url, subSource)
                 out.found?.let { f -> delay(1500); attachSub(vlc, f.file) }
                 val cues = out.found?.file?.let { f -> runCatching { "-->".toRegex().findAll(f.readText()).count() }.getOrDefault(0) } ?: 0
                 status = "$title · " + out.message + if (out.found != null) " ($cues lines)" else ""
+                subStatus = subSummary(out, cues)
             }
         }
     }
@@ -393,8 +402,11 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         val (it0, se, ep) = lastSub ?: run { toast = "Nothing to search subtitles for here."; return }
         scope.launch {
             toast = "Searching subtitles (${subSourceName(subSource)})…"
+            subStatus = "Subtitles: searching (" + subSourceName(subSource) + ")…"
             val out = BgSubtitles.find(it0, BgSubtitles.defaultDir(), se, ep, lastKey, subSource)
             out.found?.let { f -> attachSub(v, f.file) }
+            val cues = out.found?.file?.let { f -> runCatching { "-->".toRegex().findAll(f.readText()).count() }.getOrDefault(0) } ?: 0
+            subStatus = subSummary(out, cues)
             toast = out.message
         }
     }
@@ -404,6 +416,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         when (tp) {
             "sub" -> {
                 BasicText("Subtitles", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                if (subStatus.isNotEmpty()) BasicText(subStatus, style = DIM)
                 if (subCues.isNotEmpty()) Chip((if (ownSubOn) "✓ " else "") + "Bulgarian text under the picture", ownSubOn) { ownSubOn = !ownSubOn }
                 if (trackList.isEmpty()) BasicText("No subtitle track yet.", style = DIM)
                 trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack("sub", t.id); trackCurrent = t.id } }
@@ -502,7 +515,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                     { mod -> if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = mod) else BasicText("libVLC was not found.", style = DIM) },
                     {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PlayerPanel(vlc, skipSec, null, null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") })
+                            PlayerPanel(vlc, skipSec, null, null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") }, subStatus)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Chip("■ Stop", false) { vlc?.stop() }
                                 current?.let { c -> Chip(if (c.url in favs) "★ Favorite" else "☆ Favorite", c.url in favs) { toggleFav(c) } }
@@ -575,7 +588,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             if (controlsOn && !pip && (!full || barShown)) {
                 val cur2 = current
                 val live2 = cur2 != null && cur2.kind == Kind.LIVE && ctx.size > 1
-                PlayerPanel(vlc, skipSec, if (live2) ({ step(-1) }) else null, if (live2) ({ step(1) }) else null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") })
+                PlayerPanel(vlc, skipSec, if (live2) ({ step(-1) }) else null, if (live2) ({ step(1) }) else null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") }, subStatus)
             }
         }
         3 -> Column(Modifier.fillMaxSize().background(BG).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -679,7 +692,7 @@ private fun RoundBtn(label: String, size: Int = 46, big: Boolean = false, on: Bo
 
 /** The controls under the picture, like the TV app's player: seek bar with times, previous / back / play / forward / next, subtitles and options. */
 @Composable
-private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNext: (() -> Unit)?, subsOpen: Boolean, optsOpen: Boolean, onSubs: () -> Unit, onOpts: () -> Unit) {
+private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNext: (() -> Unit)?, subsOpen: Boolean, optsOpen: Boolean, onSubs: () -> Unit, onOpts: () -> Unit, subInfo: String = "") {
     var time by remember { mutableStateOf(0L) }
     var len by remember { mutableStateOf(0L) }
     var playing by remember { mutableStateOf(true) }
@@ -733,6 +746,7 @@ private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNex
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             BasicText(if (playing) "Playing" else "Paused", style = DIM)
+            if (subInfo.isNotEmpty()) BasicText(subInfo, style = DIM.copy(color = if (subInfo.startsWith("Subtitles: found")) Color(0xFF3DDC84) else DIM.color), maxLines = 2, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
             if (seekable) BasicText("Ends at " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(System.currentTimeMillis() + (len - time))), style = DIM)
         }
     }
