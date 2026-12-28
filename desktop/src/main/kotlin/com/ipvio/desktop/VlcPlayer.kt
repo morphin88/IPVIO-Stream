@@ -142,6 +142,7 @@ class VlcPlayer {
     fun volume(): Int = component.mediaPlayer().audio().volume()
     fun setVolume(v: Int) { component.mediaPlayer().audio().setVolume(v.coerceIn(0, 200)) }
     fun toggleMute() { component.mediaPlayer().audio().mute() }
+    fun isMuted(): Boolean = component.mediaPlayer().audio().isMute
 
     /** A moment after the start: sound on, a sensible volume and an audio track chosen when none is. */
     private fun ensureAudio() {

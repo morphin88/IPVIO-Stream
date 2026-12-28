@@ -702,12 +702,16 @@ private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNex
     var playing by remember { mutableStateOf(true) }
     var drag by remember { mutableStateOf<Float?>(null) }
     var width by remember { mutableStateOf(1) }
+    var vol by remember { mutableStateOf(100) }
+    var muted by remember { mutableStateOf(false) }
     LaunchedEffect(vlc) {
         while (true) {
             if (vlc != null) {
                 time = runCatching { vlc.timeMs() }.getOrDefault(0L)
                 len = runCatching { vlc.lengthMs() }.getOrDefault(0L)
                 playing = runCatching { vlc.isPlaying() }.getOrDefault(false)
+                vol = runCatching { vlc.volume() }.getOrDefault(vol)
+                muted = runCatching { vlc.isMuted() }.getOrDefault(false)
             }
             delay(400)
         }
@@ -745,6 +749,13 @@ private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNex
             RoundBtn("+$skip", enabled = seekable) { vlc?.skip(skip * 1000L) }
             RoundBtn("⏭", enabled = onNext != null) { onNext?.invoke() }
             Box(Modifier.weight(1f))
+            // volume: − / + and the level (click the level to mute)
+            RoundBtn("−") { vlc?.let { it.setVolume(it.volume() - 10); if (it.isMuted()) it.toggleMute() } }
+            Box(Modifier.width(86.dp).clip(RoundedCornerShape(50)).background(if (muted) ACCENT else FIELD).kbFocus(RoundedCornerShape(50)).clickable { vlc?.toggleMute() }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+                BasicText(if (muted) "🔇 Muted" else "🔊 $vol%", style = TextStyle(color = Color.White, fontSize = 15.sp))
+            }
+            RoundBtn("+") { vlc?.let { it.setVolume(it.volume() + 10); if (it.isMuted()) it.toggleMute() } }
+            Box(Modifier.width(14.dp))
             RoundBtn("CC", on = subsOpen) { onSubs() }
             RoundBtn("⚙", on = optsOpen) { onOpts() }
         }
