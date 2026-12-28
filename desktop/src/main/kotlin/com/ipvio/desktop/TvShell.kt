@@ -45,6 +45,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -366,7 +369,24 @@ private fun Home(items: List<Item>, loading: Boolean, extraRows: List<Pair<Strin
 @Composable
 private fun HomeRow(title: String, list: List<Item>, onPlay: (Item) -> Unit, onAll: () -> Unit) {
     if (list.isEmpty()) return
-    CardRow(title, list, CARD_POSTER, onPlay, onAll, RowStates.get("home|$title"))
+    val st = RowStates.get("home|$title")
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Box(Modifier.fillMaxWidth()) {
+        CardRow(title, list, CARD_POSTER, onPlay, onAll, st)
+        // arrow buttons at both ends of the row for the mouse (the arrow keys move the highlight; these scroll the row)
+        if (st.canScrollBackward) ScrollArrow("‹", Modifier.align(Alignment.CenterStart).padding(start = 6.dp, top = 40.dp)) { scope.launch { st.animateScrollBy(-900f) } }
+        if (st.canScrollForward) ScrollArrow("›", Modifier.align(Alignment.CenterEnd).padding(end = 6.dp, top = 40.dp)) { scope.launch { st.animateScrollBy(900f) } }
+    }
+}
+
+/** A round arrow button on a row; it is not part of the keyboard order (the arrow keys already move through the cards). */
+@Composable
+private fun ScrollArrow(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xCC0B1020)).border(1.dp, Color(0x66FFFFFF), androidx.compose.foundation.shape.CircleShape)
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
+        contentAlignment = Alignment.Center
+    ) { BasicText(label, style = TextStyle(color = Color.White, fontSize = 28.sp)) }
 }
 
 @Composable
