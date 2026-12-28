@@ -43,6 +43,8 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.ipvio.stream.Config
+import com.ipvio.stream.dayLabel
+import com.ipvio.stream.hhmm
 import androidx.compose.ui.res.painterResource
 import com.ipvio.stream.BrandMark
 import com.ipvio.stream.R
@@ -527,7 +529,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                     },
                     { if (screen == 1 && inlineLive) { vlc?.stop(); inlineLive = false } },
                     menuOpen = trackPanel != null && screen == 1,
-                    menu = { trackPanel?.let { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { MenuBody(it) } } }
+                    menu = { trackPanel?.let { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { MenuBody(it) } } },
+                    onArchive = { ch, e, u -> inlineLive = true; play(ch.title + " · " + e.title + " " + dayLabel(e.start) + " " + hhmm(e.start), u, null, 0, 0, full = false) }
                 ),
                 settings = { mod ->
                     DesktopSettingsPage(

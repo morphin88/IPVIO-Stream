@@ -25,6 +25,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import com.ipvio.stream.AIcon
+import com.ipvio.stream.General
+import com.ipvio.stream.dayLabel
 import com.ipvio.stream.BillboardBackdrop
 import com.ipvio.stream.BillboardInfo
 import com.ipvio.stream.CARD_POSTER
@@ -86,7 +88,9 @@ class LiveHooks(
     val onLeave: () -> Unit,
     /** The subtitles / options menu of the player: shown in place of the programme while it is open. */
     val menuOpen: Boolean = false,
-    val menu: @Composable () -> Unit = {}
+    val menu: @Composable () -> Unit = {},
+    /** Plays a show from the archive of the channel (channel, show, address). */
+    val onArchive: (Item, com.ipvio.stream.EpgEntry, String) -> Unit = { _, _, _ -> }
 )
 
 class ShellNav {
@@ -293,10 +297,10 @@ private fun LiveSplit(list: List<Item>, nav: ShellNav, favs: Set<String>, live: 
                 }
             }
         }
-        Column(Modifier.width(260.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF141A2A)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.width(300.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF141A2A)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText("Programme", style = TextStyle(color = Color.White, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
             BasicText(live.playing?.title ?: "Pick a channel", style = NOTE)
-            if (live.menuOpen) live.menu() else ProgrammePanel(live.playing)
+            if (live.menuOpen) live.menu() else ProgrammePanel(live.playing, live.onArchive, live.onPreview)
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) { live.video(Modifier.fillMaxSize()) }
@@ -398,43 +402,79 @@ private fun Grid(list: List<Item>, onPlay: (Item) -> Unit) {
     }
 }
 
-/** The programme of the playing channel from the portal's guide: what is on now (with progress) and what follows. */
+/**
+ * The programme of the playing channel: days as tabs (today first, then the days back that the provider has), the shows of the
+ * day below. A show with a recording starts from the archive when it is chosen (Enter or click); "Live" returns to the channel.
+ */
 @androidx.compose.runtime.Composable
-private fun ProgrammePanel(ch: Item?) {
-    var shows by remember(ch?.url) { mutableStateOf<List<com.ipvio.stream.EpgEntry>?>(null) }
+private fun ProgrammePanel(ch: Item?, onArchive: (Item, com.ipvio.stream.EpgEntry, String) -> Unit, onLive: (Item) -> Unit) {
+    var data by remember(ch?.url) { mutableStateOf<GuideData?>(null) }
     var now by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
+    var dayPick by remember(ch?.url) { mutableStateOf<Long?>(null) }
     androidx.compose.runtime.LaunchedEffect(ch?.url) {
-        shows = null
+        data = null
         val u = ch?.url ?: return@LaunchedEffect
-        if (!StalkerSource.isPortalAddress(u)) { shows = emptyList(); return@LaunchedEffect }
         while (true) {
-            shows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipvio.stream.StalkerApi.shortEpg(u, 12) }
+            data = Guide.load(u)
             now = System.currentTimeMillis() / 1000
-            delay(120_000)
+            delay(300_000)
         }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { delay(20_000); now = System.currentTimeMillis() / 1000 } }
+    val zone = General.zone()
+    fun dayOf(sec: Long): Long = Math.floorDiv(sec + zone.getOffset(sec * 1000) / 1000L, 86400L)
     val fmt = remember { java.text.SimpleDateFormat("HH:mm") }
     fun at(sec: Long) = fmt.format(java.util.Date(sec * 1000))
-    val list = shows
+    val d = data
     when {
         ch == null -> {}
-        list == null -> BasicText("Loading the guide…", style = NOTE)
-        list.isEmpty() -> BasicText(if (StalkerSource.isPortalAddress(ch.url)) "The portal has no guide data for this channel." else "No guide data for this list (only portal lists have it so far).", style = NOTE)
-        else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val upcoming = list.filter { it.end > now }
-            items(upcoming.size) { i ->
-                val e = upcoming[i]
-                val live = e.start <= now
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BasicText((if (live) "NOW  " else "") + at(e.start) + " – " + at(e.end), style = TextStyle(color = if (live) Color(0xFF3DDC84) else Color(0xFF9CA3AF), fontSize = 12.sp))
-                    BasicText(e.title, style = TextStyle(color = Color.White, fontSize = 14.sp))
-                    if (live) {
-                        val p = ((now - e.start).toFloat() / (e.end - e.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF263044))) {
-                            Box(Modifier.fillMaxWidth(p).height(4.dp).background(Color(0xFF3DDC84)))
+        d == null -> BasicText("Loading the guide…", style = NOTE)
+        d.shows.isEmpty() -> BasicText(if (d.xtream || StalkerSource.isPortalAddress(ch.url)) "The provider has no guide data for this channel." else "No guide data for this list (Xtream and portal lists have it).", style = NOTE)
+        else -> {
+            val today = dayOf(now)
+            val days = remember(d, today) { (d.shows.map { dayOf(it.e.start) } + today).distinct().sorted().filter { it <= today || it == today } }
+            val day = (dayPick ?: today).let { if (it in days) it else today }
+            val shown = d.shows.filter { dayOf(it.e.start) == day }
+            val hasArchive = d.shows.any { it.archive }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill("● Live") { onLive(ch) }
+                if (hasArchive) BasicText("archive", style = TextStyle(color = Color(0xFF3DDC84), fontSize = 12.sp))
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(days.size) { i ->
+                    val k = days[days.size - 1 - i]
+                    val label = when (today - k) { 0L -> "Today"; 1L -> "Yesterday"; else -> dayLabel(k * 86400L - zone.getOffset(k * 86400000L) / 1000L + 43200L) }
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(if (k == day) Color(0xFF1F3A2E) else Color(0xFF1B2236)).kbFocus(RoundedCornerShape(50)).clickable { dayPick = k }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        BasicText(label, style = TextStyle(color = Color(0xFFE8EAED), fontSize = 13.sp))
+                    }
+                }
+            }
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            androidx.compose.runtime.LaunchedEffect(day, d, ch.url) {
+                val at = shown.indexOfFirst { it.e.start <= now && now < it.e.end }
+                listState.scrollToItem(if (at >= 0) (at - 1).coerceAtLeast(0) else 0)
+            }
+            if (shown.isEmpty()) BasicText("Nothing listed for this day.", style = NOTE)
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(shown.size) { i ->
+                    val sh = shown[i]
+                    val e = sh.e
+                    val running = e.start <= now && now < e.end
+                    val url = if (sh.archive) Guide.archiveUrl(ch.url, e, d.zone, now) else null
+                    val row = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (running) Color(0xFF1F3A2E) else Color(0xFF141A2A))
+                    Column(
+                        (if (url != null) row.kbFocus(RoundedCornerShape(8.dp)).clickable { onArchive(ch, e, url) } else row).padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        BasicText((if (running) "NOW  " else "") + at(e.start) + " – " + at(e.end) + (if (url != null) (if (running) "   ▶ from the start" else "   ▶ archive") else ""), style = TextStyle(color = if (running || url != null) Color(0xFF3DDC84) else Color(0xFF9CA3AF), fontSize = 12.sp))
+                        BasicText(e.title, style = TextStyle(color = Color.White, fontSize = 14.sp))
+                        if (running) {
+                            val p = ((now - e.start).toFloat() / (e.end - e.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF263044))) {
+                                Box(Modifier.fillMaxWidth(p).height(4.dp).background(Color(0xFF3DDC84)))
+                            }
+                            if (e.desc.isNotBlank()) BasicText(e.desc, style = NOTE, maxLines = 4)
                         }
-                        if (e.desc.isNotBlank()) BasicText(e.desc, style = NOTE, maxLines = 5)
                     }
                 }
             }
