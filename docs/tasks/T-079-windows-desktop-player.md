@@ -150,3 +150,4 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - 0.9.9: the in-app update waits for the installer to finish before the app starts again (it used to start the old version at once), starts the installed copy, and writes %TEMP%\ipvio-update.log. Not tested on Windows.
 - 0.9.10: round arrow buttons at both ends of the Home rows scroll the row with the mouse. Not tested on Windows.
 - 0.9.11: portal lists ask for every genre that has no channel in the "all channels" answer (adult genres were missing). Not tested on a portal.
+- 0.9.12: Live TV, Movies and Series open with a numbered list of groups (country / category); the search box filters the groups, and after a group is opened it searches the titles inside that group. Live TV shows the channel list, programme and picture only inside a group ("All groups" returns). Not tested on Windows.

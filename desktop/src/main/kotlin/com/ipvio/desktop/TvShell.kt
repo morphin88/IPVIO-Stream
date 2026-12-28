@@ -130,6 +130,8 @@ fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List
     }
     val tab = nav.tab
     val req = remember { FocusRequester() }
+    // opening or leaving a group starts with an empty search box (the text that found the group must not filter its channels)
+    androidx.compose.runtime.LaunchedEffect(nav.tab, nav.chosen[nav.tab.toString()]) { if (nav.tab in 1..3 && query.isNotEmpty()) onQuery("") }
     BoxWithConstraints(modifier.background(Bg)) {
         // same scale rule as the TV app: the design is 1658 "design pixels" wide
         val dk = maxWidth.value / Design.WIDTH
@@ -147,7 +149,7 @@ fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List
                     ) {
                         MenuIcon(4, Color(0xFFD0D0D6), Modifier.size(dpx(22)))
                         Box(Modifier.weight(1f)) {
-                            if (query.isEmpty()) BasicText("Search channels, movies, series …", style = TextStyle(color = Color(0xFF8A8F98), fontSize = spx(16)))
+                            if (query.isEmpty()) BasicText(if (nav.tab in 1..3) (if (nav.chosen[nav.tab.toString()] == null) "Search groups …" else "Search in this group …") else "Search channels, movies, series …", style = TextStyle(color = Color(0xFF8A8F98), fontSize = spx(16)))
                             BasicTextField(query, onQuery, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = spx(16)), cursorBrush = SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
                         }
                         if (query.isNotEmpty()) BasicText("✕", style = TextStyle(color = Color(0xFFD0D0D6), fontSize = spx(16)), modifier = Modifier.clickable { onQuery("") })
@@ -155,6 +157,7 @@ fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List
                 }
                 // channel names without the provider's country prefix ("RS| Name" shows as "Name")
                 val tidy = remember(items) { items.map(::tidyTitle) }
+                // Home searches all entries; the other areas search groups first and the entries of the opened group after that
                 val shown = remember(tidy, query) {
                     if (query.isBlank()) tidy else tidy.filter { it.title.contains(query.trim(), ignoreCase = true) }
                 }
@@ -162,9 +165,15 @@ fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List
                 val favRow = remember(favItems) { favItems.map(::tidyTitle) }
                 when (tab) {
                     MenuLogic.HOME -> Home(shown, notice.isNotBlank(), listOf("Continue watching" to recentRow, "Favorites" to favRow), onPlay) { nav.tab = it }
-                    3 -> if (query.isNotBlank()) Grouped(shown.filter { it.kind == Kind.LIVE }, true, "3", nav, favs, onFav, onPlay) else LiveSplit(shown.filter { it.kind == Kind.LIVE }, nav, favs, live)
-                    1 -> Grouped(shown.filter { it.kind == Kind.MOVIE }, query.isNotBlank(), "1", nav, favs, onFav, onPlay)
-                    2 -> Grouped(shown.filter { it.kind == Kind.SERIES }, query.isNotBlank(), "2", nav, favs, onFav, onPlay)
+                    3 -> {
+                        val liveAll = remember(tidy) { tidy.filter { it.kind == Kind.LIVE } }
+                        val liveGroups = remember(liveAll, favs) { groupsOf(liveAll, favs) }
+                        val open = liveGroups.firstOrNull { it.first == nav.chosen["3"] }
+                        if (open == null) Grouped(liveAll, query, "3", nav, favs, onFav, onPlay)
+                        else LiveSplit(open.first, if (query.isBlank()) open.second else open.second.filter { it.title.contains(query.trim(), ignoreCase = true) }, nav, favs, live)
+                    }
+                    1 -> Grouped(tidy.filter { it.kind == Kind.MOVIE }, query, "1", nav, favs, onFav, onPlay)
+                    2 -> Grouped(tidy.filter { it.kind == Kind.SERIES }, query, "2", nav, favs, onFav, onPlay)
                     else -> settings(Modifier.weight(1f))
                 }
                 if (notice.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF141A2A)).padding(horizontal = dpx(38), vertical = 8.dp)) { BasicText(notice, style = NOTE) }
@@ -173,54 +182,48 @@ fun TvShell(nav: ShellNav, items: List<Item>, recent: List<Item>, favItems: List
     }
 }
 
+/** Groups of a list as the provider names them (country / category), sorted by name; favourites first when there are any. */
+private fun groupsOf(list: List<Item>, favs: Set<String>): List<Pair<String, List<Item>>> {
+    val normal = list.groupBy { it.group.ifBlank { "Other" } }.map { it.key to it.value }.sortedBy { it.first.lowercase() }
+    val fav = list.filter { it.url in favs }
+    return if (fav.isEmpty()) normal else listOf("★ Favorites" to fav) + normal
+}
+
 /**
- * Live TV, Movies and Series: first the groups of the list (country / category, as the provider names them), then only
- * what is in the chosen group. While the search box has text, the matching entries of all groups show at once.
+ * Movies and Series (and the group step of Live TV): first the numbered list of groups (country / category). The search box
+ * filters these groups; only after a group is opened does it search the titles inside that group.
  */
 @Composable
-private fun Grouped(list: List<Item>, searching: Boolean, areaKey: String, nav: ShellNav, favs: Set<String>, onFav: (Item) -> Unit, onPlay: (Item) -> Unit) {
-    val groups = remember(list, favs) {
-        val normal = list.groupBy { it.group.ifBlank { "Other" } }.map { it.key to it.value }.sortedBy { it.first.lowercase() }
-        val fav = list.filter { it.url in favs }
-        if (fav.isEmpty()) normal else listOf("★ Favorites" to fav) + normal
-    }
+private fun Grouped(list: List<Item>, query: String, areaKey: String, nav: ShellNav, favs: Set<String>, onFav: (Item) -> Unit, onPlay: (Item) -> Unit) {
+    val groups = remember(list, favs) { groupsOf(list, favs) }
+    val q = query.trim()
     val g = nav.chosen[areaKey]?.takeIf { name -> groups.any { it.first == name } }
     if (list.isEmpty()) { Grid(list, onPlay); return }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = dpx(38), end = dpx(38), top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (g != null && !searching) {
+            if (g != null) {
                 Pill("← All groups") { nav.chosen.remove(areaKey) }
                 BasicText(g, style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-            }
+            } else BasicText(if (q.isEmpty()) "Pick a group (${groups.size})" else "Groups matching \"$q\"", style = NOTE)
             Box(Modifier.weight(1f))
-            Pill(if (nav.asList) "View: List" else "View: Tiles") { nav.asList = !nav.asList; DesktopPrefs.listView = nav.asList }
+            if (g != null) Pill(if (nav.asList) "View: List" else "View: Tiles") { nav.asList = !nav.asList; DesktopPrefs.listView = nav.asList }
         }
-        when {
-            searching -> Entries(list, nav.asList, favs, onFav, onPlay)
-            g == null -> if (nav.asList) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(groups.size) { i ->
-                    val (name, entries) = groups[i]
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF141A2A)).kbFocus().clickable { nav.chosen[areaKey] = name }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (g == null) {
+            val shownGroups = if (q.isEmpty()) groups else groups.filter { it.first.contains(q, ignoreCase = true) }
+            if (shownGroups.isEmpty()) Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("No group matches.", style = NOTE) }
+            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                items(shownGroups.size) { i ->
+                    val (name, entries) = shownGroups[i]
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BasicText("${i + 1}", style = NOTE, modifier = Modifier.width(40.dp))
                         BasicText(name, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, modifier = Modifier.weight(1f))
                         BasicText("${entries.size}", style = NOTE)
                     }
                 }
-            } else LazyVerticalGrid(
-                GridCells.Adaptive(250.dp), Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 14.dp, bottom = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                items(groups, key = { it.first }) { (name, entries) ->
-                    Column(
-                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A2A)).kbFocus(RoundedCornerShape(14.dp)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        BasicText(name, style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
-                        BasicText("${entries.size}", style = NOTE)
-                    }
-                }
             }
-            else -> Entries(groups.firstOrNull { it.first == g }?.second.orEmpty(), nav.asList, favs, onFav, onPlay)
+        } else {
+            val inGroup = groups.firstOrNull { it.first == g }?.second.orEmpty()
+            Entries(if (q.isEmpty()) inGroup else inGroup.filter { it.title.contains(q, ignoreCase = true) }, nav.asList, favs, onFav, onPlay)
         }
     }
 }
@@ -263,32 +266,18 @@ fun tidyTitle(i: Item): Item {
  * chosen above the list (arrows step through the groups). Full screen is a button in the preview bar.
  */
 @Composable
-private fun LiveSplit(list: List<Item>, nav: ShellNav, favs: Set<String>, live: LiveHooks) {
+private fun LiveSplit(groupName: String, list: List<Item>, nav: ShellNav, favs: Set<String>, live: LiveHooks) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { live.onLeave() } }
-    val groups = remember(list) { list.groupBy { it.group.ifBlank { "Other" } }.toList().sortedBy { it.first.lowercase() } }
-    if (groups.isEmpty()) { Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("Nothing in this area.", style = NOTE) }; return }
-    var idx by remember { mutableStateOf(groups.indexOfFirst { it.first == nav.chosen["3"] }.coerceAtLeast(0)) }
-    var showGroups by remember { mutableStateOf(false) }
-    val gi = idx.coerceIn(0, groups.lastIndex)
-    val g = groups[gi]
-    fun go(i: Int) { idx = (i + groups.size) % groups.size; nav.chosen["3"] = groups[idx].first; showGroups = false }
     Row(Modifier.fillMaxSize().padding(start = dpx(38), end = 24.dp, top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pill("◀") { go(gi - 1) }
-                Box(Modifier.weight(1f)) { Pill("${g.first} · ${g.second.size}  ▾") { showGroups = !showGroups } }
-                Pill("▶") { go(gi + 1) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill("← All groups") { nav.chosen.remove("3") }
+                BasicText("$groupName · ${list.size}", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, modifier = Modifier.weight(1f))
             }
-            if (showGroups) LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                items(groups.size) { i ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (i == gi) Color(0xFF1F3A2E) else Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { go(i) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                        BasicText(groups[i].first, style = TextStyle(color = Color.White, fontSize = 14.sp), maxLines = 1, modifier = Modifier.weight(1f))
-                        BasicText("${groups[i].second.size}", style = NOTE)
-                    }
-                }
-            } else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                items(g.second.size) { i ->
-                    val e = g.second[i]
+            if (list.isEmpty()) BasicText("No channel matches.", style = NOTE)
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                items(list.size) { i ->
+                    val e = list[i]
                     val on = e.url == live.playing?.url
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF1F3A2E) else Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { live.onPreview(e) }.padding(horizontal = 10.dp, vertical = 9.dp),
