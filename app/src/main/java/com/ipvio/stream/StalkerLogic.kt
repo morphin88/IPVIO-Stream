@@ -283,6 +283,9 @@ object StalkerLogic {
     fun groupName(category: String): String = attr(category)
     private fun name(s: String?) = (s ?: "").replace(',', '‚').replace('\n', ' ').trim()
 
+    /** Genre IDs (without the "all" entry "*") that no channel of the full list belongs to, in the order of the portal. */
+    fun genresWithoutChannels(all: Collection<String>, seen: Set<String>): List<String> = all.filter { it != "*" && it.isNotBlank() && it !in seen }
+
     /** A channel as two M3U lines. */
     fun liveEntry(src: Source, f: Map<String, String>, genres: Map<String, String>): String? {
         val cmd = f["cmd"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null

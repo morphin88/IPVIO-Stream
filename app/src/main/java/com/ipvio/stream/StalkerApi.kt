@@ -279,8 +279,10 @@ object StalkerApi {
         onPhase("Sender werden geladen …")
         val genres = categories(s, "itv", "get_genres")
         val groupOf = if (genres.lost) keep.channelGroups(check) else null
+        val seenGenres = HashSet<String>()
         fun channel(o: JSONObject): String? {
             val f = fields(o)
+            f["tv_genre_id"]?.let { seenGenres.add(it) }
             val old = groupOf?.invoke(StalkerLogic.itemUrl(src.key, "live", f["cmd"].orEmpty().trim()))
             return StalkerLogic.liveEntry(src, f, if (old != null) mapOf(f["tv_genre_id"].orEmpty() to old) else genres.names)
         }
@@ -301,6 +303,17 @@ object StalkerApi {
             }
             liveLost = r.lost || (all.lost && !r.ok)
             if (liveLost) takeOver(setOf("itv"), emptySet())
+        }
+
+        // Some portals leave whole genres (typically an adult one) out of "all channels": ask for each genre without a channel on its own
+        if (!genres.lost && live > 0 && !liveLost) {
+            for (gid in StalkerLogic.genresWithoutChannels(genres.names.keys, seenGenres).take(60)) {
+                check()
+                paged(s, "itv", "&genre=$gid&force_ch_link_check=&fav=0&sortby=number&hd=0", MAX_CHANNELS, check) { o ->
+                    // a portal that ignores the genre filter would send everything again: keep only the channels of this genre
+                    if (fields(o)["tv_genre_id"] == gid) channel(o)?.let { put(it); live++ }
+                }
+            }
         }
 
         // ---- Movies and series: only the first page (newest titles) per category, the rest on opening ([loadChunk])
