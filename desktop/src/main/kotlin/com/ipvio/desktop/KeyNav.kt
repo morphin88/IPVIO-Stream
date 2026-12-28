@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -35,8 +39,8 @@ import androidx.compose.ui.unit.dp
  */
 object KeyNav {
     @Volatile var focus: FocusManager? = null
-    /** True while some element of the window has the focus. */
-    @Volatile var hasFocus = false
+    /** True while only the window's root holds the focus (nothing is highlighted yet). */
+    @Volatile var rootOnly = true
 
     /** The focus direction of an arrow key, null for any other key. */
     fun directionOf(key: Key): FocusDirection? = when (key) {
@@ -51,8 +55,10 @@ object KeyNav {
         if (e.type != KeyEventType.KeyDown || e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return false
         val dir = directionOf(e.key) ?: return false
         val fm = focus ?: return false
-        if (!hasFocus) return fm.moveFocus(FocusDirection.Next)   // nothing is highlighted yet: start at the first element
-        return fm.moveFocus(dir)
+        if (rootOnly) return fm.moveFocus(FocusDirection.Next)   // nothing is highlighted yet: start at the first element
+        if (fm.moveFocus(dir)) return true
+        // no neighbour in that direction (e.g. a row item that is scrolled out of sight): step along the order of the elements
+        return fm.moveFocus(if (dir == FocusDirection.Left || dir == FocusDirection.Up) FocusDirection.Previous else FocusDirection.Next)
     }
 }
 
@@ -60,8 +66,10 @@ object KeyNav {
 @Composable
 fun KeyNavHost(content: @Composable () -> Unit) {
     val fm = LocalFocusManager.current
+    val root = remember { FocusRequester() }
     SideEffect { KeyNav.focus = fm }
-    Box(Modifier.fillMaxSize().onFocusChanged { KeyNav.hasFocus = it.hasFocus }) { content() }
+    LaunchedEffect(Unit) { try { root.requestFocus() } catch (e: Throwable) { } }
+    Box(Modifier.fillMaxSize().focusRequester(root).onFocusChanged { KeyNav.rootOnly = it.isFocused }.focusTarget()) { content() }
 }
 
 /**
