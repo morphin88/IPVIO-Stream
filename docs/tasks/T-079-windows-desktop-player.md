@@ -151,3 +151,4 @@ Goal: the Windows app looks like IPVIO Stream on the TV. Method: compile the TV 
 - 0.9.10: round arrow buttons at both ends of the Home rows scroll the row with the mouse. Not tested on Windows.
 - 0.9.11: portal lists ask for every genre that has no channel in the "all channels" answer (adult genres were missing). Not tested on a portal.
 - 0.9.12: Live TV, Movies and Series open with a numbered list of groups (country / category); the search box filters the groups, and after a group is opened it searches the titles inside that group. Live TV shows the channel list, programme and picture only inside a group ("All groups" returns). Not tested on Windows.
+- 0.9.13: scroll arrows on the Home rows are drawn as white round buttons with a centred chevron; the group list, channel list and title lists have a wide scroll bar that can be dragged. Not tested on Windows.

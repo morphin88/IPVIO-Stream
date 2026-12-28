@@ -211,7 +211,7 @@ private fun Grouped(list: List<Item>, query: String, areaKey: String, nav: Shell
         if (g == null) {
             val shownGroups = if (q.isEmpty()) groups else groups.filter { it.first.contains(q, ignoreCase = true) }
             if (shownGroups.isEmpty()) Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("No group matches.", style = NOTE) }
-            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            else BarredColumn(Modifier.fillMaxSize(), PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp)) {
                 items(shownGroups.size) { i ->
                     val (name, entries) = shownGroups[i]
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { nav.chosen[areaKey] = name }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -240,7 +240,7 @@ private fun Pill(label: String, onClick: () -> Unit) {
 private fun Entries(list: List<Item>, asList: Boolean, favs: Set<String>, onFav: (Item) -> Unit, onPlay: (Item) -> Unit) {
     if (!asList) { Grid(list, onPlay); return }
     if (list.isEmpty()) { Box(Modifier.fillMaxSize().padding(dpx(38))) { BasicText("Nothing in this area.", style = NOTE) }; return }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    BarredColumn(Modifier.fillMaxSize(), PaddingValues(start = dpx(38), end = dpx(38), top = 8.dp, bottom = 40.dp)) {
         items(list.size) { i ->
             val e = list[i]
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF141A2A)).kbFocus(RoundedCornerShape(8.dp)).clickable { onPlay(e) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -275,7 +275,7 @@ private fun LiveSplit(groupName: String, list: List<Item>, nav: ShellNav, favs: 
                 BasicText("$groupName · ${list.size}", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, modifier = Modifier.weight(1f))
             }
             if (list.isEmpty()) BasicText("No channel matches.", style = NOTE)
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            BarredColumn(Modifier.fillMaxSize(), PaddingValues(end = 14.dp)) {
                 items(list.size) { i ->
                     val e = list[i]
                     val on = e.url == live.playing?.url
@@ -364,19 +364,31 @@ private fun HomeRow(title: String, list: List<Item>, onPlay: (Item) -> Unit, onA
     Box(Modifier.fillMaxWidth()) {
         CardRow(title, list, CARD_POSTER, onPlay, onAll, st)
         // arrow buttons at both ends of the row for the mouse (the arrow keys move the highlight; these scroll the row)
-        if (st.canScrollBackward) ScrollArrow("‹", Modifier.align(Alignment.CenterStart).padding(start = 6.dp, top = 40.dp)) { scope.launch { st.animateScrollBy(-900f) } }
-        if (st.canScrollForward) ScrollArrow("›", Modifier.align(Alignment.CenterEnd).padding(end = 6.dp, top = 40.dp)) { scope.launch { st.animateScrollBy(900f) } }
+        if (st.canScrollBackward) ScrollArrow("‹", Modifier.align(Alignment.CenterStart).padding(start = 10.dp, top = 40.dp)) { scope.launch { st.animateScrollBy(-900f) } }
+        if (st.canScrollForward) ScrollArrow("›", Modifier.align(Alignment.CenterEnd).padding(end = 10.dp, top = 40.dp)) { scope.launch { st.animateScrollBy(900f) } }
     }
 }
 
-/** A round arrow button on a row; it is not part of the keyboard order (the arrow keys already move through the cards). */
+/** A round arrow button on a row (drawn as a chevron, so it sits exactly in the middle of the circle); not part of the keyboard order. */
 @Composable
 private fun ScrollArrow(label: String, modifier: Modifier, onClick: () -> Unit) {
+    val right = label == "›"
     Box(
-        modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xCC0B1020)).border(1.dp, Color(0x66FFFFFF), androidx.compose.foundation.shape.CircleShape)
+        modifier.size(54.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xF2FFFFFF))
+            .border(2.dp, Color(0x33000000), androidx.compose.foundation.shape.CircleShape)
             .pointerInput(Unit) { detectTapGestures { onClick() } },
         contentAlignment = Alignment.Center
-    ) { BasicText(label, style = TextStyle(color = Color.White, fontSize = 28.sp)) }
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(54.dp)) {
+            val w = size.width; val h = size.height
+            val dx = w * 0.10f; val dy = h * 0.17f
+            val cx = w / 2f + (if (right) dx / 2f else -dx / 2f)   // the chevron's visual centre sits in the middle of the circle
+            val tip = if (right) cx + dx else cx - dx
+            val back = if (right) cx - dx else cx + dx
+            val path = androidx.compose.ui.graphics.Path().apply { moveTo(back, h / 2f - dy); lineTo(tip, h / 2f); lineTo(back, h / 2f + dy) }
+            drawPath(path, Color(0xFF0B1020), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f * density, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+    }
 }
 
 @Composable
@@ -489,5 +501,20 @@ private fun ProgrammePanel(ch: Item?, onArchive: (Item, com.ipvio.stream.EpgEntr
                 }
             }
         }
+    }
+}
+
+
+/** A vertical list with a wide scroll bar at its right edge that can be dragged with the mouse (fast scrolling in long lists). */
+@Composable
+private fun BarredColumn(modifier: Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val st = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box(modifier) {
+        LazyColumn(Modifier.fillMaxSize(), state = st, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
+        androidx.compose.foundation.VerticalScrollbar(
+            androidx.compose.foundation.rememberScrollbarAdapter(st),
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            style = androidx.compose.foundation.LocalScrollbarStyle.current.copy(thickness = 12.dp, unhoverColor = Color(0x88FFFFFF), hoverColor = Color(0xFF3DDC84), shape = RoundedCornerShape(6.dp))
+        )
     }
 }
