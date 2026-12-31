@@ -58,7 +58,10 @@ object Mem {
         val b = DefaultLoadControl.Builder().setBufferDurationsMs(p[0], p[1], p[2], p[3])
         val bytes = BufferLogic.byteLimit(p[4], Runtime.getRuntime().maxMemory())
         if (bytes > 0) b.setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false)
-        return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes, p[0] * 1000L, Runtime.getRuntime().maxMemory())   // T-379e: min buffer and heap for the byte limit raise
+        // T-672 (#585): played video kept for a short rewind; from the keyframe, so the whole stretch can be jumped to
+        val backMs = PlayerFocusBufferLogic.backBufferMs(tier(ctx))
+        if (backMs > 0) b.setBackBuffer(backMs, true)
+        return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes, p[0] * 1000L, Runtime.getRuntime().maxMemory(), backMs * 1000L)   // T-379e: min buffer and heap for the byte limit raise
     }
 
     /** True if the app's Java memory is used by more than [limit] (background work then stops instead of crashing). */
@@ -83,6 +86,7 @@ object Mem {
         runCatching { SeriesMod.trim() }
         PlayerHandover.releaseKept("trim")   // T-342b (b4): the kept player is not worth memory on a shortage
         BillboardBake.clear()   // T-294: the baked billboard pictures (made again on the next title)
+        ReadAhead.giveBack()   // T-719: the ring of the larger read-ahead; playback asks for the rest again
     }
 }
 

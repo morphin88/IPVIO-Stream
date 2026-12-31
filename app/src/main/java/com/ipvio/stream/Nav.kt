@@ -130,6 +130,8 @@ object AppNav {
     var openBrowseSignal by androidx.compose.runtime.mutableIntStateOf(0)
     /** Player open? Then the background refresh postpones reloading the playlist (no stutter in the middle of a movie). */
     @Volatile var playing = false
+    /** T-684: live previews and second pictures that hold a connection to the provider now (the player sets [playing]). */
+    val smallPlayers = java.util.concurrent.atomic.AtomicInteger()
     /** T-376d: `BackupFlowLogic.NOTE_*` code of the restart after a restore; shown once as a toast, then cleared. Never stored. */
     @Volatile var restoreNote: String? = null
     /** Channel to be opened (tapping a reminder notification). */

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- T-740: background layer of the icons to choose from (docs/brand/make_launcher_icons.py) -->
+<resources>
+    <color name="icon_gold">#060504</color>
+    <color name="icon_platinum">#090B0E</color>
+    <color name="icon_crimson">#060203</color>
+    <color name="icon_ice">#030812</color>
+    <color name="icon_light">#E6E9F0</color>
+    <color name="icon_soft">#8D84F5</color>
+    <color name="icon_night">#23272E</color>
+</resources>

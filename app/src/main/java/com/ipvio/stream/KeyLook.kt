@@ -313,9 +313,15 @@ private const val KEY_LABEL_LINE = 30
 @Composable
 fun focusTint(rest: Color): Color = if (LocalFocusInk.current) DS.FocusTrack else rest
 
-/** The field of a channel logo. Most logos are drawn for dark ground: on the white focus fill the field turns dark and its content stays light. */
+/**
+ * The field of a channel logo. Most logos are drawn for dark ground: on the white focus fill the field turns dark and its content stays light.
+ * T-682: a [colored] field (card style "Colored") keeps its colour with the cursor on it, it is dark ground itself.
+ */
 @Composable
-fun LogoPlate(modifier: Modifier, rest: Color = Color.Transparent, content: @Composable BoxScope.() -> Unit) =
-    Box(modifier.background(if (LocalFocusInk.current) Surf2 else rest), contentAlignment = Alignment.Center) {
+fun LogoPlate(modifier: Modifier, rest: Color = Color.Transparent, colored: Brush? = null, content: @Composable BoxScope.() -> Unit) =
+    Box(
+        if (colored != null) modifier.background(colored) else modifier.background(if (LocalFocusInk.current) Surf2 else rest),
+        contentAlignment = Alignment.Center
+    ) {
         FocusInkScope(false) { content() }
     }

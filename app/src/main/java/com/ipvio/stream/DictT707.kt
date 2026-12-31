@@ -1,0 +1,25 @@
+package com.ipvio.stream
+
+// T-707: recordings planned from the TV guide (#616).
+// Format: de ¦ en ¦ tr ¦ bs ¦ hr ¦ sr ¦ es ¦ fr ¦ it ¦ nl ¦ ar ¦ pl ¦ zh ¦ pt ¦ he ¦ uk.
+// Written by the assistant; not yet checked by native speakers.
+
+/** Registers the rows of DictT707. Called once at app start (see Lang.kt). */
+fun loadT707Texts() {
+    I18nCore.load(DictT707)
+}
+
+val DictT707 = """
+Geplant¦Planned¦Planlandı¦Planirano¦Planirano¦Планирано¦Programada¦Programmé¦Programmata¦Gepland¦مجدول¦Zaplanowane¦已计划¦Agendada¦מתוכנן¦Заплановано
+Läuft¦Running¦Sürüyor¦U toku¦U tijeku¦У току¦En curso¦En cours¦In corso¦Bezig¦جارٍ¦Trwa¦进行中¦Em andamento¦פועל¦Триває
+Verpasst¦Missed¦Kaçırıldı¦Propušteno¦Propušteno¦Пропуштено¦Perdida¦Manqué¦Persa¦Gemist¦فائت¦Pominięte¦已错过¦Perdida¦הוחמץ¦Пропущено
+Geplante Aufnahmen¦Planned recordings¦Planlanan kayıtlar¦Planirana snimanja¦Planirana snimanja¦Планирана снимања¦Grabaciones programadas¦Enregistrements programmés¦Registrazioni programmate¦Geplande opnames¦التسجيلات المجدولة¦Zaplanowane nagrania¦计划录制¦Gravações agendadas¦הקלטות מתוכננות¦Заплановані записи
+Vorlauf¦Start earlier¦Erken başla¦Počni ranije¦Počni ranije¦Почни раније¦Empezar antes¦Commencer avant¦Inizia prima¦Eerder beginnen¦البدء مبكرًا¦Zacznij wcześniej¦提前开始¦Começar antes¦התחלה מוקדמת¦Почати раніше
+Nachlauf¦End later¦Geç bitir¦Završi kasnije¦Završi kasnije¦Заврши касније¦Terminar después¦Finir après¦Termina dopo¦Later eindigen¦الانتهاء متأخرًا¦Zakończ później¦延后结束¦Terminar depois¦סיום מאוחר¦Закінчити пізніше
+Trotzdem aufnehmen¦Record anyway¦Yine de kaydet¦Ipak snimi¦Ipak snimi¦Ипак сними¦Grabar igualmente¦Enregistrer quand même¦Registra comunque¦Toch opnemen¦التسجيل رغم ذلك¦Nagraj mimo to¦仍然录制¦Gravar mesmo assim¦להקליט בכל זאת¦Записати все одно
+Aufnahme abbrechen¦Cancel recording¦Kaydı iptal et¦Otkaži snimanje¦Otkaži snimanje¦Откажи снимање¦Cancelar grabación¦Annuler l’enregistrement¦Annulla registrazione¦Opname annuleren¦إلغاء التسجيل¦Anuluj nagranie¦取消录制¦Cancelar gravação¦ביטול ההקלטה¦Скасувати запис
+Aufnahme geplant¦Recording planned¦Kayıt planlandı¦Snimanje planirano¦Snimanje planirano¦Снимање планирано¦Grabación programada¦Enregistrement programmé¦Registrazione programmata¦Opname gepland¦تمت جدولة التسجيل¦Zaplanowano nagranie¦已计划录制¦Gravação agendada¦ההקלטה תוכננה¦Запис заплановано
+Für diese Sendung ist eine Aufnahme geplant.¦A recording is planned for this programme.¦Bu program için kayıt planlandı.¦Za ovu emisiju je planirano snimanje.¦Za ovu emisiju je planirano snimanje.¦За ову емисију је планирано снимање.¦Hay una grabación programada para este programa.¦Un enregistrement est programmé pour cette émission.¦Per questo programma è prevista una registrazione.¦Voor dit programma is een opname gepland.¦تمت جدولة تسجيل لهذا البرنامج.¦Na ten program zaplanowano nagranie.¦此节目已计划录制。¦Há uma gravação agendada para este programa.¦מתוכננת הקלטה לתוכנית זו.¦Для цієї передачі заплановано запис.
+Aufnahme kann auf diesem Gerät nicht geplant werden¦Recording cannot be planned on this device¦Bu cihazda kayıt planlanamıyor¦Na ovom uređaju nije moguće planirati snimanje¦Na ovom uređaju nije moguće planirati snimanje¦На овом уређају није могуће планирати снимање¦No se pueden programar grabaciones en este dispositivo¦Impossible de programmer un enregistrement sur cet appareil¦Su questo dispositivo non si possono programmare registrazioni¦Op dit apparaat kan geen opname worden gepland¦لا يمكن جدولة التسجيل على هذا الجهاز¦Na tym urządzeniu nie można zaplanować nagrania¦此设备无法计划录制¦Não é possível agendar gravações neste aparelho¦לא ניתן לתכנן הקלטה במכשיר זה¦На цьому пристрої не можна запланувати запис
+Zur selben Zeit ist eine weitere Aufnahme geplant. Dein Anbieter erlaubt vielleicht nur eine Verbindung.¦Another recording is planned at the same time. Your provider may allow only one connection.¦Aynı saatte başka bir kayıt planlı. Sağlayıcınız yalnızca bir bağlantıya izin veriyor olabilir.¦U isto vrijeme je planirano još jedno snimanje. Vaš provajder možda dozvoljava samo jednu vezu.¦U isto vrijeme je planirano još jedno snimanje. Vaš pružatelj možda dopušta samo jednu vezu.¦У исто време је планирано још једно снимање. Ваш провајдер можда дозвољава само једну везу.¦Hay otra grabación programada a la misma hora. Puede que tu proveedor permita solo una conexión.¦Un autre enregistrement est programmé en même temps. Votre fournisseur n’autorise peut-être qu’une connexion.¦C’è un’altra registrazione alla stessa ora. Il tuo fornitore forse consente una sola connessione.¦Op hetzelfde moment staat nog een opname gepland. Je aanbieder staat misschien maar één verbinding toe.¦هناك تسجيل آخر في الوقت نفسه. قد يسمح مزوّدك باتصال واحد فقط.¦W tym samym czasie zaplanowano inne nagranie. Dostawca może pozwalać na jedno połączenie.¦同一时间还有另一项录制。您的提供商可能只允许一个连接。¦Há outra gravação no mesmo horário. Seu provedor talvez permita só uma conexão.¦מתוכננת הקלטה נוספת באותה שעה. ייתכן שהספק מתיר רק חיבור אחד.¦На той самий час заплановано ще один запис. Провайдер може дозволяти лише одне з’єднання.
+"""

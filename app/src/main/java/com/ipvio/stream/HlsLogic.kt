@@ -11,8 +11,18 @@ object HlsLogic {
     /** One quality of a master playlist: label for the user, bandwidth in bit/s, absolute address of its media playlist. */
     class Variant(val label: String, val bandwidth: Long, val uri: String)
 
-    /** True when the address is an HLS playlist. */
-    fun isHls(url: String): Boolean = StreamHeaderLogic.clean(url).substringBefore('?').lowercase().endsWith(".m3u8")
+    /** True when the address is an HLS playlist: its path ends in ".m3u8", or it is a script that forwards one. */
+    fun isHls(url: String): Boolean {
+        val u = StreamHeaderLogic.clean(url)
+        val path = u.substringBefore('?').lowercase()
+        return path.endsWith(".m3u8") || (path.endsWith(".php") && forwardsPlaylist(u.substringAfter('?', "")))
+    }
+
+    /** T-657: a relay such as "proxy.php?src=https://host/live.m3u8" (public lists): one parameter is the address of a playlist. */
+    private fun forwardsPlaylist(query: String): Boolean = query.split('&').any { part ->
+        val v = StreamHeaderLogic.decode(part.substringAfter('=', "")).lowercase()
+        v.startsWith("http") && v.substringBefore('?').endsWith(".m3u8")
+    }
 
     /** Variants of a master playlist, in the order of the file. Empty for a media playlist or broken text. */
     fun variants(text: String, baseUrl: String): List<Variant> {

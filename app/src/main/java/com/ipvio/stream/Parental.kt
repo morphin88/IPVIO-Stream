@@ -51,6 +51,9 @@ object Parental {
         version++
     }
 
+    /** T-712: other channels count as adult now, so the shown list is filtered again. */
+    fun refilter() { version++ }
+
     private val guard = PinGuard()
 
     /** Seconds until a PIN may be entered again after too many failed attempts (0 = immediately). */
@@ -98,11 +101,16 @@ object Parental {
      * T-078: sets the PIN of a new profile (not only the active one). A PIN makes the profile locked only together with
      * "adult content hidden", so that is switched on there as well.
      */
-    fun setPinFor(c: Context, profileId: Int, pin: String): Boolean {
+    fun setPinFor(c: Context, profileId: Int, pin: String): Boolean = storePin(c, profileId, pin, hide = true)
+
+    /** T-688: the PIN for the lock of the Kids profile: nothing else changes in that profile. */
+    fun setPinOnly(c: Context, profileId: Int, pin: String): Boolean = storePin(c, profileId, pin, hide = false)
+
+    private fun storePin(c: Context, profileId: Int, pin: String, hide: Boolean): Boolean {
         if (!ParentalLogic.validPin(pin)) return false
         val salt = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         prefsOf(c, profileId).edit().putString("parental_salt", salt).putString("parental_hash", ParentalLogic.hash(pin, salt))
-            .putBoolean("parental_hide", true).apply()
+            .also { if (hide) it.putBoolean("parental_hide", true) }.apply()
         if (profileId == Profiles.active) init(c)
         return true
     }
@@ -115,5 +123,5 @@ object Parental {
         pinSet = false
     }
 
-    fun filter(list: List<Item>): List<Item> = list.filterNot { ParentalLogic.isAdult(it.group, it.title) }
+    fun filter(list: List<Item>): List<Item> = list.filterNot { ParentalLogic.isAdult(it) }
 }

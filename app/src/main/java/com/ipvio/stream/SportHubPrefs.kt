@@ -38,6 +38,9 @@ object SportHubPrefs {
     /** T-262f (D5): "Hide results": finished games show "– : –" instead of the score (new key `hideResults`, additive, off by default). */
     var hideResults by mutableStateOf(false)
         private set
+    /** T-713: the drawn field of a running football game (new key `field`, additive, on by default). */
+    var showField by mutableStateOf(true)
+        private set
     /** T-403: chosen sports of the hub (new key `sports`, additive); empty = all. */
     var sports by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -50,6 +53,7 @@ object SportHubPrefs {
         val p = prefs(c)
         jumpOnAlert = p.getBoolean("jump", true)
         hideResults = p.getBoolean("hideResults", false)
+        showField = p.getBoolean("field", true)
         startTab = p.getInt("start", 0).coerceIn(0, SportHubLogic.TAB_COUNT - 1)
         hiddenTabs.clear(); hiddenTabs.addAll(SportHubLogic.decode(p.getString("hidden", "")))
         sports = SportHubLogic.decodeSports(p.getString("sports", ""), SPORT_KEYS)
@@ -95,6 +99,7 @@ object SportHubPrefs {
     private fun forgetHidden() { HubMemory.tab?.let { if (it.index in hiddenTabs) HubMemory.tab = null } }
 
     fun setHideResults(c: Context, v: Boolean) { init(c); hideResults = v; prefs(c).edit().putBoolean("hideResults", v).apply() }
+    fun setShowField(c: Context, v: Boolean) { init(c); showField = v; prefs(c).edit().putBoolean("field", v).apply() }
     fun setJump(c: Context, v: Boolean) { init(c); jumpOnAlert = v; prefs(c).edit().putBoolean("jump", v).apply() }
     fun setStart(c: Context, tab: SportHubLogic.Tab) { init(c); startTab = tab.index; prefs(c).edit().putInt("start", startTab).apply() }
     fun startingTab(): SportHubLogic.Tab = layout().startTab

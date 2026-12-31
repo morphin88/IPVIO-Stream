@@ -2126,7 +2126,6 @@ DNS testen¦测试 DNS
 Keine Antwort von {0}¦{0} 无响应
 OK: example.com → {0}¦正常：example.com → {0}
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦通过 WireGuard 将设备连接到你的 VPN 服务商服务器，视频流也会经过 VPN。请从服务商下载 WireGuard 配置文件（.conf），并在此选择。密钥以加密方式保存，且从不显示。没有断线保护（kill switch）：连接中断后，流量会不经 VPN 继续。此功能是否在你的设备上正常运行尚未经过测试。
 WireGuard-Datei auswählen¦选择 WireGuard 文件
 Andere Datei auswählen¦选择其他文件
 VPN verbunden¦VPN 已连接

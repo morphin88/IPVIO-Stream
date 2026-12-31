@@ -108,3 +108,19 @@ internal fun NextPill(remain: () -> Long, auto: Boolean, showOk: Boolean, onClic
     val label = if (auto && r in 1..10_000L) Lang.tr("Nächste Folge") + " · " + ((r + 999) / 1000) + " s" else Lang.tr("Nächste Folge")
     PSkipPill(label + (if (showOk) "  (OK)" else ""), onClick = onClick)
 }
+
+/** T-727 (#555): the question after some episodes without any input. The cursor starts on "Continue watching"; Back stops as "Stop" does. */
+@Composable
+internal fun StillWatchingWindow(onStop: () -> Unit, onContinue: () -> Unit) {
+    AppDialog(onStop) {
+        val start = rememberStartFocus()
+        WindowCard(560.dp, scroll = true, gap = 16.dp) {
+            WindowTitle("Schaust du noch?")
+            WindowText("Ohne Antwort startet keine weitere Folge. Deine Stelle ist gespeichert.")
+            WindowButtons {
+                PillButton("Weiterschauen", Modifier.focusRequester(start), light = true, onClick = onContinue)
+                PillButton("Beenden", onClick = onStop)
+            }
+        }
+    }
+}

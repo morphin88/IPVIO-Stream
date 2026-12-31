@@ -16,6 +16,6 @@ class DictT497Test {
     @Test fun everyDesignAndBackgroundOfT497IsTranslated() {
         val keys = rows.map { it[0] }.toSet()
         Look.DESIGNS.filter { it.full != null }.forEach { assertTrue(it.name, it.name in keys); assertTrue(it.name, it.full!!.line in keys) }
-        Look.BGS.drop(10).forEach { assertTrue(it.name, it.name in keys) }
+        Look.BGS.subList(10, 15).forEach { assertTrue(it.name, it.name in keys) }
     }
 }

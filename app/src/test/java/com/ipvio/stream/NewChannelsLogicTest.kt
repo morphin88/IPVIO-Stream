@@ -132,7 +132,7 @@ class NewChannelsLogicTest {
         fun names(hasNew: Boolean) = LiveCatLayoutLogic.build(
             emptySet(), false, emptyList(), emptyList(), mapOf("News" to null), listOf("News"), emptyList(), false, false, { it }, hasNew
         ).names
-        assertEquals(NEW_CAT, names(true)[names(true).indexOf("ALL") + 1])
+        assertEquals(NEW_CAT, names(true)[names(true).indexOf(LIVE_ALL) + 1])
         assertTrue(NEW_CAT !in names(false))
     }
 }

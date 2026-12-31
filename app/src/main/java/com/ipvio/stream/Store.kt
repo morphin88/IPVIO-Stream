@@ -54,6 +54,9 @@ object AppSettings {
     var cardW by mutableIntStateOf(150)
     /** Sort every list opens with: -1 = as before (per tab), otherwise an index from [SORTS]. */
     var browseSort by mutableIntStateOf(-1)
+    /** T-717: layout of the series page on TV ([SeriesLayoutLogic]). */
+    var seriesPage by mutableIntStateOf(SeriesLayoutLogic.COLUMNS)
+        private set
     var subSize by mutableIntStateOf(1)
     var subColor by mutableIntStateOf(0)
     var subBg by mutableIntStateOf(1)
@@ -81,6 +84,11 @@ object AppSettings {
     var systemKeyboard by mutableStateOf(false)
     var seekStep by mutableIntStateOf(10)
     var autoNext by mutableStateOf(true)
+    /** T-686 (#584): queue the next episode near the end of the running one. */
+    /** T-727 (#555): asks after some episodes in a row without any input ([StillWatchingLogic]). */
+    var stillWatching by mutableStateOf(true)
+        private set
+    var preloadNext by mutableStateOf(true)
     var hideSec by mutableIntStateOf(4)
     var showEndTime by mutableStateOf(true)
     /** Time zone for program times: 0 = Germany (Berlin), 1 = time zone of the device. Many TVs are set to UTC. */
@@ -139,6 +147,7 @@ object AppSettings {
         gridRows = p.getInt("grid_rows", 3).coerceIn(2, 8)
         cardW = p.getInt("card_w", 150).coerceIn(110, 220)
         browseSort = p.getInt("browse_sort", -1).coerceIn(-1, SORTS.lastIndex)
+        seriesPage = SeriesLayoutLogic.sanitize(p.getInt("look_series", SeriesLayoutLogic.COLUMNS))
         subSize = p.getInt("sub_size", 1).coerceIn(0, SubStyle.SIZES.lastIndex)
         subColor = p.getInt("sub_color", 0).coerceIn(0, SubStyle.COLORS.lastIndex)
         subBg = p.getInt("sub_bg", 1).coerceIn(0, SubStyle.BGS.lastIndex)
@@ -161,6 +170,8 @@ object AppSettings {
         systemKeyboard = p.getBoolean("sys_kb", false)
         seekStep = p.getInt("seek_step", 10).coerceIn(5, 120)
         autoNext = p.getBoolean("auto_next", true)
+        preloadNext = p.getBoolean("preload_next", true)
+        stillWatching = p.getBoolean("still_watching", true)
         hideSec = p.getInt("hide_sec", 4).coerceIn(3, 15)
         showEndTime = p.getBoolean("show_end", true)
         tzMode = p.getInt("tz_mode", 0).coerceIn(0, 1)
@@ -242,6 +253,14 @@ object AppSettings {
         // T-212: missing key = IPVIO (today's look); nothing is written until the user picks a style
         Look.styleIdx = StyleLogic.sanitize(p.getInt(StyleLogic.KEY, StyleLogic.IPVIO))
         Look.focusStyle = FocusLogic.sanitize(p.getInt("look_focus", FocusLogic.WHITE))
+    }
+
+    /** T-723: only in memory, for the preview of the settings ([StudioTrial]). */
+    fun previewSeriesPage(layout: Int) { seriesPage = SeriesLayoutLogic.sanitize(layout) }
+
+    fun setSeriesPage(c: Context, layout: Int) {
+        seriesPage = SeriesLayoutLogic.sanitize(layout)
+        prefs(c).edit().putInt("look_series", seriesPage).apply()
     }
 
     /** Focus look (Appearance > Design and color). */
@@ -388,6 +407,13 @@ object AppSettings {
             .putBoolean("show_end", endTime).putBoolean("auto_skip", autoSkip).apply()
     }
 
+    fun setStillWatching(c: Context, on: Boolean) { stillWatching = on; prefs(c).edit().putBoolean("still_watching", on).apply() }
+
+    fun setPreloadNext(c: Context, on: Boolean) {
+        preloadNext = on
+        prefs(c).edit().putBoolean("preload_next", on).apply()
+    }
+
     fun setAutoOutro(c: Context, on: Boolean) {
         autoSkipOutro = on
         prefs(c).edit().putBoolean("auto_outro", on).apply()
@@ -530,7 +556,7 @@ object AppSettings {
 
     fun addSearch(c: Context, q: String) {
         val t = q.trim()
-        if (t.length < 2) return
+        if (t.length < 2 || Incognito.on) return   // T-720
         searchHistory.removeAll { it.equals(t, true) }
         searchHistory.add(0, t)
         while (searchHistory.size > 10) searchHistory.removeAt(searchHistory.lastIndex)
@@ -624,7 +650,9 @@ object History {
     }
 
     fun add(c: Context, id: String) {
+        if (!Incognito.started(id)) return   // T-720
         if (PrivateCats.isPrivateId(id)) return   // private categories are never recorded (T-028)
+        if (id.startsWith(JellyfinLogic.ID_PREFIX)) return   // T-709: its address holds the server token, nothing of it is stored
         PlaylistStore.adopt(c, id)   // T-108f (F4): a title read from the database stays in memory for the history rows
         ids.remove(id)
         ids.add(0, id)
@@ -690,6 +718,7 @@ object ResumeLog {
     private val TAIL_RE = Regex("#([^\\s:]{1,4})")
 
     fun add(c: Context, msg: String) {
+        if (Incognito.on) return   // T-720
         init(c)
         val t = java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.US).format(java.util.Date())
         lines.add(0, "$t  $msg")
@@ -733,7 +762,9 @@ object WatchStore {
      * Under 30 seconds nothing changes – a short peek does not delete an old resume point.
      */
     fun save(c: Context, e: Entry, next: Entry? = null) {
+        if (!Incognito.records(e.itemId)) return   // T-720
         if (PrivateCats.isPrivateId(e.itemId)) return   // private categories: no resume point, no log line (T-028)
+        if (e.itemId.startsWith(JellyfinLogic.ID_PREFIX)) return   // T-709: the address holds the server token
         val fin = ResumeLogic.finished(e.pos, e.dur)
         val old = entries.firstOrNull { it.itemId == e.itemId }
         val what = e.title.take(40) + " #" + e.itemId.takeLast(4) + " " + (e.pos / 1000) + "s/" + (e.dur / 1000) + "s"
@@ -826,7 +857,7 @@ object EpProgress {
 
     @Synchronized
     fun put(c: Context, seriesId: String, season: Int, ep: Int, posMs: Long, durMs: Long) {
-        if (durMs <= 0 || PrivateCats.isPrivateId(seriesId)) return
+        if (durMs <= 0 || PrivateCats.isPrivateId(seriesId) || !Incognito.records(seriesId)) return
         val m = load(c, seriesId)
         val v = ResumeLogic.EpPos((posMs / 1000).toInt(), (durMs / 1000).toInt())
         val k = ResumeLogic.key(season, ep)
@@ -883,11 +914,13 @@ object EpProgress {
     private fun store(c: Context, seriesId: String, m: Map<Long, ResumeLogic.EpPos>) {
         val p = prefs(c)
         val e = p.edit().putString(seriesId, System.currentTimeMillis().toString() + "|" + ResumeLogic.encode(m))
-        if (p.all.size > MAX_SERIES) {
+        // Count the entry that is written now, so the store never holds more than MAX_SERIES series
+        val over = p.all.size + (if (p.contains(seriesId)) 0 else 1) - MAX_SERIES
+        if (over > 0) {
             // forget the oldest series
             p.all.entries.filter { it.key != seriesId }
                 .sortedBy { (it.value as? String)?.substringBefore('|')?.toLongOrNull() ?: 0L }
-                .take(p.all.size - MAX_SERIES).forEach { e.remove(it.key); cache.remove(it.key) }
+                .take(over).forEach { e.remove(it.key); cache.remove(it.key) }
         }
         e.apply()
     }
@@ -948,6 +981,10 @@ object Classifier {
     // T-093: background priority (the detection runs for minutes on large lists; the screens come first)
     private val scope = CoroutineScope(SupervisorJob() + BgWork.io + BgWork.guard)
     private var job: Job? = null
+    private val detection = PassSignal()
+
+    /** T-666: returns when the detection of the current list has ended or given up (the daily refresh after it is not waited for). */
+    suspend fun awaitDetection() = detection.await()
 
     /**
      * Starts the detection for a (new) list. A running pass is first ended cleanly,
@@ -957,6 +994,7 @@ object Classifier {
     fun restart(ctx: Context, all: List<Item>) {
         val app = ctx.applicationContext
         val old = job
+        val pass = detection.begin()
         job = scope.launch {
             old?.cancelAndJoin()
             if (!MetaRepo.enabled() || all.isEmpty()) return@launch
@@ -969,8 +1007,8 @@ object Classifier {
                 { it.id }, { it.added }, { if (it.kind == Kind.SERIES) 0 else 1 })
             if (ClassifierLogic.bounded(dbTotal, MAX_TITLES) && dbTotal != null)
                 note(ClassifierLogic.targetLine(dbTotal, items.size, MetaRepo.tmdbRequests.get()))
-            run(app, items, vod, dbTotal)
-        }
+            run(app, items, vod, dbTotal) { pass.complete(Unit) }
+        }.also { it.invokeOnCompletion { pass.complete(Unit) } }   // also when it ended early, failed or was cancelled
     }
 
     private fun stateOf(i: Item): ClassifierLogic.State {
@@ -985,7 +1023,7 @@ object Classifier {
     }
 
     /** [items] = what the detection works on; [library] = every movie and series of the list in hand. */
-    private suspend fun run(ctx: Context, items: List<Item>, library: List<Item>, dbTotal: Int?) {
+    private suspend fun run(ctx: Context, items: List<Item>, library: List<Item>, dbTotal: Int?, detected: () -> Unit) {
         if (!MetaRepo.enabled() || !supported(items.size)) return
         running = true
         try {
@@ -1054,6 +1092,7 @@ object Classifier {
                 MetaRepo.tmdbRequests.get() - req0, System.currentTimeMillis() - t0))
             // T-511: then today's slice of the old entries, without the badge
             running = false
+            detected()
             // first forget what left the playlist, so it is not fetched again
             if (MetaRefreshLogic.wholeList(library.size, dbTotal)) {
                 val dropped = MetaRepo.dropGone(library.mapTo(HashSet(library.size)) { it.mk }, System.currentTimeMillis())

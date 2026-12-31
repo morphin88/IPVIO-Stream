@@ -17,7 +17,7 @@ object WatchNextLogic {
         visible(entries.mapNotNull { e -> byId[e.itemId]?.let { e to it } }, noAdult, hidden)
 
     fun visible(joined: List<Pair<Entry, Item>>, noAdult: Boolean, hidden: (Item) -> Boolean = { false }): List<Pair<Entry, Item>> =
-        joined.filterNot { (_, i) -> (noAdult && ParentalLogic.isAdult(i.group, i.title)) || hidden(i) }
+        joined.filterNot { (_, i) -> (noAdult && ParentalLogic.isAdult(i)) || hidden(i) }
 
     /** One card of the home screen. [season] and [episode] are 0 for movies and when unknown. */
     data class Card(

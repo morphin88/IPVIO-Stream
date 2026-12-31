@@ -5,7 +5,7 @@ Status: built, **not device tested**. Requested by the maintainer after testing 
 ## Affected files
 
 - `HeldKeyLogic.kt`, `LiveTab.kt`, `PlayerLive.kt`, `PlayerGuide.kt`
-- `ColourKeyLogic.kt`, `RemoteNav.kt`, `PlayerScreen.kt`, `PlayerInfoLogic.kt` (new), `DictT506.kt` (new), `Lang.kt`
+- `ColourKeyLogic.kt`, `RemoteNav.kt`, `PlayerScreen.kt`, `PlayerInfoLogic.kt` (new, removed with T-714), `DictT506.kt` (new), `Lang.kt`
 - `RemoteHub.kt` (new phone calls `subs`, `subget`), `RemoteLogic.kt`
 
 ## Risks

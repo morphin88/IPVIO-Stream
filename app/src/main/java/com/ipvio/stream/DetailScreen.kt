@@ -84,6 +84,11 @@ private val QORDER = listOf("4K", "FHD", "HD")
 /** Position of the episodes area (seasons left, episodes right) in the page list: 0 = header, 1 = episodes */
 private const val EP_PANE = 1
 
+/** T-717: height of the row of episode cards with the season tabs, in design pixels. The info above fills the rest of the screen. */
+private const val CARDS_H = 396
+/** T-723: one more row for the sections of a long season. */
+private const val SECTIONS_H = 60
+
 /** Up to this length the description is always shown completely (no "Read more"). */
 private const val FULL_TEXT_CHARS = 800
 
@@ -192,8 +197,11 @@ private fun DetailScreenFull(
     var heroFocused by remember { mutableStateOf(false) }
     // T-380, T-496: series on TV: info, buttons, cast and similar titles on the left, seasons and episodes on the right
     // (DetailTouchLogic). [wide] is the look of that page, also in the closed strip of the cinema view
-    val wide = DetailTouchLogic.wideSeries(item.kind == Kind.SERIES, isTouch())
-    val twoCol = DetailTouchLogic.twoColumn(item.kind == Kind.SERIES, showActions, isTouch())
+    // T-717: with one of the other two layouts the page has one column, as on a phone: info on top, the episodes below
+    val layout = SeriesLayoutLogic.of(AppSettings.seriesPage, item.kind == Kind.SERIES, isTouch(), embedded)
+    val cards = layout == SeriesLayoutLogic.CARDS
+    val wide = DetailTouchLogic.wideSeries(item.kind == Kind.SERIES, isTouch()) && layout == SeriesLayoutLogic.COLUMNS
+    val twoCol = DetailTouchLogic.twoColumn(item.kind == Kind.SERIES, showActions, isTouch()) && layout == SeriesLayoutLogic.COLUMNS
     LaunchedEffect(heroFocused) {
         // embedded one-column page (cinema view): a second scroll here made the view jitter
         if (heroFocused && (!embedded || twoCol)) repeat(4) { delay(70); listState.scrollToItem(0) }
@@ -379,7 +387,7 @@ private fun DetailScreenFull(
         if (target == FocusReturnLogic.DetailTarget.DIRECTOR) {
             if (credits?.directors?.take(3)?.any { it.id.toString() == id } != true) return@LaunchedEffect
             if (!showActions) { onRestoreOpen?.invoke(); return@LaunchedEffect }
-            listState.scrollToItem(0)
+            listState.scrollToItem(if (cards) 2 else 0)   // T-717: with the episode cards the directors stand above the cast
             repeat(3) { withFrameNanos { } }
             if (runCatching { restoreReq.requestFocus() }.getOrDefault(false)) restored = true
             return@LaunchedEffect
@@ -390,7 +398,7 @@ private fun DetailScreenFull(
             // twoCol: cast and similar titles are in the header item, which is the first item of the list
             // T-402: cast and similar titles are list items of their own below the header (series: after the episodes on touch)
             val castAt = if (item.kind == Kind.SERIES && !wide) 2 else 1
-            listState.scrollToItem(if (isSim && credits?.cast?.isNotEmpty() == true) castAt + 1 else castAt)
+            listState.scrollToItem(if (isSim && (credits?.cast?.isNotEmpty() == true || (cards && credits?.directors?.isNotEmpty() == true))) castAt + 1 else castAt)
             repeat(3) { withFrameNanos { } }
             (if (isSim) simState else castState).scrollToItem(idx)
             repeat(3) { withFrameNanos { } }
@@ -408,7 +416,7 @@ private fun DetailScreenFull(
     }
 
     // Description: 4 lines by default, expandable with "Read more". In the narrow left column (twoCol) only short texts are shown in full.
-    val fullChars = if (wide) TWO_COL_CHARS else FULL_TEXT_CHARS
+    val fullChars = if (wide || cards) TWO_COL_CHARS else FULL_TEXT_CHARS
     var descExpanded by remember(item.id) { mutableStateOf(false) }
     var descOverflow by remember(item.id) { mutableStateOf(false) }
 
@@ -431,7 +439,7 @@ private fun DetailScreenFull(
     // T-496: in the cinema view the page is lower than the screen (the filter row stays above it) and has a smaller margin
     val inView = embedded && wide && viewHeight != null
     val pagePad = if (inView) 24.dp else 36.dp
-    val screenH = if (inView) viewHeight!!.value else androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / (if (twoCol) LocalUiFactor.current else 1f)
+    val screenH = if (inView) viewHeight!!.value else androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / (if (twoCol || layout != SeriesLayoutLogic.COLUMNS) LocalUiFactor.current else 1f)
     val paneH = (screenH.dp - pagePad * 2).coerceAtLeast(if (inView) 300.dp else 360.dp)
     // T-402: two-column page: the first screen ends above cast and similar titles, whose heading already shows at the bottom edge
     val more = credits?.let { it.cast.isNotEmpty() } == true || similar.isNotEmpty() || (credits == null && (meta?.tmdbId ?: 0) > 0)
@@ -475,9 +483,16 @@ private fun DetailScreenFull(
         } else switchSeason(delta)
     }
 
+    /** T-723: with tabs the row only moves when the season is not on it, so it does not jump under the cursor. */
+    suspend fun revealSeason() {
+        val i = seasons.indexOf(season)
+        if (cards && seasonRowState.layoutInfo.visibleItemsInfo.any { it.index == i }) return
+        seasonRowState.scrollToItem((i - 2).coerceAtLeast(0))
+    }
+
     fun focusActiveSeason() {
         scope.launch {
-            seasonRowState.scrollToItem((seasons.indexOf(season) - 2).coerceAtLeast(0))
+            revealSeason()
             withFrameNanos { }
             withFrameNanos { }
             runCatching { seasonReq.requestFocus() }
@@ -486,7 +501,7 @@ private fun DetailScreenFull(
 
     fun focusActiveGroup() {
         scope.launch {
-            groupRowState.scrollToItem((gi - 2).coerceAtLeast(0))
+            if (!cards || groupRowState.layoutInfo.visibleItemsInfo.none { it.index == gi }) groupRowState.scrollToItem((gi - 2).coerceAtLeast(0))
             withFrameNanos { }
             withFrameNanos { }
             runCatching { groupReq.requestFocus() }
@@ -543,9 +558,11 @@ private fun DetailScreenFull(
     }
 
     LaunchedEffect(season, gi, focusTick) {
-        seasonRowState.scrollToItem((seasons.indexOf(season) - 2).coerceAtLeast(0))
-        epListState.scrollToItem(0)
-        if (groups.size > 1) groupRowState.scrollToItem((gi - 2).coerceAtLeast(0))
+        revealSeason()
+        // T-717: the row of cards starts at the resume point, there is no "Watch now" card beside it
+        if (cards && !refocusEp) { epFocusIdx[0] = anchor; epListState.scrollToItem((anchor - (group?.from ?: 0) - 1).coerceAtLeast(0)) }
+        else epListState.scrollToItem(0)
+        if (groups.size > 1 && (!cards || groupRowState.layoutInfo.visibleItemsInfo.none { it.index == gi })) groupRowState.scrollToItem((gi - 2).coerceAtLeast(0))
         if (refocusEp) {
             refocusEp = false
             val g = group ?: return@LaunchedEffect
@@ -556,13 +573,15 @@ private fun DetailScreenFull(
             val row = idx - g.from
             withFrameNanos { }
             // Put the episodes area at the end of the page and make the target episode visible in the episode list
-            listState.scrollToItem(epPaneIdx)
+            // T-717: info and cards share the screen, so the page only moves when the cards are not on it
+            if (!cards || listState.layoutInfo.visibleItemsInfo.none { it.index == epPaneIdx }) listState.scrollToItem(epPaneIdx)
             epListState.scrollToItem((row - 1).coerceAtLeast(0))
             // Try several times: the new row may only be there after a frame or two
             focusedIdx = -1
             for (k in 0 until 10) {
                 withFrameNanos { }
                 if (focusedIdx == idx) break
+                if (cards) epFocusIdx[0] = idx   // the way into the area leads to this card
                 runCatching { epReq(idx).requestFocus() }
                 delay(30)
             }
@@ -590,7 +609,7 @@ private fun DetailScreenFull(
     val trailerOk = showActions && item.kind != Kind.LIVE && !DemoMode.active && General.trailerPreview && TrailerLogic.validKey(meta?.trailerKey)
     // T-224g (D6): no automatic trailer on phone and tablet; it would cover the button rows. The "Trailer" button plays it.
     val touchDevice = isTouch()
-    val trailerAuto = trailerOk && DetailTouchLogic.autoTrailer(touchDevice)
+    val trailerAuto = trailerOk && !ViewLive.active && DetailTouchLogic.autoTrailer(touchDevice)
     // T-349: the trailer plays only while the cursor is still (no key for CalmLogic.QUIET_MS); a key press stops it within about 250 ms
     // T-588: only while a trailer can start by itself; without one the page was composed again for nothing
     var cursorStill by remember(trailerAuto) { mutableStateOf(Calm.isCalm(CalmLogic.QUIET_MS)) }
@@ -868,6 +887,142 @@ private fun DetailScreenFull(
         refocusEp = true
         focusTick++
     }
+    val jumpControl: @Composable () -> Unit = {
+        // the field takes exactly the size the button had (large text makes the button bigger)
+        val w = maxOf(dpx(250), touchDp(180))
+        val h = touchHeight(dpx(40))
+        var buttonSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        fun closeJump() {
+            jumpOpen = false; jumpText = ""
+            focusJumpButton()
+        }
+        BackHandler(enabled = jumpOpen) { closeJump() }
+        if (jumpOpen) {
+            Field(
+                jumpText, { v -> jumpText = v.filter { it.isDigit() }.take(4) }, "Folgennummer",
+                Modifier.width(with(density) { maxOf(buttonSize.width.toDp(), w) }), number = true, onDone = { doJump() }, autoOpen = true, phone = PhoneKeyboardLogic.Mode.SHARED,
+                height = with(density) { maxOf(buttonSize.height.toDp(), h) }, textSize = spx(17), padStart = dpx(12)
+            )
+        } else TextLinkButton(
+            "Zu Folge springen", AIcon.Down,
+            Modifier.widthIn(min = w).heightIn(min = h).onSizeChanged { buttonSize = it }.focusRequester(jumpButton)
+                .onPreviewKeyEvent { ev -> if (twoCol && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && nextEp == null) { focusActiveSeason(); true } else false },
+            ink = Tok.TextMid
+        ) { jumpOpen = true }
+    }
+    fun toggleSeen(ep: Episode) {
+        val k = ResumeLogic.key(ep.season, ep.num)
+        val seen = progress[k]?.done == true
+        EpProgress.mark(ctx, item.id, listOf(k), !seen)
+        if (!seen && resume != null && resumeSE?.let { ResumeLogic.key(it.first, it.second) } == k) advanceResume(ctx, item, k)
+        progVer++
+    }
+    // T-723: the seasons (a long season: its sections as well) as tabs above the cards. The cards follow the highlighted tab
+    // after a moment, OK and Down at once; Down goes on to the cards, Up on a card comes back.
+    val seasonTabs = seasons.size > 1
+    val sectionTabs = groups.size > 1
+    var tabSeason by remember(item.id) { mutableIntStateOf(-1) }
+    var tabSection by remember(item.id) { mutableIntStateOf(-1) }
+    fun openSection(k: Int) { groups.getOrNull(k)?.let { anchor = it.from; epFocusIdx[0] = it.from } }
+    if (cards) {
+        LaunchedEffect(tabSeason) { if (tabSeason >= 0 && tabSeason != season) { delay(SeriesLayoutLogic.TAB_MS); enterAtEnd[0] = false; season = tabSeason } }   // not selectSeason: the cursor stays on the tab
+        LaunchedEffect(tabSection) { if (tabSection >= 0 && tabSection != gi) { delay(SeriesLayoutLogic.TAB_MS); openSection(tabSection) } }
+    }
+    /** From the tabs to the cards: the card that had the cursor, or the first one of a newly chosen season or section. */
+    fun toCards(newSeason: Int, section: Int) {
+        val moved = newSeason != season || (section >= 0 && section != gi)
+        if (newSeason != season) selectSeason(newSeason) else if (moved) openSection(section)
+        targetIdx[0] = if (newSeason != season || moved) (if (section >= 0) groups.getOrNull(section)?.from ?: -1 else -1) else epFocusIdx[0]
+        refocusEp = true; focusTick++
+    }
+    fun Modifier.tabDown(go: () -> Unit) = onPreviewKeyEvent { ev ->
+        if (ev.key != Key.DirectionDown || ev.type != KeyEventType.KeyDown) false else { if (ev.nativeKeyEvent.repeatCount == 0) go(); true }
+    }
+    val cardsBody: @Composable () -> Unit = {
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        Column(verticalArrangement = Arrangement.spacedBy(dpx(4))) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(dpx(16)), verticalAlignment = Alignment.CenterVertically) {
+                if (seasonTabs) CompositionLocalProvider(LocalBringIntoViewSpec provides InstantSpec) {
+                    LazyRow(
+                        Modifier.weight(1f, fill = false), state = seasonRowState, horizontalArrangement = Arrangement.spacedBy(dpx(10)),
+                        contentPadding = PaddingValues(horizontal = dpx(6), vertical = dpx(8))
+                    ) {
+                        items(seasons, key = { it }) { sn ->
+                            SeasonChip(
+                                sn, sn == season, item.episodes.count { it.season == sn },
+                                item.episodes.count { it.season == sn && progress[ResumeLogic.key(it.season, it.num)]?.done == true },
+                                (if (sn == season) Modifier.focusRequester(seasonReq) else Modifier)
+                                    .onFocusChanged { if (it.isFocused) tabSeason = sn else if (tabSeason == sn) tabSeason = -1 }
+                                    .tabDown { if (sectionTabs && sn == season) focusActiveGroup() else toCards(sn, -1) },
+                                onSelect = { selectSeason(sn) }
+                            )
+                        }
+                    }
+                } else Text(raw = true, text = Lang.tr("Staffel") + " $season", color = Tok.TextHi, fontSize = spx(26), fontWeight = FontWeight.Bold, maxLines = 1)
+                if (seasonTabs && (seasonRowState.canScrollForward || seasonRowState.canScrollBackward)) MoreArrow(seasonRowState.canScrollForward, AIcon.Right)
+                jumpControl()
+            }
+            if (sectionTabs) CompositionLocalProvider(LocalBringIntoViewSpec provides InstantSpec) {
+                LazyRow(state = groupRowState, horizontalArrangement = Arrangement.spacedBy(dpx(10)), contentPadding = PaddingValues(horizontal = dpx(6), vertical = dpx(6))) {
+                    itemsIndexed(groups) { k, g ->
+                        DetailPill(
+                            EpisodeLogic.label(g),
+                            (if (k == gi) Modifier.focusRequester(groupReq) else Modifier)
+                                .onFocusChanged { if (it.hasFocus) tabSection = k else if (tabSection == k) tabSection = -1 }
+                                .tabDown { toCards(season, k) },
+                            light = k == gi
+                        ) { openSection(k) }
+                    }
+                }
+            }
+            Text(raw = true, text = if (epLoading) Lang.tr("lade Infos …") else listOfNotNull(
+                if (seasonTabs) "Hoch: Staffeln" else null, "OK halten: gesehen"
+            ).joinToString("  ·  ") { Lang.tr(it) }, color = Muted, fontSize = spx(15), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = dpx(6)))
+            CompositionLocalProvider(LocalBringIntoViewSpec provides InstantSpec) {
+                LazyRow(
+                    state = epListState, horizontalArrangement = Arrangement.spacedBy(dpx(20)),
+                    contentPadding = PaddingValues(horizontal = dpx(6), vertical = dpx(10)),
+                    modifier = Modifier.onFocusChanged { if (!it.hasFocus) epCursor[0] = -1 }
+                ) {
+                    itemsIndexed(shown, key = { j0, ep -> "c${ep.season}_${ep.num}_$j0" }) { j, ep ->
+                        val i = (group?.from ?: 0) + j
+                        val v = pick(ep)
+                        EpisodeCard(
+                            ep, metaOf(ep), v.quality, progress[ResumeLogic.key(ep.season, ep.num)],
+                            DownloadStore.progress[DownloadLogic.keyFor(episodeDownloadItem(item, ep))], hidePics,
+                            Modifier.focusRequester(epReq(i)).onPreviewKeyEvent { ev ->
+                                val press = when (ev.key) {
+                                    Key.DirectionUp -> SeriesLayoutLogic.Press.UP
+                                    Key.DirectionDown -> SeriesLayoutLogic.Press.DOWN
+                                    Key.DirectionLeft -> if (rtl) SeriesLayoutLogic.Press.FORWARD else SeriesLayoutLogic.Press.BACKWARD
+                                    Key.DirectionRight -> if (rtl) SeriesLayoutLogic.Press.BACKWARD else SeriesLayoutLogic.Press.FORWARD
+                                    else -> return@onPreviewKeyEvent false
+                                }
+                                if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                val step = SeriesLayoutLogic.step(press, j, shown.size, seasonTabs || sectionTabs)
+                                // a held key runs along the row, but never out of it
+                                if (ev.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent step != SeriesLayoutLogic.Step.MOVE || press == SeriesLayoutLogic.Press.UP || press == SeriesLayoutLogic.Press.DOWN
+                                when (step) {
+                                    SeriesLayoutLogic.Step.TABS -> if (sectionTabs) focusActiveGroup() else focusActiveSeason()
+                                    SeriesLayoutLogic.Step.BUTTONS -> runCatching { playFocus.requestFocus() }
+                                    SeriesLayoutLogic.Step.STAY -> {}
+                                    SeriesLayoutLogic.Step.MOVE -> return@onPreviewKeyEvent false
+                                }
+                                true
+                            },
+                            onFocus = { epFocusIdx[0] = i; focusedIdx = i; epCursor[0] = i; epCursor[1] = group?.from ?: 0 },
+                            onToggleSeen = { toggleSeen(ep) },
+                            onDownload = { startEpisodeDownload(ctx, item, ep, v.url) }
+                        ) {
+                            val local = DownloadStore.localUrlFor(ctx, episodeDownloadItem(item, ep))
+                            onPlay(local ?: v.url, item.title + " S" + ep.season + "E" + ep.num, 0L)
+                        }
+                    }
+                }
+            }
+        }
+    }
     val episodesBody: @Composable ColumnScope.() -> Unit = {
                         Row(
                             Modifier.padding(bottom = dpx(if (twoCol) 12 else 6)),
@@ -880,30 +1035,9 @@ private fun DetailScreenFull(
                             )
                             // T-380: on the two-column page "Jump to episode" is always there (design); Up on it goes to the "Watch now" card
                             // by position, or to the shown season when there is no card. T-402: OK turns it into a field of the same size.
-                            if (twoCol || item.episodes.size > EpisodeLogic.LONG) {
-                                // the field takes exactly the size the button had (large text makes the button bigger)
-                                val w = maxOf(dpx(250), touchDp(180))
-                                val h = touchHeight(dpx(40))
-                                var buttonSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-                                val density = androidx.compose.ui.platform.LocalDensity.current
-                                fun closeJump() {
-                                    jumpOpen = false; jumpText = ""
-                                    focusJumpButton()
-                                }
-                                BackHandler(enabled = jumpOpen) { closeJump() }
-                                if (jumpOpen) {
-                                    Field(
-                                        jumpText, { v -> jumpText = v.filter { it.isDigit() }.take(4) }, "Folgennummer",
-                                        Modifier.width(with(density) { maxOf(buttonSize.width.toDp(), w) }), number = true, onDone = { doJump() }, autoOpen = true, phone = PhoneKeyboardLogic.Mode.SHARED,
-                                        height = with(density) { maxOf(buttonSize.height.toDp(), h) }, textSize = spx(17), padStart = dpx(12)
-                                    )
-                                } else TextLinkButton(
-                                    "Zu Folge springen", AIcon.Down,
-                                    Modifier.widthIn(min = w).heightIn(min = h).onSizeChanged { buttonSize = it }.focusRequester(jumpButton)
-                                        .onPreviewKeyEvent { ev -> if (twoCol && ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && nextEp == null) { focusActiveSeason(); true } else false },
-                                    ink = Tok.TextMid
-                                ) { jumpOpen = true }
-                            }
+                            if (twoCol || item.episodes.size > EpisodeLogic.LONG) jumpControl()
+                            // T-717: the classic page says beside it where Right leads
+                            if (layout == SeriesLayoutLogic.CLASSIC) EpisodeNavLogic.rightHint(groups.size, seasons.size)?.let { Text(it, color = Muted, fontSize = spx(15), maxLines = 1) }
                         }
                         // Long season: sections (TMDB seasons or blocks of 50 episodes) instead of an endless list
                         if (groups.size > 1) {
@@ -1014,13 +1148,18 @@ private fun DetailScreenFull(
     val epPane: @Composable (Modifier) -> Unit = { paneMod ->
         val paneMark = paneMod
             // embedded one-column page: no own scroll to the episodes area, it competed with the view around it
-            .onFocusChanged { if (it.hasFocus && (!embedded || twoCol)) scope.launch { listState.animateScrollToItem(epPaneIdx) } }
+            // T-717: the cards share the screen with the info, nothing to scroll
+            .then(if (cards) Modifier else Modifier.onFocusChanged { if (it.hasFocus && (!embedded || twoCol)) scope.launch { listState.animateScrollToItem(epPaneIdx) } })
             // T-402: coming back up from cast or similar titles lands on the episode that had the cursor, otherwise on the season
             .focusProperties {
                 enterTo { dir ->
                     val row = epFocusIdx[0] - (group?.from ?: 0)
                     // T-496: the field of "Jump to episode" takes the cursor itself; in the cinema view it was sent to the season
-                    if (jumpOpen) FocusRequester.Default
+                    // T-723: from above the season (or section) comes first, from below and by itself the card
+                    if (cards && dir == androidx.compose.ui.focus.FocusDirection.Down && seasonTabs) seasonReq
+                    else if (cards && dir == androidx.compose.ui.focus.FocusDirection.Down && sectionTabs) groupReq
+                    else if (cards) (if (epListState.layoutInfo.visibleItemsInfo.any { it.index == row }) epReq(epFocusIdx[0]) else FocusRequester.Default)
+                    else if (jumpOpen) FocusRequester.Default
                     else if (dir == androidx.compose.ui.focus.FocusDirection.Up && focusedIdx == epFocusIdx[0] &&
                         epListState.layoutInfo.visibleItemsInfo.any { it.index == row }) epReq(epFocusIdx[0]) else seasonReq
                 }
@@ -1066,9 +1205,10 @@ private fun DetailScreenFull(
                     Column(Modifier.weight(1f).fillMaxWidth().padding(start = dpx(6), end = dpx(6), top = dpx(18)), content = episodesBody)
                 }
             }
-        } else Row(paneMark, horizontalArrangement = Arrangement.spacedBy(dpx(28))) {
+        } else if (cards) Box(paneMark) { cardsBody() }
+        else Row(paneMark, horizontalArrangement = Arrangement.spacedBy(dpx(28))) {
                     LazyColumn(
-                        Modifier.width(maxOf(dpx(96), touchDp(72))).fillMaxHeight(),
+                        Modifier.width(if (layout == SeriesLayoutLogic.CLASSIC) dpx(230) else maxOf(dpx(96), touchDp(72))).fillMaxHeight(),
                         state = seasonRowState,
                         verticalArrangement = Arrangement.spacedBy(dpx(6)),
                         contentPadding = PaddingValues(vertical = dpx(8))
@@ -1085,8 +1225,24 @@ private fun DetailScreenFull(
             Column(Modifier.weight(1f).fillMaxHeight(), content = episodesBody)
         }
     }
+    val directorRow: @Composable () -> Unit = {
+        credits?.directors?.takeIf { it.isNotEmpty() }?.let { ds ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Regie", color = Muted, fontSize = 15.sp)
+                val dirBack = FocusReturnLogic.restoreId(memKey, FocusReturnLogic.DetailTarget.DIRECTOR)
+                ds.take(3).forEach { d ->
+                    // T-225: remember the chip, so Back from the person page lands on it again
+                    DetailPill(d.name, if (dirBack == d.id.toString()) Modifier.focusRequester(restoreReq) else Modifier) {
+                        DetailFocus.last[item.id] = FocusReturnLogic.detailKey(FocusReturnLogic.DetailTarget.DIRECTOR, d.id.toString())
+                        onPerson(PersonRef(d.id, d.name, d.photo, item.id))
+                    }
+                }
+            }
+        }
+    }
     // Cast and similar titles: own list items below the header, over the whole width (movie and series page alike)
     val castBlock: @Composable () -> Unit = {
+        if (cards) Box(Modifier.padding(top = dpx(18))) { directorRow() }
         credits?.let { c ->
             if (c.cast.isNotEmpty()) CastRow(c.cast, castState, if (memKey?.startsWith("c:") == true) memKey.drop(2).toIntOrNull() else null, restoreReq) { p -> DetailFocus.last[item.id] = "c:" + p.id; onPerson(PersonRef(p.id, p.name, p.photo, item.id)) }
         }
@@ -1143,7 +1299,7 @@ private fun DetailScreenFull(
         LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = if (trailerVisible) 0f else 1f }, state = listState, contentPadding = PaddingValues(horizontal = 28.dp, vertical = pagePad)) {
             item {
                 Box(
-                    Modifier.fillMaxWidth().heightIn(min = if (twoCol) headerH else dpx(if (embedded) 400 else 560))
+                    Modifier.fillMaxWidth().heightIn(min = if (twoCol) headerH else if (cards) (paneH - dpx(CARDS_H + if (sectionTabs) SECTIONS_H else 0)).coerceAtLeast(dpx(360)) else dpx(if (embedded) 400 else 560))
                         .onPreviewKeyEvent { ev ->
                             if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp) {
                                 if (onTopUp != null) {
@@ -1162,21 +1318,21 @@ private fun DetailScreenFull(
                         .then(if (twoCol) Modifier else Modifier.onFocusChanged { heroFocused = it.hasFocus })
                 ) {
                     Column(
-                        Modifier.align(if (wide || (embedded && !showActions)) Alignment.TopStart else Alignment.BottomStart)
+                        Modifier.align(if (wide || cards || (embedded && !showActions)) Alignment.TopStart else Alignment.BottomStart)
                             .then(if (wide) Modifier.fillMaxWidth(0.5f).padding(top = dpx(24)).onFocusChanged { heroFocused = it.hasFocus }
                                   // T-402: a series on phone and tablet: the button row uses the whole width (the texts stay narrow)
                               else Modifier.then(if (item.kind == Kind.SERIES) Modifier.fillMaxWidth() else Modifier.widthIn(max = dpx(980))).padding(bottom = dpx(18))),
                         verticalArrangement = Arrangement.spacedBy(dpx(12))
                     ) {
                         // Round 17b: overline with glow bar, huge title (design "Cinematic Remake", picture 2)
-                        Row(horizontalArrangement = Arrangement.spacedBy(dpx(14)), verticalAlignment = Alignment.CenterVertically) {
+                        if (!cards) Row(horizontalArrangement = Arrangement.spacedBy(dpx(14)), verticalAlignment = Alignment.CenterVertically) {
                             Kicker(kindLabel(item.kind), raw = false)
                             // T-380: on the two-column page quality and language are chips in the meta row (as in the design)
                             if (!wide) qualityOf(item)?.let { PreviewQualityBadge(it) }
                             if (!wide) foreignLang?.let { PreviewQualityBadge(it) }   // "FR", "HI": the language code like "4K"
                         }
-                        Text(raw = true, text = item.shownTitle, color = Tok.TextHi, fontSize = spx(if (wide) 64 else 84), lineHeight = spx(if (wide) 70 else 84), fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-1.5).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(raw = true, text = item.shownTitle, color = Tok.TextHi, fontSize = spx(if (wide || cards) 64 else 84), lineHeight = spx(if (wide || cards) 70 else 84), fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-1.5).sp, maxLines = if (cards) 1 else 2, overflow = TextOverflow.Ellipsis)
                         // T-240 (issue #338): MDBList ratings join the IMDb and Rotten Tomatoes row (T-211 phase A, B-207)
                         val mdbChips = MdbListLogic.chips(rememberMdbRatings(meta, metaDone, enabled = showActions && item.kind != Kind.LIVE))
                         // T-380: the two-column page reads the tracks once: quality, codec, HDR and channels go into the last chip, audio and
@@ -1219,7 +1375,7 @@ private fun DetailScreenFull(
                             // Short and medium descriptions (up to about 800 characters) are shown completely, without "Read more".
                             // In the cinema preview (without buttons) it is at most 6 lines.
                             maxLines = if (descExpanded || (showActions && (meta?.overview?.length ?: 0) <= fullChars)) Int.MAX_VALUE
-                                else if (wide) 3 else if (!showActions) 8 else 4,
+                                else if (wide || cards) 3 else if (!showActions) 8 else 4,
                             overflow = TextOverflow.Ellipsis,
                             onTextLayout = { if (!descExpanded) descOverflow = it.hasVisualOverflow },
                             modifier = if (wide) Modifier.padding(top = dpx(8)) else Modifier.widthIn(max = dpx(980))
@@ -1299,19 +1455,7 @@ private fun DetailScreenFull(
                             }
                             Text("gilt für alle Folgen", color = Muted, fontSize = 15.sp)
                         }
-                        credits?.directors?.takeIf { it.isNotEmpty() }?.let { ds ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Regie", color = Muted, fontSize = 15.sp)
-                                val dirBack = FocusReturnLogic.restoreId(memKey, FocusReturnLogic.DetailTarget.DIRECTOR)
-                                ds.take(3).forEach { d ->
-                                    // T-225: remember the chip, so Back from the person page lands on it again
-                                    DetailPill(d.name, if (dirBack == d.id.toString()) Modifier.focusRequester(restoreReq) else Modifier) {
-                                        DetailFocus.last[item.id] = FocusReturnLogic.detailKey(FocusReturnLogic.DetailTarget.DIRECTOR, d.id.toString())
-                                        onPerson(PersonRef(d.id, d.name, d.photo, item.id))
-                                    }
-                                }
-                            }
-                        }
+                        if (!cards) directorRow()
                         }
                     }
                     // T-380: seasons and episodes on the right, next to the info (hidden with the page while a trailer plays)
@@ -1324,9 +1468,9 @@ private fun DetailScreenFull(
                 }
             }
             if (item.kind == Kind.SERIES && !wide) item(key = "eppane") {
-                epPane(Modifier.fillMaxWidth().height(paneH).padding(top = dpx(12)))
+                epPane(if (cards) Modifier.fillMaxWidth().padding(top = dpx(8)) else Modifier.fillMaxWidth().height(paneH).padding(top = dpx(12)))
             }
-            if (credits?.cast?.isNotEmpty() == true) item(key = "cast") { castBlock() }
+            if (credits?.cast?.isNotEmpty() == true || (cards && credits?.directors?.isNotEmpty() == true)) item(key = "cast") { castBlock() }
             if (credits == null && (meta?.tmdbId ?: 0) > 0 && CreditsRepo.lastError != null) item(key = "cerr") {
                 Text("Besetzung nicht verfügbar: ${CreditsRepo.lastError}", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 24.dp))
             }

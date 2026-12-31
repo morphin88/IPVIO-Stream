@@ -392,6 +392,7 @@ object DriveSync {
 
     fun disconnect(c: Context) {
         prefs(c).edit().remove("rt").remove("pp").apply()
+        ExtSync.clear(c)
         access = null
         accessUntil = 0L
         liveFileId = null

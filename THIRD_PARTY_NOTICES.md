@@ -11,6 +11,7 @@ IPVIO Stream itself is licensed under the GNU General Public License v3 (see `LI
 | Jellyfin Media3 FFmpeg decoder (`org.jellyfin.media3:media3-ffmpeg-decoder`) | GNU GPL v3 (contains FFmpeg) |
 | OkHttp (Square) | Apache License 2.0 |
 | Coil (`io.coil-kt:coil-compose`) | Apache License 2.0 |
+| XZ for Java (`org.tukaani:xz`) | BSD Zero Clause License (0BSD) |
 | Kotlin standard library and coroutines (JetBrains) | Apache License 2.0 |
 | JUnit 4 (tests only) | Eclipse Public License 1.0 |
 

@@ -66,6 +66,7 @@ internal class LiveCopy(
 
     override fun onPlaybackStateChanged(state: Int) {
         h.removeCallbacks(stallCheck)
+        if (!channel().live) return   // T-686: a queued episode is not a copy
         when (LiveCopyLogic.onState(state, player.hasNextMediaItem(), wanted())) {
             LiveCopyLogic.Action.QUEUE -> queueCopy()
             LiveCopyLogic.Action.DROP -> dropCopies()
@@ -75,7 +76,7 @@ internal class LiveCopy(
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        if (!LiveCopyLogic.movedOn(reason)) return
+        if (!channel().live || !LiveCopyLogic.movedOn(reason)) return
         h.removeCallbacks(stallCheck)
         // The finished item goes; the current one is index 0 again, as after a fresh start.
         val done = LiveCopyLogic.finishedItems(reason, player.currentMediaItemIndex)

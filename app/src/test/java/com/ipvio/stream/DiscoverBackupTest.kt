@@ -48,8 +48,9 @@ class DiscoverBackupTest {
 
     @Test fun existingNamesUnchanged_sameOrder() {
         assertEquals(before, backupNames().take(before.size))
-        // T-276h (decision D3): smart categories; T-532: own fallback channels; T-625: TV guide switches, appended at the end
-        assertEquals(listOf(DiscoverPrefsLogic.FILE, SmartCatPrefsLogic.FILE, "ipvio_fallbacks", "ipvio_epg"), backupNames().drop(before.size))
+        // T-276h (decision D3): smart categories; T-532: own fallback channels; T-625: TV guide switches; T-688: live channels of the
+        // Kids profile; T-701: reminder words; T-703: logos, appended at the end
+        assertEquals(listOf(DiscoverPrefsLogic.FILE, SmartCatPrefsLogic.FILE, "ipvio_fallbacks", "ipvio_epg", "ipvio_kidslive", "ipvio_watchlist", "ipvio_logos"), backupNames().drop(before.size))
         assertEquals(backupNames().size, backupNames().toSet().size)
     }
 

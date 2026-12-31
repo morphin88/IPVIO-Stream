@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -69,7 +70,19 @@ fun BoxScope.ArchivePanel(
     }
     var selCh by remember { mutableStateOf(current?.takeIf { Catchup.has(it) } ?: list.firstOrNull()) }
     val ch = selCh
-    val progs by produceState<List<EpgEntry>?>(null, ch?.id) {
+    // T-733: read again when a new guide is there, unless the cursor is on a day or a show
+    val inDays = remember { booleanArrayOf(false) }
+    val inShows = remember { booleanArrayOf(false) }
+    val filled = remember { booleanArrayOf(false) }
+    val step by rememberGuideStep { (inDays[0] || inShows[0]) && filled[0] }
+    val firstStep = remember { step }
+    val stepSeen = remember(ch?.id) { intArrayOf(step) }
+    val progs by produceState<List<EpgEntry>?>(null, ch?.id, step) {
+        if (stepSeen[0] != step) {
+            stepSeen[0] = step
+            if (ch != null) value = GuideStepLogic.keep(value, EpgFull.archive(ch))
+            return@produceState
+        }
         value = null
         // T-577 (S7-11): a programme that is already here at once; a channel the cursor only passes asks for nothing
         if (ch != null && ch.id != current?.id && EpgFull.peek(ch) == null) {
@@ -84,6 +97,7 @@ fun BoxScope.ArchivePanel(
     // Days (newest first) and shows per day (sorted by time)
     val byDay = remember(progs) { ArchiveDaysLogic.group(progs.orEmpty(), epgZone()) { dayLabel(it) } }   // T-577 (S7-22)
     val days = remember(byDay) { byDay.keys.toList() }
+    SideEffect { filled[0] = days.isNotEmpty() }
     var selDay by remember(ch?.id) { mutableStateOf<String?>(null) }
     val day = selDay?.takeIf { it in days } ?: (playingStart?.takeIf { ch?.id == current?.id }?.let { dayLabel(it) }?.takeIf { it in days }) ?: days.firstOrNull()
     val dayProgs = byDay[day].orEmpty()
@@ -125,7 +139,7 @@ fun BoxScope.ArchivePanel(
     // On opening: jump to the running archive show or to the newest show of today (only once)
     var autoDone by remember { mutableStateOf(false) }
     LaunchedEffect(dayProgs) {
-        if (!autoDone && dayProgs.isNotEmpty() && ch?.id == current?.id) {
+        if (!autoDone && dayProgs.isNotEmpty() && ch?.id == current?.id && step == firstStep) {   // T-733: a later guide does not move the cursor
             autoDone = true
             delay(80)
             runCatching { progFirst.requestFocus() }
@@ -202,10 +216,10 @@ fun BoxScope.ArchivePanel(
                 }
             }
             // 2) Days of the channel
-            ArchiveColumn("Tag", Modifier.width(210.dp)) {
+            ArchiveColumn("Tag", Modifier.width(210.dp).onFocusChanged { inDays[0] = it.hasFocus }) {
                 // T-154: the loading text takes the focus too, so Right from the channels is not lost while the programme loads
                 if (progs == null) Text("lädt …", color = PT.T2, fontSize = DS.TextHint, modifier = Modifier.padding(12.dp).focusRequester(daySel).onFocusChanged { if (it.isFocused) pendingDay = true }.focusable())
-                else if (days.isEmpty()) Text("Keine vergangenen Sendungen im Programm.", color = PT.T2, fontSize = DS.TextHint, modifier = Modifier.padding(12.dp).focusRequester(daySel).focusable())
+                else if (days.isEmpty()) Text("Keine vergangenen Sendungen im Programm.", color = PT.T2, fontSize = DS.TextHint, modifier = Modifier.padding(12.dp).focusRequester(daySel).onFocusChanged { if (it.isFocused) pendingDay = true }.focusable())
                 else LazyColumn(state = dayState, contentPadding = PaddingValues(4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     itemsIndexed(days) { _, d ->
                         val sel = d == day
@@ -229,7 +243,7 @@ fun BoxScope.ArchivePanel(
                 }
             }
             // 3) Programs of the day
-            ArchiveColumn("Sendungen", Modifier.weight(1f)) {
+            ArchiveColumn("Sendungen", Modifier.weight(1f).onFocusChanged { inShows[0] = it.hasFocus }) {
                 if (dayProgs.isEmpty()) Text(if (progs == null) "lädt …" else "", color = PT.T2, fontSize = DS.TextHint, modifier = Modifier.padding(12.dp))
                 else {
                     // Focus on opening: running archive show, otherwise the newest of the day

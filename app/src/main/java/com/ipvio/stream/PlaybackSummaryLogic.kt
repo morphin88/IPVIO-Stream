@@ -23,6 +23,9 @@ object PlaybackSummaryLogic {
         @Volatile var videoDecoder: String? = null
         @Volatile var audioDecoder: String? = null
         @Volatile var fps: Float = 0f
+        /** T-719: a movie or an episode, not live and not from the archive; only those get the buffer line. */
+        @Volatile var movie = false
+        val buffer = MovieBufferLog()
     }
 
     /** One finished playback. Unknown values: [joinMs] < 0, [bitrate] <= 0, [fps] <= 0. */

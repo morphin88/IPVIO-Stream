@@ -299,7 +299,7 @@ Open the game and choose **Assign channel**. ESPN has no streams: the app compar
 | Message | What to do |
 |---|---|
 | **Portal address or MAC address is not valid.** | MAC looks like `00:1A:79:12:34:56`. The address often ends with `/c/` |
-| **The portal rejected the login. Check the address and the MAC address.** | Compare both. Ask whether the MAC address is active |
+| **The portal rejected the login. Check the address and the MAC address.** | Compare both. Ask whether the MAC address is active. If your provider wants no serial number or device IDs, set "Empty fields" to "Send empty" |
 | **The portal rejects this MAC address. Check MAC and subscription with your provider.** | Ask the provider to activate it |
 | **The portal does not respond. Check the address.** | Check address and port, try later |
 | **The portal returned no channels. Check the MAC address and subscription with your provider.** | Ask the provider. Some need the serial number and device IDs too |

@@ -33,20 +33,21 @@ object EpgFull {
 
     private fun local(item: Item, days: Int, nowSec: Long): List<EpgEntry> {
         val from = EpgFullLogic.from(days, nowSec)
-        return Xmltv.forItem(item).filter { it.end > from }
+        return Xmltv.realForItem(item).filter { it.end > from }
     }
 
     private suspend fun getFresh(item: Item, nowMs: Long, nowSec: Long): List<EpgEntry> {
         val days = Catchup.of(item)?.days ?: 0
         val from = EpgFullLogic.from(days, nowSec)
         val local = local(item, days, nowSec)
-        if (EpgFullLogic.enough(local, days, nowSec)) return local
+        if (EpgFullLogic.enough(local, days, nowSec) && !Xmltv.isPublic(item)) return local
         val url = Epg.xtreamApi(item, "get_simple_data_table")
         // T-515: a channel whose table was empty a moment ago is not asked again; the loaded XMLTV above is always read
         if (url != null && !EpgNet.nothing.skip(url, nowMs)) {
             val body = EpgNet.fetch(url)
             if (body != null) {
-                val out = Epg.parseListings(body) { _, e -> e > from }
+                val min = Xmltv.offsetOf(item)   // T-728
+                val out = EpgOffsetLogic.shift(Epg.parseListings(body) { _, e -> e + min * 60L > from }, min)
                 if (out.isNotEmpty()) { cache[item.id] = nowMs to out; return out }
                 EpgNet.nothing.empty(url, System.currentTimeMillis())
             }

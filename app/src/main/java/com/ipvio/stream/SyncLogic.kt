@@ -32,7 +32,8 @@ object SyncLogic {
         // T-276h: the consent to TMDB requests is given on each device
         SmartCatPrefsLogic.FILE to SmartCatPrefsLogic.CONSENT_KEYS,
         // T-625: can hold a login; only the encrypted part of a sync carries it (Backup.exportSync)
-        "ipvio_epg" to setOf("custom")
+        // T-702: the time-zone correction names the provider's host and belongs to the guide of this device
+        "ipvio_epg" to setOf("custom") + "tz_shift"
     )
 
     private val PROFILE_SUFFIX = Regex("_p\\d+$")

@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import kotlinx.coroutines.flow.drop
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -12,6 +13,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,14 +32,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -59,6 +62,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -66,8 +70,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -115,6 +117,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val player = built.player
     val loadControl = built.loadControl
     val tsSplice = built.tsSplice
+    val nextPreload = remember { NextPreload(player) }   // T-686 (#584)
+    val tracksAgain = remember { arrayOfNulls<() -> Unit>(1) }
     val h = remember { Handler(Looper.getMainLooper()) }
     // State for keeping the screen awake: applies while playing, buffering or paused by the user
     // (not after the sleep timer, at the end, on error or in the background).
@@ -133,12 +137,16 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     var buffering by remember { mutableStateOf(true) }
     var playing by remember { mutableStateOf(true) }
     // Live (round 14): open straight with the control bar showing channel and show instead of the short info box
-    var controls by remember { mutableStateOf(true) }
+    // T-688: never a control bar in the Kids profile (its keys open menus)
+    var controls by remember { mutableStateOf(!Kids.active) }
     var focusSeek by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
     // Technical info and subtitle search (OpenSubtitles)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var techOn by remember { mutableStateOf(false) }
+    // T-714: the same window from the key "Technical info (popup)"
+    var techPopup by remember { mutableStateOf(false) }
+    LaunchedEffect(techPopup) { if (techPopup) { delay(ColourKeyLogic.INFO_POPUP_MS); techPopup = false } }
     var panelParent by remember { mutableStateOf(Panel.NONE) }
     var lastPanel by remember { mutableStateOf(Panel.NONE) }
     // T-393: the menu has a second level ("More", "Extra picture"): the parent of the parent, and the last row of each level
@@ -148,9 +156,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     var showChannels by remember { mutableStateOf(false) }
     // Second stream (round 22): live player with a second picture; splitMode 0 = picture-in-picture, 1 = split
     var second by remember { mutableStateOf<Item?>(null) }
+    // T-672 (#585): another app holds the audio focus (short loss / taken over); the extra picture is silent then
+    var focusPaused by remember { mutableStateOf(false) }
+    var focusTaken by remember { mutableStateOf(false) }
     var pickSecond by remember { mutableStateOf(false) }
     // Quick access to the score overlay (switch off, corner, arrangement) without leaving the stream
     var scoreDlg by remember { mutableStateOf(false) }
+    var arrange by remember { mutableStateOf(false) }   // T-716
     DualPrefs.init(ctx)
     val splitMode = DualPrefs.split
     val audioOnSecond = DualPrefs.audioSecond
@@ -236,9 +248,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     var manualTracks by remember { mutableStateOf(false) }
     // Sources that already failed for this title; rebuffering pauses (stutter); last seek
     val triedUrls = remember { HashSet<String>() }
-    var limitWait by remember { mutableStateOf(false) }   // T-532: waiting for the provider after a live 401/403
+    var limitWait by remember { mutableStateOf(false) }   // T-532: waiting for the provider after a live connection-limit refusal (T-674)
     var stalls by remember { mutableStateOf(emptyList<Long>()) }
     var readyOnce by remember { mutableStateOf(false) }
+    val stillView = remember { arrayOfNulls<PlayerView>(1) }   // T-105: the player view, for stills of the picture
+    // T-676 (#583): the last picture of the old channel stays until the new one draws its first frame
+    val zapFrame = remember { ZapFrame(ZapFrameLogic.width(Mem.tier(ctx)), ZapFrameLogic.height(Mem.tier(ctx))) }
+    LaunchedEffect(zapFrame.serial) { if (zapFrame.shown) { delay(ZapFrameLogic.MAX_MS); zapFrame.clear() } }
     // T-069e: first "ready" of this player and whether stutter raised the buffer meanwhile (clean playbacks lower it again)
     val bufSession = remember { LongArray(2) }   // [0] = time of the first ready (0 = never), [1] = 1 after stutter
     var lastSeekT by remember { mutableLongStateOf(0L) }
@@ -247,7 +263,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     // Started from an own channel list/favorites: show this selection in channel switching, otherwise the channel's category
     var chanCat by remember {
         mutableStateOf(ZapContext.key?.takeIf { k -> (k == FAV_CAT || ChannelLists.byKey(k) != null) && zapList.any { it.id == req.itemId } }
-            ?: liveAll.firstOrNull { it.id == req.itemId }?.group ?: "ALL")
+            ?: liveAll.firstOrNull { it.id == req.itemId }?.group ?: LIVE_ALL)
     }
     var playCat by remember { mutableStateOf(chanCat) }
     val rootFocus = remember { FocusRequester() }
@@ -263,9 +279,19 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val btn = remember { Panel.entries.associateWith { FocusRequester() } }
 
     val curItem = remember(cur.itemId, liveAll, zapSrc) { liveAll.firstOrNull { it.id == cur.itemId } ?: zapSrc.firstOrNull { it.id == cur.itemId } }
+    // T-706: what the small window may take over, asked at the moment of the Home key
+    val pipItem = androidx.compose.runtime.rememberUpdatedState(curItem)
+    // movies and series are in none of the channel lists: what was started says their category
+    fun pipRestricted(): Boolean {
+        val it = pipItem.value ?: PrivateCats.startedTitle(cur.itemId)
+        return PipLogic.restricted(Kids.active, it, PrivateCats.isPrivateId(cur.itemId) || (it != null && PrivateCats.isPrivate(it)))
+    }
     val curIdx = remember(cur.itemId, zapSrc) { zapSrc.indexOfFirst { it.id == cur.itemId } }
     val step = AppSettings.seekStep * 1000L
-    val firstFocus = if (cur.live) liveFirst else playBtn
+    // T-725: the archive reached by rewinding the live picture keeps the Live TV player: same bar and keys, with a timeline
+    val rewound = cur.archive?.fromLive == true
+    val liveLook = cur.live || rewound
+    val firstFocus = if (liveLook) liveFirst else playBtn
 
     // Series: episode list for previous/next episode and the episode menu
     val epList = remember(seriesItem) {
@@ -281,7 +307,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val hasDur by remember { derivedStateOf { dur > 0 } }
     val activeSeg by remember { derivedStateOf { val p = pos; segs.firstOrNull { p >= it.start && p < it.end - 1000 } } }
     val showNextCard by remember(hasNext) {
-        derivedStateOf { hasNext && !Boomer.enabled && !cur.live && dur > 0 && dur - pos < 30_000 && !nextDismissed }
+        derivedStateOf { hasNext && !SimplePlayer.on && !cur.live && dur > 0 && dur - pos < 30_000 && !nextDismissed }
     }
 
     // Lambdas for timelines etc.: read only when drawing, not when composing.
@@ -299,16 +325,18 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     // Seeking: single press = configured jump size. Holding speeds up in levels (fast seeking).
     // Several jumps are collected and executed only after a short pause.
     // fromBar = true: control bar disappears immediately, only the seek display and a thin timeline remain.
+    val jumpOut = remember { arrayOfNulls<(Long) -> Boolean>(1) }
     fun stepSeek(d: Int, amount: Long = step, fromBar: Boolean = true) {
         val dd = player.duration
         val base = if (scrubTarget >= 0) scrubTarget else player.currentPosition
         if (scrubTarget < 0) scrubStart = base
+        if (rewound && jumpOut[0]?.invoke(base + d * amount) == true) { ping(); return }   // T-725
         var t = (base + d * amount).coerceAtLeast(0L)
         if (dd > 0) t = t.coerceAtMost((dd - 1000).coerceAtLeast(0L))
         scrubTarget = t
         scrubStamp = System.currentTimeMillis()
         lastStepT = scrubStamp
-        if (fromBar && controls && panel == Panel.NONE) { controls = false }
+        if (fromBar && !rewound && controls && panel == Panel.NONE) { controls = false }
         ping()
     }
 
@@ -329,9 +357,21 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         History.add(ctx, cur.itemId)
     }
 
+    /** T-676: the last picture stays until the stream [next] draws its first one. */
+    fun holdPicture(next: String) {
+        zapFrame.hold(
+            stillView[0]?.videoSurfaceView as? android.view.SurfaceView, videoAr, videoPx,
+            ZapFrameLogic.mayCapture(
+                PlaybackPrefs.keepFrame, liveLook, readyOnce && msg == null, cur.url == next,
+                TunnelingLogic.wanted(PlaybackPrefs.tunneling, cur.live, second != null), dualSplit
+            )
+        )
+    }
+
     fun switchTo(it: Item, src: List<Item>) {
         if ((cur.live || cur.archive != null) && cur.itemId != it.id) lastChId = cur.itemId
         PrivateCats.noteStarted(it); LastFocus.channel = it.id   // T-639: the history follows once it plays, see noteHistory
+        holdPicture(it.url)
         cur = PlayReq(it.title, it.url, it.id, true, 0L)
         zapSrc = src
         showChannels = false
@@ -585,7 +625,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     /** Key under which an online subtitle is remembered: the title, or the episode of a series. */
-    fun subKey() = if (cur.season > 0 && cur.episode > 0) cur.itemId + "#S" + cur.season + "E" + cur.episode else cur.itemId
+    fun subKey(s: Int = cur.season, e: Int = cur.episode) = if (s > 0 && e > 0) cur.itemId + "#S" + s + "E" + e else cur.itemId
 
     /** Chosen by hand in the menu: remember for this title and set as default for the next episode. */
     fun rememberTracks() {
@@ -635,11 +675,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         if (req0.first == actionStart) return@LaunchedEffect
         fun tracksChanged() { manualTracks = true; scope.launch { delay(400); tracksVer++; rememberTracks() } }
         when (req0.second) {
-            ColourKeyLogic.Action.PLAYER_INFO -> {
-                val v = player.videoFormat
-                val a = player.audioFormat
-                notice = PlayerInfoLogic.line(v?.width ?: 0, v?.height ?: 0, v?.frameRate ?: 0f, v?.sampleMimeType, v?.bitrate ?: 0, a?.sampleMimeType, a?.channelCount ?: 0)
-            }
+            // T-714: the technical window, for a few seconds or until the key is pressed again (the switch of the player menu)
+            ColourKeyLogic.Action.PLAYER_INFO -> techPopup = !techPopup
+            ColourKeyLogic.Action.PLAYER_INFO_STAY -> { techOn = !techOn; techPopup = false }
             ColourKeyLogic.Action.PLAYER_END_TIME -> AppSettings.setPlayerExtra(ctx, AppSettings.autoNext, AppSettings.hideSec, !AppSettings.showEndTime, AppSettings.autoSkipIntro)
             ColourKeyLogic.Action.PLAYER_SUBS -> {
                 val off = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
@@ -661,9 +699,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 notice = Lang.tr("Sleep-Timer") + ": " + if (sleepIdx == 0) Lang.tr("Aus") else SLEEP_MIN[sleepIdx].toString() + " min"
             }
             ColourKeyLogic.Action.PLAYER_SCORE -> scoreDlg = true
-            ColourKeyLogic.Action.PLAYER_CHANNELS -> if (cur.live) { controls = false; openChannels() }
-            ColourKeyLogic.Action.PLAYER_GUIDE -> if (cur.live) { controls = false; showGuide = true }
-            ColourKeyLogic.Action.PLAYER_FAV -> if (cur.live) {
+            ColourKeyLogic.Action.PLAYER_CHANNELS -> if (liveLook) { controls = false; openChannels() }
+            ColourKeyLogic.Action.PLAYER_GUIDE -> if (liveLook) { controls = false; showGuide = true }
+            ColourKeyLogic.Action.PLAYER_FAV -> if (liveLook) {
                 Library.toggleFav(ctx, cur.itemId)
                 notice = Lang.tr(if (Library.isFav(cur.itemId)) "Zu Favoriten hinzugefügt" else "Aus Favoriten entfernt")
             }
@@ -702,6 +740,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         WatchStore.save(ctx, Entry(cur.itemId, cur.title, cur.url, p, d, now, cur.season, cur.episode), next)
     }
 
+    /** T-674: another title starts with the device's usual video decoder again. Stops the player, so call it before the title is opened. */
+    fun leaveSoftwareDecoder() {
+        if (built.videoDecoders.leave("${cur.itemId}|${cur.season}|${cur.episode}|${cur.archive}")) player.stop()
+    }
+
     fun playEpisode(ep: Episode) {
         val si = seriesItem ?: return
         saveProgress()
@@ -710,8 +753,37 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         History.add(ctx, si.id)
         scrubTarget = -1L
         cur = PlayReq(si.title + " S" + ep.season + "E" + ep.num, v.url, si.id, false, 0L, cur.tmdbId, ep.season, ep.num)
-        if (!openStream(player, v.url, 0L, SubSearch.item(ctx, v.url, subKey()))) { msg = PlayerLogic.MSG_FORMAT; buffering = false; return }
+        leaveSoftwareDecoder()   // here, not only in the effect below: that one would stop the episode opened next
+        val item = SubSearch.item(ctx, v.url, subKey())
+        if (nextPreload.play(v.url, item)) tookPending = true
+        else if (!openStream(player, v.url, 0L, item)) { msg = PlayerLogic.MSG_FORMAT; buffering = false; return }
         ping()
+    }
+
+    // T-727 (#555): the next episode starts by itself, but after some episodes without any input the player asks first
+    val still = remember { StillWatchingLogic.Counter() }
+    var askStill by remember { mutableStateOf<Episode?>(null) }
+    fun inputs() = Calm.keyCount + Calm.touchCount
+    fun autoEpisode(ep: Episode) {
+        if (askStill != null) return
+        if (!still.ask(inputs(), AppSettings.stillWatching)) { playEpisode(ep); return }
+        player.pause()
+        sleepExpired = true   // nobody may be there: the screen is released, as after the sleep timer
+        askStill = ep
+    }
+
+    /** T-686 (#584): queues the next episode once the running one is completely loaded and near its end. */
+    fun preloadNext() {
+        val si = seriesItem ?: return
+        if (cur.live || cur.archive != null) return
+        if (!NextPreloadLogic.due(AppSettings.preloadNext, player.playWhenReady, player.playbackState == Player.STATE_READY, player.isLoading,
+                player.currentPosition, player.bufferedPosition, player.duration)) return
+        val i = epList.indexOfFirst { it.season == cur.season && it.num == cur.episode }
+        if (i < 0 || i >= epList.lastIndex) return
+        val nx = epList[i + 1]
+        val saved = VariantPref.get(ctx, si.id)
+        val url = pickVariant(nx, saved.first, saved.second, saved.third, PlaybackPrefs.cap(ctx)).url
+        if (NextPreloadLogic.allowed(cur.url, url)) nextPreload.queue(url, SubSearch.item(ctx, url, subKey(nx.season, nx.num)))
     }
 
     // ---------------------------------------------------------------- Archive (catchup)
@@ -727,18 +799,18 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val archNext = cur.archive?.let { a -> CatchupLogic.neighbour(archProg, a.prog.start, 1)?.takeIf { Catchup.canPlay(curItem, it, archNow) } }
 
     /** Play a show from the channel's archive [ch] (including the running one from the beginning). */
-    fun playArchive(ch: Item, e: EpgEntry, startMs: Long = 0L) {
+    fun playArchive(ch: Item, e: EpgEntry, startMs: Long = 0L, fromLive: Boolean = false) {
         val url = Catchup.urlFor(ch, e)
         if (url == null) { flash = Flash(null, "Nicht im Archiv verfügbar"); return }
         if (cur.live && cur.itemId != ch.id) lastChId = cur.itemId
         scrubTarget = -1L
-        cur = PlayReq(e.title, url, ch.id, false, startMs, archive = ArchiveRef(ch.id, ch.title, e))
+        if (fromLive) { holdPicture(url); pos = startMs }
+        cur = PlayReq(e.title, url, ch.id, false, startMs, archive = ArchiveRef(ch.id, ch.title, e, fromLive))
         showGuide = false
         showChannels = false
         showCats = false
         panel = Panel.NONE; panelParent = Panel.NONE
-        controls = false
-        flash = Flash(null, dayLabel(e.start) + "  " + hhmm(e.start))
+        if (!fromLive) { controls = false; flash = Flash(null, dayLabel(e.start) + "  " + hhmm(e.start)) }
     }
 
     /**
@@ -751,7 +823,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             val now = System.currentTimeMillis() / 1000
             val pick = CatchupSeekLogic.pick(EpgFull.get(ch), CatchupSeekLogic.target(now, step / 1000))
             if (pick == null || !Catchup.canPlay(ch, pick.show, now)) flash = Flash(null, "Nicht im Archiv verfügbar")
-            else playArchive(ch, pick.show, pick.offsetSec * 1000L)
+            else { playArchive(ch, pick.show, pick.offsetSec * 1000L, fromLive = true); flash = Flash(PIcon.Replay, "−" + step / 1000 + " s") }
         }
     }
 
@@ -768,6 +840,19 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         switchTo(ch, zapSrc)
         flash = Flash(PIcon.Play, "LIVE")
     }
+    /** T-725: a jump of the timeline while the Live TV player shows the archive; true = it led to the live picture or an earlier show. */
+    fun leavesShow(toMs: Long): Boolean {
+        val a = cur.archive?.takeIf { it.fromLive } ?: return false
+        val ch = curItem ?: return false
+        val pv = archPrev
+        when (CatchupSeekLogic.jump(a.prog.start, toMs, System.currentTimeMillis() / 1000, pv != null)) {
+            CatchupSeekLogic.Jump.SEEK -> return false
+            CatchupSeekLogic.Jump.LIVE -> { scrubTarget = -1L; turbo = 0; backToLive() }
+            CatchupSeekLogic.Jump.PREVIOUS -> if (pv != null) playArchive(ch, pv, CatchupSeekLogic.inPrevious(pv, a.prog.start, toMs), fromLive = true)
+        }
+        return true
+    }
+    SideEffect { jumpOut[0] = ::leavesShow }
 
     // Called by the player when a movie/episode has ended (always with the latest state)
     val onEnded by rememberUpdatedState({
@@ -777,8 +862,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             if (cur.archive != null && ch != null) {
                 // Archive: continue seamlessly with the next show, otherwise back to the live picture
                 val nx = archNext
-                if (nx != null) playArchive(ch, nx) else backToLive()
-            } else if (!cur.live && hasNext && AppSettings.autoNext && !nextDismissed) playEpisode(epList[epIdx + 1])
+                if (nx != null) playArchive(ch, nx, fromLive = rewound) else backToLive()
+            } else if (!cur.live && hasNext && AppSettings.autoNext && !nextDismissed) autoEpisode(epList[epIdx + 1])
             // #224: a movie or an episode that ended with nothing to play next: back to the page it was started from (as Back does)
             else if (!cur.live) onBack()
         }
@@ -877,6 +962,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val tick = object : Runnable {
             override fun run() {
                 saveProgress(fromTick = true)
+                preloadNext()
                 val nowT = System.currentTimeMillis()
                 // T-543: a portal that does not answer a reconnect is a stall as well; the player itself is stopped then
                 val asking = renewal.running
@@ -909,6 +995,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                             }
                         }
                     }
+                    // T-674: with the live buffer the player only stalls; the refusal reaches the buffer's connection
+                    if (cur.live && cur.archive == null && LiveTimeshift.limited) msg = LiveRecoverLogic.MSG_IN_USE
                 } else {
                     stallWatch[0] = 0L
                     if (player.playbackState == Player.STATE_READY) stallWatch[1] = 0L
@@ -947,6 +1035,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val l = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
                 pError = true
+                zapFrame.clear()   // T-676: the message of the failed channel has to be readable
                 val readyBefore = readySince   // R-05: the stable-start time, needed to count ends
                 readySince = 0L
                 val status = httpStatusOf(e)
@@ -996,15 +1085,16 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     // T-093: live hiccups are first retried quietly and at once (only the loading circle shows); the message
                     // appears only when the break lasts. Falling behind the live window jumps back to the live picture at once.
                     // T-379b: "Connection lost" only for network errors; an answer with an HTTP status gets a neutral text
-                    if (LiveRecoverLogic.showMessage(liveNow, retries, e.errorCode)) {
-                        msg = if (status > 0) "Serverfehler ($status) – neuer Versuch ($retries)"
+                    val inUse = LiveRecoverLogic.inUseHint(liveNow, status, retries, providerHost, limitTry)   // T-674
+                    if (inUse || LiveRecoverLogic.showMessage(liveNow, retries, e.errorCode)) {
+                        msg = if (inUse) LiveRecoverLogic.MSG_IN_USE else if (status > 0) "Serverfehler ($status) – neuer Versuch ($retries)"
                             else if (liveNow) "Verbindung unterbrochen – neuer Versuch ($retries)" else "Verbindung unterbrochen – neuer Versuch ($retries/$maxTries)"
                         // T-543 (S6-03): a channel that never started offers the buttons with the first message; the retries go on
                         if (PlayerRecoveryLogic.offerEarly(liveNow, readyOnce, retries, maxTries)) stuck = true
                     }
                     // Live: keep trying with a growing pause (at most 10 s), and back to the live picture.
                     // T-222: only for the stream that failed; after a zap or a source change in the meantime it does nothing.
-                    planReconnect(if (limitTry) LiveRecoverLogic.limitDelayMs(retries) else LiveRecoverLogic.retryDelayMs(liveNow, retries, e.errorCode), LiveRecoverLogic.Fault.ERROR, e) {
+                    planReconnect(LiveRecoverLogic.errorDelayMs(liveNow, retries, e.errorCode, status, providerHost, limitTry), LiveRecoverLogic.Fault.ERROR, e) {
                         reconnect(retries, LiveRecoverLogic.Fault.ERROR, e) { again() }
                     }
                 } else {
@@ -1015,7 +1105,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     if (cur.archive == null && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx))) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
                     if (switchSource(if (decoder) "Format nicht abspielbar" else "Quelle gestört", sameFirst = !decoder)) { pError = false; msg = null }
                     else if (cur.archive != null) { msg = "Diese Sendung ist im Archiv des Anbieters nicht abrufbar.  Zurück = Live-Sender."; stuck = true }
-                    else { msg = Lang.tr(playbackErrorText(e.errorCode, status, cur.live, TlsFallback.isHostMismatch(e), thirdParty = !providerHost)) + "  " + Lang.tr("Zurück mit der Zurück-Taste."); failed = msg.orEmpty() to HelpLinkLogic.playerCode(e.errorCode, status, TlsFallback.isHostMismatch(e), thirdParty = !providerHost); if (Boomer.enabled) boomerFail = true; stuck = true }
+                    else { msg = Lang.tr(playbackErrorText(e.errorCode, status, cur.live, TlsFallback.isHostMismatch(e), thirdParty = !providerHost)) + "  " + Lang.tr("Zurück mit der Zurück-Taste."); failed = msg.orEmpty() to HelpLinkLogic.playerCode(e.errorCode, status, TlsFallback.isHostMismatch(e), thirdParty = !providerHost); if (SimplePlayer.on) boomerFail = true; stuck = true }
                 }
             }
             override fun onPlaybackStateChanged(state: Int) {
@@ -1068,12 +1158,23 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     } else onEnded()
                 }
             }
+            override fun onRenderedFirstFrame() { zapFrame.onNewPicture() }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) lastSeekT = System.currentTimeMillis()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { pWhenReady = playWhenReady; if (playWhenReady) sleepExpired = false }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                pWhenReady = playWhenReady
+                focusTaken = !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+                if (playWhenReady) sleepExpired = false
+                // T-686: with a queued episode the player pauses at the end instead of reporting STATE_ENDED
+                else if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) onEnded()
+            }
+            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                focusPaused = playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+            }
             override fun onTracksChanged(tracks: Tracks) {
+                if (ZapFrameLogic.hasNoPicture(!tracks.isEmpty, tracks.isTypeSelected(C.TRACK_TYPE_VIDEO))) zapFrame.onNewPicture()
                 tracksVer++
                 ensureAudio()
                 silentAudioCheck()
@@ -1104,6 +1205,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         // T-267: a copy of the playing live channel waits as the next item, so a server-side end continues without a gap
         val liveCopy = LiveCopy(player, h) { LiveCopyLogic.Channel(cur.live, cur.archive != null, StalkerLogic.isItem(cur.url)) }
         player.addListener(liveCopy)
+        player.addListener(nextPreload)
+        player.addAnalyticsListener(nextPreload.loads)
+        tracksAgain[0] = { l.onTracksChanged(player.currentTracks) }
         applyTrackPrefs()
         h.postDelayed(tick, 5000)
         AppNav.playing = true
@@ -1119,6 +1223,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             h.removeCallbacksAndMessages(null)
             liveCopy.release()
             player.removeListener(liveCopy)
+            player.removeListener(nextPreload)
+            player.removeAnalyticsListener(nextPreload.loads)
             player.removeListener(l)
             player.removeAnalyticsListener(audioLog)
             // Stop first: the sound ends at once, even if the release takes a moment (T-051)
@@ -1135,6 +1241,14 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     // Pauses when the app goes to the background (Home key, other dialog) and continues afterwards.
     val lifecycle = remember(ctx) { findActivity(ctx)?.lifecycle }
+    DisposableEffect(player) {
+        Pip.candidate = {
+            val size = player.videoSize
+            PipLogic.Candidate(player.isPlaying, size.width, size.height, pipRestricted())
+        }
+        onDispose { Pip.candidate = null }
+    }
+    LaunchedEffect(Pip.active) { if (Pip.active) { controls = false; panel = Panel.NONE; panelParent = Panel.NONE } }
     DisposableEffect(lifecycle) {
         var resumeAfter = false
         // T-157 (#209): after a while in the background the decoder is released (stop keeps playlist and position)
@@ -1158,13 +1272,19 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 Lifecycle.Event.ON_START -> { foreground = true; stopped = false; relH.removeCallbacks(releaseRun); relH.removeCallbacks(bufferRun) }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false; stopped = true
+                    // T-706: closed from the small window, or the screen went off there: still playing, so pause now
+                    if (player.playWhenReady) { resumeAfter = true; player.pause(); saveProgress() }
                     relH.postDelayed(releaseRun, BackgroundReleaseLogic.DELAY_MS)
                     relH.postDelayed(bufferRun, BackgroundReleaseLogic.BUFFER_DELAY_MS)
                 }
                 Lifecycle.Event.ON_PAUSE -> {
-                    resumeAfter = player.playWhenReady
-                    player.pause()
-                    saveProgress()
+                    // T-706: in the small window playback goes on
+                    if (android.os.Build.VERSION.SDK_INT >= 26 && findActivity(ctx)?.isInPictureInPictureMode == true) saveProgress()
+                    else {
+                        resumeAfter = player.playWhenReady
+                        player.pause()
+                        saveProgress()
+                    }
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     val failed = player.playerError != null
@@ -1194,6 +1314,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
         lifecycle?.addObserver(obs)
         onDispose { lifecycle?.removeObserver(obs); relH.removeCallbacks(releaseRun); relH.removeCallbacks(bufferRun) }
+    }
+
+    // T-737: the kill switch blocked the app while this plays: playback stops (nothing is loaded anyway, see NetGate)
+    LaunchedEffect(player) {
+        snapshotFlow { AppVpn.blocked }.drop(1).collect { if (it) player.pause() }
     }
 
     // Network is back (Wi-Fi drop, router restart): if the player hangs in an error, reconnect immediately
@@ -1266,15 +1391,17 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     LaunchedEffect(cur.url, openTick) {
         loadControl.setOnDemand(!cur.live || cur.archive != null)
+        loadControl.isMovie = !cur.live && cur.archive == null   // T-719: movie or episode, for the larger read-ahead
         tsSplice.on = cur.live && cur.archive == null
         readyOnce = false; stalls = emptyList()
         stuck = false; stallWatch.fill(0L)
         limitWait = false
-        retries = 0; msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
+        retries = 0; msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = if (rewound) cur.startMs else 0; dur = 0; buffered = 0
         infoFor = ""; info = null; badges = emptyList(); nextDismissed = false
         if (cur.live) bannerTick++
         scrubTarget = -1L
         liveEnds = 0; readySince = 0L
+        leaveSoftwareDecoder()   // T-674
         // Recording of another channel keeps running: this needs a second connection to the provider
         if (cur.live && Recorder.active.any { it.running && it.channelId != cur.itemId }) notice = "Aufnahme läuft weiter – dafür braucht dein Anbieter 2 gleichzeitige Verbindungen"
         val loaded = player.currentMediaItem?.localConfiguration?.uri?.toString()
@@ -1288,9 +1415,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             // T-489: the stream before must not go on under the name of this title
             LiveTimeshift.stop(); player.stop(); player.clearMediaItems()
             msg = STALKER_NO_ADDRESS; buffering = false; stuck = true
+            zapFrame.clear()
             return@LaunchedEffect
         }
         resolvedUrl = playUrl; resolvedFor = askedFor
+        zapFrame.awaitCapture()   // T-676: the old picture is copied before the player lets go of it
         ChannelOpenPerf.mark(ChannelOpenPerfLogic.RESOLVED)   // T-342b (b1): test builds only
         if (cur.live && cur.archive == null && (LiveTimeshift.wanted(playUrl) || Recorder.isRecording(cur.itemId))) {
             // Live via the buffer on the device (rewind; with a running recording the same connection)
@@ -1316,15 +1445,41 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 noteHistory()
             }
         }
+        // T-676: nothing new was opened or it failed at once: no first frame will follow
+        if (msg != null || loaded == playUrl) zapFrame.clear() else zapFrame.opened()
         tookPending = false
+        // T-686: the queued episode brings no new track or size events of its own: audio, subtitles and stream info as for a new stream
+        if (nextPreload.takeSwitched()) tracksAgain[0]?.invoke()
         linkOpened()
         if (readyOnce) link[1] = 1L   // taken from the Home preview: it plays already
     }
     // T-105: a small still picture of a live channel now and then (home "Live TV" cards show the last picture seen).
     // Only copies the picture on screen; playback is not touched. Not for archive (catch-up) playback.
-    val stillView = remember { arrayOfNulls<PlayerView>(1) }
     // T-270: display frame rate from the first frames' timestamps when the stream's format reports none
     remember(player) { FrameRateProbe.install(player) { stillView[0] } }
+    // T-674 (#555): the picture stands while the sound goes on. Restart; if it happens again on this title, with the software decoder.
+    val frozen = remember { FrozenPictureWatch() }
+    val frozenTitle = "${cur.itemId}|${cur.season}|${cur.episode}|${cur.archive}"
+    LaunchedEffect(frozenTitle, cur.url, openTick) { frozen.newStream(frozenTitle) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(FrozenPictureLogic.SAMPLE_MS)
+            val surface = (stillView[0]?.videoSurfaceView as? android.view.SurfaceView)?.holder?.surface
+            // Tunneled playback hands the frames to the hardware, the counter is not reliable there
+            val tunneled = (player.trackSelectionParameters as? androidx.media3.exoplayer.trackselection.DefaultTrackSelector.Parameters)?.tunnelingEnabled == true
+            val counters = player.videoDecoderCounters?.also { it.ensureUpdated() }
+            val eligible = player.isPlaying && foreground && !tunneled && !opening[0] && !renewal.running && surface?.isValid == true &&
+                player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+            if (!frozen.sample(eligible, counters?.renderedOutputBufferCount ?: -1, player.currentPosition, System.currentTimeMillis())) continue
+            val step = frozen.nextStep()
+            if (step == null) continue
+            val software = step == FrozenPictureLogic.Step.RESTART_SOFTWARE
+            Diag.note(FrozenPictureLogic.reportLine(software))
+            if (software) built.videoDecoders.software = true
+            player.stop()   // releases the video decoder, the restart makes a new one
+            reconnect(1, LiveRecoverLogic.Fault.STOPPED) { if (cur.live && cur.archive == null) LiveTimeshift.reconnect(player) else player.prepare() }
+        }
+    }
     LaunchedEffect(cur.itemId, cur.live, cur.archive) {
         if (!cur.live || cur.archive != null) return@LaunchedEffect
         delay(LiveStillLogic.CAPTURE_FIRST_MS)
@@ -1366,7 +1521,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val s = activeSeg
         if (s != null && AppSettings.autoSkipIntro && s.label.startsWith("Intro")) player.seekTo(s.end)
         // Credits start: go straight to the next episode (only if the credits time is known)
-        if (s != null && AppSettings.autoSkipOutro && s.label.startsWith("Abspann") && hasNext && !nextDismissed && player.isPlaying) playEpisode(epList[epIdx + 1])
+        if (s != null && AppSettings.autoSkipOutro && s.label.startsWith("Abspann") && hasNext && !nextDismissed && player.isPlaying) autoEpisode(epList[epIdx + 1])
     }
     // Skip button: visible for 10 s, then hidden. If the control bar is opened in that time (or afterwards while the section runs)
     // it appears again.
@@ -1409,7 +1564,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
     // Hide the control bar after a configurable time without a key press. Every key press restarts the timer.
     LaunchedEffect(controls, panel, showChannels, showGuide, playing) {
-        if (controls && panel == Panel.NONE && !showChannels && !showGuide && (playing || cur.live)) {
+        if (controls && panel == Panel.NONE && !showChannels && !showGuide && (playing || liveLook)) {
             snapshotFlow { interact }.collectLatest {
                 delay(AppSettings.hideSec * 1000L)
                 controls = false
@@ -1430,7 +1585,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     showChannels && showCats -> catsFocus.requestFocus()
                     showChannels -> chanFocus.requestFocus()
                     controls -> (if (lastPanel != Panel.NONE) btn.getValue(lastPanel) else if (focusSeek && !cur.live) seekFocus else firstFocus).requestFocus()
-                    stuck && !Boomer.enabled -> stuckFocus.requestFocus()
+                    stuck && !SimplePlayer.on -> stuckFocus.requestFocus()
                     else -> rootFocus.requestFocus()
                 }
             }.getOrDefault(false)
@@ -1478,7 +1633,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
     // T-379d: a new stream for the quality line (the provider-host rule is the one of the error handling)
     LaunchedEffect(cur.itemId, cur.url) {
-        PlaybackSummary.begin(cur.itemId, cur.live, PortalRetryLogic.ownProvider(cur.url, PlayerUaHttp.sources(ctx)))
+        PlaybackSummary.begin(cur.itemId, cur.live, PortalRetryLogic.ownProvider(cur.url, PlayerUaHttp.sources(ctx)), movie = !cur.live && cur.archive == null)
     }
     LaunchedEffect(cur.itemId, cur.url) { audioFixTries = 0; audioFallbacks = 0; audioChecks = 0; audioNoticed = false; audioLines.clear() }
     LaunchedEffect(cur.itemId) {
@@ -1495,6 +1650,15 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     LaunchedEffect(info) { if (info != null) { delay(6000); info = null } }
     LaunchedEffect(bannerTick) { if (bannerTick > 0 && !controls) { banner = true; delay(4000); banner = false } }
     LaunchedEffect(miniTick) { if (miniTick > 0) { delay(1800); miniBar = false } }
+
+    // T-715: a held OK or arrow runs its own function only while the picture is alone (MainActivity asks)
+    val holdReady = remember { arrayOfNulls<() -> Boolean>(1) }
+    SideEffect {
+        val ready = { !stuck && !scoreDlg && LongOkLogic.armed(cur.live, cur.archive != null, controls, panel != Panel.NONE, showChannels, showGuide, digitBuf.isNotEmpty(), SimplePlayer.on) }
+        holdReady[0] = ready
+        RemoteNav.holdReady = ready
+    }
+    DisposableEffect(Unit) { onDispose { if (RemoteNav.holdReady === holdReady[0]) RemoteNav.holdReady = null } }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
@@ -1521,7 +1685,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         val rc = e.nativeKeyEvent.repeatCount
                         if (rc == 0) {
                             okLong = false
-                            okArmed = LongOkLogic.armed(cur.live, cur.archive != null, controls, panel != Panel.NONE, showChannels, showGuide, digitBuf.isNotEmpty(), Boomer.enabled)
+                            okArmed = LongOkLogic.armed(cur.live, cur.archive != null, controls, panel != Panel.NONE, showChannels, showGuide, digitBuf.isNotEmpty(), SimplePlayer.on)
                         } else if (okArmed && LongOkLogic.isLongPress(rc) && !okLong) {
                             okLong = true; controls = false
                         }
@@ -1531,14 +1695,14 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val k = e.key
                 if (e.nativeKeyEvent.repeatCount > 0) {
-                    if ((k == Key.DirectionLeft || k == Key.DirectionRight) && !cur.live && !controls && panel == Panel.NONE && !showChannels && !showGuide) {
+                    if ((k == Key.DirectionLeft || k == Key.DirectionRight) && !liveLook && !controls && panel == Panel.NONE && !showChannels && !showGuide) {
                         repeatSeek(if (k == Key.DirectionRight) 1 else -1)
                     }
                     return@onKeyEvent (k == Key.DirectionLeft || k == Key.DirectionRight)
                 }
                 // Boomer mode (T-389): arrows and channel keys switch the channel, OK shows its name; in a movie OK pauses and Left / Right jump.
                 // No menu ever opens, and keys that are not ours (volume) stay with the TV
-                if (Boomer.enabled) when (BoomerPlayerLogic.act(boomerKey(k), cur.live && cur.archive == null, LiveSettings.upIsNext)) {
+                if (SimplePlayer.on) when (BoomerPlayerLogic.act(boomerKey(k), cur.live && cur.archive == null, LiveSettings.upIsNext)) {
                     BoomerPlayerLogic.Act.PREVIOUS -> { zap(-1); return@onKeyEvent true }
                     BoomerPlayerLogic.Act.NEXT -> { zap(1); return@onKeyEvent true }
                     BoomerPlayerLogic.Act.SHOW_NAME -> { bannerTick++; return@onKeyEvent true }
@@ -1555,23 +1719,23 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     // Live with buffer: seek keys jump within the buffer (not beyond the live picture)
                     k == Key.MediaRewind && cur.live && LiveTimeshift.active -> { LiveTimeshift.seekBy(player, -step); flash = Flash(PIcon.Replay, "−" + step / 1000 + " s"); true }
                     k == Key.MediaFastForward && cur.live && LiveTimeshift.active -> { LiveTimeshift.seekBy(player, step); flash = Flash(PIcon.Forward, "+" + step / 1000 + " s"); true }
-                    k == Key.MediaNext && cur.live -> { zap(1); true }
-                    k == Key.MediaPrevious && cur.live -> { zap(-1); true }
+                    k == Key.MediaNext && liveLook -> { zap(1); true }
+                    k == Key.MediaPrevious && liveLook -> { zap(-1); true }
                     // Remote channel keys P+ / P- (e.g. Sony PROG): next / previous channel. The "Up goes to the next channel"
                     // setting only affects Up / Down.
-                    k == Key.ChannelUp && cur.live -> { zap(1); true }
-                    k == Key.ChannelDown && cur.live -> { zap(-1); true }
+                    k == Key.ChannelUp && liveLook -> { zap(1); true }
+                    k == Key.ChannelDown && liveLook -> { zap(-1); true }
                     k == Key.MediaNext && cur.archive != null -> { val ch = curItem; val nx = archNext; if (ch != null && nx != null) playArchive(ch, nx) else backToLive(); true }
                     k == Key.MediaPrevious && cur.archive != null -> { val ch = curItem; val pv = archPrev; if (ch != null && pv != null) playArchive(ch, pv); true }
                     k == Key.MediaNext && !cur.live && hasNext -> { playEpisode(epList[epIdx + 1]); true }
                     k == Key.MediaPrevious && !cur.live && hasPrev -> { playEpisode(epList[epIdx - 1]); true }
-                    cur.live && panel == Panel.NONE && !showChannels && !showGuide && digitOf(k) >= 0 -> {
+                    liveLook && panel == Panel.NONE && !showChannels && !showGuide && digitOf(k) >= 0 -> {
                         val d = digitOf(k)
                         if (digitBuf.isEmpty() && d == 0) lastChannel()
                         else if (digitBuf.length < 4) { digitBuf += d }
                         true
                     }
-                    !cur.live && !controls && panel == Panel.NONE && !showChannels && !showGuide && digitOf(k) >= 0 && player.duration > 0 -> {
+                    !liveLook && !controls && panel == Panel.NONE && !showChannels && !showGuide && digitOf(k) >= 0 && player.duration > 0 -> {
                         // Digit key jumps to 0–90 % of the movie
                         val n = digitOf(k)
                         player.seekTo(player.duration * n / 10)
@@ -1579,18 +1743,18 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         ping()
                         true
                     }
-                    cur.live && digitBuf.isNotEmpty() && (k == Key.DirectionCenter || k == Key.Enter) -> { commitDigits(); true }
+                    liveLook && digitBuf.isNotEmpty() && (k == Key.DirectionCenter || k == Key.Enter) -> { commitDigits(); true }
                     controls || panel != Panel.NONE || showChannels || showGuide -> false
                     // T-489: the buttons of the message box; at their ends Left and Right keep their meaning
                     stuck && (k == Key.DirectionLeft || k == Key.DirectionRight) && PlayerRecoveryLogic.movesFocus(k == Key.DirectionRight, stuckIndex, stuckChoices().size) -> false
                     else -> when (k) {
-                        Key.DirectionLeft -> { if (cur.live) openChannels() else stepSeek(-1); true }
-                        Key.DirectionRight -> { if (cur.live) { controls = false; showGuide = true } else stepSeek(1); true }
+                        Key.DirectionLeft -> { if (liveLook) openChannels() else stepSeek(-1); true }
+                        Key.DirectionRight -> { if (liveLook) { controls = false; showGuide = true } else stepSeek(1); true }
                         Key.DirectionCenter, Key.Enter -> {
                             val seg = activeSeg
                             if (showNextCard) { playEpisode(epList[epIdx + 1]); true }
-                            else if (seg != null && segVisible && !Boomer.enabled) { skipSeg(seg); true }
-                            else if (cur.live) { controls = true; true }
+                            else if (seg != null && segVisible && !SimplePlayer.on) { skipSeg(seg); true }
+                            else if (liveLook) { controls = true; true }
                             // Like YouTube, Netflix & co.: during/shortly after seeking, OK confirms the target position and keeps playing
                             // instead of pausing (that happened because one wants to "confirm" the seek).
                             else if (scrubTarget >= 0) {
@@ -1608,12 +1772,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 val was = player.isPlaying
                                 togglePlay()
                                 flash = Flash(if (was) PIcon.Pause else PIcon.Play, null)
-                                if (was && !Boomer.enabled) { focusSeek = false; controls = true }
+                                if (was && !SimplePlayer.on) { focusSeek = false; controls = true }
                                 true
                             }
                         }
-                        Key.DirectionUp -> { if (cur.live) zap(LiveKeyLogic.zapStep(up = true, upIsNext = LiveSettings.upIsNext)) else { focusSeek = true; controls = true }; true }
-                        Key.DirectionDown -> { if (cur.live) zap(LiveKeyLogic.zapStep(up = false, upIsNext = LiveSettings.upIsNext)) else { focusSeek = false; controls = true }; true }
+                        Key.DirectionUp -> { if (liveLook) zap(LiveKeyLogic.zapStep(up = true, upIsNext = LiveSettings.upIsNext)) else { focusSeek = true; controls = true }; true }
+                        Key.DirectionDown -> { if (liveLook) zap(LiveKeyLogic.zapStep(up = false, upIsNext = LiveSettings.upIsNext)) else { focusSeek = false; controls = true }; true }
                         Key.Menu -> { focusSeek = false; controls = true; true }
                         else -> false
                     }
@@ -1625,7 +1789,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         // Aspect ratio (in the shrunken guide picture always "Fit"). Zoom: picture area larger than the screen, centered;
         // 4:3: area in 4:3 aspect ratio, centered.
         val am = if (showGuide) 0 else aspect
-        val videoMod = if (showGuide) Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 24.dp).size(width = 400.dp, height = 225.dp).clip(RoundedCornerShape(DS.RadiusM))
+        // T-676: also used for the still picture of the channel before, with the shape of that picture
+        fun videoArea(videoAr: Float, videoPx: Triple<Int, Int, Float>): Modifier = if (showGuide) Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 24.dp).size(width = 400.dp, height = 225.dp).clip(RoundedCornerShape(DS.RadiusM))
         else when (am) {
             3, 4 -> {
                 val z = if (am == 3) 1.15f else 1.33f
@@ -1652,6 +1817,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             } else Modifier.fillMaxSize()
             else -> Modifier.fillMaxSize()
         }
+        val videoMod = videoArea(videoAr, videoPx)
         // Area sized by the layout above: the view fills it exactly
         val sized = !showGuide && am in 0..2 && videoAr > 0f
         AndroidView(
@@ -1678,12 +1844,27 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             },
             modifier = if (dualSplit) Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.5f) else videoMod
         )
+        // T-676 (#583): over the video, under everything else; the loading circle and the channel name stay on top
+        zapFrame.bitmap?.takeIf { zapFrame.shown && msg == null && !dualSplit }?.let { still ->
+            val picture = remember(zapFrame.serial) { still.asImageBitmap() }
+            Image(picture, null, videoArea(zapFrame.ar, zapFrame.px), contentScale = ContentScale.FillBounds)
+        }
         if (scoreDlg) ScoreOverlayDialog { scoreDlg = false }
+        if (arrange) {
+            val buf = LiveTimeshift.active
+            val arch = Catchup.has(curItem)
+            val canRec = cur.archive == null && TapLogic.tappable(resolvedUrl.ifEmpty { cur.url })
+            PlayerButtonEditor(
+                PlayerButtonsLogic.ALL.filter { PlayerButtonsLogic.offered(it, canRec, arch, liveAlts.size > 1) },
+                back = buf || (arch && cur.archive == null), forward = buf
+            ) { arrange = false }
+        }
         second?.let { s2 ->
             SecondStream(
                 s2, dualSplit, audioOnSecond,
                 if (dualSplit) Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.5f)
-                else pipModifier()
+                else pipModifier(),
+                muted = !PlayerFocusBufferLogic.secondStreamAudible(audioOnSecond, focusPaused, focusTaken)
             )
         }
         // Phone/tablet (round 20): tap shows or hides the control bar, double-tap left/right seeks,
@@ -1695,7 +1876,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 detectTapGestures(
                     onTap = {
                         interact = System.currentTimeMillis()
-                        when (PlayerTouchLogic.tapAction(touchUi, Boomer.enabled, panel != Panel.NONE, showChannels, showGuide)) {
+                        when (PlayerTouchLogic.tapAction(touchUi, SimplePlayer.on, panel != Panel.NONE, showChannels, showGuide)) {
                             PlayerTouchLogic.TapAction.TOGGLE_CONTROLS -> controls = !controls
                             // T-224h (V5): a tap on the picture closes the open panel or the channel list
                             PlayerTouchLogic.TapAction.CLOSE_PANEL -> { panelParent = Panel.NONE; panel = Panel.NONE }
@@ -1708,7 +1889,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         val third = size.width / 3f
                         val dir = if (o.x < third) -1 else if (o.x > third * 2) 1 else 0
                         when {
-                            Boomer.enabled -> { if (dir != 0 && cur.live) zap(dir) }
+                            SimplePlayer.on -> { if (dir != 0 && cur.live) zap(dir) }
                             dir == 0 -> togglePlay()
                             !cur.live -> stepSeek(dir)
                             LiveTimeshift.active -> { LiveTimeshift.seekBy(player, dir * step); flash = Flash(if (dir < 0) PIcon.Replay else PIcon.Forward, (if (dir < 0) "−" else "+") + step / 1000 + " s") }
@@ -1721,12 +1902,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
         // ---------------------------------------------------------------- Messages
         // On a phone the open bar reaches the middle of the picture: loading and errors move up
-        val midAlign: Alignment = if (touchUi && controls) BiasAlignment(0f, if (cur.live) -0.2f else -0.45f) else Alignment.Center
+        val midAlign: Alignment = if (touchUi && controls) BiasAlignment(0f, if (liveLook) -0.2f else -0.45f) else Alignment.Center
         if (buffering && msg == null && !showGuide) {
             PlayerLoading(Modifier.align(midAlign)) { flash == null && scrubTarget < 0 }   // the short confirmation has the same place
         }
         // Hidden while the TV guide is open: the error box would sit on top of the guide (it comes back when the guide closes)
-        msg?.takeIf { !Boomer.enabled && !showGuide }?.let { m ->
+        msg?.takeIf { !SimplePlayer.on && !showGuide }?.let { m ->
             // T-481: a final error gets the QR code of the matching help page (TV) or a help button (touch); "retrying" gets neither
             val help = HelpLinkLogic.forPlayer(m, failed)
             // Stalker portal: what the portal answered (masked), so the cause can be found
@@ -1761,7 +1942,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
 
         // Episode title when an episode starts
-        if (epBanner && !Boomer.enabled && !controls && panel == Panel.NONE && !showGuide && !cur.live) {
+        if (epBanner && !SimplePlayer.on && !controls && panel == Panel.NONE && !showGuide && !cur.live) {
             Column(
                 Modifier.align(Alignment.TopStart).padding(start = PT.MarginX, top = PT.MarginY)
                     .widthIn(max = 640.dp).playerSurface(DS.RadiusKey).padding(horizontal = 16.dp, vertical = 10.dp)
@@ -1777,8 +1958,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
 
         // Below the title of an open control bar, not across it
-        val msgTop = if (!controls) PT.MarginY else if (cur.live) 150.dp else if (touchUi) 176.dp else 196.dp
-        notice?.takeIf { !Boomer.enabled }?.let { n ->
+        val msgTop = if (!controls) PT.MarginY else if (liveLook) 150.dp else if (touchUi) 176.dp else 196.dp
+        notice?.takeIf { !SimplePlayer.on }?.let { n ->
             PlayerMessage(n, Modifier.align(Alignment.TopCenter).padding(top = msgTop + 48.dp), icon = AIcon.Info)
         }
         if (awakeWarn) {
@@ -1794,11 +1975,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
 
         // Short channel banner when switching
-        if (banner && cur.live && !Boomer.enabled && !controls && !showChannels && !showGuide) {
+        if (banner && cur.live && !SimplePlayer.on && !controls && !showChannels && !showGuide) {
             LiveBanner(curItem, cur.title, if (curIdx >= 0) curIdx + 1 else 0, epg, Modifier.align(Alignment.BottomStart))
         }
         // The two messages without a retry never reach the error handler, so they end the simple player as well
-        if (Boomer.enabled) BoomerPlayerOverlay(
+        if (SimplePlayer.on) BoomerPlayerOverlay(
             cur.title, bannerTick, live = cur.live && cur.archive == null, paused = !pWhenReady, failed = boomerFail || stuck || msg == STALKER_NO_ADDRESS || msg == PlayerLogic.MSG_FORMAT,
             keys = BoomerPlayerKeys({ onBack() }, { togglePlay() }, { d -> if (cur.live) zap(d) else stepSeek(d) })
         )
@@ -1814,11 +1995,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
 
         if ((AppSettings.clockOn || AppSettings.endOverlayOn) && !controls && panel == Panel.NONE) POverlays(posNow, durNow) { SPEEDS[speedIdx] }
-        if (techOn) PTechOverlay(player)
+        if (techOn || techPopup) PTechOverlay(player)
+
+        askStill?.let { ep -> StillWatchingWindow({ askStill = null; onBack() }) { askStill = null; playEpisode(ep) } }   // T-727
 
         // ---------------------------------------------------------------- Skip & next episode
         val seg0 = activeSeg?.takeIf { segVisible || controls }
-        if ((seg0 != null || showNextCard) && !Boomer.enabled && panel == Panel.NONE && !showChannels && !showGuide) {
+        if ((seg0 != null || showNextCard) && !SimplePlayer.on && panel == Panel.NONE && !showChannels && !showGuide) {
             Column(
                 Modifier.align(Alignment.BottomEnd).padding(end = PT.MarginX, bottom = if (!controls) 84.dp else if (touchUi) 292.dp else 188.dp),
                 horizontalAlignment = Alignment.End,
@@ -1828,7 +2011,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val outro = seg0 != null && seg0.label.startsWith("Abspann") && hasNext
                 if (seg0 != null && !outro) PSkipPill(seg0.label + (if (!controls) "  (OK)" else "")) { skipSeg(seg0) }
                 if (outro || (showNextCard && hasNext && !controls)) {
-                    NextPill({ (dur - pos).coerceAtLeast(0L) }, AppSettings.autoNext, !controls) { playEpisode(epList[epIdx + 1]) }
+                    NextPill({ (dur - pos).coerceAtLeast(0L) }, AppSettings.autoNext && !still.wouldAsk(inputs(), AppSettings.stillWatching), !controls) { playEpisode(epList[epIdx + 1]) }
                 }
             }
         }
@@ -1844,7 +2027,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         ) {
             Box(Modifier.fillMaxSize()) {
                 // Title (top left) – for live the info block at the bottom takes over
-                if (!cur.live) {
+                if (!liveLook) {
                     val baseTitle = if (cur.season > 0 && cur.episode > 0) cur.title.substringBeforeLast(" S" + cur.season + "E" + cur.episode) else cur.title
                     Column(
                         Modifier.align(Alignment.TopStart).fillMaxWidth().playerHead(56.dp).padding(start = PT.MarginX, top = PT.MarginY, end = 360.dp, bottom = 64.dp),
@@ -1869,11 +2052,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 }
 
                 // T-420: the channel and its programme stand at the top left (before the badges, so LIVE at the top right stays on top)
-                if (cur.live) {
+                if (liveLook) {
                     Box(
                         Modifier.align(Alignment.TopStart).fillMaxWidth().playerHead(LIVE_FADE)
                             .padding(start = PT.MarginX, top = PT.MarginY, end = 220.dp, bottom = LIVE_FADE)
-                    ) { LiveInfoBlock(curItem, cur.title, if (curIdx >= 0) curIdx + 1 else 0, epg) }
+                    ) { LiveInfoBlock(curItem, cur.archive?.chTitle ?: cur.title, if (curIdx >= 0) curIdx + 1 else 0, epg) }
                 }
 
                 // Badges top right
@@ -1882,8 +2065,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (cur.live && Recorder.isRecording(cur.itemId)) PRecChip()
+                    if (Incognito.on) PChip("Inkognito", icon = AIcon.EyeOff)
                     // T-222: read in its own scope; the value changes about once a second on HLS channels
                     if (cur.live) LiveChipSlot { behindSec }
+                    else if (rewound) LiveChipSlot { cur.archive?.let { CatchupSeekLogic.behind(it.prog.start, posNow(), System.currentTimeMillis() / 1000) } ?: 0L }
                     else badges.forEachIndexed { i, b -> PChip(b, filled = i == 0 && b == "4K") }
                 }
 
@@ -1892,44 +2077,46 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val tracksName = if (cur.live && !hasSubtitles(player, tracksVer)) "Audio" else "Audio & Untertitel"
 
                 // The live bar is only the keys and the recent channels: its dimming is smaller than the one of a film
-                val fade = if (cur.live) LIVE_FADE else BAR_FADE
+                val fade = if (liveLook) LIVE_FADE else BAR_FADE
                 // H11 (T-500): keys and timeline are one group, so Play / Pause is not filled while the cursor is elsewhere
                 KeyGroup { keys -> Column(
                     // The dimming belongs to the bar, so the text at its top is readable on a bright picture too
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(keys).playerFoot(fade)
-                        .padding(start = PT.MarginX, end = PT.MarginX, top = fade, bottom = if (cur.live || touchUi) PT.MarginY else PT.FilmMarginY)
+                        .padding(start = PT.MarginX, end = PT.MarginX, top = fade, bottom = if (liveLook || touchUi) PT.MarginY else PT.FilmMarginY)
                 ) {
-                    if (cur.live) {
+                    if (liveLook) {
+                        // T-725: rewound through the archive: the timeline of the show, then the same keys as before
+                        if (rewound) {
+                            PSeekBar(
+                                Modifier.fillMaxWidth().focusRequester(seekFocus),
+                                pos = posNow, dur = durNow, buffered = bufNow, segs = segsNow, scrubbing = { scrubTarget >= 0 },
+                                onFocus = {}, onDown = { runCatching { liveFirst.requestFocus() } },
+                                onSeekKey = { stepSeek(it, fromBar = false) }, onRepeat = { repeatSeek(it) },
+                                onTouchSeek = { x, w ->
+                                    val t = TapSeekLogic.target(x, w, player.duration)
+                                    if (t >= 0 && jumpOut[0]?.invoke(t) != true) { player.seekTo(t); pos = t; scrubTarget = -1L; turbo = 0; ping() }
+                                }
+                            )
+                            PTimeRow(posNow, durNow) { cur.archive?.let { RewoundNote(it.prog, posNow) } }
+                            Spacer(Modifier.height(8.dp))
+                        }
                         // Recently watched channels (Up from the buttons): switch back with one press
-                        TimeshiftSection(player, curItem, { epg }, limitMs = LiveTimeshift.limitMs(), spaceLimited = { LiveTimeshift.spaceLimited }, catchup = cur.archive != null, open = { controls }) {
-                            RecentChannelsRow(liveAll, cur.itemId) { switchTo(it, zapSrc) }
+                        else TimeshiftSection(player, curItem, { epg }, limitMs = LiveTimeshift.limitMs(), spaceLimited = { LiveTimeshift.spaceLimited }, catchup = cur.archive != null, open = { controls }) {
+                            if (PlayerButtonPrefs.recent) RecentChannelsRow(liveAll, cur.itemId) { switchTo(it, zapSrc) }   // T-724
                         }
                         val fav = Library.isFav(cur.itemId)
-                        val keyPad = if (touchUi) PT.CaptionExtra / 2 else 6.dp
-                        Row(
-                            // Full width and the free line below are part of the scrolled row: the names of the keys are not cut off
-                            // ([keyPad] at both ends: room for the focus frame and, on touch, for a name wider than its key)
-                            Modifier.fillMaxWidth().offset(x = -keyPad).horizontalScroll(rememberScrollState()).onPreviewKeyEvent { e ->
-                                if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) { controls = false; true } else false
-                            }.padding(start = keyPad, end = keyPad, bottom = if (touchUi) PT.CaptionLine else PT.LabelLine),
-                            // T-504: with "Very large" the names below the keys need more room between them
-                            horizontalArrangement = Arrangement.spacedBy(if (!touchUi) PT.BtnGap else if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) PT.BtnGapTouch + 8.dp else PT.BtnGapTouch), verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        LiveKeyRow(Modifier.onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) { controls = false; true } else false
+                        }) {
                             // T-062: rewind and fast-forward first (fixed, only where they can work), then the buttons chosen in
                             // Settings > Live TV, "Settings" last. The channel list and the TV guide are on Left and Right.
                             val canBuf = LiveTimeshift.active
                             val hasCatchup = Catchup.has(curItem)
-                            val seekBtn = canBuf || (hasCatchup && cur.archive == null)
+                            val seekBtn = canBuf || rewound || (hasCatchup && cur.archive == null)
                             val liveStepS = (step / 1000).toString()
                             val canRec = cur.archive == null && TapLogic.tappable(resolvedUrl.ifEmpty { cur.url })
-                            val shownIds = PlayerButtonPrefs.live.filter { id ->
-                                when (id) {
-                                    PlayerButtonsLogic.REC -> canRec
-                                    PlayerButtonsLogic.FROMSTART, PlayerButtonsLogic.ARCHIVE -> hasCatchup
-                                    PlayerButtonsLogic.QUALITY -> liveAlts.size > 1
-                                    else -> true
-                                }
-                            }
+                            val shownIds = PlayerButtonsLogic.withLive(PlayerButtonPrefs.live, rewound)
+                                .filter { id -> PlayerButtonsLogic.offered(id, canRec, hasCatchup, liveAlts.size > 1) }
                             // The first button of the row takes the focus when the controls open
                             val firstBtn = if (seekBtn) "seekback" else shownIds.firstOrNull() ?: "menu"
                             fun firstMod(id: String): Modifier = if (id == firstBtn) Modifier.focusRequester(liveFirst) else Modifier
@@ -1944,22 +2131,24 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                             }
                             if (seekBtn) {
                                 PDiscButton(firstMod("seekback"), label = "$liveStepS Sekunden zurück", onLabel = setLabel, onClick = {
-                                    if (canBuf) { LiveTimeshift.seekBy(player, -step); flash = Flash(PIcon.Replay, "−$liveStepS s") } else rewindLive()
+                                    if (rewound) stepSeek(-1, fromBar = false)
+                                    else if (canBuf) { LiveTimeshift.seekBy(player, -step); flash = Flash(PIcon.Replay, "−$liveStepS s") } else rewindLive()
                                 }) { PlayerIcon(PIcon.Replay, it) }
                             }
                             // T-224h (V15): pause and play by button on touch, where the live buffer can hold the picture
-                            if (touchUi && canBuf) {
+                            if (rewound || (touchUi && canBuf)) {
                                 PDiscButton(label = if (playing) "Pause" else "Abspielen", onLabel = setLabel, onClick = { togglePlay() }) {
                                     PlayerIcon(if (playing) PIcon.Pause else PIcon.Play, it)
                                 }
                             }
-                            if (canBuf) {
+                            if (canBuf || rewound) {
                                 PDiscButton(label = "$liveStepS Sekunden vor", onLabel = setLabel, onClick = {
-                                    LiveTimeshift.seekBy(player, step); flash = Flash(PIcon.Forward, "+$liveStepS s")
+                                    if (rewound) stepSeek(1, fromBar = false) else { LiveTimeshift.seekBy(player, step); flash = Flash(PIcon.Forward, "+$liveStepS s") }
                                 }) { PlayerIcon(PIcon.Forward, it) }
                             }
                             for (id in shownIds) when (id) {
                                 PlayerButtonsLogic.BACKLIVE -> PDiscButton(firstMod(id), label = "Zurück zu Live", caption = "Zurück zu Live", onLabel = setLabel, onClick = {
+                                    if (rewound) { backToLive(); return@PDiscButton }
                                     if (LiveTimeshift.active) LiveTimeshift.goLive(player)
                                     else if (player.isCurrentMediaItemSeekable) player.seekToDefaultPosition()
                                     else { player.stop(); player.prepare() }
@@ -1968,7 +2157,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                     controls = false
                                     flash = Flash(PIcon.Play, "LIVE")
                                 }) {
-                                    PlayerIcon(PIcon.Play, it)
+                                    PlayerButtonIcon(id, it)
                                 }
                                 // Recording of the running show (from the buffer, without a second connection)
                                 PlayerButtonsLogic.REC -> {
@@ -1989,15 +2178,16 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                             else if (Recorder.onRemovable(ctx)) notice = "Aufnahme gestartet. Auf einem Stick oder einer Karte mit FAT32 endet sie bei 4 GB."
                                             else flash = Flash(null, "Aufnahme gestartet")
                                         }
-                                    }) { c -> Box(Modifier.size(20.dp).clip(CircleShape).background(if (recOn) DS.Error else c)) }
+                                    }) { PlayerButtonIcon(id, it, recOn) }
                                 }
                                 PlayerButtonsLogic.FROMSTART -> PDiscButton(firstMod(id), label = "Von Anfang an", caption = "Von Anfang an", onLabel = setLabel, onClick = {
                                     val ch = curItem
                                     val e = Epg.current(epg)
-                                    if (ch != null && e != null) playArchive(ch, e) else flash = Flash(null, "Kein Programm bekannt")
-                                }) { AppIcon(AIcon.Catchup, it, size = 26.dp) }
+                                    val back = cur.archive?.prog?.takeIf { rewound }   // T-725: this button stays in the Live TV player too
+                                    if (ch != null && (back ?: e) != null) (back ?: e)?.let { playArchive(ch, it, fromLive = true) } else flash = Flash(null, "Kein Programm bekannt")
+                                }) { PlayerButtonIcon(id, it) }
                                 PlayerButtonsLogic.ARCHIVE -> PDiscButton(Modifier.focusRequester(btn.getValue(Panel.ARCHIVE)).then(firstMod(id)), label = "Archiv: verpasste Sendungen", caption = "Archiv", onLabel = setLabel, onClick = { openPanel(Panel.ARCHIVE) }) {
-                                    AppIcon(AIcon.History, it, size = 26.dp)
+                                    PlayerButtonIcon(id, it)
                                 }
                                 // With own channel lists: choose where to (favorites or an own list); otherwise toggle favorite directly
                                 PlayerButtonsLogic.FAV -> Box {
@@ -2006,32 +2196,32 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                         firstMod(id),
                                         label = if (ChannelLists.lists.isNotEmpty()) "Favoriten & Listen" else if (fav) "Aus Favoriten entfernen" else "Zu Favoriten hinzufügen", caption = "Favoriten", on = fav, onLabel = setLabel,
                                         onClick = { if (ChannelLists.lists.isNotEmpty() && curItem != null) favMenu = true else Library.toggleFav(ctx, cur.itemId) }
-                                    ) { c -> PlayerIcon(if (fav) PIcon.StarOn else PIcon.StarOff, c) }
+                                    ) { PlayerButtonIcon(id, it, fav) }
                                     val ci = curItem
                                     if (favMenu && ci != null) ChannelMenu(ci, null, null) { favMenu = false }
                                 }
                                 PlayerButtonsLogic.TRACKS -> PDiscButton(Modifier.focusRequester(btn.getValue(Panel.TRACKS)).then(firstMod(id)), label = tracksName, caption = tracksName, onLabel = setLabel, onClick = { openPanel(Panel.TRACKS) }) {
-                                    PlayerIcon(PIcon.AudioSubs, it)
+                                    PlayerButtonIcon(id, it)
                                 }
                                 // Live channel with several qualities: pick the stream (4K / Full HD / HD / SD)
                                 PlayerButtonsLogic.QUALITY -> PDiscButton(Modifier.focusRequester(btn.getValue(Panel.QUALITY)).then(firstMod(id)), label = "Qualität", caption = "Qualität", onLabel = setLabel, onClick = { openPanel(Panel.QUALITY) }) {
-                                    AppIcon(AIcon.Sliders, it, size = 26.dp)
+                                    PlayerButtonIcon(id, it)
                                 }
                                 PlayerButtonsLogic.SCORE -> PDiscButton(firstMod(id), label = "Score-Overlay", caption = "Score-Overlay", on = SportAlerts.miniOn, onLabel = setLabel, onClick = { scoreDlg = true }) {
-                                    AppIcon(AIcon.Live, it, size = 26.dp)
+                                    PlayerButtonIcon(id, it)
                                 }
                                 // Not shown by default (they are in the player menu "Settings"), but the user can add them back
                                 PlayerButtonsLogic.ASPECT -> PDiscButton(Modifier.focusRequester(btn.getValue(Panel.ASPECT)).then(firstMod(id)), label = "Bildformat", caption = "Bildformat", on = aspect != 0, onLabel = setLabel, onClick = { openPanel(Panel.ASPECT) }) {
-                                    PlayerIcon(PIcon.Aspect, it)
+                                    PlayerButtonIcon(id, it)
                                 }
                                 // Second stream (round 22): without a second picture channel selection, otherwise the menu with arrangement, audio and swap
                                 PlayerButtonsLogic.SECOND -> PDiscButton(Modifier.focusRequester(btn.getValue(Panel.SECOND)).then(firstMod(id)), label = "Zusatzbild", caption = "Zusatzbild", on = second != null, onLabel = setLabel, onClick = {
                                     if (second == null) { pickSecond = true; controls = false; openChannels() } else openPanel(Panel.SECOND)
                                 }) {
-                                    AppIcon(AIcon.Layers, it, size = 26.dp)
+                                    PlayerButtonIcon(id, it)
                                 }
                                 PlayerButtonsLogic.EXTERNAL -> PDiscButton(firstMod(id), label = "Extern öffnen", caption = "Extern öffnen", onLabel = setLabel, onClick = { player.pause(); openExternal(ctx, PlayedAddressLogic.of(cur.url, resolvedFor, resolvedUrl), cur.title) }) {
-                                    PlayerIcon(PIcon.External, it)
+                                    PlayerButtonIcon(id, it)
                                 }
                             }
                             PDiscButton(Modifier.focusRequester(btn.getValue(Panel.MENU)).then(firstMod("menu")), label = "Einstellungen", caption = "Einstellungen", onLabel = setLabel, onClick = { openPanel(Panel.MENU) }) {
@@ -2152,8 +2342,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 } }
                 // T-495 (H6): every key hint of the player, in the bottom start corner. Keys of a remote: not on touch
                 if (!touchUi) PKeyHints(
-                    if (cur.live) "Links: Senderliste  ·  Rechts: TV-Guide  ·  Hoch und Runter wechseln den Sender" else ctrlLabel,
-                    stacked = !cur.live, modifier = Modifier.align(Alignment.BottomStart)
+                    if (liveLook) "Links: Senderliste  ·  Rechts: TV-Guide  ·  Hoch und Runter wechseln den Sender" else ctrlLabel,
+                    stacked = !liveLook, modifier = Modifier.align(Alignment.BottomStart)
                 )
             }
         }
@@ -2309,6 +2499,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     val here = panel
                     val split = splitMode == 1
                     val subtitles = hasSubtitles(player, tracksVer)
+                    // T-706: offered only where it works and for content that may show on the home screen
+                    SportHubPrefs.init(ctx)
+                    val pipOk = Pip.supported(ctx) && !pipRestricted()
                     val ids = when (here) {
                         Panel.SECOND -> PlayerMenuLogic.second(split)
                         else -> if (!cur.live) PlayerMenuLogic.film(epList.size > 1) else PlayerMenuLogic.live(
@@ -2320,7 +2513,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         )
                     }
                     fun toggle(id: Int, label: String, on: Boolean) = MenuEntry(id, label, if (on) "An" else "Aus", false, on)
-                    val entries = ids.map { id ->
+                    val rows = PlayerMenuLogic.withPip(ids, pipOk && here != Panel.SECOND)
+                    val entries = (if (here == Panel.SECOND) rows else PlayerMenuLogic.withIncognito(rows, Kids.active)).map { id ->
                         when (id) {
                             PlayerMenuLogic.TRACKS -> MenuEntry(id, if (cur.live && !subtitles) "Audio" else "Audio & Untertitel", null, true)
                             PlayerMenuLogic.ASPECT -> MenuEntry(id, "Bildformat", ASPECTS[aspect].substringBefore(" ("), true)
@@ -2345,6 +2539,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                             PlayerMenuLogic.CLOCK -> MenuEntry(id, "Uhrzeit im Bild", if (AppSettings.clockOn) "An" else "Aus", true)
                             PlayerMenuLogic.END_TIME -> MenuEntry(id, "Endzeit im Bild", if (AppSettings.endOverlayOn) "An" else "Aus", true)
                             PlayerMenuLogic.TECH -> toggle(id, "Technik-Info", techOn)
+                            PlayerMenuLogic.FIELD -> toggle(id, "Football-Spielfeld (Sports Hub)", SportHubPrefs.showField)
+                            PlayerMenuLogic.ARRANGE -> MenuEntry(id, "Tasten anordnen", null, true)
+                            PlayerMenuLogic.INCOGNITO -> toggle(id, "Inkognito-Modus", Incognito.on)
+                            PlayerMenuLogic.PIP -> MenuEntry(id, "Android-Bild-in-Bild", null, false)
                             else -> MenuEntry(PlayerMenuLogic.EXTERNAL, "Extern öffnen", null, false)
                         }
                     }
@@ -2359,6 +2557,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 if (here == Panel.SECOND) secondSel = i else menuSel = i
                                 when (e.id) {
                                     PlayerMenuLogic.TRACKS -> openPanel(Panel.TRACKS, here)
+                                    PlayerMenuLogic.PIP -> {
+                                        panel = Panel.NONE; panelParent = Panel.NONE; controls = false
+                                        val a = findActivity(ctx)
+                                        if (a == null || !Pip.enter(a)) AppToast.show(ctx, Lang.tr("Bild-in-Bild ist gerade nicht möglich"))
+                                    }
                                     PlayerMenuLogic.STEP -> openPanel(Panel.STEP, here)
                                     PlayerMenuLogic.SUB_STYLE -> openPanel(Panel.SUBSTYLE, here)
                                     PlayerMenuLogic.QUALITY -> openPanel(Panel.QUALITY, here)
@@ -2370,6 +2573,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                     PlayerMenuLogic.SUB_DELAY -> openPanel(Panel.SUBDELAY, here)
                                     PlayerMenuLogic.AV_DELAY -> openPanel(Panel.AVDELAY, here)
                                     PlayerMenuLogic.TECH -> techOn = !techOn
+                                    PlayerMenuLogic.ARRANGE -> { panel = Panel.NONE; panelParent = Panel.NONE; controls = false; arrange = true }
+                                    PlayerMenuLogic.INCOGNITO -> Incognito.toggle(ctx)
+                                    PlayerMenuLogic.FIELD -> SportHubPrefs.setShowField(ctx, !SportHubPrefs.showField)
                                     PlayerMenuLogic.SKIP_OUTRO -> AppSettings.setAutoOutro(ctx, !AppSettings.autoSkipOutro)
                                     PlayerMenuLogic.LAST_CHANNEL -> { panel = Panel.NONE; panelParent = Panel.NONE; lastChannel() }
                                     PlayerMenuLogic.SECOND -> {
@@ -2418,7 +2624,7 @@ private fun hasSubtitles(player: ExoPlayer, ver: Int): Boolean = remember(ver) {
 
 /** Run-out of the dimming above the control bar, and the smaller one of the live player (T-420). */
 private val BAR_FADE = 36.dp
-private val LIVE_FADE = 32.dp
+internal val LIVE_FADE = 32.dp
 
 /** Centered seek display: only direction and the time actually queued ("+0:30"), without a counter. */
 @Composable

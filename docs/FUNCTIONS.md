@@ -63,6 +63,7 @@ Order, visibility and position: **Settings > Menu**. At the top right: quick set
 | Up goes to the next channel | **Settings > Live TV & guide** | off | – |
 | Genre categories in Live TV | **Settings > Live TV & guide** | on | – |
 | One row for all qualities of a channel | **Settings > Live TV & guide > Bundle channel qualities** | on | Same channel name |
+| Qualities from other categories in the channel menu | **Settings > Live TV & guide > Qualities from all categories** | off | Needs "Bundle channel qualities" |
 | Favorites, own lists, sorting | Hold OK | – | – |
 | Start channel | Hold OK > **Set as start channel** | none | – |
 | Preview in the TV guide | **Settings > Live TV & guide** | off | Second connection |
@@ -70,12 +71,13 @@ Order, visibility and position: **Settings > Menu**. At the top right: quick set
 | Guide search | **Search the TV guide** | – | – |
 | Own XMLTV guide | **Settings > Live TV & guide** | none | Several addresses, separated by spaces |
 | Guide for one channel by hand | Hold OK > **Choose TV guide …** | automatic | – |
+| Guide times of one channel are off | Hold OK > **Time offset in the TV guide …** | none | -180 to +180 minutes |
 | Reminders | OK on a later show | 5 minutes before | Device must be on |
 | Archive (catch-up) | Guide, player or menu | – | Provider must offer it |
 | Rewind live TV | **Settings > Live TV & guide** | off | Not for HLS. 256 MB to 2 GB |
 | Recording | **Record** button in the player | 3 min extra time | Not for HLS. 300 MB free. 4 hours without guide data |
 | Copy recordings to Google Drive | **Settings > Live TV & guide** | off | Drive connected, Wi-Fi or LAN |
-| Player buttons (Live TV) | **Settings > Live TV & guide** | 7 buttons | – |
+| Player buttons (Live TV) | **Settings > Live TV & guide** | 7 buttons, left | Position: left, center, right |
 | Size of the channel rows | **Settings > Live TV & guide** | **Small** | – |
 | Second picture | Player **Settings > Extra picture** | off | Second connection, strong device |
 | Multi view with 2 to 4 tiles | **Live TV > Multi view** | – | One connection per tile |
@@ -113,6 +115,7 @@ Order, visibility and position: **Settings > Menu**. At the top right: quick set
 | Jump to 0 to 90 % | Number keys (movies) | – |
 | Offer to skip intro / skip automatically | **Settings > Player > Intro and next episode** | on / off |
 | Next episode automatically | same page | on |
+| "Still watching?" after three episodes without a key press | same page > **Ask after three episodes** | on |
 | Skip credits automatically | same page | off |
 | Clock and end time on the picture | **Settings > Player > Clock on screen** | off |
 | Buffer | **Settings > Player > Network and frame rate** | **Automatic** |
@@ -182,6 +185,9 @@ Scores, schedules, tables, teams and players come from ESPN, an unofficial sourc
 | Sort categories, favorite categories | Hold OK on a category | provider order | – |
 | Private categories | Hold OK > **Make private** | none | No history |
 | Profiles | **Settings > Profiles** | 1, question at the start | Up to 5, each with an optional PIN |
+| Profile picture | **Settings > Profiles > Choose picture** | first letter | Twelve drawn pictures |
+| Layout of the series page (TV) | **Settings > View > Series page** | Two columns | Also "Classic" and "TIVIM8" |
+| Incognito mode | **Settings > Storage > History**, player menu, color key | off | Nothing watched or searched is remembered; ends with the app |
 | Parental controls | **Settings > Parental controls** | off | 4-digit PIN. 5 wrong tries lock for 60 s |
 | Never show adult content on the home pages | same page | on | – |
 | Simple Mode | **Settings > Simple Mode** | off | Leave with **Exit Simple Mode** or Back for 10 s. PIN optional |
@@ -228,8 +234,10 @@ Everything is optional. Without keys the app shows what your provider sends.
 | Keep the screen awake while browsing | same page | on | – |
 | Device performance | same page | **Automatic** | Plain look by itself on devices with about 1.5 GB memory or less |
 | DNS server | same page | **System default** | Not for the video stream |
-| VPN (WireGuard) | same page | none | `.conf` file. No kill switch. Not verified on all devices |
-| Color keys | Phone page > **Setup > Color keys** | free | 8 actions: press and hold |
+| VPN (WireGuard) | same page | none | `.conf` file. Switches "Connect when the app starts" and "Kill switch" (this app only), both off by default. Not verified on all devices |
+| Color keys | Phone page > **Setup > Color keys**, or Settings > General > **Remote** | free | 8 actions: press and hold |
+| Keys of the TV remote | Settings > General > **Remote** | free | press and hold per key, "Add key" for others |
+| Arrange player buttons | Live TV player > Settings > **Arrange buttons** | free | also Settings > Live TV & guide |
 | Update check | **Settings > Updates** | once a day | – |
 | Diagnostics and report | **Settings > Diagnostics** | – | Contains no logins |
 | Help by QR code | **Settings > Help**, and at errors | – | Phone with internet |

@@ -21,7 +21,7 @@ internal object RemoteBrowse {
     fun visible(i: Item): Boolean =
         !PrivateCats.isPrivate(i.kind, i.group) &&
             !IgnoredGroups.has(IgnoredGroups.groupKey(i.kind, i.group)) &&
-            !(Parental.hideAdult && ParentalLogic.isAdult(i.group, i.title)) &&
+            !(Parental.hideAdult && ParentalLogic.isAdult(i)) &&
             i.lang !in PlaylistStore.hiddenNow
 
     /**
@@ -49,10 +49,13 @@ internal object RemoteBrowse {
     fun surprise(all: List<Item>): Item? = all.filter { it.kind == Kind.MOVIE && visible(it) }.randomOrNull()
 
     /** Categories of movies or series with their number of titles, in the order shown on the TV. */
-    fun categories(c: Context, kind: Kind): String {
+    fun categories(c: Context, kind: Kind): String = RemoteLogic.arr(categoryRows(c, kind).map { RemoteLogic.cat(it.first, it.second) })
+
+    /** The categories of an area with their number of titles; also for the keys of the TV remote (T-715, with Live TV). */
+    fun categoryRows(c: Context, kind: Kind): List<Pair<String, Int>> {
         IgnoredGroups.init(c); CatOrder.init(c)
-        val area = if (kind == Kind.SERIES) CatOrder.SERIES else CatOrder.MOVIE
-        val cat = if (PlaylistStore.dbKey != null) PlaylistStore.catalog(c) else null
+        val area = when (kind) { Kind.SERIES -> CatOrder.SERIES; Kind.LIVE -> CatOrder.LIVE; else -> CatOrder.MOVIE }
+        val cat = if (PlaylistStore.dbKey != null && kind != Kind.LIVE) PlaylistStore.catalog(c) else null
         val rows: List<Pair<String, Int>> = if (cat != null) {
             runCatching { DbCats.shown(c, cat, kind) }.getOrDefault(emptyList())
                 .filter { !PrivateCats.isPrivate(kind, it.first.name) }.map { it.first.name to it.second }
@@ -63,7 +66,7 @@ internal object RemoteBrowse {
             val names = if (order.isEmpty()) counts.keys.toList() else counts.keys.sortedBy { order[it] ?: 1_000_000 }
             CatOrder.sorted(area, names).mapNotNull { g -> counts[g]?.let { g to it } }
         }
-        return RemoteLogic.arr(rows.map { RemoteLogic.cat(it.first, it.second) })
+        return rows
     }
 
     /** One page of a category; [cursor] = where the last page ended ("" = start). Answer: titles and the next cursor. */

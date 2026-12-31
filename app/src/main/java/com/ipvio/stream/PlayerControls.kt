@@ -31,7 +31,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -151,6 +154,42 @@ fun PDiscButton(
         if (touch) { if (caption != null) KeyCaption(caption, hit) }
         else if (f && label.isNotEmpty()) KeyName(label, hit)
     }
+}
+
+/** T-716: the icon of a button of the Live TV player ([PlayerButtonsLogic]), the same in the player and where the buttons are arranged. [on] = recording, favorite. */
+@Composable
+internal fun PlayerButtonIcon(id: String, ink: Color, on: Boolean = false) = when (id) {
+    PlayerButtonsLogic.BACKLIVE -> PlayerIcon(PIcon.Play, ink)
+    PlayerButtonsLogic.REC -> Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) DS.Error else ink))
+    PlayerButtonsLogic.FROMSTART -> AppIcon(AIcon.Catchup, ink, size = 26.dp)
+    PlayerButtonsLogic.ARCHIVE -> AppIcon(AIcon.History, ink, size = 26.dp)
+    PlayerButtonsLogic.FAV -> PlayerIcon(if (on) PIcon.StarOn else PIcon.StarOff, ink)
+    PlayerButtonsLogic.TRACKS -> PlayerIcon(PIcon.AudioSubs, ink)
+    PlayerButtonsLogic.QUALITY -> AppIcon(AIcon.Sliders, ink, size = 26.dp)
+    PlayerButtonsLogic.SCORE -> AppIcon(AIcon.Live, ink, size = 26.dp)
+    PlayerButtonsLogic.ASPECT -> PlayerIcon(PIcon.Aspect, ink)
+    PlayerButtonsLogic.SECOND -> AppIcon(AIcon.Layers, ink, size = 26.dp)
+    else -> PlayerIcon(PIcon.External, ink)
+}
+
+/**
+ * T-716: the row of buttons of the Live TV player, on the chosen side (T-714). Buttons wider than the screen scroll.
+ * Full width and the free line below are part of the scrolled row: the names of the keys are not cut off (the inner margin at
+ * both ends is room for the focus frame and, on touch, for a name wider than its key).
+ */
+@Composable
+internal fun LiveKeyRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val touch = isTouch()
+    val keyPad = if (touch) PT.CaptionExtra / 2 else 6.dp
+    Row(
+        Modifier.fillMaxWidth().offset(x = keyPad * PlayerButtonsLogic.shift(PlayerButtonPrefs.align)).horizontalScroll(rememberScrollState()).then(modifier)
+            .padding(start = keyPad, end = keyPad, bottom = if (touch) PT.CaptionLine else PT.LabelLine),
+        // T-504: with "Very large" the names below the keys need more room between them
+        horizontalArrangement = Arrangement.spacedBy(
+            if (!touch) PT.BtnGap else if (LocalDensity.current.fontScale > 1.2f) PT.BtnGapTouch + 8.dp else PT.BtnGapTouch,
+            when (PlayerButtonPrefs.align) { PlayerButtonsLogic.CENTER -> Alignment.CenterHorizontally; PlayerButtonsLogic.END -> Alignment.End; else -> Alignment.Start }
+        ), verticalAlignment = Alignment.CenterVertically
+    ) { content() }
 }
 
 /**

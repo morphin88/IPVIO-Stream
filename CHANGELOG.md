@@ -15,6 +15,148 @@
 - Bulgarian subtitles, fix (fork build v3): subsunacs.net files are now downloaded one by one from the details page (no archive needed); ZIP archives are read with java.util.zip, libarchive stays for RAR/7z; the search is repeated without the year when the year finds nothing; the automatic search shows what it is doing and why it found nothing (notice on the player), and download errors name the site and the reason. Not tested on a device
 - Player: Bulgarian subtitles. "Bulgarian" is a subtitle (and audio) language in the settings; the online search also asks subsunacs.net and subs.sab.bz (no key needed; a season pack is used when the episode has no subtitle of its own; with a TMDB key the English/original title is searched) and unpacks their RAR/ZIP/7z archives, Windows-1251 text and frame-based .sub files. With Bulgarian as subtitle language a movie or episode without a stored subtitle gets one automatically after the start. New dependency: me.zhanghai.android.libarchive. Not tested on a device
 
+## 1.7 (versionCode 26)
+
+- Release: `versionCode` 26, `versionName` 1.7.
+- Task IDs of entries below that do not name one: T-668, T-690, T-700 to T-711 and T-718.
+- App icon to choose from (T-740): Settings > Design and color > "App icon" offers the original and seven more: Gold, Platinum, Red, Ice blue and White (colour versions of the logo), Soft and Night. The icon and the TV banner on the home screen of the device change together; the logo inside the app stays. After the update everyone keeps the original icon. The choice belongs to the device, so it is not part of a backup. Some home screens show the change only after a restart. Not device tested.
+- Discover: the results have two rows of buttons (T-739). On top two large buttons with text, "Like" (before "More like this") and "Dislike" (before "Not interested"), with thumb icons; below them "Play", "More info", "Trailer", "My list" and "Next". The description shows two lines instead of three and the posters underneath are smaller, so everything fits. What the buttons do is unchanged. Not device tested.
+- VPN: new switch "Kill switch" under Settings > General > DNS & VPN, off by default (T-737, suggested by a user). With it on, this app uses no internet unless its VPN is connected: a window offers "Reconnect" or "Continue without VPN", a stream that plays is paused, and lists stored on the device stay visible. The device itself and private addresses given as numbers stay reachable (phone remote, network folder, lists and pictures of a home server); video over http or https from such an address does not play while blocked, because it could redirect to an outside server. With a configuration that does not route all traffic through the VPN, the VPN page says that the protection is not complete. It covers this app only, not other apps, external players or the device. While the app is closed, playlist updates, uploads and planned recordings do not run over the internet. Removing the VPN configuration switches it off. Not device tested.
+- VPN: new switch "Connect when the app starts" under Settings > General > DNS & VPN, off by default (T-735, suggested by a user). With it on, the app connects the stored WireGuard configuration at every start; the first playlist download and the start of the last channel wait up to 8 seconds for it. Nothing opens a system window at the start: without the VPN permission, or while another VPN app is active, a message says that the VPN could not connect. "Disconnect" holds until the app is started anew. Until the VPN is connected, requests may go out without it. Also fixed: "Disconnect" pressed while the VPN was still connecting had no effect. Not device tested.
+- VPN: the app says at once when the connection drops (T-736, suggested by a user). If the tunnel ends without you (another VPN app took over, Android ended it), a window "VPN disconnected" says that the traffic no longer goes through this VPN; if the server stops answering, "The VPN server does not answer" says that the app has no internet at the moment. Both offer "Reconnect" and "Close", also over the player and the simple mode; playback is not stopped. While the app is not in front or in the small picture window, a notification is sent instead (only with the notification permission). The VPN page shows the silent server instead of "VPN connected". There is no automatic reconnect. Not device tested.
+- Stalker portals: new choice "Empty fields" per playlist for the serial number and the device IDs (T-738). "Automatic" (default) works as before: the app makes the values from the MAC address. "Send empty" sends every empty field empty; filled fields are always sent as entered. On the TV under "Advanced" and in the edit window, on the phone on both pages. Changing it keeps favorites, history and "Continue watching". Not device tested.
+
+- Docs: only the branches `main`, `dev` and `gh-pages` are permanent; every other branch is deleted when its work is finished.
+
+- The slideshow at the top of Home, Movies, Series and the hubs now shows other titles every day (T-734). Before, it always took the first trending titles in the order of the playlist, so the same film could stay in first place for weeks. Not device tested.
+
+- Xtream: a list that arrives much too short (reported: 6 of 37,192 movies after adding a second playlist) is no longer taken as complete (T-730). The app loads that part again on its own and asks for missing categories one by one; if titles are still missing, it shows what came and says "The playlist arrived incomplete. Please try again later.". Categories that are empty at the provider are not reported. Deleting a playlist now also forgets how it was loaded and its content choice, so adding it again starts fresh. The log of the report later showed another cause (T-731, next entry); this stays as a safeguard. Not device tested.
+
+- Playlists: titles hidden by a content choice are now visible as such (T-731). Up to 1.6 a deleted playlist kept its content choice; adding the same address again used it without asking, so most of a complete download was hidden (reported: 59,214 of 62,430 entries). Adding a playlist now always starts without an old choice. Settings > Playlists shows how many entries or categories your choice hides, and the diagnostics log names the choice. **Changed:** the country question no longer starts with other languages switched off; everything is selected and you leave out what you do not want. Large playlists can therefore take longer to load and need more memory if you leave nothing out. Choices of playlists you already have stay as they are; to show everything, use "Choose content" > "Load everything". Not device tested.
+
+- Movies and Series: the open categories page now takes over newly recognised genres, smart collections and a reloaded playlist by itself; before, they appeared only after leaving the page. It changes only in a pause without key presses, and the selected category stays selected. "New info · refresh" in an open title list now brings in the new titles instead of only sorting the old ones again (T-732). Not device tested.
+
+- TV guide, archive and search now fill in by themselves when the guide finishes loading while they are open; before, "No program available" or missing hits stayed until the page was opened again. Nothing changes while keys are pressed or under the cursor (T-733). Not device tested.
+
+- Three points of #555: after three episodes without a key press the player asks "Still watching?" before the next one starts; switch it off under Settings > Player > "Ask after three episodes" (T-727). Hold OK on a channel > "Time offset in the TV guide …" moves the guide of this channel by up to 3 hours (T-728). DVB subtitles of a live channel whose clock is far away from the picture are corrected automatically (T-729). Device test reported as passed.
+
+- After the first device test: the window for the function of a remote key has one tab per topic, and a second quick press of a key counts as holding it, for remotes that report no hold (T-722). The series page layout "Episode cards" is now called "TIVIM8" and has the seasons as tabs above the cards, so the cursor no longer jumps to "Play"; the settings show a real series page as preview (T-723). "Recently watched" in the Live TV player can be hidden (T-724). "10 seconds back" on a channel with archive stays in the Live TV player and shows a timeline (T-725). Friendlier text about the PIN of the Kids profile (T-726). Device test reported as passed.
+
+- Live TV (#638, by @jo2dan94, extended): a provider category called "ALL", "HOME", "SEARCH" or like another built-in row opens its own channels, also in the channel list of the player; searching for such a name no longer ends the app. Switching, reloading or adding a playlist works while shown playlists are rebuilt in the background (#642, by @jo2dan94, extended); the other due playlists are no longer affected by that stop. Device test reported as passed.
+
+- Fixes by @jo2dan94 (#639, #640, #643 to #651, #653): a movie from the system's Watch Next row starts also when its address has to be looked up; a shortcut pressed while no playlist is loaded is dropped after 2 hours; the titles of a deleted playlist that was shown next to the main one leave the screen at once; the content mode ("Live TV only" and so on) also applies to titles loaded later; a new address of a shown playlist is taken over also when a load is running; "Reset all settings" leaves the trailers off; episode progress keeps to its limit of series; a live sync whose download from another device failed keeps showing the error. Less work on the main thread when a playlist is added, its categories are chosen, the Drive page opens and Trakt is disconnected. Not device tested.
+
+- Keys of the TV remote (T-715): the new tab Settings > General > "Remote" gives keys their own function, for a press and for a hold: a held OK or arrow in the Live TV player, the color keys, and Info, Guide, Menu, Subtitles and others. "Add key" learns any other key the device passes on. Nothing is assigned at first, so everything works as before. Back, digits and volume stay free. Holding Back for 5 seconds in the player gives all keys except the color keys their normal function again. Off in the Kids profile and the simple mode. Not device tested.
+
+- Live TV player (T-716): arrange the buttons in the picture. Player menu > "Arrange buttons", or Settings > Live TV & guide > "Arrange in the live view": OK picks up a button, Left and Right move it, Up hides it. The lists in the settings stay. Not device tested.
+
+- Series page on TV (T-717): choose between three layouts under Settings > View > "Series page": "Two columns" (as before), "Classic" (info on top, seasons and large episode rows below) and "TIVIM8" (the seasons as tabs, one season as a row of cards). With the last two, a series also opens as a full page from the cinema view. Not device tested.
+
+- Live TV (#612): new switch "Qualities from all categories" under Settings > Live TV & guide, off by default: holding OK on a channel lists its qualities from all categories, not only from the open one. The channel list itself is unchanged, hidden and private categories add nothing, and it needs "Bundle channel qualities" (on by default). Favorites, own channel lists and recordings are as before. Device test reported as passed.
+
+- New switch "Larger read-ahead for movies (beta)" under Settings > Player > "Network and frame rate", off by default (#586, T-719). Movies and episodes are read further ahead into working memory, up to 128 MB on top of the player buffer, over the same single connection, to bridge short slowdowns of line or provider. Only on devices with Android 8.1 or newer and more than 3 GB of working memory; not for Live TV, catch-up, downloads, HLS or DASH. It does not help when the line is permanently slower than the movie. Device test reported as passed.
+
+- Diagnostics report: for every movie and episode a new line "Movie buffer" with bitrate, byte limit, the most that was buffered and, for each interruption, the seconds in the buffer and the seconds until it went on. Numbers only, no address, title or account (#586, T-719 step 1). Device test reported as passed.
+
+- Incognito mode (T-720): while it is on, the app remembers nothing: no history, no "Continue watching", no watched marks, no search history. Switch it in the player menu, under Settings > Storage > "History" or with a color key. It ends when you switch it off or close the app; an eye icon shows that it is on. Not device tested.
+
+- Profile pictures (T-721): twelve drawn pictures to choose from under Settings > Profiles > "Choose picture", shown at "Who's watching?" and in the header. Without a picture the first letter stays. Not device tested.
+
+- Color keys on the phone page (T-714): the actions are sorted into "Player", "Live TV", "Movies and series" and "General". "Technical info (popup)" shows the technical window for 8 seconds (before: one line of text), the new "Technical info (stays on)" keeps it until the key is pressed again. Assigned keys keep working. Not device tested.
+
+- Live TV player (T-714): new setting "Button position" under Settings > Live TV & guide: left (as before), center or right. Not device tested.
+
+- Design and color (T-714): eight more designs that only change colors, 15 in all: Northern lights, Cherry blossom, Campfire, Lemonade, Fog, Espresso, Wine cellar and Lagoon, with four new backgrounds. Not device tested.
+
+- Settings > Playlists has the new tab "Own servers" with Jellyfin, Tvheadend and the network folder for recordings; the settings search finds them (T-713). Not device tested.
+
+- Live TV: new switch "Use open channel data" under Settings > Live TV and Settings > Parental controls, off by default (T-712). It adds the genres and adult marks of the open collection iptv-org to the app's own detection, for live channels only: more channels appear in the genre categories, and marked adult channels follow your parental control settings. It never removes a channel from a genre or clears an adult one, and it does not know every channel. With a PIN and hidden adult content it can only be switched off under Parental controls. The collection sees your device's IP address. How many channels of a real playlist it knows has not been measured; not device tested.
+
+- Sports Hub (#624): the page of a running NFL or college football game shows a small playing field with the ball, down and distance and the last play. It lags by the delay of the score window and can be switched off with "Football field" under Settings > Sports Hub and in the player menu of live channels (T-713). Uses data already loaded; not tested during a live game.
+
+- Recordings can be copied to a WebDAV folder on your own NAS or PC (#623), by hand or automatically after each recording; the file on the device stays. Settings > Live TV. SMB shares and playing files from a share are not included yet. Not tested with a server.
+
+- Jellyfin (#621), first step: Settings > Playlists > "Own servers" > "Open Jellyfin" signs in to your own server and plays its movies and episodes directly, from the position the server stored. Read-only: progress is not sent back, and these titles do not appear in the app's history. Not tested with a server.
+
+- Tvheadend (#622): when you add a Tvheadend server's channel playlist, the app now loads the server's TV guide by itself. It works with open access or an access code in the address; login with user name and password is not supported yet. Not tested with a server.
+
+- Recordings can be planned from the TV guide (#616): hold OK on a later programme, choose "Record" with extra minutes before and after. Planned, failed and missed ones are listed under Settings > Live TV. Whether a device records from standby or with the app closed has not been tested. Series and time-based rules are not included yet.
+
+- Picture-in-picture (#617): on devices that support it, the player menu can move the video into Android's small window, and a new switch under Settings > Player does the same on the Home key (off by default). Not in the Kids profile or with adult or private content. Not device tested.
+
+- New: "Tidy up the playlist" under Settings > Playlists (#620). A short tour keeps the countries you want in Live TV, hides divider-only categories and offers readable names, combined duplicates, event times and missing logos. Nothing changes before "Apply", and "Undo the clean-up" takes it back. Not device tested.
+
+- TV guide (#618): channels without programme data can be filled from the free public collection epgshare01.online. Choose up to 3 countries under Settings > Live TV, TV guide; off until you do. The provider's guide and your own always come first; the collection sees your device's IP address. Its terms of use could not be checked. Not device tested.
+
+- Channel logos (#619): a new setting "Add channel logos" under Settings > Live TV (off by default) fills in logos from the open collection iptv-org, for missing ones or all known channels; "Own logo" in the channel menu sets a logo by address. With the setting on, the collection and the picture servers see your device's IP address. Not device tested; the download was not run before release.
+
+- TV guide: a provider guide that is shifted by hours is now detected and corrected by comparing it with the provider's short guide of a few channels (#615). On by default, with a switch and the detected value under Settings > Live TV, TV guide. An own TV guide is not changed. Not device tested.
+
+- New: "Automatic reminders" (#614, T-713). Enter a programme, team or league under Settings > Live TV and the app sets reminders for matching programmes of the TV guide by itself (look ahead 6 to 48 hours, at most 5 per name). Holding OK on a programme in the TV guide and choosing "Remind automatically …" uses its title or a name of your own. It searches only while the app is open. Not device tested.
+
+- Live TV can read events and start times from channel names, for pay-per-view and sports channels without a guide (#613). Switch "Event times from channel names" under Settings > Live TV, off by default. The event shows as a programme, the new category "Events by time" lists what is on or coming up, and the Sports Hub can find it. A real guide entry always wins; channel names and favorites do not change. Not device tested.
+
+- Google Drive live sync can now carry more than favorites and history (#576). Under "Sync more areas" there are seven
+  switches, all off by default: "Playlists and logins" (encrypted with your sync password), "Your own lists and groups",
+  "Hidden categories and channels", "Order of categories, channels and favorites", "TV guide and channel mapping",
+  "Profiles" and "App and playback settings". Changes from other devices in these areas are applied at the next start of the
+  app. The sync never removes playlists or profiles; settings that only suit one device stay on it. Older app versions keep
+  syncing favorites and history. Not device tested.
+
+- New: a Kids profile (Settings > Profiles > "Add Kids profile"). It shows only movies and series up to the chosen age, Live TV only with the channels you pick, a search in these titles and nothing else: no menu, no settings, no phone remote. Choosing it needs no PIN; leaving it needs the PIN of the main profile, also after a restart. There is no way out without that PIN. It needs your own TMDB key for the age ratings. Not device tested (issue #581, T-688).
+- New setting on the Profiles page, off by default: "Always ask for the PIN at start", also for the profile used last (T-688).
+
+- New switch "Retry broken channels" under Settings > Player, off by default: Live TV channels marked as broken are tried again once a week, one at a time, only while nothing plays on this device. Each try briefly uses a connection to the provider, which can disturb another device on a login with only one connection. A channel that answers loses the warning sign and shows again when "Hide broken titles" is on (T-684, B-1070, #558). Not device tested.
+- Portal playlists: the title index asks two pages at once and goes back to one after "429 Too Many Requests" or a missing answer. The diagnostics log shows the time per page; how much faster it is has not been measured (T-684, #558).
+
+- Player: when the picture freezes while the sound goes on, the video now restarts by itself, and with the device's software decoder if it happens again (#555, T-674, B-1020). Not device tested.
+- Live TV: HTTP 407, 429, 458 and 509 are treated as a possible connection limit, like 401 and 403: longer pauses between the tries, and the player says that another device may be using the connection (#555, T-674). Not device tested.
+- Series: the next episode is queued shortly before the end, once the running one is completely loaded, so it starts almost without a wait,
+  by itself or with the button. New switch "Preload the next episode" (Settings > Player, on by default). Not for portal (Stalker)
+  playlists or for streams that need their own headers (T-686, B-1080). Not device tested.
+- M3U lists: channels protected with ClearKey can be played (`inputstream.adaptive.drm` and `drm_legacy`, keys in the list or a
+  ClearKey license server). Widevine, PlayReady and the old `license_type`/`license_key` properties are not supported. Such streams
+  cannot be downloaded. Each playlist is read again once at its next refresh (T-680, B-1050, #347). Not device tested.
+- Movies, episodes and catch-up: the player keeps the last seconds in memory (15 s with 1.5 to 3 GB RAM, 30 s above, none below), so a short jump back starts without loading again. Live channels are unchanged (T-672, B-1010). Not device tested.
+- The player asks Android for the audio focus: when another app or a voice assistant plays sound, it pauses (or plays quieter for a short notice) and goes on by itself; if another app takes the sound over, it stays paused until you press play. This also applies to live TV; running recordings go on. Previews, picture-in-picture and multi view do not ask for the focus (T-672, B-1010). Not device tested.
+- Live TV: when you change channels, the last picture of the old channel stays with a loading circle until the new channel shows its first picture, for at most 8 seconds, instead of a black screen. New switch "Keep last picture when changing channels" under Settings > Player, on by default. With tunneled playback the screen stays black as before (T-676, B-1030). Not device tested.
+
+- TV guide: guide files compressed with XZ (`.xml.xz`) can be used, besides gzip and plain XML. The app recognizes the format from the content, not from the address. A file that needs more memory to unpack than the device can give is skipped and noted in Diagnostics; other guide files still load (T-678, B-1040, #346). Not device tested.
+- Live TV: new setting "Card style" (quick settings of Live TV, and Settings > Live TV). "Colored" gives every channel card on
+  the start page its own colour behind the logo again, without animation. The default "Normal" keeps the plain cards (#582, T-682,
+  B-1060). Not device tested.
+- Fixed: on boxes that do not identify themselves as Android TV (the app then uses its touch layout), the side menu could not be reached with the remote since 1.6: the cursor jumped back to the search field (issue #591, T-670, B-1000). Not device tested.
+- A backup with playlists is now encrypted with a password of at least 8 characters that you type on the TV, both as a file and over Wi-Fi ("Release playlists with a password"). Restoring it asks for that password. Older app versions do not restore the playlists from such a file; backups written before still restore.
+
+- Phone pages: the code on the TV now has 6 digits instead of 4. A web page other than the TV's own can no longer send anything to the TV through the phone's browser, and the lock after five wrong codes also holds for requests sent at the same time. A phone that remembered the old code asks once more (T-667, B-994). Not device tested.
+- Internal: Android Gradle plugin 9.5.3 and WorkManager 2.12.0.
+- Movies, Series and Home: the category and genre rows now show their newest titles first, in the same order as their "Show all"
+  page. Before, a row started with the first titles of the provider's list, often the oldest ones, so new titles were only seen
+  behind "Show all". Without dates from the provider, the last titles of the list come first, as on that page (T-663, B-990).
+- Movies and Series, title lists in the "Grid" view on TV: a small strip above the posters shows the title, year, genre, length,
+  ratings and the beginning of the description of the highlighted title. The filters stay on top, OK opens the title as before. The "Cinema"
+  view, phones and tablets are unchanged (T-665, B-992).
+- Kids hub: titles whose genre is recognised while the age ratings are already being asked get their rating in the same loading,
+  no longer only at the next start of the app (T-666, B-993). Not device tested.
+- Fixed: the Sports Hub showed only cricket, "No games today." and "No table available.", because ESPN refused requests to the address the app used (reported by several
+  users and projects, not seen from every network). All
+  ESPN requests now use the address that still answers. Top players are asked for soccer only; for the other sports the answer has no
+  usable lists and can be up to 28 MB (T-664, B-991). Checked on an Android 14 TV; team and player pages not device tested.
+- Fixed: the categories page of Movies and Series could show only the main playlist's categories after returning from a title
+  or the player, although further playlists were ticked. It happened when a playlist was ticked or finished loading while the
+  page was open (T-659, B-987). Not device tested.
+- Kids hub: its titles no longer wait until every list of the smart categories is fully loaded. The age ratings are asked after the first pages of each list and the complete "adult animation" list (T-661, B-989).
+- Phone remote: the "Remote" tab has its normal size again. Since 1.6 it shrank the buttons so that everything fit on one screen; on a
+  short screen it now scrolls instead (T-658, B-786). Not device tested.
+- Fixed: channels of M3U lists whose address is a relay script, such as `proxy5.php?src=….m3u8`, were not recognised as HLS and did
+  not play. The public list `languages/ron.m3u` of iptv-org has 21 such channels (T-657, B-986). Not device tested.
+- Internal (CI): the bench APK is built only on manual runs, and "Build APK" no longer runs on a push to `main`, where the release
+  workflow already tests and builds (T-662).
+- Website: two new guides in ten languages, "Quick start on your TV" and "Get the most out of IPVIO".
+- Documentation: the README describes version 1.6 and shows the current screenshots from the website (T-662).
+- Documentation: the README links the website, the help guides and the Reddit community at the top.
+- Movies with several qualities: a 4K TV that draws its menus in Full HD is no longer taken for a Full HD screen, so "Automatic (suits this device)" can start the 4K source (T-660, B-988). The 4K decoder is still required.
+
 ## 1.6 (versionCode 25)
 
 The version after 1.5.8 is 1.6; there is no 1.5.9.

@@ -92,7 +92,6 @@ DNS testen¦בדוק DNS
 Keine Antwort von {0}¦אין תשובה מ-{0}
 OK: example.com → {0}¦OK: example.com → {0}
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦מחבר את המכשיר דרך WireGuard לשרת של ספק ה-VPN שלך, גם עבור שידור הווידאו. הורד מהספק קובץ תצורת WireGuard (.conf) ובחר אותו כאן. המפתח נשמר מוצפן ואינו מוצג לעולם. אין kill switch: אם החיבור נופל, התעבורה ממשיכה ללא VPN. לא אומת שה-VPN עובד במכשיר שלך.
 WireGuard-Datei auswählen¦בחר קובץ WireGuard
 Andere Datei auswählen¦בחר קובץ אחר
 VPN verbunden¦VPN מחובר

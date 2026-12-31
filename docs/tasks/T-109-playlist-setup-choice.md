@@ -113,7 +113,7 @@ older version) keeps exactly today's behaviour.
 
 1. **Approved:** languages **and** categories, languages first, as described. (Only categories: 1,749 check boxes on the
    maintainer's list; only languages: 190 MB stay "?".)
-2. **Approved:** preselected languages are the device language **and English**.
+2. **Approved:** preselected languages are the device language **and English**. _Replaced by T-731: everything starts selected._
 3. **Approved:** unknown categories are kept by default.
 4. **Approved:** script detection for every list, with the one-time migration of a hidden "?".
 5. **Approved:** with a choice the database stores the chosen content only (fast load; a later change reads the stored list

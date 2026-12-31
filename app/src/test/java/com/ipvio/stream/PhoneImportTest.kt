@@ -19,8 +19,44 @@ class PhoneImportTest {
         assertNull(PhoneImportLogic.toInput(emptyMap()))
     }
 
-    @Test fun codeHatVierStellen() {
-        repeat(50) { assertEquals(4, PhoneImportLogic.newCode(java.util.Random(it.toLong())).length) }
+    @Test fun pairingCodeHasSixDigits() {
+        repeat(50) { assertEquals(6, PhoneImportLogic.newCode(java.util.Random(it.toLong())).length) }
+    }
+
+    @Test fun requestsOfAnotherPageAreRecognised() {
+        val code = mapOf("code" to "123456")
+        val tv = "192.168.1.5:8765"
+        fun foreign(method: String, path: String, query: Map<String, String> = emptyMap(), origin: String? = null, site: String? = null) =
+            PhoneImportLogic.foreignRequest(method, path, query, tv, origin, site)
+        assertTrue(foreign("POST", "/keys", origin = "https://evil.example"))
+        assertTrue(foreign("POST", "/keys", origin = "null"))
+        assertTrue(foreign("POST", "/send", origin = "http://192.168.1.5:8766"))
+        assertTrue(foreign("GET", "/api/search", code, site = "cross-site"))
+        assertFalse(foreign("POST", "/keys", origin = "http://$tv", site = "same-origin"))
+        assertFalse(foreign("POST", "/send"))
+        // T-648: the waiting page moves to `/choose` on another port of the TV
+        assertFalse(foreign("GET", "/choose", code, site = "same-site"))
+        assertFalse(foreign("GET", "/", site = "cross-site"))
+    }
+
+    @Test fun aForeignPostNeitherReachesTheAppNorCountsAsAnAttempt() {
+        var got: PhoneInput? = null
+        val pi = PhoneImport { got = it }
+        assertTrue(pi.start())
+        try {
+            val body = "code=${pi.code}&url=http%3A%2F%2Fa%2Fb.m3u".toByteArray()
+            repeat(6) {
+                val answer = Socket("127.0.0.1", pi.port).use { s ->
+                    val head = "POST /send HTTP/1.1\r\nHost: x\r\nOrigin: https://evil.example\r\nContent-Length: ${body.size}\r\n\r\n"
+                    s.getOutputStream().write(head.toByteArray() + body)
+                    s.getOutputStream().flush()
+                    s.getInputStream().readBytes().toString(Charsets.UTF_8)
+                }
+                assertTrue(answer.startsWith("HTTP/1.1 403"))
+            }
+            assertNull(got)
+            assertTrue(post(pi.port, "code=${pi.code}&url=http%3A%2F%2Fa%2Fb.m3u").startsWith("HTTP/1.1 200"))
+        } finally { pi.stop() }
     }
 
     private fun post(port: Int, body: String): String {
@@ -246,6 +282,37 @@ class PhoneImportTest {
         try {
             repeat(5) { rawRequest(pi.port, "POST /keys/open", "code=x".toByteArray()) }
             assertTrue(rawRequest(pi.port, "POST /keys/open", "code=${pi.code}".toByteArray()).startsWith("HTTP/1.1 429"))
+        } finally { pi.stop() }
+    }
+
+    @Test fun aBackupWithPlaylistsIsServedOnlyAfterAPasswordOnTheDevice() {
+        var locked = true
+        val asked = mutableListOf<Boolean>()
+        val pi = PhoneImport { }
+        pi.backup = { pl -> asked.add(pl); "{}" }
+        pi.playlistsLocked = { locked }
+        assertTrue(pi.start())
+        try {
+            assertTrue(rawRequest(pi.port, "GET /backup?code=${pi.code}&pl=1", ByteArray(0)).startsWith("HTTP/1.1 409"))
+            assertTrue(asked.isEmpty())
+            assertTrue(rawRequest(pi.port, "GET /backup?code=${pi.code}", ByteArray(0)).startsWith("HTTP/1.1 200"))
+            locked = false
+            assertTrue(rawRequest(pi.port, "GET /backup?code=${pi.code}&pl=1", ByteArray(0)).startsWith("HTTP/1.1 200"))
+            assertEquals(listOf(false, true), asked)
+        } finally { pi.stop() }
+    }
+
+    @Test fun anEncryptedUploadIsLeftToTheDevice() {
+        val restored = mutableListOf<String>()
+        val pi = PhoneImport { }
+        pi.restoreOnDevice = { it.contains("secure") }
+        pi.restore = { restored.add(it); true }
+        assertTrue(pi.start())
+        try {
+            assertTrue(rawRequest(pi.port, "POST /restore?code=${pi.code}", "{\"secure\":{}}".toByteArray()).startsWith("HTTP/1.1 200"))
+            assertTrue(restored.isEmpty())
+            rawRequest(pi.port, "POST /restore?code=${pi.code}", "{}".toByteArray())
+            assertEquals(listOf("{}"), restored)
         } finally { pi.stop() }
     }
 }

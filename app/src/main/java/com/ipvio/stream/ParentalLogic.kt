@@ -12,6 +12,9 @@ object ParentalLogic {
     fun isAdult(group: String, title: String): Boolean =
         GROUP_RE.containsMatchIn(group) || TITLE_RE.containsMatchIn(title)
 
+    /** T-712: the same for a title of the playlist, plus the live channels the open channel data marks ([KnownChannels]). */
+    fun isAdult(i: Item): Boolean = isAdult(i.group, i.title) || KnownChannels.isAdult(i)
+
     fun hash(pin: String, salt: String): String {
         val d = MessageDigest.getInstance("SHA-256").digest((salt + ":" + pin).toByteArray(Charsets.UTF_8))
         return d.joinToString("") { "%02x".format(it) }

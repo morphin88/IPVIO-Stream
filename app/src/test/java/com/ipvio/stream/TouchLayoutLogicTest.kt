@@ -7,6 +7,26 @@ import org.junit.Test
 
 /** T-394: shared sizes on phone and tablet; the TV keeps its values. */
 class TouchLayoutLogicTest {
+    @Test
+    fun theSidebarNeverOpensOnTouch() {
+        // Issue #591: opening replaces the entry with the cursor there, and the cursor fell back to the search field
+        assertFalse(TouchLayoutLogic.barOpens(focusIn = true, keyPressed = true, preview = false, demo = false, touch = true))
+    }
+
+    @Test
+    fun theSidebarOpensOnTvAsBefore() {
+        assertTrue(TouchLayoutLogic.barOpens(focusIn = true, keyPressed = true, preview = false, demo = false, touch = false))
+        assertFalse(TouchLayoutLogic.barOpens(focusIn = false, keyPressed = true, preview = false, demo = false, touch = false))
+        assertFalse(TouchLayoutLogic.barOpens(focusIn = true, keyPressed = false, preview = false, demo = false, touch = false))
+        assertFalse(TouchLayoutLogic.barOpens(focusIn = true, keyPressed = true, preview = true, demo = false, touch = false))
+    }
+
+    @Test
+    fun theMenuPageOfTheStudioShowsTheBarOpen() {
+        for (touch in listOf(false, true))
+            assertTrue(TouchLayoutLogic.barOpens(focusIn = false, keyPressed = false, preview = true, demo = true, touch = touch))
+    }
+
     private val T = TouchLayoutLogic
 
     @Test fun tvKeepsItsScaleTextAndColumns() {

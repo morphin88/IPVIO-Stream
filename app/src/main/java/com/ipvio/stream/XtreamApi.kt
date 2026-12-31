@@ -20,6 +20,8 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
     private companion object {
         /** T-109d: up to this many chosen categories of one kind are asked for one by one; more: the whole list is read and filtered. */
         const val PER_CATEGORY_MAX = 60
+        const val NO_SERIES = "Der Anbieter hat die Serienliste nicht geliefert. Die bisherige Liste bleibt erhalten – bitte später erneut versuchen."
+        const val NO_MOVIES = "Der Anbieter hat die Filmliste nicht geliefert. Die bisherige Liste bleibt erhalten – bitte später erneut versuchen."
     }
 
     /**
@@ -37,6 +39,16 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
     @Volatile private var gate: java.util.concurrent.Semaphore? = null
     /** Threads for the extra categories of a round (workers - 1); null when only one request may run. */
     @Volatile private var helpers: java.util.concurrent.ExecutorService? = null
+
+    /**
+     * T-730: the last [write] ended with a list that is short, or that could not be checked because the provider did not answer
+     * ([XtreamShortLogic]). Also set when [write] then threw.
+     */
+    @Volatile var shortList = false
+        private set
+    /** T-730: a category list was asked for and the provider did not answer (network, HTTP error that may pass). */
+    @Volatile var noAnswer = false
+        private set
 
     /** Progress: text for the loading screen. */
     var onPhase: (String) -> Unit = {}
@@ -111,9 +123,24 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
     fun hasVodCategories(a: XtreamLogic.Acct): Boolean =
         categories(a, "get_vod_categories").isNotEmpty() || categories(a, "get_series_categories").isNotEmpty()
 
-    private fun categories(a: XtreamLogic.Acct, action: String): Map<String, String> {
+    private fun categories(a: XtreamLogic.Acct, action: String): Map<String, String> = categoriesOrNull(a, action) ?: emptyMap()
+
+    /**
+     * T-730: null = the provider did not answer, also not the second time (a timeout is not repeated). An answer that will not change
+     * (403, 404, ...) or that is no list counts as "no categories", as before.
+     */
+    private fun categoriesOrNull(a: XtreamLogic.Acct, action: String): Map<String, String>? {
+        val url = XtreamLogic.api(a, action)
+        fun body(): String = try { text(url) } catch (e: PlaylistError) { if (XtreamWorkersLogic.permanentStatus(e.status)) "" else throw e }
+        val text = try {
+            try { body() } catch (e: java.io.InterruptedIOException) { throw e } catch (e: Exception) {
+                if (e !is IOException && e !is PlaylistError) throw e
+                Thread.sleep(XtreamWorkersLogic.backoffMs(1))
+                body()
+            }
+        } catch (e: Exception) { noAnswer = true; return null }
         val out = LinkedHashMap<String, String>()
-        val arr = runCatching { JSONArray(text(XtreamLogic.api(a, action))) }.getOrNull() ?: return out
+        val arr = runCatching { JSONArray(text) }.getOrNull() ?: return out
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val id = o.opt("category_id")?.toString()?.trim().orEmpty()
@@ -365,20 +392,69 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
         }
     }
 
+    /** T-730: only the chosen categories were asked for, each on its own: nothing to check. */
+    private fun askedSingly(cats: Map<String, String>, cut: Set<String>?): Boolean {
+        val drop = dropIds(cats, cut)
+        return drop.isNotEmpty() && cats.size - drop.size <= PER_CATEGORY_MAX
+    }
+
+    /**
+     * T-730: the whole list of [action] was read and [seen] are the category ids of its entries. When most of the wanted categories
+     * are missing they are asked for one by one and their entries go to [each] ([XtreamShortLogic]). Only entries of a category
+     * without any entry so far are taken, so none is there twice; a provider that ignores `category_id` adds nothing.
+     * A failed request is repeated once; after a timeout nothing more is asked, so a dead provider does not hold up the load.
+     */
+    private fun fillMissing(
+        a: XtreamLogic.Acct, action: String, kind: String, cats: Map<String, String>, cut: Set<String>?, seen: Set<String>,
+        probeOnly: Boolean, each: (Map<String, String>) -> Unit,
+    ): XtreamShortLogic.Verdict {
+        if (askedSingly(cats, cut)) return XtreamShortLogic.Verdict.COMPLETE
+        val wanted = cats.keys - dropIds(cats, cut)
+        val missing = XtreamShortLogic.missing(wanted, seen)
+        if (missing.isEmpty()) return XtreamShortLogic.Verdict.COMPLETE
+        var asked = 0
+        var dead = false
+        val v = XtreamShortLogic.fill(missing, probeOnly) { id ->
+            var n = 0
+            var ok = false
+            var tries = 0
+            while (!ok && !dead && n == 0 && tries < 2) {
+                check()
+                if (tries++ > 0) Thread.sleep(XtreamWorkersLogic.backoffMs(1)) else asked++
+                try {
+                    ok = stream(XtreamLogic.api(a, action, "&category_id=$id")) { f -> if (f["category_id"]?.trim() == id) { n++; each(f) } }
+                } catch (e: java.io.InterruptedIOException) { check(); dead = true } catch (e: IOException) { check() } catch (e: PlaylistError) { check() }
+            }
+            if (ok) n else null
+        }
+        Diag.note(XtreamShortLogic.note(kind, wanted.size, missing.size, asked, v))
+        return v
+    }
+
     /** Answer without a list where the provider does have categories: the list is incomplete (keep the previous one). */
     /** [msg] stays a complete German text: it is the translation key (dictionaries). */
     private fun incomplete(msg: String) = PlaylistError(msg, incomplete = true)
 
-    /** Movies as finished lines into [w]; returns their number. Throws an incomplete error if the film list is missing. */
-    private fun writeMovies(a: XtreamLogic.Acct, w: Writer, cut: Set<String>? = null): Int {
+    /**
+     * Movies as finished lines into [w]; returns their number. Throws an incomplete error if the film list is missing.
+     * T-730: [alone] = no other part is loading. Next to the others a list that is too short also throws, so it is fetched again
+     * alone; alone the missing categories are asked for one by one, and what is still missing is reported ([shortList]).
+     */
+    private fun writeMovies(a: XtreamLogic.Acct, w: Writer, cut: Set<String>?, alone: Boolean): Int {
         var n = 0
-        val vodCats = categories(a, "get_vod_categories")
-        val listed = streamKind(a, "get_vod_streams", vodCats, cut) { f ->
-            XtreamLogic.movieEntry(a, f, vodCats)?.let { w.write(it); w.write("\n"); n++ }
+        val got = categoriesOrNull(a, "get_vod_categories")
+        if (got == null) { if (alone) shortList = true else throw incomplete(NO_MOVIES) }
+        val vodCats = got.orEmpty()
+        val seen = HashSet<String>()
+        val write: (Map<String, String>) -> Unit = { f -> XtreamLogic.movieEntry(a, f, vodCats)?.let { w.write(it); w.write("\n"); n++ } }
+        val listed = streamKind(a, "get_vod_streams", vodCats, cut) { f -> f["category_id"]?.let { seen.add(it.trim()) }; write(f) }
+        if (n > 0 || alone) {
+            val v = fillMissing(a, "get_vod_streams", "movies", vodCats, cut, seen, probeOnly = !alone, write)
+            if (v != XtreamShortLogic.Verdict.COMPLETE) { if (alone) shortList = true else throw incomplete(NO_MOVIES) }
         }
         // The provider lists film categories but delivers no film list: loading would end without any film
         // (not when the choice left every movie category out)
-        if (n == 0 && (vodCats.isNotEmpty() || !listed) && (cut == null || vodCats.keys.any { it !in dropIds(vodCats, cut) })) throw incomplete("Der Anbieter hat die Filmliste nicht geliefert. Die bisherige Liste bleibt erhalten – bitte später erneut versuchen.")
+        if (n == 0 && (vodCats.isNotEmpty() || !listed) && (cut == null || vodCats.keys.any { it !in dropIds(vodCats, cut) })) throw incomplete(NO_MOVIES)
         check()
         return n
     }
@@ -398,11 +474,19 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
     @Volatile var seriesMod: List<Pair<String, Long>> = emptyList()
 
     /** Series (one placeholder per series, the episodes come on opening via LazySeries) into [w]; returns their number. */
-    private fun writeSeries(a: XtreamLogic.Acct, w: Writer, cut: Set<String>? = null): Int {
-        val serCats = categories(a, "get_series_categories")
+    private fun writeSeries(a: XtreamLogic.Acct, w: Writer, cut: Set<String>?, alone: Boolean): Int {
+        val got = categoriesOrNull(a, "get_series_categories")
+        if (got == null) { if (alone) shortList = true else throw incomplete(NO_SERIES) }   // T-730, as in [writeMovies]
+        val serCats = got.orEmpty()
         val series = ArrayList<XtreamLogic.Series>()
-        val listed = streamKind(a, "get_series", serCats, cut) { f -> XtreamLogic.seriesOf(f, serCats)?.let { series.add(it) } }
-        if (series.isEmpty() && (serCats.isNotEmpty() || !listed) && (cut == null || serCats.keys.any { it !in dropIds(serCats, cut) })) throw incomplete("Der Anbieter hat die Serienliste nicht geliefert. Die bisherige Liste bleibt erhalten – bitte später erneut versuchen.")
+        val seen = HashSet<String>()
+        val add: (Map<String, String>) -> Unit = { f -> XtreamLogic.seriesOf(f, serCats)?.let { series.add(it) } }
+        val listed = streamKind(a, "get_series", serCats, cut) { f -> f["category_id"]?.let { seen.add(it.trim()) }; add(f) }
+        if (series.isNotEmpty() || alone) {
+            val v = fillMissing(a, "get_series", "series", serCats, cut, seen, probeOnly = !alone, add)
+            if (v != XtreamShortLogic.Verdict.COMPLETE) { if (alone) shortList = true else throw incomplete(NO_SERIES) }
+        }
+        if (series.isEmpty() && (serCats.isNotEmpty() || !listed) && (cut == null || serCats.keys.any { it !in dropIds(serCats, cut) })) throw incomplete(NO_SERIES)
         seriesMod = series.map { it.id to it.lastMod }
         for (s in series) { w.write(XtreamLogic.lazyEntry(a, s)); w.write("\n") }
         return series.size
@@ -418,6 +502,7 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
      * channels, so such providers still load completely.
      */
     fun write(a: XtreamLogic.Acct, out: Writer, cut: Set<String>? = null): Int {
+        shortList = false
         onPhase("Zugang wird geprüft …")
         verify(a)
         var n = 0
@@ -450,15 +535,17 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
                 pool!!.submit<Int> { fill(file, count, work) }
             fun jobOrNull(file: java.io.File, count: java.util.concurrent.atomic.AtomicLong, work: (Writer) -> Int) =
                 if (pool == null) null else job(file, count, work)
-            val vodJob = jobOrNull(vodFile, vodCount) { writeMovies(a, it, cut) }
-            val serJob = jobOrNull(serFile, serCount) { writeSeries(a, it, cut) }
+            val vodJob = jobOrNull(vodFile, vodCount) { writeMovies(a, it, cut, alone = false) }
+            val serJob = jobOrNull(serFile, serCount) { writeSeries(a, it, cut, alone = false) }
 
             onPhase("Sender werden geladen …")
-            val liveCats = categories(a, "get_live_categories")
+            val liveGot = categoriesOrNull(a, "get_live_categories")
+            if (liveGot == null) shortList = true   // T-730
+            val liveCats = liveGot.orEmpty()
             var live = 0
-            val liveList = streamKind(a, "get_live_streams", liveCats, cut) { f ->
-                XtreamLogic.liveEntry(a, f, liveCats)?.let { out.write(it); out.write("\n"); n++; live++ }
-            }
+            val liveSeen = HashSet<String>()
+            val writeLive: (Map<String, String>) -> Unit = { f -> XtreamLogic.liveEntry(a, f, liveCats)?.let { out.write(it); out.write("\n"); n++; live++ } }
+            val liveList = streamKind(a, "get_live_streams", liveCats, cut) { f -> f["category_id"]?.let { liveSeen.add(it.trim()) }; writeLive(f) }
             if (live == 0 && (liveCats.isNotEmpty() || !liveList) && (cut == null || liveCats.keys.any { it !in dropIds(liveCats, cut) })) throw incomplete("Der Anbieter hat die Senderliste nicht geliefert. Die bisherige Liste bleibt erhalten – bitte später erneut versuchen.")
             check()
 
@@ -479,10 +566,14 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
                 return count
             }
             onPhase("Filme werden geladen …")
-            n += take(vodJob, vodFile, vodCount) { writeMovies(a, it, cut) }
+            n += take(vodJob, vodFile, vodCount) { writeMovies(a, it, cut, alone = true) }
             check()
             onPhase("Serien werden geladen …")
-            n += take(serJob, serFile, serCount) { writeSeries(a, it, cut) }
+            n += take(serJob, serFile, serCount) { writeSeries(a, it, cut, alone = true) }
+            // T-730: missing channel categories are asked for last, when nothing else is loading (their place in the text does not
+            // matter, the category order comes from the provider)
+            check()
+            if (fillMissing(a, "get_live_streams", "channels", liveCats, cut, liveSeen, probeOnly = false, writeLive) != XtreamShortLogic.Verdict.COMPLETE) shortList = true
             out.flush()
             Diag.note(XtreamWorkersLogic.note(w, maxConnections, refused.get()))
             return n

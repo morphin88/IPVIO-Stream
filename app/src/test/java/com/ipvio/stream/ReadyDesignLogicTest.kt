@@ -33,6 +33,18 @@ class ReadyDesignLogicTest {
         assertEquals(looks.size, looks.toSet().size)
     }
 
+    // T-714: the maintainer asked for about 15 designs that only change colours
+    @Test fun fifteenDesignsChangeOnlyColours() {
+        assertEquals(15, Look.DESIGNS.count { it.full == null })
+        assertEquals(listOf("Bordeaux", "Aubergine", "Königsblau", "Moos", "Stahl"), Look.BGS.subList(10, 15).map { it.name })
+        // The designs of T-714 are readable on every surface, not only on the page
+        Look.DESIGNS.takeLast(8).forEach { d ->
+            assertTrue(d.name, d.full == null)
+            val b = Look.BGS[d.bg]
+            for (ground in listOf(b.surf, b.surf2)) assertContrast(4.5, textLow, ground, d.name)
+        }
+    }
+
     @Test fun everyValueIsAnExistingChoice() = Look.DESIGNS.forEach { d ->
         assertTrue(d.name, d.accent in Look.ACCENTS.indices && d.bg in Look.BGS.indices)
         val f = d.full ?: return@forEach

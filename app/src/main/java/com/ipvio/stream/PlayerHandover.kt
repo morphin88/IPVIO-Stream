@@ -2,10 +2,12 @@ package com.ipvio.stream
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 
 /**
  * T-342b (b3, b4): hands a running player from one screen to the next, so a channel open does not build and connect again.
@@ -114,7 +116,15 @@ object PlayerHandover {
     // ---- the player of the player screen ----
 
     /** The player for [req]: the offered preview (b3), a kept player (b4) or a new one. Main thread, once per player screen. */
-    fun obtain(ctx: Context, req: PlayReq): BuiltPlayer {
+    fun obtain(ctx: Context, req: PlayReq): BuiltPlayer = take(ctx, req).also { audioFocus(it.player, true) }
+
+    /**
+     * T-672 (#585): only the player of the player screen asks for the audio focus; the preview and the kept player do not.
+     * Media3 then pauses or ducks when another app takes the sound, and resumes after a short loss.
+     */
+    private fun audioFocus(p: ExoPlayer, on: Boolean) = p.setAudioAttributes(AudioAttributes.DEFAULT, on)
+
+    private fun take(ctx: Context, req: PlayReq): BuiltPlayer {
         val e = preview
         if (e != null && e.offered && !e.taken) {
             val p = e.built.player
@@ -158,6 +168,7 @@ object PlayerHandover {
             p.stop()
             p.clearMediaItems()
             p.clearVideoSurface()
+            audioFocus(p, false)
             p.volume = 1f
             p.playbackParameters = PlaybackParameters.DEFAULT
             p.repeatMode = Player.REPEAT_MODE_OFF
@@ -166,6 +177,7 @@ object PlayerHandover {
         }.isSuccess
         if (!reset) return false
         takenPlayers.remove(p)
+        b.videoDecoders.software = false   // T-674
         releaseKept("replaced")
         kept = b.withPath(PlayerHandoverLogic.PATH_NEW)
         return true

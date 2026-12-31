@@ -72,6 +72,7 @@ internal fun SportSettingsPage(ctx: Context) {
             else -> {
         // T-262f (D5): hide the scores of finished games (new key `hideResults` in the Sports Hub settings file, off by default)
         ToggleRow("Ergebnisse verbergen", "Zeigt – : – statt der Ergebnisse beendeter Spiele", SportHubPrefs.hideResults) { SportHubPrefs.setHideResults(ctx, it) }
+        ToggleRow("Football-Spielfeld", "Zeigt bei laufenden NFL- und College-Spielen im Sports Hub, wo der Ball ist", SportHubPrefs.showField) { SportHubPrefs.setShowField(ctx, it) }
         SectionTitle("Reiter des Sports Hub")
         Hint("Blende Reiter aus, die du nicht brauchst. Mindestens ein Reiter bleibt immer.")
         val shown = SportHubPrefs.layout().tabs

@@ -120,7 +120,7 @@ object TraktAuth {
     fun isConnected(context: Context): Boolean = load(context) != null
 
     /** Sign-out: removes the stored tokens. */
-    fun signOut(context: Context): Boolean = slot.set { prefs(context).edit().remove(KEY).commit() }
+    fun signOut(context: Context): Boolean = slot.set { prefs(context).edit().remove(KEY).apply(); true }   // No commit() on the main thread
 
     /** T-526: one Trakt account per profile; the main profile keeps the earlier file and with it the existing sign-in. */
     private fun prefs(context: Context) = Profiles.sp(context, PREFS)

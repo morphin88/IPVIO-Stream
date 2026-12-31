@@ -9,6 +9,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 
 /**
  * T-342b (b2): the main player with the objects that belong to it. Built by [buildMainPlayer].
@@ -22,10 +23,12 @@ class BuiltPlayer(
     val baseTrackParams: TrackSelectionParameters,
     /** T-342b (b4): what the player read when it was built ([PlayerHandoverLogic.signature]). */
     val signature: String,
+    /** T-674: which video decoder the player takes. */
+    val videoDecoders: VideoDecoderSwitch,
     /** T-342b: `new`, `handover` or `kept` ([PlayerHandoverLogic]); written into the timing line. */
     val path: String = PlayerHandoverLogic.PATH_NEW
 ) {
-    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, p)
+    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, videoDecoders, p)
 }
 
 /**
@@ -50,21 +53,23 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     val headerHolder = StreamHeaderHolder()
     val http = PlayerUaHttp.wrap(ctx, plainHttp, headerHolder)
     // W-005/W-007: renderers wrapped for the subtitle and audio delay (no change while both are 0)
-    val player = ExoPlayer.Builder(ctx, PlayerSync.wrap(SoftAudio.factory(ctx)))
+    val videoDecoders = VideoDecoderSwitch()
+    val player = ExoPlayer.Builder(ctx, PlayerSync.wrap(SoftAudio.factory(ctx).setMediaCodecSelector(videoDecoders)))
         .setLoadControl(loadControl)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         // "tap://" = live buffer on the device (rewind, recording), everything else as before
-        .setMediaSourceFactory(
+        .setMediaSourceFactory(backBuffered(loadControl,
             // T-152: HLS whose live channels have no IDR frames (open GOP) only starts with non-IDR keyframes allowed
             NonIdrHlsMediaSourceFactory(
-                TapAwareDataSource.Factory(DownloadStore.playbackFactory(ctx, HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http)))),
+                // T-719: the larger read-ahead for movies (off by default) sits behind the finished downloads and the live buffer
+                TapAwareDataSource.Factory(DownloadStore.playbackFactory(ctx, ReadAhead.factory(ctx, HostFailover.DataSourceWrapper.Factory(GatedDataSource.Factory(DefaultDataSource.Factory(ctx, http)))) { loadControl.isMovie })),
                 // MKV files without a Cues index stay seekable (#10, see CuelessMkvExtractor)
                 // T-268: live MPEG-TS keeps its sample times continuous when the provider's clock jumps (see TsSpliceExtractor)
                 { dsf -> DefaultMediaSourceFactory(ctx, TsSpliceExtractor.Factory(CuelessMkvExtractor.Factory(), tsSplice)).setDataSourceFactory(dsf) },
                 // Short network hiccups are retried inside the player (several times) instead of ending in an error
                 IptvLoadErrorPolicy()
-            )
-        )
+            ).setDrmSessionManagerProvider(ClearKeyDrm())   // T-680
+        ))
         .build()
         .also {
             // Frame rate: only switch if the TV can do it seamlessly (no flashing); can be turned off under Settings > Player
@@ -74,5 +79,11 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     StreamHeaders.bind(player, headerHolder)
     ChannelOpenPerf.watch(player)   // T-342b (b1): test builds only
     PlaybackSummary.attach(player)   // T-379d: quality line per playback and summary in the report
-    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx))
+    PlaybackSummary.watchBuffer(player, loadControl)   // T-719: buffer line per movie in the report
+    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), videoDecoders)
 }
+
+/** T-672 (#585): with a back buffer, live channels drop played video at once as before; without one nothing is wrapped. */
+@OptIn(UnstableApi::class)
+private fun backBuffered(lc: OnDemandLoadControl, factory: MediaSource.Factory): MediaSource.Factory =
+    if (lc.backBufferUs <= 0L) factory else BackBufferSourceFactory(factory, lc.backBufferUs) { lc.isOnDemand }

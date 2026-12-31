@@ -1,3 +1,334 @@
+## UPDATE 2026-12-30 - release 1.7 prepared (branch claude/kind-johnson-93rnvq, pull request 661)
+
+- `versionName` 1.7, `versionCode` 26, CHANGELOG `## 1.7`, `docs/release-notes/v1.7.md` (highlights 254 of 300 characters).
+- Pre-release check: 12 errors. 11 are words that are the same in the target language; the secret hit is the prose "Wrong password" of a test step. Judged false positives, the maintainer decides.
+- Open: most changes since 1.6 are not device tested, first the update over 1.6 and the app icon; 100 website rows; native speakers have not read the new texts; Android Lint not run.
+- Next: merge into `dev`, then the pull request `dev` into `main`; its merge publishes the release (maintainer).
+
+## UPDATE 2026-12-30 - T-740 app icon to choose from (branch claude/kind-johnson-93rnvq)
+
+- Implemented: Settings > Design and color > "App icon", eight icons with TV banner. `.MainActivity` is now an alias of `.AppActivity` (start entry unchanged for everyone). B-1152, TESTING T740, task file `T-740-selectable-app-icon.md`.
+- Run here: `testDebugUnitTest` 5,295 tests, 0 failed, 3 skipped; `assembleDebug`; check scripts clean. Android Lint not run. **Not device tested.** No pull request.
+- Next: device steps of the task file, first the update over 1.6. Next free: T-741, B-1153, TESTING T741.
+
+## UPDATE 2026-12-30 - T-739 Discover rating row (branch claude/pensive-thompson-r581uq)
+
+- Two rows of keys on the Discover results, "Like" / "Dislike" on top. B-1151, TESTING T739, task file `T-739-discover-rating-row.md`.
+- Run here: `testDebugUnitTest` 5,289 tests, 0 failed, 3 skipped (debug Kotlin compiled); behaviour-check, ui-check, focus-check, untranslated-check clean. **Not device tested**, layout height only calculated.
+- Next: device steps of the task file. Next free: T-740, B-1152, TESTING T740.
+
+## UPDATE 2026-12-30 - T-737 VPN kill switch (branch claude/t737-vpn-kill-switch)
+
+- Implemented: `docs/tasks/T-737-vpn-kill-switch.md` (network paths, deviations, limits, device steps), B-1149.
+- After review: no http/https to private addresses for Media3 while blocked (redirects); warning line for a file that does not route everything; `dev` merged (CHANGELOG).
+- Run here: `testDebugUnitTest` 5,276 tests, 0 failed, 3 skipped; `assembleDebug`; check scripts clean. Android Lint not run. **Not device tested.** No pull request.
+- Note for later changes: a new network path must pass `NetGate` (`HttpURLConnection` is not covered by the proxy selector).
+- Next: device steps of T-735 to T-737.
+
+## UPDATE 2026-12-30 - T-736 VPN warning when the connection drops (branch claude/t736-vpn-disconnect-warning)
+
+- Implemented: `docs/tasks/T-736-vpn-disconnect-warning.md` (deviations, open points, device steps), B-1148.
+- Run here: see the test results of the task file. **Not device tested.** No pull request.
+- Next: T-737 from this branch.
+
+## UPDATE 2026-12-30 - T-735 VPN connects at app start (branch claude/t735-vpn-auto-connect)
+
+- Implemented: `docs/tasks/T-735-vpn-auto-connect.md` (deviations, open points, device steps), B-1147.
+- Run here: `testDebugUnitTest` 5,246 tests, 0 failed, 3 skipped; check scripts clean. Android Lint not run. **Not device tested.** No pull request.
+- Next: T-736 from this branch.
+
+## UPDATE 2026-12-30 - T-735 to T-737 VPN: connect at start, warning, kill switch (planned)
+
+- Plans: `T-735-vpn-auto-connect.md`, `T-736-vpn-disconnect-warning.md`, `T-737-vpn-kill-switch.md`. One session each, one after the
+  other, because all three change `AppVpn.kt` and `VpnSettings.kt`; each branch starts from the one before.
+- IDs reserved: T-735 to T-737, B-1147 to B-1149, TESTING T735 to T737. Next free: see T-738 below.
+
+## UPDATE 2026-12-30 - T-738 Stalker: send empty serial number and device IDs (branch claude/keen-faraday-nbzkps)
+
+- `docs/tasks/T-738-stalker-send-empty-ids.md`, B-1150. Variant A approved by the maintainer: the key of a playlist leaves the choice out, so favorites, history and resume points stay.
+- Run here: behaviour-check, ui-check, focus-check, untranslated-check, protected-check and english-check clean; `testDebugUnitTest` 5,253 tests, 0 failed, 3 skipped. No APK built, Android Lint not run. **Not device tested.** No pull request yet, the maintainer says when.
+- T-735 to T-737 and B-1147 to B-1149 are reserved by branch claude/beautiful-brahmagupta-z0quhh. Next free: T-739, B-1151.
+- Open, not part of T-738: changing the serial number, a device ID, the box model or the MAC address of a portal still gives channels and movies new ids.
+
+## UPDATE 2026-12-30 - T-734 daily titles of the big picture (branch claude/lucid-dirac-kbrd5w)
+
+- `docs/tasks/T-734-daily-big-picture.md`, B-1146. Run here: `testDebugUnitTest` 5,145 tests, 0 failed, 3 skipped; check scripts clean. Android Lint not run. **Not device tested.** Next: device steps of the task file.
+- Open: "Top 10 today" is in playlist order, not in TMDB's order (maintainer decides). Next free: T-735, B-1147.
+
+## UPDATE 2026-12-30 - pull requests #638 to #653 reviewed again (branch claude/fervent-lovelace-vk94hs)
+
+- Merged into `dev`: #653. #652 had conflicts with T-730 to T-733; they are resolved on this branch, with #638 and #642 as corrected there.
+- Not merged: #641, as before (the system hands the old intent back after process death, so the restore note would come again).
+- **Not device tested.** Next free: T-734, B-1146.
+
+## UPDATE 2026-12-29 - T-731 content choice visible (branch claude/great-gauss-bo4jx5)
+
+- `docs/tasks/T-731-content-choice-visible.md`, B-1143. Confirmed by the user: "Choose content" > "Load everything" brought all titles back.
+- Run here: `testDebugUnitTest` 5,127 tests, 0 failed, 3 skipped; behaviour-check, ui-check, focus-check, untranslated-check and protected-check clean. No APK built, Android Lint not run. **Not device tested.**
+
+## UPDATE 2026-12-29 - T-730 short Xtream lists (branch claude/great-gauss-bo4jx5)
+
+- `docs/tasks/T-730-short-xtream-lists.md`, B-1142. The log showed another cause, see T-731.
+- Run here: `testDebugUnitTest` 5,124 tests, 0 failed, 3 skipped; behaviour-check, ui-check, focus-check, untranslated-check and protected-check clean. No APK built, Android Lint not run. **Not device tested.**
+- IDs T-713 to T-729 and B-1123 to B-1141 are used by pull request #652. Next free: T-732, B-1144.
+
+## UPDATE 2026-12-29 - device test passed, branch claude/sweet-cerf-t8bdx8 goes into dev
+
+- The maintainer reported the 13 points of the test list as tested (bench build of run 52543515643): T-718, T-722 to T-729, corrections of #638 and #642. T-719 was reported before. Device and single steps not recorded. No release yet.
+
+## UPDATE 2026-12-29 - T-722 to T-726, feedback of the second device test (branch claude/sweet-cerf-t8bdx8)
+
+- `docs/tasks/T-722-feedback-second-device-test.md`: implemented, device steps of B-1128, B-1132, B-1137 and B-1138 open. `docs/tasks/T-727-issue-555-points-4-5-6.md`: T-727 to T-729 implemented (B-1139 to B-1141). #612 (T-718, now a switch, off by default) and #586 (T-719, off by default) are merged into this branch. Next free: T-730, B-1142.
+- No release until the maintainer has tested everything.
+
+## UPDATE 2026-12-29 - pull requests #638 to #651 reviewed (branch claude/sweet-cerf-t8bdx8)
+
+- Merged into `dev`: #639, #640, #643 to #651 (B-1134, device steps open). `dev` is merged into this branch. Next free: T-722, B-1137.
+- #638 (B-1135) and #642 (B-1136) are merged into this branch only, with corrections: old row names are escaped, the player's channel list uses the new key; the background rebuild has its own job and keeps the old titles until the new ones are read.
+- Not merged: #641 (the restore note would come again after every process death).
+
+## UPDATE 2026-12-29 - T-715 keys of the TV remote, T-716 buttons in the live view (branch claude/sweet-cerf-t8bdx8)
+
+- Both plans approved and implemented; device steps of B-1132 and B-1133 open. Next free: T-722, B-1134 (B-1129 unused; B-1130 and B-1131 belong to T-718 and T-719).
+
+## UPDATE 2026-12-29 - T-717 three layouts of the series page (branch claude/sweet-cerf-t8bdx8)
+
+- Implemented after the maintainer's photo; device steps of B-1128 open.
+
+## UPDATE 2026-12-29 - T-718 qualities from all categories (#612, branch claude/issue-612-quality-menu)
+
+- `docs/tasks/T-718-quality-menu-whole-list-PLAN.md`: implemented. No pull request, no merge: the maintainer tests on a device first (B-1130).
+
+## UPDATE 2026-12-29 - T-719 larger read-ahead for movies (#586, branch claude/issue-586-read-ahead, on top of claude/sweet-cerf-t8bdx8)
+
+- `docs/tasks/T-719-large-movie-read-ahead-PLAN.md`. Both steps implemented; the switch is off by default. No pull request, the maintainer tests on a device first. CI green on 3ed6d22 (run 52516644321); the base branch with T-720 and T-721 is merged in.
+- 2026-12-29: the maintainer reported the device test as passed (2026-12-29); device, build and single steps not recorded. Merged into claude/sweet-cerf-t8bdx8 (d9e4433d); the switch stays off by default.
+- Open: report lines of real 4K movies, to decide whether it stays and whether it can become the default.
+
+## UPDATE 2026-12-29 - T-720 incognito mode, T-721 profile pictures (branch claude/sweet-cerf-t8bdx8)
+
+- Both implemented on the maintainer's request (`docs/tasks/T-720-incognito-mode.md`, `docs/tasks/T-721-profile-pictures.md`); device steps of B-1126 and B-1127 open.
+
+## UPDATE 2026-12-29 - T-714 and plans T-715 to T-719 (branch claude/sweet-cerf-t8bdx8)
+
+- `docs/tasks/T-714-key-groups-button-position-designs.md`: implemented, device steps of B-1124, B-1125 and B-710 open.
+- Plans that need the maintainer's approval: T-715 (keys of the TV remote), T-716 (arrange buttons in the live view), T-717 (three series layouts; a picture of layout 3 is missing).
+- T-718 (#612) and T-719 (#586): plans, implementation in sessions of their own. The register entries B-1130 and B-1131 are reserved for them. #591 is already closed.
+
+## UPDATE 2026-12-29 - T-713 feedback of the first device test (branch claude/sweet-cerf-t8bdx8)
+
+- `docs/tasks/T-713-feedback-reminders-servers-field.md`. T-712 is merged into `dev` (pull request #637), issues #613 to #624 are closed.
+- No release until the maintainer has tested everything.
+- Open: device steps of B-1111 and B-1123. To decide: hint about the missing exact-alarm permission for planned recordings (Android 14 and newer).
+
+## UPDATE 2026-12-29 - T-712 open channel data (branch claude/sweet-cerf-t8bdx8)
+
+- `docs/tasks/T-712-channel-data-genres-adult.md`. Implemented; the three decisions are the maintainer's.
+- Pull requests #625 to #636 are merged into `dev`, with fixes for the reminder words (T-701), the guide time zone (T-702), picture-in-picture for movies (T-706) and two planned recordings in a row (T-707).
+- Open: device steps of B-1122 and of the entries of T-700 to T-711.
+
+## UPDATE 2026-12-29 - T-711 playing field (#624, branch claude/issue-624-playing-field, on top of T-710) and end of the run
+
+- `docs/tasks/T-711-playing-field.md`. PR #635 (T-710) green, not merged.
+- The run #613 to #624 is finished: pull requests #625 to #635 and the one of this branch, stacked in this order, all into `dev`, **none merged** (the session's permission check refused the merge). Merge them in order, or merge the last one, which contains all.
+- Next: merge, then the device tests (B-1116 picture-in-picture, B-1117 planned recordings, B-1119 Jellyfin, B-1120 WebDAV first). Website rows T-700 to T-711 are open.
+
+## UPDATE 2026-12-29 - T-710 WebDAV copies (#623, branch claude/issue-623-webdav, on top of T-709)
+
+- `docs/tasks/T-710-network-folder.md`. Step 1 (WebDAV only). PR #634 (T-709) green, not merged.
+- Open: SMB (needs a dependency), browsing and playing, metadata; device steps of B-1120.
+
+## UPDATE 2026-12-29 - T-709 Jellyfin browsing (#621, branch claude/issue-621-jellyfin, on top of T-708)
+
+- `docs/tasks/T-709-jellyfin.md`. First step only. PR #633 (T-708) green, not merged.
+- Open: test server, Quick Connect, server conversion, progress sync, place in Movies/Series; device steps of B-1119.
+
+## UPDATE 2026-12-29 - T-708 Tvheadend guide (#622, branch claude/issue-622-tvheadend, on top of T-707)
+
+- `docs/tasks/T-708-tvheadend.md`. Small step only. PR #632 (T-707) green, not merged.
+- Open: own source with login, tags, recordings on the server; a test server.
+
+## UPDATE 2026-12-29 - T-707 planned recordings (#616, branch claude/issue-616-planned-recordings, on top of T-706)
+
+- `docs/tasks/T-707-planned-recordings.md`. PR #631 (T-706) green, not merged.
+- Open: series and custom rules, watching a recording channel over the same connection; device steps of B-1117 (standby, restart).
+
+## UPDATE 2026-12-29 - T-706 picture-in-picture (#617, branch claude/issue-617-picture-in-picture, on top of T-705)
+
+- `docs/tasks/T-706-picture-in-picture.md`. PR #630 (T-705) green, not merged. Player change: device test before a release.
+- Open: device steps of B-1116 (phone, Android TV, Fire TV).
+
+## UPDATE 2026-12-29 - T-705 guided clean-up (#620, branch claude/issue-620-tidy-up, on top of T-704)
+
+- `docs/tasks/T-705-guided-clean-up.md`. PR #629 (T-704) green, not merged.
+- Open: offer after adding a playlist; public guides page; device steps of B-1115.
+
+## UPDATE 2026-12-29 - T-704 public guides (#618, branch claude/issue-618-public-guides, on top of T-703)
+
+- `docs/tasks/T-704-public-guides.md`. PR #628 (T-703) green, not merged.
+- Open: terms of epgshare01 not verified; never contacted from here; device steps of B-1114.
+
+## UPDATE 2026-12-29 - T-703 channel logos (#619, branch claude/issue-619-logos, on top of T-702)
+
+- `docs/tasks/T-703-channel-logos.md`. PR #627 (T-702) green, not merged.
+- Open: licence of iptv-org/database not verified; download never run (host blocked here); device steps of B-1113.
+
+## UPDATE 2026-12-29 - T-702 time zone of the provider's guide (#615, branch claude/issue-615-guide-zone, on top of T-701)
+
+- `docs/tasks/T-702-guide-time-zone.md`. PR #626 (T-701) green, not merged.
+- Open: device steps of B-1112 with a really shifted provider; website row.
+
+## UPDATE 2026-12-29 - T-701 reminders by word (#614, branch claude/issue-614-watchlist, on top of T-700)
+
+- `docs/tasks/T-701-reminder-words.md`. PR #625 (T-700) is green but not merged: the merge was refused by the session's permission check. Later branches build on the earlier ones.
+- Open: device steps of B-1111; adding a word from the search; website row.
+
+## UPDATE 2026-12-28 - T-700 events from channel names (#613, branch claude/issue-613-event-names)
+
+- Session implementing #613 to #624 one after another (maintainer instruction); IDs from T-700, B-1110, T700 upwards.
+- `docs/tasks/T-700-events-from-channel-names.md`. Off by default. Open: device steps of B-1110; website row; "hide event channels with nothing on" not built.
+
+## UPDATE 2026-12-28 - T-690 live sync for playlists, lists, hidden items, order, TV guide, profiles and settings (#576, branch claude/issue-576-live-sync, from dev)
+
+- `docs/tasks/T-690-live-sync-all-areas.md`, B-1100 to B-1107, TESTING T660 to T662. Merge logic tests run; built in CI,
+  not device tested. Contains dev with #600 (its crypto is reused).
+- Kids profiles (T-688, own pull request) are left out of the new areas. Test: `ExtSyncLogicTest.aKidsProfileNeitherLeavesNorIsChanged`.
+- Open: CI, device steps of B-1100 to B-1107, website rows, native check of the 17 new texts. The older live sync texts
+  ("Live sync", "Favorites and lists", ...) are still English in every language.
+
+## UPDATE 2026-12-28 - T-688 Kids profile (issue #581), branch `claude/issue-581-kids-profile`
+
+- `docs/tasks/T-688-kids-profile.md`, B-1090 to B-1096, TESTING T650 to T653. Pull request into `dev`; not merged. 4,885 unit tests, 0 failed; debug build passed. **Not device tested.**
+- Open: device steps of B-1090 to B-1096; the four open choices in the task file; website row (T-688); translations not checked by native speakers.
+- Reserved for this task: B-1097 to B-1099, T654 to T659 (unused). Other issue sessions run in parallel.
+
+## UPDATE 2026-12-28 - T-684 retry of broken Live TV channels and faster portal title index (#558, branch claude/issue-558-retry-index, from dev)
+
+- `docs/tasks/T-684-retry-broken-channels-faster-index.md`, B-1070, TESTING T630. C1 and A implemented; B and C2 not. C1 has the switch "Retry broken channels", off by default.
+- Open: device steps of B-1070; time per page with one and two requests (diagnostics log); website row.
+- IDs T-684, B-1070, T630 were reserved for this task; other sessions run in parallel.
+
+## UPDATE 2026-12-28 - T-674 frozen picture and connection limit (#555 points 2 and 3, branch claude/issue-555-playback)
+
+- `docs/tasks/T-674-frozen-picture-connection-limit.md`, B-1020, TESTING T580. Pull request into `dev`; #555 stays open (points 1, 4, 5, 6).
+- Open: device steps of B-1020; website row; the choices listed in the task file.
+
+## UPDATE 2026-12-28 - T-686 preload the next episode (#584, branch claude/issue-584-next-episode)
+
+- `docs/tasks/T-686-preload-next-episode.md`, B-1080, TESTING T640. Not device tested.
+- Open: maintainer to confirm the open choices in the task file; device steps of B-1080; website row; translations not checked.
+
+## UPDATE 2026-12-28 - T-680 ClearKey DRM from M3U (#347, branch claude/issue-347-clearkey)
+
+- `docs/tasks/T-680-clearkey-drm.md`, B-1050, TESTING T610 (reserved IDs; other sessions run in parallel). Pull request into `dev`, not merged.
+- Open: device steps of B-1050; website row; Widevine would be its own task.
+
+## UPDATE 2026-12-28 - T-672 audio focus and back buffer (#585, branch claude/issue-585-audio-focus-rewind, from dev)
+
+- `docs/tasks/T-672-audio-focus-back-buffer.md`, B-1010, TESTING T570. Unit tests and build run in CI only; not device tested.
+- Open: device steps of B-1010; website row. Do not merge without the maintainer.
+
+## UPDATE 2026-12-28 - T-676 keep the last picture while changing channels (#583, branch claude/issue-583-last-frame, from dev)
+
+- `docs/tasks/T-676-last-picture-on-channel-change.md`, B-1030, TESTING T590. Approved player change; pull request into `dev`, not merged.
+- Open: device steps of B-1030, above all on a Fire TV stick with 1 GB; website row; translations not checked by native speakers.
+- T-676, B-1030 and T590 were reserved for this session; other sessions run in parallel.
+
+## UPDATE 2026-12-28 - T-678 TV guides compressed with XZ (#346, branch claude/issue-346-xz-epg)
+
+- `docs/tasks/T-678-xz-tv-guide.md`, B-1040, TESTING T600. Pull request into `dev`. Unit tests run in CI; not device tested.
+- Open: device steps of B-1040; a release (R8) build with the new library; website row.
+
+## UPDATE 2026-12-28 - T-682 Live TV card style (issue #582, branch claude/issue-582-card-style)
+
+- `docs/tasks/T-682-live-card-style.md`, B-1060, TESTING T620. Pull request into `dev`, not merged.
+- Open: CI; device steps of B-1060 including scrolling speed on a Fire TV Stick; website row; translations not checked by native speakers.
+- IDs T-682, B-1060, T620 were reserved for this task; other sessions use other reserved IDs.
+
+## UPDATE 2026-12-28 - T-670 side menu unreachable with the remote on boxes counted as touch (branch claude/issue-591-left-menu)
+
+- `docs/tasks/T-670-side-menu-remote-touch-box.md`, B-1000, TESTING T560 (IDs reserved; parallel issue sessions). Unit tests 4,874 run, 0 failed, 3 skipped; not device tested.
+- Open: device steps of B-1000; the reporter's diagnostics report; decision whether such boxes should get the TV layout.
+
+## UPDATE 2026-12-28 - T-668 backup with playlists is encrypted (implemented)
+
+- Approved with D1 to D3 as recommended. `docs/tasks/T-668-protect-full-backup.md`, B-995, TESTING T546. Unit tests run in CI only; not device tested.
+- Open: device steps of B-995; website rows (T-667, T-668); translations not checked by native speakers.
+- Next free: T-669, B-996, TESTING T547.
+
+## UPDATE 2026-12-28 - T-668 protect the logins in the full backup: plan written
+
+- `docs/tasks/T-668-protect-full-backup.md`. Waiting for the maintainer's approval (decisions D1 to D3). No code changed.
+- #377 and #380 were closed with thanks; #529 (OkHttp 5) stays open until after the next release.
+- Next free: T-669, B-995, TESTING T546.
+
+## UPDATE 2026-12-28 - T-667 phone pairing: 6-digit code, foreign requests refused
+
+- `docs/tasks/T-667-phone-pairing-hardening.md`, B-994, TESTING T545. Port of #381. Unit tests run in CI only; not device tested.
+- Merged the same day: #530, #531, #596 (through #598).
+- Open: device steps of B-994; website row for the 6-digit code. #377 and #380 (decoder hint, encrypted backups) are not ported.
+- Next free: T-668, B-995, TESTING T546.
+
+## UPDATE 2026-12-28 - pull requests #579, #580 and #592 to #595 merged into dev together
+
+- The maintainer approved the merge, including the visible changes of T-663, T-665 and T-666. The older "needs approval" notes below are done.
+- Open: device tests as listed per task.
+- Next free: T-667, B-994, TESTING T545.
+
+## UPDATE 2026-12-28 - T-666 late kids titles rated in the same loading (branch fix/kids-age-ratings-tail, from dev)
+
+- `docs/tasks/T-666-kids-late-genre-ratings.md`, B-993, TESTING T544. Unit tests and debug build passed; not device tested.
+- Open: needs the maintainer's approval (visible effect). T-663 to T-665 are used by open pull requests.
+- Next free: T-667, B-994, TESTING T545.
+
+## UPDATE 2026-12-27 - T-664 Sports Hub: ESPN address refused (branch fix/sports-espn-address, from dev)
+
+- `docs/tasks/T-664-espn-address-refused.md`, B-991, TESTING T542. Unit tests run; games, tables and the game page checked on an Android 14 TV.
+- Open: team page, player page and top scorers on a device. The league page still says "No games today." when the service does not answer.
+- T-663, B-990 and T541 are used by another branch. Next free: T-665, B-992, TESTING T543.
+
+## UPDATE 2026-12-28 - website guides `quick-start-tv` and `best-setup`
+
+- Website sources: branch `claude/adoring-einstein-fcc5a7` (contains `website/iptv-guides-phone-pc`, based on `gh-pages`). `python3 _src/build.py`
+  passes (340 pages). Published on `gh-pages` as 157660b0 with the maintainer's approval; the Pages deployment succeeded.
+- New page `best-setup`: recommended setup in ten steps, ten languages. `add-playlist` links to it. Looked at in Chromium (German, Arabic, English at
+  phone width). `quick-start-pc`: bullet of step 7 and the `adb` command were shown with raw signs, fixed.
+- `quick-start-pc` rewritten on the website branch: the normal way on the TV with the remote, no PC and no emulator (maintainer's correction). Renamed to
+  `quick-start-tv` on the maintainer's request; the old address forwards. Published on `gh-pages` as 6e474c5b.
+- Open: picture of the 404 message (now step 6); native-speaker check; device check of the steps, the
+  country options and the menu paths of `best-setup`.
+- Found, not changed: `DictPt6.kt` has a Spanish text for "Show and hide categories"; the live sync texts in `DriveUi.kt` are English in every language.
+- No app code changed. Next free IDs unchanged: T-663, B-990, TESTING T541.
+
+## UPDATE 2026-12-27 - T-662 README for 1.6, branch `claude/funny-darwin-f541uj`
+
+- README text and screenshots updated from the website. No app code changed. Pull request into `dev`.
+- Next free: T-663, B-990, TESTING T541.
+
+## UPDATE 2026-12-27 - T-661 Kids hub stays empty while the lists load (branch fix/kids-age-ratings-wait, from dev)
+
+- `docs/tasks/T-661-kids-ratings-before-list-tails.md`, B-989, TESTING T540. 4,843 unit tests, 0 failed, 3 skipped; debug build passed; not device tested.
+- Open: needs the maintainer's approval (visible order of loading). The empty page still says there are no kids titles while
+  ratings are pending.
+
+## UPDATE 2026-12-26 - T-658 phone remote at normal size, branch `claude/brave-albattani-sgaa64` (PR #577)
+
+- T-506 shrinking removed. B-786, TESTING T537. Looked at in Chromium with a stand-in page only. **Not device tested.**
+- Next free: T-659, B-987, TESTING T538.
+
+## UPDATE 2026-12-26 - T-657 relay script addresses as HLS, branch `claude/brave-albattani-sgaa64`
+
+- `proxy5.php?src=….m3u8` is opened as HLS (iptv-org `ron.m3u`). B-986, TESTING T536, task file `T-657-relay-script-hls.md`.
+- Run here: `HlsLogicTest` on a standalone Kotlin JVM build; no Android compile, no full test run. **Not device tested.**
+- Open: which channels the reporter means; `.htm` and `/manifest` entries of the list are not covered.
+- Next free: T-658, B-987, TESTING T537.
+
+## UPDATE 2026-12-26 - T-660 4K TV with Full HD menus (branch fix/4k-panel-on-1080p-tv, from dev)
+
+- `docs/tasks/T-660-4k-panel-full-hd-menus.md`, B-988, TESTING T539. Unit tests and debug build passed; 1080p emulator unchanged. A 4K TV shows "4K screen" (release 1.6 there: "Full HD screen"); 4K playback not tried.
+- Open: test on a 4K TV (can the app read `sys.display-size`, does 4K play), maintainer approval for the visible effect.
+- Next free: T-661, B-989, TESTING T540.
+
 ## UPDATE 2026-12-26 - release 1.6 prepared, branch `claude/release-1.6` (from `dev` ac1244da)
 
 - `versionName` 1.6, `versionCode` 25, CHANGELOG `## 1.6`, `docs/release-notes/v1.6.md` (highlights 269 of 300 characters).
@@ -3555,3 +3886,23 @@ Everything is in `docs/tasks/RECAP-2026-12-10.md` (code changes, decisions, rele
 - Done: `DetailScreen.kt` (two columns on TV only, buttons moved into lambdas, second row behind "Show more", compact episode rows, season chips), `DetailTouchLogic.twoColumn` + test, B-433, CHANGELOG, TESTING T243.
 - Checks: behaviour-check 0 missing; ui-check 0 over baseline; protected-check no change; brace balance only. Not compiled, JVM test not run, not device tested.
 - Open: compile in Android Studio, device test of B-433 (focus order season chips and episodes, trailer, long seasons); cast and similar rows are now in the left column (compact); check on the device that everything fits on one screen. Pushed to dev (e86e1b92); the cast change follows.
+
+## UPDATE 2026-12-27 - T-659 categories page lost a further playlist, branch `claude/great-allen-tbl945`
+
+- A rebuilt categories page was forgotten on leaving it; the request now carries what it was built from. B-987, TESTING T538.
+  4,847 tests, 0 failed. No row for `docs/WEBSITE.md` (no page affected). **Not device tested.** Next: steps of the task file.
+- Next free: T-662, B-990, TESTING T541.
+
+## UPDATE 2026-12-29 - T-732 categories page takes over new genres, branch `claude/t-732-live-categories`
+
+- Done: the open page and "New info" in a title list read again (B-1144, TESTING T732). 5,108 JVM tests, 0 failed, 3 skipped.
+  No row for `docs/WEBSITE.md`: no page describes this. **Not device tested**; steps in the task file.
+- Next: T-733 (TV guide, archive and search load again when a new guide is there) on its own branch from `dev`.
+- T-730/T-731 are on `claude/great-gauss-bo4jx5`, T-713 to T-729 in pull request #652. Next free: T-734, B-1146.
+
+## UPDATE 2026-12-29 - T-733 pages take over a guide that arrives later, branch `claude/t-733-guide-refresh`
+
+- Done: TV guide, archive (page and player) and search read again when a new guide is there (B-1145, TESTING T733).
+  5,105 JVM tests, 0 failed, 3 skipped. No row for `docs/WEBSITE.md`: no page describes this. **Not device tested**; steps in the task file.
+- T-732 (categories page) is on `claude/t-732-live-categories`, T-730/T-731 on `claude/great-gauss-bo4jx5`, T-713 to T-729 in pull request #652.
+  All of them add lines to the same documents: keep both sides when merging. Next free: T-734, B-1146.

@@ -84,7 +84,10 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
     // With the device keyboard setting the text field gets the focus (OK opens Gboard & co.), otherwise the app keyboard
     LaunchedEffect(Unit) { delay(150); runCatching { (if (sysKb) fr else kbFirst).requestFocus() } }
     val titles = remember { ShowTitleKeys() }
-    val found by produceState("" to emptyList<GuideSearchLogic.Hit>(), q) {
+    // T-733: searched again when a new guide is there, unless the cursor is on a hit
+    val inHits = remember { booleanArrayOf(false) }
+    val step by rememberGuideStep { inHits[0] }
+    val found by produceState("" to emptyList<GuideSearchLogic.Hit>(), q, step) {
         if (q.isBlank()) { value = q to emptyList(); return@produceState }
         delay(250)
         // T-567: the next letter ends the pass over all channels instead of letting it run on beside the new one
@@ -115,14 +118,14 @@ fun GuideSearchDialog(channels: List<Item>, onPick: (Item) -> Unit, onClose: () 
             // The hits belong to [searched]: while a new text is still searched it says so instead of "No hits"
             if (q.isNotBlank() && searched != q) LoadingLine("Suche …")
             else if (q.isNotBlank() && hits.isEmpty()) HubEmpty(AIcon.Search, "Keine Treffer", "Prüfe die Schreibweise oder gib nur einen Teil des Namens ein. Gesucht wird in den Sendernamen und im geladenen TV-Guide.")
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.weight(1f).onFocusChanged { inHits[0] = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(hits) { _, h ->
                     var f by remember { mutableStateOf(false) }
                     val e = h.entry
                     // Channel hit: what runs right now. XMLTV first (h.now), otherwise the cached/Xtream lookup (only for rows that are on screen)
                     // T-567: a new search can put another channel in this row, which starts again with its own show
                     val nowShow by key(h.channel.id, e == null, h.now) {
-                        produceState(h.now) {
+                        produceState(h.now, step) {
                             if (e == null && value == null) value = runCatching { Epg.current(Epg.now(h.channel)) }.getOrNull()
                         }
                     }

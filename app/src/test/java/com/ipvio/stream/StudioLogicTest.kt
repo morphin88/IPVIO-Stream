@@ -94,4 +94,11 @@ class StudioLogicTest {
         assertEquals(1, h.undo(5).first)
         assertNull(UndoHistory<Int>().before("a", 1).undo(1).first)
     }
+
+    /** T-723: the series shown in the preview of "Series page". */
+    @Test fun thePreviewPrefersASeriesWithSeasons() {
+        assertEquals(3, StudioLogic.sample(sequenceOf(0, 1, 3, 2)) { it })
+        assertEquals("only unread ones: the first", 0, StudioLogic.sample(sequenceOf(0, 1)) { it })
+        assertEquals(null, StudioLogic.sample(emptySequence<Int>()) { it })
+    }
 }

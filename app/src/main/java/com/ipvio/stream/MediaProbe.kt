@@ -78,7 +78,7 @@ object MediaProbe {
         val (cleanUrl, listHeaders) = StreamHeaderLogic.split(url)
         val holder = StreamHeaderHolder().also { it.headers = listHeaders }
         val msf = DefaultMediaSourceFactory(ctx)
-            .setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http, holder))))
+            .setDataSourceFactory(HostFailover.DataSourceWrapper.Factory(GatedDataSource.Factory(DefaultDataSource.Factory(ctx, PlayerUaHttp.wrap(ctx, http, holder)))))
         val retriever = MetadataRetriever.Builder(ctx, MediaItem.fromUri(cleanUrl)).setMediaSourceFactory(msf).build()
         try {
             val groups = awaitGroups(retriever)

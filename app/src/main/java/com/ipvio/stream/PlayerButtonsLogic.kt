@@ -29,6 +29,9 @@ object PlayerButtonsLogic {
      */
     val DEFAULT = listOf(BACKLIVE, REC, FROMSTART, ARCHIVE, FAV, TRACKS, QUALITY)
 
+    /** T-725: after rewinding through the archive the way back is always there, also when "Back to live" is switched off. */
+    fun withLive(shown: List<String>, rewound: Boolean): List<String> = if (rewound && BACKLIVE !in shown) listOf(BACKLIVE) + shown else shown
+
     /** Stored text to list. null = never changed = default. Unknown ids and repeats are dropped; an empty text means none. */
     fun decode(stored: String?): List<String> {
         if (stored == null) return DEFAULT
@@ -54,4 +57,23 @@ object PlayerButtonsLogic {
         val rest = list - id
         return rest.take(index.coerceIn(0, rest.size)) + id + rest.drop(index.coerceIn(0, rest.size))
     }
+
+    /** True when the player shows the button [id] now: some need an archive, several qualities or a stream that can be recorded. */
+    fun offered(id: String, canRec: Boolean, archive: Boolean, qualities: Boolean): Boolean = when (id) {
+        REC -> canRec
+        FROMSTART, ARCHIVE -> archive
+        QUALITY -> qualities
+        else -> true
+    }
+
+    // T-714: where the row of keys stands
+    const val START = 0
+    const val CENTER = 1
+    const val END = 2
+
+    /** A stored value outside the three places counts as [START], as before T-714. */
+    fun side(stored: Int): Int = if (stored in START..END) stored else START
+
+    /** Direction in which the row moves by its inner margin, so that the outermost key stands exactly on the margin of the picture. */
+    fun shift(side: Int): Int = side(side) - 1
 }

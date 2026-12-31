@@ -57,8 +57,8 @@ Unter 30 Min.¦Under 30 min¦30 dk altı¦Ispod 30 min¦Ispod 30 min¦Ispod 30 m
 Filme und Serien¦Movies and series¦Filmler ve diziler¦Filmovi i serije¦Filmovi i serije¦Filmovi i serije¦Películas y series¦Films et séries¦Film e serie
 Stimmung¦Mood¦Ruh hali¦Raspoloženje¦Raspoloženje¦Raspoloženje¦Estado de ánimo¦Humeur¦Umore
 Zeit¦Time¦Süre¦Vrijeme¦Vrijeme¦Vreme¦Tiempo¦Temps¦Tempo
-Mehr davon¦More like this¦Benzerleri¦Više ovakvog¦Više ovakvog¦Više ovakvog¦Más como este¦Plus comme ça¦Altri simili
-Kein Interesse¦Not interested¦İlgilenmiyorum¦Ne zanima me¦Ne zanima me¦Ne zanima me¦No me interesa¦Pas intéressé¦Non mi interessa
+Mag ich¦Like¦Beğen¦Sviđa mi se¦Sviđa mi se¦Sviđa mi se¦Me gusta¦J’aime¦Mi piace
+Mag ich nicht¦Dislike¦Beğenme¦Ne sviđa mi se¦Ne sviđa mi se¦Ne sviđa mi se¦No me gusta¦Je n’aime pas¦Non mi piace
 Noch keine Vorschläge¦No suggestions yet¦Henüz öneri yok¦Još nema prijedloga¦Još nema prijedloga¦Još nema predloga¦Aún no hay sugerencias¦Pas encore de suggestions¦Ancora nessun suggerimento
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦Discover needs movies and series with TMDB data. The genre detection collects it in the background; try again later.¦Discover, TMDB verisi olan film ve dizilere ihtiyaç duyar. Tür algılama bunları arka planda toplar; daha sonra tekrar deneyin.¦Discover treba filmove i serije s TMDB podacima. Prepoznavanje žanrova ih prikuplja u pozadini; pokušajte ponovo kasnije.¦Discover treba filmove i serije s TMDB podacima. Prepoznavanje žanrova prikuplja ih u pozadini; pokušajte ponovno kasnije.¦Discover treba filmove i serije sa TMDB podacima. Prepoznavanje žanrova ih prikuplja u pozadini; pokušajte ponovo kasnije.¦Discover necesita películas y series con datos de TMDB. La detección de géneros los reúne en segundo plano; inténtalo más tarde.¦Discover a besoin de films et de séries avec des données TMDB. La détection des genres les collecte en arrière-plan ; réessayez plus tard.¦Discover ha bisogno di film e serie con dati TMDB. Il rilevamento dei generi li raccoglie in background; riprova più tardi.
 Nichts Passendes gefunden¦Nothing found¦Uygun bir şey bulunamadı¦Ništa odgovarajuće nije pronađeno¦Ništa odgovarajuće nije pronađeno¦Ništa odgovarajuće nije pronađeno¦No se encontró nada¦Rien trouvé¦Nessun risultato
@@ -140,8 +140,8 @@ Unter 30 Min.¦Onder 30 min.
 Filme und Serien¦Films en series
 Stimmung¦Stemming
 Zeit¦Tijd
-Mehr davon¦Meer zoals dit
-Kein Interesse¦Geen interesse
+Mag ich¦Vind ik leuk
+Mag ich nicht¦Vind ik niet leuk
 Noch keine Vorschläge¦Nog geen suggesties
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦Discover heeft films en series met TMDB-gegevens nodig. De genreherkenning verzamelt ze op de achtergrond; probeer het later opnieuw.
 Nichts Passendes gefunden¦Niets passends gevonden
@@ -223,8 +223,8 @@ Unter 30 Min.¦أقل من 30 دقيقة
 Filme und Serien¦أفلام ومسلسلات
 Stimmung¦المزاج
 Zeit¦الوقت
-Mehr davon¦المزيد مثل هذا
-Kein Interesse¦غير مهتم
+Mag ich¦أعجبني
+Mag ich nicht¦لم يعجبني
 Noch keine Vorschläge¦لا توجد اقتراحات بعد
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦يحتاج Discover إلى أفلام ومسلسلات ببيانات من TMDB. يجمعها التعرّف على الأنواع في الخلفية؛ حاول مرة أخرى لاحقًا.
 Nichts Passendes gefunden¦لم يُعثر على شيء مناسب
@@ -306,8 +306,8 @@ Unter 30 Min.¦Poniżej 30 min
 Filme und Serien¦Filmy i seriale
 Stimmung¦Nastrój
 Zeit¦Czas
-Mehr davon¦Więcej takich
-Kein Interesse¦Nie interesuje mnie
+Mag ich¦Lubię to
+Mag ich nicht¦Nie lubię
 Noch keine Vorschläge¦Brak propozycji
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦Discover potrzebuje filmów i seriali z danymi z TMDB. Rozpoznawanie gatunków zbiera je w tle; spróbuj ponownie później.
 Nichts Passendes gefunden¦Nic nie znaleziono
@@ -389,8 +389,8 @@ Unter 30 Min.¦30 分钟以内
 Filme und Serien¦电影和剧集
 Stimmung¦心情
 Zeit¦时长
-Mehr davon¦更多类似
-Kein Interesse¦不感兴趣
+Mag ich¦喜欢
+Mag ich nicht¦不喜欢
 Noch keine Vorschläge¦暂无推荐
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦Discover 需要带有 TMDB 数据的电影和剧集。类型识别会在后台收集这些数据，请稍后再试。
 Nichts Passendes gefunden¦未找到合适的内容
@@ -472,8 +472,8 @@ Unter 30 Min.¦Menos de 30 min
 Filme und Serien¦Filmes e séries
 Stimmung¦Humor
 Zeit¦Tempo
-Mehr davon¦Mais como este
-Kein Interesse¦Não tenho interesse
+Mag ich¦Gostei
+Mag ich nicht¦Não gostei
 Noch keine Vorschläge¦Ainda não há sugestões
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦O Discover precisa de filmes e séries com dados do TMDB. A deteção de géneros recolhe-os em segundo plano; tenta novamente mais tarde.
 Nichts Passendes gefunden¦Nada encontrado
@@ -555,8 +555,8 @@ Unter 30 Min.¦פחות מ־30 דק׳
 Filme und Serien¦סרטים וסדרות
 Stimmung¦מצב רוח
 Zeit¦זמן
-Mehr davon¦עוד כמו זה
-Kein Interesse¦לא מעניין אותי
+Mag ich¦אהבתי
+Mag ich nicht¦לא אהבתי
 Noch keine Vorschläge¦אין עדיין הצעות
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦Discover צריך סרטים וסדרות עם נתוני TMDB. זיהוי הז׳אנרים אוסף אותם ברקע; נסה שוב מאוחר יותר.
 Nichts Passendes gefunden¦לא נמצא דבר מתאים
@@ -638,8 +638,8 @@ Unter 30 Min.¦До 30 хв
 Filme und Serien¦Фільми й серіали
 Stimmung¦Настрій
 Zeit¦Час
-Mehr davon¦Більше схожого
-Kein Interesse¦Не цікаво
+Mag ich¦Подобається
+Mag ich nicht¦Не подобається
 Noch keine Vorschläge¦Ще немає пропозицій
 Discover braucht Filme und Serien mit Daten von TMDB. Die Genre-Erkennung sammelt sie im Hintergrund; versuche es später noch einmal.¦Discover потрібні фільми й серіали з даними TMDB. Розпізнавання жанрів збирає їх у фоні; спробуйте пізніше.
 Nichts Passendes gefunden¦Нічого не знайдено

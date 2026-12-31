@@ -114,4 +114,31 @@ class LiveRecoverLogicTest {
         // and one full round of repeats inside Media3 (a server error) ends on its own before that: 0 + 1 + 2 + 3 + 4 + 5 s
         assertTrue(15_000 < LiveRecoverLogic.OPEN_MS)
     }
+
+    @Test fun limit_busyStatusesAreRetriedOnTheProvidersServerOnly() {
+        for (st in listOf(407, 429, 458, 509)) {
+            assertTrue("$st", LiveRecoverLogic.limitRetry(true, st, 0, true))
+            assertFalse("$st", LiveRecoverLogic.limitRetry(true, st, 4, true))
+            assertFalse("$st", LiveRecoverLogic.limitRetry(true, st, 0, false))
+            assertFalse("$st", LiveRecoverLogic.limitRetry(false, st, 0, true))
+        }
+    }
+
+    @Test fun limit_busyStatusesWaitLongerAlsoAfterTheFirstTries() {
+        assertEquals(listOf(5_000L, 10_000L, 15_000L, 20_000L, 20_000L), (1..5).map { LiveRecoverLogic.limitDelayMs(it, 458) })
+        assertEquals(20_000L, LiveRecoverLogic.errorDelayMs(true, 9, 2004, 429, providerHost = true, limitTry = false))
+        assertEquals(3_000L, LiveRecoverLogic.errorDelayMs(true, 1, 2004, 403, providerHost = true, limitTry = true))
+        assertEquals(LiveRecoverLogic.retryDelayMs(true, 9, 2004), LiveRecoverLogic.errorDelayMs(true, 9, 2004, 429, providerHost = false, limitTry = false))
+        assertEquals(LiveRecoverLogic.retryDelayMs(false, 2, 2004), LiveRecoverLogic.errorDelayMs(false, 2, 2004, 458, providerHost = true, limitTry = false))
+    }
+
+    @Test fun limit_theViewerIsTold() {
+        assertTrue(LiveRecoverLogic.inUseHint(true, 458, 1, providerHost = true, limitTry = true))
+        assertTrue(LiveRecoverLogic.inUseHint(true, 429, 9, providerHost = true, limitTry = false))
+        assertFalse(LiveRecoverLogic.inUseHint(true, 403, 2, providerHost = true, limitTry = true))
+        assertTrue(LiveRecoverLogic.inUseHint(true, 403, 3, providerHost = true, limitTry = true))
+        assertFalse(LiveRecoverLogic.inUseHint(true, 458, 1, providerHost = false, limitTry = false))
+        assertFalse(LiveRecoverLogic.inUseHint(false, 458, 1, providerHost = true, limitTry = false))
+        assertFalse(LiveRecoverLogic.inUseHint(true, 500, 5, providerHost = true, limitTry = false))
+    }
 }

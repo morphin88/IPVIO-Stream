@@ -212,6 +212,6 @@ langs();draw();summary();
         """<!doctype html><html lang="$langCode"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IPVIO Stream</title><style>$CSS</style></head><body><div class="wrap"><h1>${t("Inhalte wählen", "Choose content")}</h1>
 <p class="sub">${t("Gib den Code ein, den du auf dem Fernseher siehst.", "Enter the code you see on the TV.")}</p>
-<form method="get" action="/choose"><input name="code" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="${t("Code vom Fernseher", "Code from the TV")}" required>
+<form method="get" action="/choose"><input name="code" type="tel" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${t("Code vom Fernseher", "Code from the TV")}" required>
 <button class="go" type="submit">${t("Weiter", "Continue")}</button></form></div></body></html>"""
 }

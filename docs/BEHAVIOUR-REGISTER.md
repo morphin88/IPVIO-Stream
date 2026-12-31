@@ -350,7 +350,7 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 - Expected (T-085): the content modes on the phone page are English: "Live TV + movies & series", "Live TV only", "Movies & series only" (marker: `val modes = PhoneEditLogic.MODE_LABELS`).
 - Expected: the phone page also takes a Stalker portal (portal address and MAC address) and edits Stalker playlists with their own fields (28 Nov 2026).
-- Expected: "Edit with phone" appears next to "Reload active playlist" and below "Reload playlist from scratch". It shows an address and a four-digit code. On the phone the page "/edit" lists all playlists; name, address, content and backup servers can be saved with the code. Saving applies the change on the TV.
+- Expected: "Edit with phone" appears next to "Reload active playlist" and below "Reload playlist from scratch". It shows an address and a six-digit code. On the phone the page "/edit" lists all playlists; name, address, content and backup servers can be saved with the code. Saving applies the change on the TV.
 - Marker: `PillButton("Mit Handy bearbeiten", icon = AIcon.Phone) { phoneEdit = true }` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `"POST /edit/save" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Test steps: Settings > Playlists: "Edit with phone", scan or type the address on the phone, enter the code: all playlists are listed. Change the name and the content of one playlist and save: the TV shows the new name after a moment. A wrong code is refused.
@@ -916,7 +916,7 @@ _Look superseded by B-624 to B-627 (T-391: key look); what happens on a key pres
 
 ### B-093 Choose content before loading (T-109c, switch on for new installs, off for existing users)
 
-_T-392: look, order of the first step and place of the content types changed, see B-454 to B-456; what is written there goes before this entry._
+_T-392: look, order of the first step and place of the content types changed, see B-454 to B-456; what is written there goes before this entry. T-731: everything starts selected in the first step, whatever its language (B-1143)._
 
 - Expected: the switch Settings > Playlists > "Choose content before loading" is on from the start for everyone who has not switched it by hand, so the first playlist already asks without any setting. With it on, adding a playlist asks every time, whatever its size, once the list is downloaded and before it is read. Step 1 "Which languages do you watch?": one tile per language found in the category names (app language and English start selected; if the list has neither, every language starts selected); "Load", "Next", "Select all", "Select none", "Load everything". Step 2 "Select categories": tiles like the language tiles (four per row, compact buttons and search field), the biggest first (most entries; a folder by the sum of its categories): folder tiles by common beginning ("DE", "FR", "4K" ...) first, then single categories, each with its entry count and language code. OK on a folder tile opens it (heading "Select categories · DE", Back closes), OK held selects or drops the whole folder, OK on a category tile unchecks it; a search field finds characters and prefixes ("24/7", "DE |", "|"); filter All / Live TV / Movies / Series; "Select all" / "Select none" act on what the search shows. A search shows the matching categories as tiles without folders. A language tile and the categories are one choice: a tile drops or keeps all categories of that language, and single categories can be changed afterwards. Everything without a language starts selected. "Load" reads only the chosen categories; the playlist shows no category that was left out. Back from step 2 returns to step 1; Back on step 1 shows a hint, the second press cancels the load. With the switch off, or for a playlist added before, nothing changes. The choice is stored per playlist and applies to every later reload of that playlist.
 - Marker: `fun scanCategories(reader: java.io.Reader` in `app/src/main/java/com/ipvio/stream/Models.kt`
@@ -1523,7 +1523,7 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 
 ### B-156 Phone page: access code dialog (no request without a code)
 
-- Expected: opening `/r` without `?code=` shows a dialog "Code from the TV:" with a 4-digit field before any request goes out. After the right code the page loads on its own. A wrong code shows "Wrong code. Enter the 4 digits shown on the TV." and asks again. Since T-655 the QR code carries no code, so the first opening on a phone shows the dialog too; a code the TV accepted stays on that phone (browser storage) and is not asked again until the TV app makes a new one. An address with `?code=` still works. After 5 wrong tries the page says "Too many attempts. Wait one minute." The server rules are unchanged.
+- Expected: opening `/r` without `?code=` shows a dialog "Code from the TV:" with a 6-digit field before any request goes out. After the right code the page loads on its own. A wrong code shows "Wrong code. Enter the 6 digits shown on the TV." and asks again. Since T-655 the QR code carries no code, so the first opening on a phone shows the dialog too; a code the TV accepted stays on that phone (browser storage) and is not asked again until the TV app makes a new one. An address with `?code=` still works. After 5 wrong tries the page says "Too many attempts. Wait one minute." The server rules are unchanged.
 - Marker: `function ask(wrong)` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
 - Marker: `return code?go():ask(false).then(go)` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
 - Test steps (**not device tested**): 1. Open the shown address without the code in a desktop browser: the dialog appears once. 2. Wrong code: message, dialog stays; right code: the page loads. 3. Reload in the same tab: no dialog. 4. Scan the QR code on a phone that never connected: dialog. Scan it again after the right code: no dialog. 5. Restart the app, scan again: the dialog appears once.
@@ -1959,7 +1959,7 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 
 ### B-218 Phone remote: API keys under Setup (T-219)
 
-- Expected (T-326a): on the phone remote page, the Setup tab has a row "API keys". It opens a page that asks only for the 4-digit code shown on the TV; the keys form for the TMDB, OMDb, OpenSubtitles and SubDL keys appears only after the code is typed (the code is not pre-filled from the browser; since T-655 the "API keys" row of the remote page sends the code it already holds, B-980). A wrong code shows "Wrong code" and no form; five wrong codes lock the page for one minute. "Send to TV" stores the keys on the TV; empty fields keep the stored key, keys the phone did not send stay as they are. The keys are never shown on the phone. Settings > API keys > "Enter on phone" works as before.
+- Expected (T-326a): on the phone remote page, the Setup tab has a row "API keys". It opens a page that asks only for the 6-digit code shown on the TV; the keys form for the TMDB, OMDb, OpenSubtitles and SubDL keys appears only after the code is typed (the code is not pre-filled from the browser; since T-655 the "API keys" row of the remote page sends the code it already holds, B-980). A wrong code shows "Wrong code" and no form; five wrong codes lock the page for one minute. "Send to TV" stores the keys on the TV; empty fields keep the stored key, keys the phone did not send stay as they are. The keys are never shown on the phone. Settings > API keys > "Enter on phone" works as before.
 - Marker: `s.onKeys = { keys -> main.post { appCtx?.let { Config.savePhoneKeys(it, keys)` in `app/src/main/java/com/ipvio/stream/RemoteHub.kt`
 - Marker: `var ky=row(L.keys,null,null,function(){api('state').then(openKeys)` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
 - Marker: `"POST /keys/open" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
@@ -2108,7 +2108,7 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 ### B-233 Touch: detail page without trailer autoplay, wrapping button rows, episode menu by long press, scrolling person page (T-224g)
 
 - Expected: on a phone or tablet (not on TV) 1. The trailer behind the header does **not** start by itself (decision D6); the buttons stay visible. The "Trailer" button asks "Play in app" or "Open with YouTube" (also when the automatic trailer setting is on) (audit M9). 2. The button rows of the movie page (on a series one line that scrolls sideways, T-402; Play / Continue, My list, Favorite, Trailer, External, episode picker, season download, Watched, movie download, "Remove from Continue watching") and the option rows (quality, language, source) wrap onto the next line instead of being cut off at the right edge (M10). 3. A long press on an episode opens a small menu with "Mark as watched" / "Mark as unwatched" and "Download"; the first episode of the list shows the hint "Touch and hold an episode = watched or download"; a tap still plays (M11). 4. On the person page the left column (photo, name, facts, biography, "Read more") scrolls, so the biography is never cut off (M23). TV and Fire TV: unchanged (the trailer starts after 2 s when the setting is on, the "Trailer" button always asks (see B-262), single-line button rows, long OK marks an episode watched and the Menu key starts its download, the person column does not scroll).
-- Marker: `val trailerAuto = trailerOk && DetailTouchLogic.autoTrailer(touchDevice)` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
+- Marker: `val trailerAuto = trailerOk && !ViewLive.active && DetailTouchLogic.autoTrailer(touchDevice)` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
 - Marker: `else ActionRow(topRow, dpx(12), wrap = true) { buttons() }` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
 - Marker: `.tapOrHold(if (touchMenu != null) ({ menuOpen = true }) else null, onClick)` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
 - Marker: `if (DetailTouchLogic.trailerButtonAsks()) trailerMenu = true else openTrailer(ctx, meta?.trailerKey, item.title)` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
@@ -2298,7 +2298,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `fun onKey() { lastKeyMs = SystemClock.uptimeMillis(); keyCount++ }` in `app/src/main/java/com/ipvio/stream/Calm.kt`
 - Marker: `{ LazyColumn(Modifier.returnLevel().fillMaxSize()` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `Row(Modifier.weight(1f).returnLevel().horizontalScroll(scroll)` in `app/src/main/java/com/ipvio/stream/SettingsTabs.kt`   // second returnLevel removed in 27d5d8bc (Fire TV)
-- Marker: `modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the card` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Marker: `modifier = Modifier.weight(1f).returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the card` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
 - Marker: `modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the title` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
 - Marker: `LazyColumn(Modifier.returnLevel().width(if (Design.narrow) 150.dp else 250.dp).fillMaxHeight(), state = catState,` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
 - Marker: `LazyColumn(Modifier.returnLevel().fillMaxWidth(), state = state, contentPadding = PaddingValues(bottom = sk(48)))` in `app/src/main/java/com/ipvio/stream/SearchScreen.kt`
@@ -2515,7 +2515,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Expected: in a movie, an episode or a catch-up (archive) show, after a seek that leaves no buffer the picture resumes only once about 5 s are buffered, and after the buffer ran empty during playback (spinner) only once about 10 s are buffered (both in playback time: at 2x speed twice as much media). The wait never goes beyond the buffer's byte limit: on a high-bitrate stream with a small buffer (tier 0 box, 4K remux) playback resumes when the byte limit is full, as before. The first start of every stream is not changed (still the short start threshold), also the first start of the next episode, the next movie or a catch-up show opened from a live channel on a player that is already running (R-01: "started" is kept per stream, not per `prepare`), nor a seek while paused (the picture shows as before). Live channels and the extra players (home preview, second picture, multi view) are unchanged.
 - Marker: `val reserve = VodBufferLogic.reserveUs(onDemand, started, parameters.playWhenReady, parameters.rebuffering, maxBufferUs)` in `app/src/main/java/com/ipvio/stream/OnDemandLoadControl.kt`
 - Marker: `loadControl.setOnDemand(!cur.live || cur.archive != null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes, p[0] * 1000L, Runtime.getRuntime().maxMemory())` in `app/src/main/java/com/ipvio/stream/Mem.kt`
+- Marker: `return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes, p[0] * 1000L, Runtime.getRuntime().maxMemory(), backMs * 1000L)` in `app/src/main/java/com/ipvio/stream/Mem.kt`
 - Test steps (**not device tested**, Fire TV and Android TV): 1. Play a movie, seek forward 10 minutes with the remote: the spinner may stay a moment longer than before, then the picture runs without a new stall in the following 30 s. 2. Repeat on a slow line (or a distant source): after the seek the picture runs smoothly instead of "play 1 s, stall, play 1 s". 3. Pause, seek, stay paused: the picture appears as quickly as before. 4. Start a movie: the start time is the same as before the change. 5. Play a live channel and a catch-up show: live starts and zaps as before; a seek inside the catch-up show behaves like a movie. 5a. (R-01) Play a movie, then the next episode or another movie without leaving the player, and a catch-up show from a live channel: each starts as fast as on `dev` (no 5 s wait). 6. 4K remux on a 1 GB stick: after a seek playback resumes (no endless spinner). 7. Playback speed 2x: seek, the picture resumes without a long wait.
 - Status: not device tested. JVM test `VodBufferLogicTest` 15/15 run with the bundled Kotlin 2.0.21 compiler and JUnit 4.13.2. `OnDemandLoadControl` is not compiled or run here (no Android SDK, no Gradle): see CI.
 
@@ -2686,10 +2686,10 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-291 Stored trending list; the big picture keeps its titles (T-285e)
 
-- Expected: the trending titles ("Top 10 today" and the first titles of the big picture) come from the list stored on the device (`trending_v1.txt`, at most 7 days old) at the first frame of the home page; when it is older than 6 hours it is fetched again once per app start, 15 s after the start, not while the player is open, and used at the next start. While the app runs the trending list does not change. The big picture keeps the titles it shows when its candidate list changes (the whole list replaces the cached rows) as long as they are all still candidates of the same tab, and only adds missing ones; otherwise its old titles stay until the first new one is found. Titles the stored cover index knows are taken first (no network).
+- Expected: the trending titles ("Top 10 today" and the first titles of the big picture) come from the list stored on the device (`trending_v1.txt`, at most 7 days old) at the first frame of the home page; when it is older than 6 hours it is fetched again once per app start, 15 s after the start, not while the player is open, and used at the next start. While the app runs the trending list does not change. The big picture keeps the titles it shows when its candidate list changes (the whole list replaces the cached rows) as long as they are all still candidates of the same tab and day (B-1146), and only adds missing ones; otherwise its old titles stay until the first new one is found. Titles the stored cover index knows are taken first (no network).
 - Marker: `fun claimRefresh(): Boolean = MetaRepo.enabled() && cache != null &&` in `app/src/main/java/com/ipvio/stream/Trending.kt`
 - Marker: `var trend by remember { mutableStateOf(HomeVer.trend.ifEmpty { Trending.known().also { HomeVer.trend = it } }) }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
-- Marker: `val kept = TrendingLogic.keepHero(ready.map { it.id }, ids, HeroCache.shownTab == tab).mapNotNull { byId[it] }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `val kept = TrendingLogic.keepHero(ready.map { it.id }, ids, HeroCache.shownTab == tab && HeroCache.shownDay == heroDay).mapNotNull { byId[it] }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `runCatching { Trending.loadStored(applicationContext) }` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
 - Test steps (TV): 1. Start the app twice from cold: at the second start "trending titles received" in Settings > Diagnostics > Log is under 1 s. 2. Watch the big picture for 5 s after start: it does not change to another title or vanish before its slideshow moves on. 3. Home → Movies → Series → Home: each tab shows its own big picture. 4. Without a TMDB key: no "Top 10 today" row. 5. Start a film within 15 s of the app start: it plays without stutter.
 - Status: steps 1–2 device tested (Smart TV Pro, 13 Dec 2026, 12 cold starts, log and screenshots); steps 3–5 **not device tested**. JVM test `TrendingLogicTest` 8/8.
@@ -2706,7 +2706,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 ### B-293 Start-up focus: the sidebar stays closed until the first key; no focus move after it (T-285g)
 
 - Expected: at a start the sidebar does not open by itself: until the first D-pad, OK or Back key (volume, media and colour keys do not count; the OK on the start-up profile picker does not count) a focused sidebar entry stays in the closed bar, filled white, without the dark shade over the content. The first such key opens it as before. The start-up step moves the focus to "Watch now" as soon as the big picture is drawn (also the one picked from the stored covers), only until the first such key; after it nothing is moved again in this app run. Never on touch. "Always show labels" and the bar at the top are unchanged. The cached home rows wait at most 0.3 s for the stored covers, so rows, info and the big picture come in one frame.
-- Marker: `val opened = (focusIn && StartKeys.pressed && !ViewLive.active) ||` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
+- Marker: `val opened = TouchLayoutLogic.barOpens(focusIn, StartKeys.pressed, ViewLive.active,` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
 - Marker: `if (opened && !SidebarPrefs.labels && !DevicePerf.reduceVisuals) Box(` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
 - Marker: `if (StartKeys.pressed) { HomeFlags.heroDone = true; return@LaunchedEffect }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `if (hidden || tab != 0 || touch || HomeFlags.heroDone || LastFocus.pending != null) return@LaunchedEffect` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
@@ -3033,7 +3033,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-328 Bench build and honest start measurement (T-318a)
 
-- Expected: the CI build also produces `ipvio-stream-bench`: optimized like the release (R8, not debuggable, baseline profile), debug key, test app ID `.test`. Only test hooks accept it (automatic device test, load profile, billboard mask); everything else behaves like the app for users (database guard, probes). The app writes one Diagnostics line per process: `Start: onCreate N ms, first frame N ms after process start` (numbers only). In the test builds the automatic test also writes its result, live and progress files to the app folder on shared storage so the PC script can read them from a non-debuggable build. The build for users is unchanged.
+- Expected: a manual CI run also produces `ipvio-stream-bench` (T-662): optimized like the release (R8, not debuggable, baseline profile), debug key, test app ID `.test`. Only test hooks accept it (automatic device test, load profile, billboard mask); everything else behaves like the app for users (database guard, probes). The app writes one Diagnostics line per process: `Start: onCreate N ms, first frame N ms after process start` (numbers only). In the test builds the automatic test also writes its result, live and progress files to the app folder on shared storage so the PC script can read them from a non-debuggable build. The build for users is unchanged.
 - Marker: `fun allowed(debug: Boolean, buildType: String): Boolean = debug || buildType == "bench"` in `app/src/main/java/com/ipvio/stream/TestBuildLogic.kt`
 - Marker: `fun line(processStartUptime: Long, onCreateDone: Long, firstFrame: Long): String` in `app/src/main/java/com/ipvio/stream/TestBuildLogic.kt`
 - Marker: `StartTimingLogic.line(` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
@@ -3473,13 +3473,13 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 
 ### B-379 Choose groups and languages of a new playlist on the phone (T-324)
 
-- Expected: after a playlist is added, the TV shows the content choice. On a TV a card shows "Choose on the phone" with a QR code, the address (`/choose`) and the 4-digit code, and the TV waits: it never decides on its own. The phone page opens with what the TV has chosen so far, so nothing is chosen twice. It has a search field (group name or language code), language quick filters with counts ("DE" matches as a whole word, so "DEUTSCH" is not shown for "DE"), "Select shown" and "Clear shown", one clear On/Off switch per group, a summary "x of y groups on" and one big "Done" button that stays visible. "Done" sends the choice to the TV, which loads the playlist. "Choose on the TV" closes the card and the TV's own screens work as before; the button "Choose on the phone" on both screens opens the card again. A wrong code, five failed attempts, a choice with nothing on, numbers outside the list and bodies over 256 KB are refused. Phones and tablets (touch size class) do not start the server: they choose on the device as before. The choice from Settings > Playlists > "Choose content" does not open the card by itself (the button is there).
+- Expected: after a playlist is added, the TV shows the content choice. On a TV a card shows "Choose on the phone" with a QR code, the address (`/choose`) and the 6-digit code, and the TV waits: it never decides on its own. The phone page opens with what the TV has chosen so far, so nothing is chosen twice. It has a search field (group name or language code), language quick filters with counts ("DE" matches as a whole word, so "DEUTSCH" is not shown for "DE"), "Select shown" and "Clear shown", one clear On/Off switch per group, a summary "x of y groups on" and one big "Done" button that stays visible. "Done" sends the choice to the TV, which loads the playlist. "Choose on the TV" closes the card and the TV's own screens work as before; the button "Choose on the phone" on both screens opens the card again. A wrong code, five failed attempts, a choice with nothing on, numbers outside the list and bodies over 256 KB are refused. Phones and tablets (touch size class) do not start the server: they choose on the device as before. The choice from Settings > Playlists > "Choose content" does not open the card by itself (the button is there).
 - Marker: `"GET /choose" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Marker: `"POST /choose" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Marker: `private fun PhoneChoiceCard(ip: String, server: PhoneImport, phoneOpen: Boolean, onClose: () -> Unit) {` in `app/src/main/java/com/ipvio/stream/ContentChoiceScreen.kt`
 - Marker: `fun parseKeep(value: String?, n: Int): Set<Int> {` in `app/src/main/java/com/ipvio/stream/PhoneContentLogic.kt`
 - Marker: `fun page(` in `app/src/main/java/com/ipvio/stream/PhoneContentPage.kt`
-- Test steps (**not device tested**, Android TV or Fire TV and a phone in the same Wi-Fi): 1. Add a playlist with many categories. The TV shows the card with QR code, address and code. 2. Scan the QR code. The phone page opens with the TV's choice (the app language and English start on). The TV card says the phone is choosing. 3. Type "DE" in the search or tap the "DE" quick filter, then "Select shown": all shown groups are on; "Clear shown" turns them off. 4. Tap single groups: the switch shows On or Off at once, the summary changes. 5. Turn everything off: "Done" is disabled and the page says to choose one group. 6. Tap "Done": the page shows "Done", the TV loads the playlist with exactly that choice (Settings > Playlists > "Choose content" shows it). 7. Open the address without the code: the page asks for the code; a wrong code is refused. 8. On the TV press "Choose on the TV": the TV screens work, the phone stays usable and "Done" still applies. 9. Back on the card closes it. 10. Phone and tablet as the main device: no card, the choice works as before. 11. Remote page `/r`: tabs, category chips and filter buttons are easy to hit (44 px high).
+- Test steps (**not device tested**, Android TV or Fire TV and a phone in the same Wi-Fi): 1. Add a playlist with many categories. The TV shows the card with QR code, address and code. 2. Scan the QR code. The phone page opens with the TV's choice (everything on at a first choice, T-731). The TV card says the phone is choosing. 3. Type "DE" in the search or tap the "DE" quick filter, then "Select shown": all shown groups are on; "Clear shown" turns them off. 4. Tap single groups: the switch shows On or Off at once, the summary changes. 5. Turn everything off: "Done" is disabled and the page says to choose one group. 6. Tap "Done": the page shows "Done", the TV loads the playlist with exactly that choice (Settings > Playlists > "Choose content" shows it). 7. Open the address without the code: the page asks for the code; a wrong code is refused. 8. On the TV press "Choose on the TV": the TV screens work, the phone stays usable and "Done" still applies. 9. Back on the card closes it. 10. Phone and tablet as the main device: no card, the choice works as before. 11. Remote page `/r`: tabs, category chips and filter buttons are easy to hit (44 px high).
 - Status: not device tested. JVM tests `PhoneContentLogicTest` and `PhoneContentPageTest` written, **not run** in this session (no Gradle, no Kotlin compiler on the machine). The in-page script was run under Node with a stub page: language filter, whole-word code, search, "Select shown" and "Clear shown" gave the expected sets. Compose layout and focus of the card are **unverified**. Search covers group names and language codes only: titles and channels are not known before the playlist is loaded.
 
 ### B-380 Settings overview starts at the top after Back (T-331)
@@ -3527,7 +3527,7 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 
 - Expected: after a playlist is loaded or reloaded (one playlist, no sublist, no area filter), the home snapshot (B-289) is written about 5 s after the full list is shown and the user was idle for 8 s, on every tab (Home, Movies, Series, Live TV, Sports, ...), not only on Home. It holds the same entries Home would show (big picture candidates, rows, live channels, personal rows). File name and format are unchanged; each profile writes its own file (`_p<ID>`). The next cold start shows the Home rows from the snapshot (log "titles (snapshot)") even when the app was left on another tab. Nothing changes on screen.
 - Marker: `fun writeWanted(listEmpty: Boolean, partial: Boolean, sources: Int, sublist: Boolean, areaFiltered: Boolean): Boolean` in `app/src/main/java/com/ipvio/stream/HomeSnapshotLogic.kt`
-- Marker: `fun <T> heroCandidates(trend: List<T>, rowMovies: List<T>, rowSeries: List<T>, id: (T) -> String): List<T>` in `app/src/main/java/com/ipvio/stream/HomeSnapshotLogic.kt`
+- Marker: `fun <T> heroCandidates(trend: List<T>, rowMovies: List<T>, rowSeries: List<T>, day: Long, id: (T) -> String): List<T>` in `app/src/main/java/com/ipvio/stream/HomeSnapshotLogic.kt`
 - Marker: `if (!HomeSnapshotLogic.writeWanted(all.isEmpty(), data.partial,` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (Fire TV stick with the large playlist, **not device tested**): 1. Load or reload the playlist and switch to the Sports tab (or any tab other than Home) for a minute without pressing keys for the last 10 s. 2. Force stop the app and start it: the log shows "titles (snapshot)" and the Home rows appear in about 10 s, not 35 s. 3. Same while staying on Home: unchanged. 4. With two profiles: load in each; each profile gets its own snapshot and shows its own rows. 5. With two playlists or a sublist: no snapshot is written, start as before. 6. Run `perf-run.sh` with the debug APK of the merge commit; the expected times are **not measured**.
 - Status: **not device tested**. JVM `HomeSnapshotLogicTest` 35/35 (6 new) run with kotlinc 2.0.21; `HomeScreen.kt` compiled by CI only.
@@ -3613,7 +3613,7 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 - Marker: `fun buildMainPlayer(ctx: Context): BuiltPlayer` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `class BuiltPlayer(` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `NonIdrHlsMediaSourceFactory(` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
-- Marker: `PlayerSync.wrap(SoftAudio.factory(ctx))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `PlayerSync.wrap(SoftAudio.factory(ctx)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `val built = remember { PlayerHandover.obtain(ctx, req) }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**): see `docs/tasks/T-342b-timing-and-player-build.md`, "Test steps" (part B).
 - Status: not device tested. Pure move; CI compiles it. Since b3/b4 `buildMainPlayer` also stores the fresh track selection and a settings signature in `BuiltPlayer` and `PlayerScreen` gets its player from `PlayerHandover.obtain` (B-394, B-395); the build itself is unchanged.
@@ -3649,8 +3649,8 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 
 ### B-396 Live 401 or 403 is retried a few times (#392)
 
-- Expected (since T-379b only for a stream on the provider's own server, see B-434): a live channel (not catch-up) that answers HTTP 401 or 403 is retried 4 times with pauses of 3, 5, 8 and 12 seconds (the loading circle shows first, "Connection lost - retry" appears from the third try). If the 4th try fails too, the error text and the source switch work as before. Movies, episodes and other HTTP codes keep their rules (401, 403, 404, 410, 451 are not retried there). Since T-543 this also holds for a Stalker portal, with a new address for each try (B-823). Since T-546 the live buffer waits as well (B-826).
-- Marker: `if (limitTry) LiveRecoverLogic.limitDelayMs(retries)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Expected (since T-379b only for a stream on the provider's own server, see B-434): a live channel (not catch-up) that answers HTTP 401 or 403 is retried 4 times with pauses of 3, 5, 8 and 12 seconds (the loading circle shows first, "Connection lost - retry" appears from the third try). If the 4th try fails too, the error text and the source switch work as before. Movies, episodes and other HTTP codes keep their rules (401, 403, 404, 410, 451 are not retried there). Since T-543 this also holds for a Stalker portal, with a new address for each try (B-823). Since T-546 the live buffer waits as well (B-826). Since T-674 HTTP 407, 429, 458 and 509 count as a possible connection limit too, and the message names another device (B-1020).
+- Marker: `LiveRecoverLogic.errorDelayMs(liveNow, retries` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `fun limitRetry(live: Boolean, status: Int, retries: Int, providerHost: Boolean): Boolean` in `app/src/main/java/com/ipvio/stream/LiveRecoverLogic.kt`
 - Marker: `val limitTry = LiveRecoverLogic.limitRetry(liveNow, status, retries, providerHost)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**): on an account with 1 connection, play a channel on a second device, then open a channel here (picture should start after the other device stops, within about 30 s, without a manual retry); wrong password (error text after about 30 s); a movie with a wrong password (error at once as before).
@@ -4006,7 +4006,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Expected: on devices with a byte limit in the buffer plan (memory tiers 0 and 1), a stream whose announced or measured bitrate would fill the byte limit before the minimum seconds are buffered keeps loading past the limit until the minimum is buffered, up to the larger of the plan and a fifth of the Java heap (at most 64 MB); report line "Buffer: byte limit raised to N MB for X Mbit/s". Streams that fit the plan, and tier 2 (no byte limit), are unchanged. An HLS live channel that stalled twice near the live edge during the running session (not after a seek) opens with a larger target live offset (15 s at least, observed offset plus 6 s per 2 stalls, at most 40 s) on its next opens; report line "Live: target offset N s for this channel ...". Memory only: restarting the app forgets it. Other channels, TS streams and on demand titles are unchanged.
 - Marker: `object BufferTuneLogic` in `app/src/main/java/com/ipvio/stream/BufferTuneLogic.kt`
 - Marker: `object LiveEdgeLogic` in `app/src/main/java/com/ipvio/stream/BufferTuneLogic.kt`
-- Marker: `val limit = BufferTuneLogic.limit(byteLimit, minBufferUs, bps, maxHeapBytes)` in `app/src/main/java/com/ipvio/stream/OnDemandLoadControl.kt`
+- Marker: `val limit = BufferTuneLogic.limit(byteLimit, minBufferUs + back, bps, maxHeapBytes)` in `app/src/main/java/com/ipvio/stream/OnDemandLoadControl.kt`
 - Marker: `LiveEdgeLogic.memory.offsetFor(PlaybackSummaryLogic.tagOf(cur.itemId))` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**): 1. On a 1 to 2 GB box play a 4K or very high bitrate channel for 2 minutes: the report has the "Buffer: byte limit raised" line, and the picture does not stall on a short network gap more than before; memory stays stable (no app restart). 2. A normal HD channel: no such line. 3. On an HLS channel that stalls near the live edge (stalls twice), switch away and back: the report shows the "Live: target offset" line and the channel starts a few seconds further behind live. 4. Rewind and seek on a live channel: no offset line from that. 5. Restart the app: the offset is gone.
 - Status: **not device tested**, **not compiled**. No device data exists for the thresholds (headroom 120 %, 6 s steps): they are cautious guesses; check them against the T-379d lines before and after on one Fire TV and one Android TV box. JVM `BufferTuneLogicTest` run with kotlinc.
@@ -4103,7 +4103,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `private fun HoldButton(` in `app/src/main/java/com/ipvio/stream/BoomerExit.kt`
 - Marker: `internal fun BoomerRail(` in `app/src/main/java/com/ipvio/stream/BoomerSettings.kt`
 - Marker: `Boomer.enabled && d?.kind == Kind.SERIES -> key(d!!.id) {` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
-- Marker: `if (Boomer.enabled) when (BoomerPlayerLogic.act(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (SimplePlayer.on) when (BoomerPlayerLogic.act(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Fire TV or Android TV, then a phone in landscape): 1. Update over an installation with Simple Mode set up: channels, order, titles and PIN are as before. 2. Settings > Simple Mode: change the size, move an area, hide "Continue watching": the picture follows; Undo. 3. "PIN when leaving" without a PIN: enter a new one twice. 4. Start the mode, restart the app: it starts in the mode; switch the TV off and on. 5. Press Back several times: nothing closes. Go to the very end, OK: "No, stay here" has the focus. 6. "Yes, exit": wrong PIN refused, right PIN ends the mode. 7. "Forgot the PIN?": hold OK, let go after 5 seconds (nothing), then 10 seconds: the mode ends, Settings > Parental controls still asks for the PIN. 8. Hold Back for 10 seconds: PIN. 9. Channel: all arrow keys, P+ and P-, OK, volume keys, Back: the cursor is on the channel watched last. 10. Movie: OK, OK, Left, Right, Back: tiles. 11. Series: "Continue watching", an episode, Back twice. 12. Network off: message and "Try again". 13. Restore a backup with the mode on, on a device without a PIN: the exit works without a PIN. 14. Weak device: moves without delay. 15. Phone: buttons in the player, long press on the title, hold with the finger; upright the tiles run down.
 - Status: not device tested. JVM `BoomerLogicTest`, `BoomerExitLogicTest`, `DictT389Test`. Pictures from the picture tool (TV, phone landscape and upright) looked at.
 
@@ -4195,9 +4195,9 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-456 Content choice by country (T-392, replaces the language step of B-093)
 
-- Expected: the first step of "Choose content before loading" lists countries, read from the category names, with the number of categories. "No clear country" is always in the list, first and selected. The countries with the device's language and English start selected, also rows without a known language; if none fits, everything is selected. Germany, Austria and Switzerland are three rows plus one tile for all of them. Arabic and English without a country are language rows; "EU", "Scandinavia" and "Latin America" are collections. "AR" is Arabic, never Argentina. Words like "IT", "NO", "BE" count only with a bar, colon or bracket behind them. OK keeps or drops a country, holding OK shows its categories; Back returns to the same tile. "Load", "Load everything", "Select all", "Select none", the choice on the phone and the category page stay. What is stored is unchanged: the list of the categories left out. A new category of a country that was left out is therefore still loaded by a later update.
+- Expected: the first step of "Choose content before loading" lists countries, read from the category names, with the number of categories. "No clear country" is always in the list, first and selected. Everything starts selected (T-731; before, only the countries with the device's language and English). Germany, Austria and Switzerland are three rows plus one tile for all of them. Arabic and English without a country are language rows; "EU", "Scandinavia" and "Latin America" are collections. "AR" is Arabic, never Argentina. Words like "IT", "NO", "BE" count only with a bar, colon or bracket behind them. OK keeps or drops a country, holding OK shows its categories; Back returns to the same tile. "Load", "Load everything", "Select all", "Select none", the choice on the phone and the category page stay. What is stored is unchanged: the list of the categories left out. A new category of a country that was left out is therefore still loaded by a later update.
 - Marker: `fun keyOf(name: String, lang: String): String {` in `app/src/main/java/com/ipvio/stream/CountryTagLogic.kt`
-- Marker: `ask.initial ?: CountryTagLogic.startExcluded(rows, ask.appLang)` in `app/src/main/java/com/ipvio/stream/ContentChoiceScreen.kt`
+- Marker: `ask.initial ?: emptySet<String>()` in `app/src/main/java/com/ipvio/stream/ContentChoiceScreen.kt`
 - Marker: `private fun ContentCountries(` in `app/src/main/java/com/ipvio/stream/ContentChoiceScreen.kt`
 - Test steps (**not device tested**): 1. Add a large playlist: check that the countries are plausible and that "No clear country" is selected. 2. Hold OK on a country: its categories; drop one, Back: the tile shows a dash. 3. "Load": only the chosen categories are there. 4. Settings > Playlists > "Choose content": opens the categories with the stored choice, as before. 5. Choose on the phone: as before (languages there).
 
@@ -4345,7 +4345,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 - Expected: the controls of a live channel show at the top left the logo, number, channel name, below it time, show, progress and "Next"; LIVE (and REC) stay at the top right. At the bottom only "Recently watched" and the keys, with the key hints in the corner below them (B-690), over a dimming that is smaller than before. The keys are round, black with a fine edge, aligned left (right in Arabic and Hebrew); the focused one follows the "Focus" setting (white by default) and shows its name below. Which keys and their order are chosen in Settings > Live TV > "Player buttons (Live TV)", found by the settings search; "Score overlay" is off until it is added there, also for an earlier choice. Films and series use the same round keys, smaller (B-550, B-575). Switching channels, channel list, TV guide, time shift, recording, second picture and Back are as before.
 - Marker: `fun PDiscButton(` in `app/src/main/java/com/ipvio/stream/PlayerControls.kt`
-- Marker: `) { LiveInfoBlock(curItem, cur.title, if (curIdx >= 0) curIdx + 1 else 0, epg) }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `) { LiveInfoBlock(curItem, cur.archive?.chTitle ?: cur.title, if (curIdx >= 0) curIdx + 1 else 0, epg) }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `fun resolve(stored: String?, former: String?): List<String>` in `app/src/main/java/com/ipvio/stream/PlayerButtonsLogic.kt`
 - Marker: `SettingHit("Player-Tasten (Live TV)", 8,` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Test steps (**not device tested**, Fire TV, phone): 1. A live channel, OK: the layout as above, on a bright and on a dark picture. 2. Move over the keys and Up to "Recently watched". 3. Settings > Live TV: add "Score overlay", change the order: the player follows. 4. Somebody who had chosen keys before still has them, without "Score overlay". 5. Reset the Live TV page: the default keys. 6. Back up and restore. 7. Phone: every key can be tapped, "Channel list" and "TV guide" included.
@@ -4855,7 +4855,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `fun kidsHub(keyWorks: Boolean): Boolean = mayLoad(keyWorks) && kids && consentKids` in `app/src/main/java/com/ipvio/stream/SmartCatPrefsLogic.kt`
 - Marker: `if (v && !s.consentKids) askKids = true` in `app/src/main/java/com/ipvio/stream/SmartCatSettingsBlock.kt`
 - Marker: `if (SmartCatPrefsLogic.loosensKids(s, after) && Parental.hasPinFor(ctx, Profiles.active))` in `app/src/main/java/com/ipvio/stream/SmartCatSettingsBlock.kt`
-- Marker: `if (run(store, s.lists(), refresh) && s.kidsHub(true)) ages(store)` in `app/src/main/java/com/ipvio/stream/SmartCatFetch.kt`
+- Marker: `} else if (run(store, s.lists(), refresh, skip, beforeAges = true)) {` in `app/src/main/java/com/ipvio/stream/SmartCatFetch.kt`
 - Marker: `): Boolean = stored != null && SmartCatLogic.isKids(genres, stored.age, limit, showUnrated && adultListLoaded, blocked)` in `app/src/main/java/com/ipvio/stream/KidsHubLogic.kt`
 - Marker: `val pageHero = if (hub) heroItems.filter(hubFilter) else heroItems` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (**not device tested**): 1. Update with the smart categories on: the menu is as before; no new requests. 2. Settings > "Smart categories" > "Kids hub": "Counting requests" and then a dialog with a number; "Cancel": still off. 3. Agree: "Kids" appears after "Anime"/"Series"; the line "n of m age ratings have been requested" counts up and the hub fills. 4. Every row, the big picture, "All kids titles" and "Categories" hold only suitable titles; spot-check ratings of 20 titles on their title page. 5. Set "Highest age" to FSK 0: titles rated 6 and higher are gone. 6. Set a profile PIN, then raise the age or switch unrated titles on: the PIN is asked; a wrong PIN changes nothing; lowering needs no PIN. 7. "Reset this page" with a PIN and age 0: the age stays 0. 8. An adult category and a private category are nowhere in the hub. 9. Play something while ratings load: the counter stands still. 10. Large playlist (database mode): older kids titles appear. 11. Switch the hub off: the entry is gone.
@@ -5030,7 +5030,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `AutoStartGuide.open = true` in `app/src/main/java/com/ipvio/stream/AutoStartUi.kt`
 - Marker: `AutoStartGuideHost()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
 - Marker: `android.settings.action.MANAGE_OVERLAY_PERMISSION` in `app/src/main/AndroidManifest.xml`
-- Marker: `c.startActivity(Intent(c, MainActivity::class.java)` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `c.startActivity(Intent(c, AppActivity::class.java)` in `app/src/main/java/com/ipvio/stream/General.kt`
 - Test steps (**not device tested**): 1. Android TV emulator (API 34), permission missing: Settings > General, switch "Open when the device is switched on" on: a system page or, after at most a few seconds, the instructions window. 2. Run the adb command shown, go back to the app: "Permission granted", window closed. 3. Restart the emulator (cold boot, or `adb reboot`): the app opens by itself. 4. Phone: "Open setting" opens the system page; allow, go back: the line shows the check mark. 5. Fire TV: note which of the two happens.
 - JVM `AutoStartLogicTest`, `DictT493Test`.
 
@@ -5070,7 +5070,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-710 Ready-made designs: complete looks and colour designs (T-497)
 
-- Expected: Settings > "Design and color" > "Ready-made designs" lists the group "Complete designs" (Clear view, Neon night, Velvet hall, Floodlight, Terminal, Sage, Candy, Cockpit) above "Colours only" (the seven former designs). A marked design is shown in the preview at once and nothing is stored; Back or leaving the row drops it. OK stores it, "Undo" restores everything. A complete design sets colour theme, background, style, font, text size, focus look, menu, start page and cards; animations, display size and custom colours stay. A colour design sets colour theme and background only. The text below the preview lists what would change. Nothing changes by itself after an update. Stored numbers of colour themes, backgrounds and styles are unchanged (new backgrounds are appended).
+- Expected: Settings > "Design and color" > "Ready-made designs" lists the group "Complete designs" (Clear view, Neon night, Velvet hall, Floodlight, Terminal, Sage, Candy, Cockpit) above "Colours only" (the seven former designs and, since T-714, eight more: Northern lights, Cherry blossom, Campfire, Lemonade, Fog, Espresso, Wine cellar, Lagoon). A marked design is shown in the preview at once and nothing is stored; Back or leaving the row drops it. OK stores it, "Undo" restores everything. A complete design sets colour theme, background, style, font, text size, focus look, menu, start page and cards; animations, display size and custom colours stay. A colour design sets colour theme and background only. The text below the preview lists what would change. Nothing changes by itself after an update. Stored numbers of colour themes, backgrounds and styles are unchanged (new backgrounds are appended).
 - Marker: `fun applyDesign(c: Context, d: Look.ReadyDesign)` in `app/src/main/java/com/ipvio/stream/Store.kt`
 - Marker: `class Full(val style: Int, val values: StyleLogic.Values` in `app/src/main/java/com/ipvio/stream/ReadyDesignLogic.kt`
 - Marker: `StudioHeading("Komplette Designs")` in `app/src/main/java/com/ipvio/stream/StudioPages.kt`
@@ -5218,11 +5218,11 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-784 Colour keys: actions for the running player (T-506)
 
-- Expected: each colour key (press and hold) can also run: technical info, end time on/off, subtitles on/off, search subtitles online, next audio track, change picture format, next sleep timer step, score overlay settings, channel list, TV guide and favorite for the running channel. Without a running player these do nothing.
+- Expected: each colour key (press and hold) can also run: technical info as a popup or staying (B-1124), end time on/off, subtitles on/off, search subtitles online, next audio track, change picture format, next sleep timer step, score overlay settings, channel list, TV guide and favorite for the running channel. Without a running player these do nothing.
 - Marker: `PLAYER_INFO("pinfo"` in `app/src/main/java/com/ipvio/stream/ColourKeyLogic.kt`
 - Marker: `LaunchedEffect(RemoteNav.playerRequest)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**): assign several of them on the phone (Setup > Color keys), play a film and a channel, press each key.
-- Status: **not device tested**. JVM `PlayerInfoLogicTest`.
+- Status: **not device tested**. JVM `ColourKeyLogicTest`.
 
 ### B-785 Phone: search subtitles online (T-506)
 
@@ -5233,12 +5233,12 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Test steps (**not device tested**, needs an API key): start a film, open the sheet on the phone, search, pick a hit; restart the film: the subtitle is on again. During Live TV the entry is not there.
 - Status: **not device tested**. JVM `SubPickLogicTest`.
 
-### B-786 Phone: the remote tab fits on one screen (T-506)
+### B-786 Phone: the remote tab keeps its normal size (T-658, replaces "fits on one screen" of T-506)
 
-- Expected: the "Remote" tab needs no scrolling on a usual phone (tested 381 × 750 and 360 × 640 in Chromium); short screens get smaller parts.
-- Marker: `.mid,.dpad{max-width:min(248px,31vh)}` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
-- Test steps (**not device tested**): open the page on the phone with nothing playing, with a film and with a channel.
-- Status: **not device tested**. Seen in Chromium.
+- Expected: the parts of the "Remote" tab have the same size on every phone height; on a short screen the tab scrolls instead of shrinking.
+- Marker: `.mid{position:relative;width:100%;max-width:248px;justify-self:center}` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
+- Test steps (**not device tested**): open the page on the phone with nothing playing, with a film and with a channel; the arrow pad and buttons are full size and everything is reachable by scrolling above the bottom bar.
+- Status: **not device tested**.
 
 ### B-635 Phone remote: now playing card, tracks on the phone, quick start bar, touchpad (T-382)
 
@@ -5370,7 +5370,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 - Expected: a movie or episode that buffers on after the last automatic reconnect shows "The provider has stopped sending data." with "Try again", "Other source" (only with more than one source) and "Back". Final playback errors, an unavailable archive show and a portal that gives no address show the same buttons; live channels also "Previous channel" when there is one. The focus is on "Try again"; it opens the title anew at the place reached (live: the live picture). Left and Right move between the buttons; at the two ends, and with Up and Down, the keys keep their meaning in the player. When data arrives after all, the message disappears by itself. Live channels go on reconnecting without limit. When a Stalker portal gives no address for a channel, the channel before stops. In Boomer mode there are no buttons. Since T-543 a live channel that never starts shows the buttons while the reconnects go on (B-823).
 - Marker: `PlayerRecoveryLogic.Stall.GIVE_UP -> if (!stuck) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `stuck && !Boomer.enabled -> stuckFocus.requestFocus()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `stuck && !SimplePlayer.on -> stuckFocus.requestFocus()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `fun choices(live: Boolean, sources: Int, previousChannel: Boolean): List<Choice>` in `app/src/main/java/com/ipvio/stream/PlayerRecoveryLogic.kt`
 - Test steps: 1. Movie, then cut the provider for good: after the retries the message with the buttons appears. Restore the provider, OK: the movie goes on where it was. 2. Channel that no longer exists: message with buttons, nothing plays, Back leaves. 3. Stalker portal, zap to a channel for which the portal gives no address: message, the channel before is silent. 4. Left at "Try again" on a live channel: channel list; Right at the last button: TV guide.
 - Status: steps 1 to 3 emulator tested (Android TV, mock provider, 23 Dec 2026); step 4, "Other source", "Previous channel" and a real device **not tested**.
@@ -5710,7 +5710,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `val shows by liveShows(item, clock, restMs = 150)` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
 - Marker: `val shows by key(c.id) { liveShows(c, clock) }` in `app/src/main/java/com/ipvio/stream/LiveNow.kt`
 - Marker: `owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED)` in `app/src/main/java/com/ipvio/stream/LiveClock.kt`
-- Marker: `val i = LiveListLogic.rowOf(list, variantsOf, id) { it.id }` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `val i = LiveListLogic.rowBack(list, variantsOf, id, LiveVariantPick.last) { it.id }` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
 - Marker: `if (restore.sel in names) { hot = restore.sel; sel = restore.sel }` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
 - Marker: `if (focusOk(req)) return@launch   // T-568` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
 - Marker: `if (focusGranted(req)) return@launch` in `app/src/main/java/com/ipvio/stream/PlayerGuide.kt`
@@ -6424,7 +6424,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 ### B-930 The TV guide switches are in the backup (T-625)
 - Expected: "own guide first" and "guide logos" are carried by every backup. An older backup without them changes nothing.
 - Marker: `"ipvio_epg"` in `app/src/main/java/com/ipvio/stream/Backup.kt`
-- Marker: `"ipvio_epg" to flags("own_first", "guide_logos")` in `app/src/main/java/com/ipvio/stream/BackupCheckLogic.kt`
+- Marker: `"ipvio_epg" to flags("own_first", "guide_logos", "tz_auto")` in `app/src/main/java/com/ipvio/stream/BackupCheckLogic.kt`
 - Test steps (**not device tested**): manual test steps 1 and 4.
 
 ### B-931 The own guide address is never in a readable backup (T-625)
@@ -6561,7 +6561,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `val minutes = TapLogic.effectiveRewindMin(LiveSettings.timeshift, LiveSettings.rewindMin)` in `app/src/main/java/com/ipvio/stream/LiveTap.kt`
 - Marker: `p.getInt("ts_min", 0)` in `app/src/main/java/com/ipvio/stream/LiveTimeshift.kt`
 - Marker: `LiveSettings.setRewindMin(ctx, 0)` in `app/src/main/java/com/ipvio/stream/SettingsReset.kt`
-- Marker: `ints("mb", "dir", "pad", "ts_min", "ts_dir")` in `app/src/main/java/com/ipvio/stream/BackupCheckLogic.kt`
+- Marker: `ints("mb", "dir", "pad", "ts_min", "ts_dir", "names_zone")` in `app/src/main/java/com/ipvio/stream/BackupCheckLogic.kt`
 - Test steps (**not device tested**): 1. Update an installation: "Rewind time" shows "By buffer size". 2. Choose 4 h, switch rewinding off, record a channel for ten minutes: the storage used stays about the recording plus the buffer size. 3. "Reset" on the Live TV page: "By buffer size". 4. Export a backup with 2 h, reset, restore: 2 h.
 
 ### B-950 Live buffer on a full or failing storage, and after a long pause (T-527)
@@ -6771,7 +6771,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-974 The phone moves to the content choice by itself after sending a playlist (T-648)
 
-- Expected: on a TV with "Choose content before loading" on, the answer to "Send to TV" (and to a playlist file upload) on the "Add playlist" phone page stays open and says the playlist is loading. As soon as the TV asks for the content, the same page opens `/choose` on the port of the choice server, without a new scan or code, and the QR card on the TV closes. The address is given out once, only to the page that sent this playlist and only within 15 minutes. It needs the 4-digit code, and asking does not reset the failed attempts. The page says "Sent. Now look at the TV." when the load ends without a question, fails, is cancelled or answered on the TV first, after 15 minutes, or when the TV stops answering. No waiting page: the switch is off, the playlist has a stored choice, the main device is a phone or tablet, or the playlist was sent from the remote page (`/r`). The choice on the TV and scanning its QR code work as before (B-379).
+- Expected: on a TV with "Choose content before loading" on, the answer to "Send to TV" (and to a playlist file upload) on the "Add playlist" phone page stays open and says the playlist is loading. As soon as the TV asks for the content, the same page opens `/choose` on the port of the choice server, without a new scan or code, and the QR card on the TV closes. The address is given out once, only to the page that sent this playlist and only within 15 minutes. It needs the 6-digit code, and asking does not reset the failed attempts. The page says "Sent. Now look at the TV." when the load ends without a question, fails, is cancelled or answered on the TV first, after 15 minutes, or when the TV stops answering. No waiting page: the switch is off, the playlist has a stored choice, the main device is a phone or tablet, or the playlist was sent from the remote page (`/r`). The choice on the TV and scanning its QR code work as before (B-379).
 - Marker: `"GET /send/status" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Marker: `receiver.follow = { inp ->` in `app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt`
 - Marker: `PhoneHandover.shared.offer(ask.url, server.port, server.code)` in `app/src/main/java/com/ipvio/stream/ContentChoiceScreen.kt`
@@ -6843,3 +6843,719 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `SettingsTabs(SettingsTabLogic.LIVE, "live")` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Test steps (**not device tested**): see `docs/tasks/T-656-settings-tabs.md`.
 - Status: JVM tests `SettingsTabLogicTest`, `DictT656Test`; **not device tested**.
+
+### B-989 Kids hub: age ratings come before the rest of the lists (T-661)
+
+- Expected: with the Kids hub on, the age ratings are asked as soon as every list has its first pages and the "adult animation" list is complete; the hub fills while the remaining list pages wait. With the hub off, the lists load as before.
+- Marker: `if (beforeAges && limit == MAX_PAGES && c.key != CollectionRules.ADULT_ANIMATION_LIST) continue` in `app/src/main/java/com/ipvio/stream/SmartCatLogic.kt`
+- Marker: `run(store, s.lists(), false, skip)` in `app/src/main/java/com/ipvio/stream/SmartCatFetch.kt`
+- Test steps: 1. Switch the Kids hub on with a fresh install and a TMDB key, leave the app idle. 2. The line "n of m age ratings have been requested" appears in Settings > Genres & categories > "Smart categories" long before all list pages are loaded, and "Kids" shows titles. 3. No adult animation appears in "Kids".
+- Status: JVM `SmartCatLogicTest`; **not device tested**.
+
+### B-986 A relay script address with an HLS playlist in a parameter plays as HLS (T-657)
+
+- Expected: an address whose path ends in ".php" and that has a parameter with a web address ending in ".m3u8" is opened as HLS, in the player, the live preview and the second picture. Addresses ending in ".m3u8" and all other addresses behave as before.
+- Marker: `private fun forwardsPlaylist(query: String)` in `app/src/main/java/com/ipvio/stream/HlsLogic.kt`
+- Marker: `val hlsType = if (HlsLogic.isHls(clean))` in `app/src/main/java/com/ipvio/stream/PlayerStream.kt`
+- Test steps: 1. Add `https://iptv-org.github.io/iptv/languages/ron.m3u`. 2. Start a channel whose address is `rundle.tv/proxy5.php?src=….m3u8` (the diagnostics or the list file show the address): it plays if the server is up. 3. A normal `.m3u8` channel and an Xtream channel still play.
+- Status: JVM test `HlsLogicTest`; **not device tested**.
+
+### B-987 Categories page: further playlists stay after leaving and returning (T-659)
+
+- Expected: the categories of Movies and Series show every ticked playlist, also after a title page, a title list or the player, and when a playlist was ticked or finished loading while the page was open or left.
+- Marker: `CatRebuildLogic.stale(start.builtFor, areaVer, srcNames)` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `onRebuilt = { cats = it }` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps (**not device tested**): see `docs/tasks/T-659-categories-lose-further-playlist.md`.
+- Status: JVM test `CatRebuildLogicTest`; **not device tested**.
+
+### B-988 Player: a 4K TV with Full HD menus counts as a 4K screen (T-660)
+
+- Expected: on a TV whose display modes end at 1080p but whose system states a 4K panel, "This device:" (Settings > Player > Source & quality) says "4K screen", and with a 4K decoder "Automatic (suits this device)" starts the 4K source of a movie. Phones, tablets and Full HD TVs behave as before.
+- Marker: `listOf("vendor.display-size", "sys.display-size")` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Marker: `QualityLogic.screenHeight(modes, tv, panel)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Test steps (4K TV): 1. Settings > Player > Source & quality: the line "This device:" says "4K screen". 2. Play a movie that has a 4K and another source: no notice at the start, the stream info shows 4K.
+- Status: JVM tests `PlaybackLogicTest`; step 1 checked on an Android TV 11 with a 4K panel, step 2 (4K playback) **not tested**.
+
+### B-990 Category and genre rows start with the newest titles, like their "Show all" page (T-663)
+
+- Expected: on Movies and Series the rows of the provider categories or automatic genres, and on Home the genre rows of movies and series, show the first 60 titles in the order of the "Recently added" sort: newest first by the provider's added date; without any date the last titles of the list first. With that sort, "Show all" of the row starts with the same titles. The number next to "Show all" is still the size of the whole group. The order of the rows themselves, "Recently added", "Top rated" and the collections are unchanged. With another default sort (Settings > View) "Show all" follows that setting, the row stays newest first.
+- Marker: `fun <T> groupRows(groups: Map<String, List<T>>, n: Int = ROW_CARDS, added: (T) -> Long): Map<String, List<T>> =` in `app/src/main/java/com/ipvio/stream/RecentSortLogic.kt`
+- Marker: `val movieNew = RecentSortLogic.groupRows(movieG) { it.added }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `val row = p.groupNew[g] ?: l   // T-663` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `val genNewM: Map<String, List<Item>> = RecentSortLogic.groupRows(genM.orEmpty()) { it.added }` in `app/src/main/java/com/ipvio/stream/HomeDb.kt`
+- Test steps (TV): 1. Movies: scroll to a category row, note its first five titles, choose "Show all" (sort "Recently added"): the same titles in the same order. 2. The same on Series. 3. Home with a genre row of movies or series: the same. 4. Open a title from the row, press Back: the same card has the focus. 5. A playlist without added dates (plain M3U): row and "Show all" start with the same titles. 6. A playlist with more than 60,000 movies and series and automatic genres: steps 1 and 3.
+- Status: JVM test `RecentSortLogicTest.groupRows_startLikeTheirShowAllPage`; steps 1, 2 and 4 device tested on a Smart TV Pro (27 Dec 2026, two movie categories and one series category); steps 3, 5 and 6 **not device tested**.
+### B-992 Grid view of the title lists: details strip above the posters (T-665)
+
+- Expected: on TV, a list of movies or series in the "Grid" view shows between the filters and the posters a strip of fixed height with the title, the facts (year, genre, length or seasons, age rating, ratings) and two lines of the description of the highlighted title, its picture at the end (no picture with "Weak device"). The strip follows the cursor after a rest of 0.3 seconds, takes no focus and does not scroll. The number of posters per row follows "Titles per row", as before. OK opens the title, Back returns to its card, Up from the first row reaches the filters. No strip in the "Cinema" view, for channels, and on phones and tablets.
+- Marker: `if (GridInfoLogic.shows(isTouch(), browseKind) && list.isNotEmpty()) GridInfo(state, list)` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Marker: `fun shows(touch: Boolean, kind: Kind?): Boolean = !touch && (kind == Kind.MOVIE || kind == Kind.SERIES)` in `app/src/main/java/com/ipvio/stream/GridInfoLogic.kt`
+- Test steps (TV): 1. Movies > a category > "Show all", quick settings at the end of the filter row: "View" = "Grid". The strip shows the first title. 2. Move right and down: the strip follows after a short rest, the posters do not jump. 3. Hold Down: scrolling stays smooth, the strip changes when the cursor rests. 4. OK, then Back: the same card. 5. Up from the first row: the filters; Down: the same title. 6. "Titles per row" = 5, 8 and 10: at least one full row is visible. 7. The same on Series. 8. A title without a description or picture: no gap, no error. 9. "View" = "Cinema": as before.
+- Status: JVM test `GridInfoLogicTest`; steps 1 to 5 and 7 device tested on a Smart TV Pro (27 Dec 2026, 8 titles per row, focus on the filters with "Sort"); steps 6, 8 and 9 **not device tested**.
+### B-993 Kids hub: titles recognised late are rated in the same loading (T-666)
+
+- Expected: with the Kids hub on, after the remaining list pages the loading waits until the genre detection of the current playlist has ended and then asks the age ratings of the titles that are new since. It does not wait for the daily metadata refresh. Titles that already have a fresh rating are not asked again.
+- Marker: `Classifier.awaitDetection()` in `app/src/main/java/com/ipvio/stream/SmartCatFetch.kt`
+- Marker: `run(app, items, vod, dbTotal) { pass.complete(Unit) }` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Test steps: 1. Kids hub on, add a playlist whose genres are not detected yet, leave the app idle. 2. After the genre detection badge is gone, the line "n of m age ratings have been requested" in Settings > Genres & categories > "Smart categories" starts again with the number of the late titles and reaches it; those titles appear in "Kids" without a restart of the app.
+- Status: JVM `PassSignalTest`; **not device tested**.
+### B-991 Sports Hub: all ESPN leagues load, not only cricket (T-664)
+
+- Expected: games, tables, match details, teams, players and news of the ESPN leagues load from the address that answers. The league page asks for top players only for soccer.
+- Marker: `private const val BASE = "https://site.web.api.espn.com/apis"` in `app/src/main/java/com/ipvio/stream/EspnLogic.kt`
+- Marker: `!EspnLogic.hasLeaders(l.path)` in `app/src/main/java/com/ipvio/stream/SportLeague.kt`
+- Test steps: see `docs/tasks/T-664-espn-address-refused.md`.
+- Status: JVM test `EspnLogicTest`; games, tables and the game page checked on an Android 14 TV; team page, player page and top scorers **not device tested**.
+
+### B-994 Phone pages: 6-digit code, requests of other web pages are refused (T-667)
+
+- Expected: every phone server shows a 6-digit code on the TV, and every phone page takes 6 digits. A phone that stored an old 4-digit code is asked again. A POST whose "Origin" is not the TV page itself, and a request that the browser marks as "cross-site" and that is a POST, carries a code or goes to `/api/`, gets 403: it reaches no action and counts no code attempt. The waiting page of `/send` still moves to `/choose` on the second port. A form body that stops before its stated length is not used. The five-attempt lock holds also for requests at the same time.
+- Marker: `fun foreignRequest(` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
+- Marker: `(100_000 + rnd.nextInt(900_000))` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
+- Marker: `@Synchronized` in `app/src/main/java/com/ipvio/stream/PhoneGateLogic.kt`
+- Test steps (TV and phone, same Wi-Fi): 1. Open the phone remote: the TV shows 6 digits; type them on the phone, search and start a title. 2. "Add playlist": send an M3U link; with "Choose content before loading" on, the page moves on to the content choice. 3. Upload a playlist file and a backup. 4. Settings > API keys > "Enter on phone" and "Edit with phone": save once. 5. Five wrong codes: locked for one minute.
+- Status: JVM `PhoneImportTest`; **not device tested**.
+
+### B-995 A backup with playlists is encrypted with a password typed on the TV (T-668)
+
+- Expected: "Save backup with playlists …" first asks twice for a password of at least 8 characters, then opens the file picker; the file holds no login in readable form. Over Wi-Fi the download with playlists works only after "Release playlists with a password" on the TV, otherwise the phone is told so. Restoring such a file (file picker, "Add playlist" screen, phone upload) asks for the password on the TV; a stored sync password is tried first. A wrong password changes nothing. A backup written before, with plain playlists, still restores without a question. The backup without playlists is unchanged.
+- Marker: `require(password != null)` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Marker: `fun restoreWithStored(` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Marker: `playlistsLocked()` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
+- Marker: `fun RestorePasswordDialog(` in `app/src/main/java/com/ipvio/stream/BackupPasswordUi.kt`
+- Test steps (TV; second device or clean install): 1. Settings > Backup > File: save with playlists, set a password, open the file on a computer: no server address, user or password readable. 2. Restore it: wrong password (nothing changes), then the right one (playlists are there). 3. Wi-Fi tab: start, try the download with playlists before and after releasing on the TV. 4. Upload that file from the phone on the "Add playlist" screen: the TV asks for the password. 5. Restore a backup made with the previous version. 6. D-pad: the focus starts in the first field and reaches both buttons; check on a phone too.
+- Status: JVM `BackupPasswordLogicTest`, `BackupRoundTripTest`, `PhoneImportTest`, `DictT668Test`; **not device tested**.
+
+### B-1100 The further live sync areas are off until switched on (T-690)
+
+- Expected: Seven switches under "Sync more areas" in Settings > System > Backup > Google Drive, all off. With all off the live sync behaves as before.
+- Marker: `val ext = ExtSync.record(c, false)` in `app/src/main/java/com/ipvio/stream/LiveSync.kt`
+- Marker: `PLAYLISTS("auto_x_playlists")` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Test steps: 1. Update a device with live sync on: the switches are off, favorites and history sync as before. 2. D-pad: the focus reaches every switch and leaves the list up and down.
+- Status: JVM `ExtSyncLogicTest`, `DictT690Test`; **not device tested**.
+
+### B-1101 Changes of other devices are written at the next start, never while the app runs (T-690)
+
+- Expected: In the areas of B-1100 the app only records and uploads while running. The Drive tab says "Changes from other devices are waiting." with "Restart now"; after the start they are there. A safety copy is written first; "Undo last applied changes" puts it back.
+- Marker: `ExtSync.applyAtStart(this)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `fun saveSyncSafety(` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Test steps: Two TVs A and B with the same Google account and sync password, live sync on. 1. Switch "Hidden categories and channels" on on both. 2. Hide a category on A. 3. Within two minutes B shows the note; "Restart now": the category is hidden. 4. "Undo last applied changes": it is shown again, on A too after A restarts.
+- Status: JVM `ExtSyncLogicTest.recordingWritesNothing`; **not device tested**.
+
+### B-1102 Playlists and logins travel only encrypted and are never removed by the sync (T-690)
+
+- Expected: With "Playlists and logins" and a sync password, added and renamed playlists reach the other device. Removing one removes it only there. Without a password or with another one, nothing of them is read or changed and the Drive tab says why.
+- Marker: `secret = true` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Marker: `fun applySynced(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Test steps: Two TVs A and B with the same Google account and sync password, live sync on. 1. Add an Xtream playlist on A, restart B: it is there and loads. 2. Open the live file in Drive: no server, user or password readable. 3. Remove it on A, restart B: B keeps it; A does not get it back. 4. Set another password on B: the note about the password appears, nothing changes.
+- Status: JVM `ExtSyncLogicTest`; **not device tested**.
+
+### B-1103 Hidden items and own lists of two devices are joined; removing travels (T-690)
+
+- Expected: Entries made on different devices are all kept. An entry removed on one device is removed on the other after its next start. Private categories stay private on a profile with a PIN.
+- Marker: `class ChannelLists : Codec` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Marker: `private fun keepRemovals(` in `app/src/main/java/com/ipvio/stream/ExtSync.kt`
+- Test steps: Two TVs A and B with the same Google account and sync password, live sync on. 1. Hide different categories on A and B, restart both: both are hidden on both. 2. Show one again on A: after restarts it is shown on B. 3. The same with an own channel list. 4. Profile with PIN on B: make a private category public on A: it stays private on B.
+- Status: JVM `ExtSyncLogicTest`; **not device tested**.
+
+### B-1104 Order, TV guide choices and settings follow; device settings stay (T-690)
+
+- Expected: The newer change wins. A device switching an area on takes the values of the others. Screen fit, text size, cards per row, sound and decoder settings and autostart never change by sync.
+- Marker: `private val GENERAL_KEYS` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Marker: `class Order(private val key: String)` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Test steps: Two TVs A and B with the same Google account and sync password, live sync on. 1. Set screen fit and text size differently. 2. Change subtitle language and category order on A, restart B: both follow; screen fit and text size on B are unchanged. 3. Choose a guide channel on A: B shows it after a restart.
+- Status: JVM `ExtSyncLogicTest`; **not device tested**.
+
+### B-1105 Profiles are added and renamed, never removed by the sync (T-690)
+
+- Expected: With "Profiles", a new profile and a new name reach the other device at its next start. Removing a profile affects only that device. A Kids profile (T-688) takes no part in these areas: it is not sent to other devices, and a normal profile with the same number does not change it.
+- Marker: `fun syncedProfiles(` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Marker: `class ProfileNames : Codec` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Marker: `fun reload(c: Context)` in `app/src/main/java/com/ipvio/stream/Profiles.kt`
+- Test steps: Two TVs A and B with the same Google account and sync password, live sync on. 1. Add a profile on A, restart B: it is in the picker. 2. Remove it on A, restart B: B still has it. 3. Once Kids profiles exist (T-688): add one on A, restart B: it is not in the picker of B.
+- Status: JVM `ExtSyncLogicTest.profilesAreAddedAndRenamedButNeverRemoved`, `ExtSyncLogicTest.aKidsProfileNeitherLeavesNorIsChanged`; **not device tested**.
+
+### B-1106 Older app versions keep working with the same live files (T-690)
+
+- Expected: The new data is in the fields "ext" and "secure"; "logs" is unchanged.
+- Marker: `.put("ext", ext.ext).put("secure", ext.secure)` in `app/src/main/java/com/ipvio/stream/LiveSync.kt`
+- Test steps: One TV with the previous release, one with this one, live sync on: favorites and history still travel both ways; the old TV shows no error.
+- Status: JVM `ExtSyncLogicTest.olderVersionsAndUnknownAreasAreIgnored`; **not device tested**.
+
+### B-1107 Restoring a backup never removes anything on other devices through the new areas (T-690)
+
+- Expected: After a restore the other devices keep their entries; the restored values count as new.
+- Marker: `ExtSync.afterRestore(c, data)` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Test steps: Two TVs A and B with the same Google account and sync password, live sync on. Areas on. Restore an older backup on A, restart B: B lost nothing.
+- Status: JVM `ExtSyncLogicTest.restoreNeverRemovesOnOtherDevicesAndTheRestoredValueCounts`; **not device tested**.
+
+### B-1090 Kids profile: own screen with kids titles and picked channels only (T-688)
+
+- Expected: A Kids profile shows "Movies", "Series", "Search", "Continue watching" (once something was watched) and "Live TV" (only with picked channels). No sidebar, settings, detail page, trailer, download or recording list. Only movies and series within the highest age; adult titles never.
+- Marker: `else if (Kids.active) Box(Modifier.fillMaxSize()) { KidsRoot(); AppToastHost() }` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `SmartCatTitles.hub(` in `app/src/main/java/com/ipvio/stream/KidsScreen.kt`
+- Test steps: (TV and phone) 1. With a TMDB key and a main PIN: add a Kids profile, age 6, pick two channels, allow age ratings. 2. Switch to it, wait for the ratings. 3. Browse every tab; no title above the age. 4. Search for an adult film: nothing. 5. Play a movie, a series episode and a channel.
+- Status: JVM `KidsLogicTest`; **not device tested**.
+
+### B-1091 Kids profile: leaving asks for the main PIN, choosing it asks for none (T-688)
+
+- Expected: "Leave Kids profile" and choosing another profile on "Who's watching?" ask for the PIN of the main profile; choosing a Kids profile asks for none. No 10-second hold, no "forgot PIN". Back and Home leave the app, not the profile; after an app or device restart the Kids profile is still the profile.
+- Marker: `if (from in kids) {` in `app/src/main/java/com/ipvio/stream/KidsLogic.kt`
+- Marker: `Kids.mainHasPin(ctx)) leaving = true` in `app/src/main/java/com/ipvio/stream/KidsScreen.kt`
+- Test steps: 1. Switch into the Kids profile from the Profiles page: no PIN. 2. "Leave": wrong PIN, five times (locked one minute), then the right one. 3. Force stop, restart the device: Kids profile again. 4. "Ask at start" on: choose the main profile on the picker: PIN. 5. Hold Back for 10 seconds: no way out.
+- Status: JVM `KidsLogicTest`; **not device tested**.
+
+### B-1092 Kids profile: nothing from outside opens the app around it (T-688)
+
+- Expected: In a Kids profile the phone remote is not started, colour keys do nothing, the "Watch Next" and recommendation rows on the TV home screen are cleared, and reminder or other notifications only bring up the Kids screen. No update dialog and no sports alerts.
+- Marker: `if (colour >= 0 && (Kids.active ||` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `General.watchNext && !Kids.active` in `app/src/main/java/com/ipvio/stream/WatchNext.kt`
+- Marker: `General.recommendRow && !Kids.active` in `app/src/main/java/com/ipvio/stream/PreviewRow.kt`
+- Test steps: 1. With "Continue watching" and recommendations on the TV home screen: switch to the Kids profile and press Home: the rows are gone. 2. Set a reminder in the adult profile, switch to Kids, tap the notification: the Kids screen. 3. Colour keys: nothing. 4. Open the phone remote address of earlier: not reachable.
+- Status: JVM `KidsLogicTest`; **not device tested**.
+
+### B-1093 Kids profile: the player has no menus (T-688)
+
+- Expected: The player of a Kids profile behaves like the one of Simple Mode: no control bar, guide, channel list or menu; Left and Right switch only among the picked channels.
+- Marker: `val on: Boolean get() = Boomer.enabled || Kids.active` in `app/src/main/java/com/ipvio/stream/Kids.kt`
+- Marker: `mutableStateOf(!Kids.active)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps: 1. Play a channel: OK, Menu, Info, Up, Down, digits, long OK: no menu opens. 2. Zap past the last picked channel: it wraps among them. 3. Play a movie: OK pauses, Left and Right jump. 4. On a phone: tap and double tap open no bar.
+- Status: JVM `KidsLogicTest`; **not device tested**.
+
+### B-1094 Kids profile: creation warns and offers a main PIN (T-688)
+
+- Expected: Adding a Kids profile explains it, says that a forgotten PIN has no way out in the app, and without a main PIN says that the lock cannot work and offers to set one (only the PIN; "Hide adult content" of the main profile is not changed). With a main PIN, every change to a Kids profile asks for it, and deleting it too.
+- Marker: `Parental.setPinOnly(ctx, 0, p)` in `app/src/main/java/com/ipvio/stream/KidsSettings.kt`
+- Marker: `class KidsGate(` in `app/src/main/java/com/ipvio/stream/KidsSettings.kt`
+- Marker: `if (isKids) gate.run(remove) else remove()` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Test steps: 1. Main profile without PIN: add a Kids profile, both ways. 2. With PIN: from another unlocked profile change the age and delete the Kids profile: PIN asked. 3. D-pad through both windows.
+- Status: JVM `KidsLogicTest`; **not device tested**.
+
+### B-1095 Ask for the PIN at start, also for the last used profile (T-688)
+
+- Expected: Off by default. On: at app start "Who's watching?" shows and a profile with a PIN asks for it, also the one used last; a Kids profile needs none. Off: as before.
+- Marker: `askAdultPin = m.getBoolean("strict", false)` in `app/src/main/java/com/ipvio/stream/Profiles.kt`
+- Marker: `atStart && strict && hasPin(to)` in `app/src/main/java/com/ipvio/stream/KidsLogic.kt`
+- Test steps: 1. Setting off: start as before. 2. On: close the app completely, start, choose the main profile: PIN. 3. "Ask at start" off and setting on: still asked.
+- Status: JVM `KidsLogicTest`; **not device tested**.
+
+### B-1096 A restore never locks a device in a Kids profile (T-688)
+
+- Expected: The PIN is never in a backup. A restore keeps the device out of a Kids profile even if the backup was made in one; the mark, picked channels and age come back. Without a main PIN nothing is locked. The consent for age ratings has to be given again on a new device.
+- Marker: `KidsLogic.activeAfterRestore(` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Marker: `"ipvio_kidslive"` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Test steps: 1. Back up, clear app data, restore: no PIN is asked, the Kids profile is there, the parent allows the age ratings again. 2. Restore on a device with its own main PIN.
+- Status: JVM `KidsLogicTest`, `BackupRoundTripTest`; **not device tested**.
+
+### B-1070 Broken Live TV channels get a weekly retry; the portal title index asks two pages at once (T-684)
+
+- Expected (switch): "Retry broken channels" under Settings > Player is off by default; while it is off nothing is tried, and switching it off stops a running try. "Clear list" keeps the switch, the page reset turns it off.
+- Expected (retry, switch on): only Live TV channels of the loaded list that are marked as broken, each at most once a week, one at a time, at most 20 per run, at most one finished run a day. A channel that answers loses its mark and shows again with "Hide broken titles" on. A failed try never changes the mark. Nothing is tried while something plays (player, preview, second picture, recording, live buffer, download), a list loads, a portal search runs, the app is not in front or the device is offline; a running try stops when one of these starts. 429, 458 or 509 end the run, as do three refused (401, 403) or unanswered tries in a row.
+- Expected (index): two pages of one category at once, kept in page order, with one portal session; after "429" or a missing answer one at a time for the rest of the run. The first 40 pages of a run are read one at a time, and the diagnostics log shows the time per page for both.
+- Marker: `DeadRetry.start(ctx)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `if (!DeadLinks.retry) return` in `app/src/main/java/com/ipvio/stream/DeadRetry.kt`
+- Marker: `AppNav.playing || AppNav.smallPlayers.get() > 0` in `app/src/main/java/com/ipvio/stream/DeadRetry.kt`
+- Marker: `AppNav.smallPlayers.incrementAndGet()` in `app/src/main/java/com/ipvio/stream/LivePreview.kt`
+- Marker: `AppNav.smallPlayers.incrementAndGet()` in `app/src/main/java/com/ipvio/stream/DualView.kt`
+- Marker: `StalkerApi.indexPages(` in `app/src/main/java/com/ipvio/stream/CatalogIndex.kt`
+- Marker: `if (state.done) break` in `app/src/main/java/com/ipvio/stream/CatalogIndexPaceLogic.kt`
+- Test steps: 0. After the update the switch is off and the log never names "T-684 retry"; the D-pad reaches the switch. Switch it on for the next steps. 1. A list with a channel that fails: open it twice (or once for a 404) until it has the warning sign; repair the channel; a week later (or with the device clock 8 days ahead) start the app and wait 3 minutes on a page without a preview: the sign is gone, the log in Settings > Diagnostics names "T-684 retry". 2. Same with "Hide broken titles" on: the channel is back in the list. 3. Start a channel while the retry runs, on an account with one connection: it plays. 4. Portal list: the log shows "one at a time" after 40 pages and "two at a time" after 100 more; Settings shows the index progress; search finds titles of a finished category once.
+- Status: JVM `DictT684Test`, `DeadRetryLogicTest`, `DeadRetryProbeTest`, `CatalogIndexPaceLogicTest`, `StalkerIndexPagesTest`; **not device tested**, speed not measured.
+
+### B-1020 A frozen picture restarts; a used-up connection is named (T-674, #555)
+
+- Expected: (a) When the picture stands for about 8 to 10 s while playback time goes on (sound continues), the video restarts by itself; if it happens again on the same title, the software video decoder of the device is preferred until another title opens. At most 3 restarts per title. Nothing happens on audio-only channels, on still-picture channels, while paused, buffering or in the background, or with tunneled playback. (b) A live channel of the provider's own server that answers HTTP 407, 429, 458 or 509 is retried with pauses of 5, 10, 15, then 20 s and shows "Another device may be using the connection – retrying …" from the first try; 401 and 403 keep their pauses and show this text from the third try. The live buffer waits and shows the same text.
+- Marker: `class FrozenPictureWatch` in `app/src/main/java/com/ipvio/stream/FrozenPictureLogic.kt`
+- Marker: `leaveSoftwareDecoder()   // here, not only in the effect below` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `frozen.sample(eligible` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `.setMediaCodecSelector(videoDecoders)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `val BUSY_STATUSES = setOf(407, 429, 458, 509)` in `app/src/main/java/com/ipvio/stream/LiveRecoverLogic.kt`
+- Marker: `LiveTimeshift.limited) msg = LiveRecoverLogic.MSG_IN_USE` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (TV): 1. Watch live channels, a movie and an episode for some minutes, with pause, seek, zap, Home and back: no unexpected restart. 2. A radio channel (also one with a still picture): no restart. 3. On a channel known to freeze: the picture comes back; the report says "Picture frozen while playback went on". 4. Account with one connection: play on a second device, open a channel here: the message names another device; after stopping the other device the picture starts within about 20 s; with the live buffer on and off. 5. An episode that froze twice (the report names the software decoder): the next episode, by itself and with the button, starts and plays.
+- Status: JVM `FrozenPictureLogicTest`, `VideoDecoderSwitchTest`, `LiveRecoverLogicTest`, `LiveTapLogicTest`, `DictT674Test`; **not device tested**.
+
+### B-1080 The next episode is preloaded near the end of the current one (T-686)
+
+- Expected: with "Preload the next episode" on (default), a series episode that is completely loaded, is playing and has at most 3 minutes left queues the next episode. It starts almost without a wait: automatically, with the next button, or with skip credits. The player never moves on by itself: with automatic next episode off, or after the next card was dismissed, the end leads back to the page as before. Progress, watched state and subtitles stay with their own episode; audio and subtitle choice and the sleep timer behave as before. A failed preload, a portal (Stalker) playlist, own stream headers or a switched-off setting: the next episode starts as before.
+- Marker: `if (nextPreload.play(v.url, item)) tookPending = true` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) onEnded()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (!channel().live) return` in `app/src/main/java/com/ipvio/stream/LiveCopy.kt`
+- Marker: `fun allowed(currentUrl: String, nextUrl: String)` in `app/src/main/java/com/ipvio/stream/NextPreloadLogic.kt`
+- Test steps (TV and a weak device, Xtream or M3U series): 1. Watch to the end: the next episode starts at once, with sound, subtitles (as chosen), stream info and badges. 2. Repeat with the next button, the next card, the media key and "Skip credits automatically". 3. Old episode is marked watched; "Continue watching" shows the new one at its own position; leave after 1 minute and resume. 4. Automatic next episode off: the end goes back to the page. Same after closing the next card with Back. 5. Sleep timer ending shortly before and after the end: pauses, nothing starts. 6. Seek back in the last 3 minutes, change audio track and source, then let it end. 7. With a provider that allows one connection: no error at the change. 8. Switch off: as before. 9. Watch a live channel: the seamless reconnect still works.
+- Status: JVM `NextPreloadLogicTest`, `DictT686Test`; **not device tested**.
+
+### B-1050 ClearKey channels of M3U lists play (T-680)
+
+- Expected: an M3U entry with `inputstream.adaptive.drm` or `drm_legacy` for `org.w3.clearkey` plays in the player, the previews and the second picture. Its headers still apply and favourites and history stay. Entries of other DRM systems behave as before. Such a stream offers no download. No key appears in Settings > Diagnostics.
+- Marker: `drm = ClearKeyLogic.parseDrm(` in `app/src/main/java/com/ipvio/stream/StreamHeaderLogic.kt`
+- Marker: `ClearKeyLogic.of(url)` in `app/src/main/java/com/ipvio/stream/PlayerStream.kt`
+- Marker: `setDrmSessionManagerProvider(ClearKeyDrm())` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `const val RULES = 3` in `app/src/main/java/com/ipvio/stream/LangTagLogic.kt`
+- Test steps: 1. Add https://github.com/LITUATUI/M3UPT/blob/main/M3U/M3UPT.m3u (raw address), open the DRM group: a `drm` and a `drm_legacy` channel show picture and sound (they may need a Portuguese connection). 2. Highlight one in Live TV: the preview plays. 3. Picture-in-picture with one of them. 4. Zap to a normal channel and back. 5. Settings > Diagnostics report: no key.
+- Status: JVM `ClearKeyLogicTest`; **not device tested**.
+
+
+### B-1010 Audio focus of the main player and instant short rewind (T-672)
+
+- Expected: the player of the player screen requests the audio focus. Short loss (voice assistant, call): it pauses and resumes by itself. Short notice that allows ducking: it plays at lower volume. Another app takes the sound over: it stays paused until play is pressed. Same for live TV; a running recording goes on. While the focus is away, the extra picture (picture-in-picture, split) is silent. The muted previews and the multi view never request the focus. Movies, episodes and catch-up keep 15 s (1.5 to 3 GB RAM) or 30 s (above) of played video in memory, none below 1.5 GB; live channels keep none.
+- Marker: `audioFocus(it.player, true)` in `app/src/main/java/com/ipvio/stream/PlayerHandover.kt`
+- Marker: `audioFocus(p, false)` in `app/src/main/java/com/ipvio/stream/PlayerHandover.kt`
+- Marker: `b.setBackBuffer(backMs, true)` in `app/src/main/java/com/ipvio/stream/Mem.kt`
+- Marker: `PlayerFocusBufferLogic.discardUpToUs(` in `app/src/main/java/com/ipvio/stream/BackBufferSource.kt`
+- Marker: `secondStreamAudible(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (Fire TV and Google TV or Android TV): 1. Play a movie for a minute, press Left once: the picture comes at once, no loading circle. Also an episode and a catch-up show, also after 20 minutes of playing. 2. Ask the voice assistant something during a movie and during live TV: sound and picture stop, then go on by themselves. 3. Start music in another app or cast to the device: the player stays paused afterwards until play. 4. Live TV with a running recording: step 2 again, the recording has no gap. 5. Picture-in-picture with sound on the extra picture: step 2, both are silent, then the sound returns. 6. Home preview, live preview and multi view while music plays in the background: the music is not stopped by the preview. 7. Open a channel from the Home preview: it has sound and step 2 works. 8. Play a movie, go Back, open a live channel (kept player): zapping and a long stay on one channel behave as before. 9. A 1 GB stick: movies play and seek as before.
+- Status: JVM `PlayerFocusBufferLogicTest`; **not device tested**.
+
+### B-1030 Changing the live channel keeps the last picture of the old one (T-676, #583)
+
+- Expected: while the next live channel loads, the last picture of the old one stays, the loading circle appears on it and the banner shows the new name at once. The picture goes with the first picture of the new channel, at an error, for a channel without video, and after 8 seconds at the latest (counted from when it appeared, further channel keys do not restart it). The switch "Keep last picture when changing channels" (Settings > Player > Source & quality) is on by default; "Reset" of the player settings turns it on. With tunneled playback on, with two pictures side by side, from a movie or the archive, or when the surface cannot be copied, the screen is black as before. One picture is held in memory only: 640x360 on devices with 1 GB of RAM, 960x540 otherwise.
+- Marker: `zapFrame.hold(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `onRenderedFirstFrame() { zapFrame.onNewPicture() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `const val MAX_MS = 8_000L` in `app/src/main/java/com/ipvio/stream/ZapFrameLogic.kt`
+- Marker: `getBoolean("keep_frame", true)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Test steps (TV, ideally also a Fire TV stick with 1 GB, and a phone): 1. Play a live channel, press up or down: no black picture, the new name shows at once, the circle appears after a moment, then the new picture. 2. Zap quickly through ten channels: no black flashes, no wrong or stretched picture, no crash. 3. Zap to a dead channel: the old picture goes and the message is readable. 4. Zap to a slow channel: after 8 seconds black with the circle. 5. Change between a 4:3 and a 16:9 channel, and try zoom "Stretch" and "Crop". 6. Zap from the channel list, the TV guide, with number keys and "last channel". 7. Zap to a radio channel. 8. Live buffer (rewind) on: zap. 9. Switch off the new setting, then tunneling on: black as before.
+- Status: JVM `ZapFrameLogicTest`; **not device tested**.
+
+### B-1040 A TV guide may be plain XML, gzip or XZ (T-678, #346)
+
+- Expected: the format is read from the first bytes of the file; address and content type play no part. An XZ file that needs more memory than a third of the heap (at least 10 MiB, at most 68 MiB) is refused without a crash, Diagnostics shows "Guide: .xz file needs …", and other guide files still load.
+- Marker: `EpgStreamLogic.open(` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `fun xzLimitKiB(maxHeapBytes: Long): Int` in `app/src/main/java/com/ipvio/stream/EpgStreamLogic.kt`
+- Test steps: 1. Settings > TV guide: enter an own address ending in `.xml.xz`, "Reload": the status shows the number of channels with a programme. 2. The same with `.xml.gz` and plain `.xml`. 3. Two addresses together, one of them `.xz`: both load. 4. Weak device, large guide packed with `xz -9`: no crash; if it is refused, Diagnostics says why.
+- Status: JVM `EpgStreamLogicTest`; **not device tested**.
+
+### B-1060 Live TV: card style "Colored" or "Normal" (T-682)
+
+- Expected: "Card style" is offered in the quick settings of Live TV and in Settings > Live TV (tab with "Channel rows"). The default is "Normal": plain channel cards, as before. "Colored": each channel card of the Live TV start page has a still colour of its own behind the logo, the same colour every time, also with the cursor on it. No animation and no page background. The choice is kept, is part of the backup, and "Reset" of Live TV sets it back to "Normal".
+- Marker: `var cardColors by mutableStateOf(false)` in `app/src/main/java/com/ipvio/stream/LiveTimeshift.kt`
+- Marker: `colored = LiveSettings.cardColors` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `"guide_preview", "card_colors"` in `app/src/main/java/com/ipvio/stream/BackupCheckLogic.kt`
+- Test steps (TV): 1. After the update the cards are plain. 2. Live TV > quick settings > "Card style" > "Colored": the cards get colours at once. 3. Move through the rows with each focus look ("White", "Accent colour", "Outline only"): title, logo and "LIVE" stay readable. 4. Restart the app: still "Colored". 5. Save a backup, set "Normal", restore: "Colored" again. 6. Fire TV Stick, large playlist: hold Right and Down with both styles and compare the scrolling. 7. Once on a phone.
+- Status: JVM `DictT682Test`, `SettingsResetCoverageTest`; **not device tested**.
+
+### B-1000 The side menu is reachable with a remote on a box that counts as touch (T-670, issue #591)
+
+- Expected: on a device without the Android TV mark (Leanback) but with a declared touchscreen, the app shows the touch layout. A remote still reaches the side menu with Left from every area: the cursor stays on the menu entry, the bar stays closed (names below the icons), Up and Down move in it, OK opens an area, Right goes back into the page. On touch the bar never opens over the content, also not with a keyboard or remote on a phone or tablet. On TV and Fire TV nothing changes: the bar opens with the focus.
+- Marker: `val opened = TouchLayoutLogic.barOpens(focusIn, StartKeys.pressed, ViewLive.active,` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
+- Marker: `demo || (focusIn && keyPressed && !preview && !touch)` in `app/src/main/java/com/ipvio/stream/TouchLayoutLogic.kt`
+- Test steps (the affected box; otherwise a tablet with a remote or keyboard): 1. Home: rest on the first card of a row, press Left: the cursor is in the menu and stays there. 2. Up to the search field, Left: the same. 3. Down, OK on Live TV, Movies, Series, Sports and Settings; from each, Left (several times if needed) reaches the menu. 4. Right: back into the page. 5. Android TV: the menu opens with its names as before. 6. Phone by touch: the menu entries open their areas as before.
+- Status: JVM `TouchLayoutLogicTest`; reproduced and checked in a local Robolectric run with sample titles (TV and touch); **not device tested**.
+
+### B-1110 Event times from channel names (T-700, #613)
+
+- Expected: off by default (Settings > Live TV, "Event times from channel names"). On: a Live TV channel without a guide entry whose name holds a game or show with a start time shows it as a programme (assumed length 3 hours), and Live TV has the category "Events by time" with everything on now or coming up, soonest first. A real guide entry always wins. Names without a time zone use "Time zone of channel names". Channel names, ids and favorites are unchanged.
+- Marker: `getBoolean("names_events", false)` in `app/src/main/java/com/ipvio/stream/EventNames.kt`
+- Marker: `fun forItem(i: Item): List<EpgEntry> = realForItem(i).ifEmpty { EventNames.entries(i) }` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `sel == EVENTS_CAT -> eventChannels` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Test steps (TV): 1. After the update nothing changes. 2. Switch "Event times from channel names" on. 3. Live TV: "Events by time" lists event channels, soonest first; the running one shows its title and progress. 4. TV guide: the event stands at its time in the app's time zone. 5. Change "Time zone of channel names": times move. 6. A channel with a real guide is unchanged. 7. Sports Hub: a sports event from a name can be found. 8. Switch off: category and entries are gone. 9. Large playlist on a Fire TV Stick: opening Live TV stays smooth.
+- Status: JVM `EventNameLogicTest`; **not device tested**.
+
+### B-1111 Automatic reminders (T-701, T-713, #614)
+
+- Expected: under Settings > Live TV (tab of the reminders), "Automatic reminders" holds names. While the app is open, a programme of the loaded TV guide whose title has a word as whole word gets a normal reminder, up to "Look ahead" (6, 12, 24 default, 48 hours), at most 5 waiting per word, favorites' channel first, once per broadcast. A deleted reminder does not come back. Removing a word removes its waiting reminders. Holding OK on a programme in the TV guide opens a window (B-1117) with "Remind automatically …", which saves its title or a name of your own (a long title is cut between two words). Words are per profile and in the backup. Without words nothing is searched.
+- Marker: `fun pick(` in `app/src/main/java/com/ipvio/stream/WatchListLogic.kt`
+- Marker: `fun setHours(c: Context, v: Int) { init(c);` in `app/src/main/java/com/ipvio/stream/WatchList.kt`
+- Marker: `WatchList.scan(ctx, PlaylistStore.channels)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `"ipvio_watchlist" to flags("desc")` in `app/src/main/java/com/ipvio/stream/BackupCheckLogic.kt`
+- Test steps (TV): 1. Add a word that stands in an upcoming title; within a minute a reminder appears in the list. 2. Delete that reminder, restart the app: it stays away. 3. Short OK on a later programme in the guide still sets or deletes a reminder; hold OK: the window opens; "Remind automatically …" asks: "Always for …" saves the title, "Enter your own name …" opens an input window; Back leads to the window before. 4. Remove the word: its reminders go. 5. Second profile has its own words. 6. Large guide on a Fire TV Stick: no stutter while the search runs. 7. Start without a loaded playlist, reset the Live TV settings: the words are still there.
+- Status: JVM `WatchListLogicTest`, `WatchListSourceTest`; **not device tested**.
+
+### B-1112 Time-zone correction of the provider's guide (T-702, #615)
+
+- Expected: on by default ("Correct the TV guide's time zone automatically"). After a guide load the app compares the provider's XMLTV with the short guide of up to 8 channels, at most once in 12 hours. Only when at least two channels show the same shift (whole quarter hours, at most 14 h) the provider's `xmltv.php` guide is moved and loaded once again; the value shows as "Detected correction". A repaired provider guide takes the correction back. An own TV guide is never moved. Reminders already set keep their time. A right guide stays as it is.
+- Marker: `fun shiftFor(url: String): Long` in `app/src/main/java/com/ipvio/stream/EpgShift.kt`
+- Marker: `val shift = EpgShift.shiftFor(u)` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `EpgShift.shown(moved, filled)` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Test steps: 1. Xtream provider with a right guide: nothing changes, no "Detected correction". 2. Provider with a shifted guide: after about a minute the guide times match the running programme and the correction shows. 3. Switch off: the guide reloads with the provider's times. 4. An own XMLTV address is unchanged. 5. M3U-only playlist: nothing happens. 6. Shifted provider: close the app right after the correction shows and start it again: the correction stays the same value, it does not double.
+- Status: JVM `EpgShiftLogicTest`; **not device tested**, no provider with a shifted guide was available.
+
+### B-1113 Channel logos from an open collection and own logos (T-703, #619)
+
+- Expected: "Add channel logos" (Settings > Live TV) is "Off" by default; then nothing is loaded from the collection and logos are as before. "Missing only": channels without a logo get one; "All known channels": the collection's logo replaces the playlist's. Matching by guide ID, else by cleaned name with country; more than one candidate means no logo. "Own logo …" in the channel menu sets or (blank) removes a logo by address for a channel and its variants; it wins over everything. Both are in the backup.
+- Marker: `var mode by mutableIntStateOf(LogoLogic.OFF)` in `app/src/main/java/com/ipvio/stream/ChannelLogos.kt`
+- Marker: `ChannelLogos.apply(i, EpgOverrideLogic.logo(` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `ChannelLogos.asking = (listOf(item) + variants)` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Test steps: 1. After the update nothing changes. 2. "Missing only": within a minute channels without logo get one, others stay. 3. "All known channels": logos change; check some for wrong matches. 4. Hold a channel > "Own logo …", enter a picture address (also with the phone keyboard): it shows everywhere; clear the field: it goes. 5. No internet: no crash, old logos stay. 6. Weak device: opening the setting does not freeze or crash.
+- Status: JVM `LogoLogicTest`; **not device tested**; the download was never run (the host is blocked in the build environment).
+
+### B-1114 Public guides fill gaps (T-704, #618)
+
+- Expected: off until a country is chosen (Settings > Live TV, TV guide, "Public TV guides"); nothing is contacted before. With up to 3 countries, channels without programmes in the provider's and the own guide get them from epgshare01.online, matched by guide ID, then name and country. The provider's XMLTV, the own guide and the provider's short guide always go first. "Turn off" removes them with the next load. A source that cannot be reached leaves the app as before.
+- Marker: `PublicGuideLogic.mayFill(k, map, red, fromPublic)` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `!Xmltv.isPublic(item)) return local.take(8)` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `const val MAX_COUNTRIES = 3` in `app/src/main/java/com/ipvio/stream/PublicGuideLogic.kt`
+- Test steps: 1. After the update nothing changes. 2. Choose a country: the list shows countries, the guide reloads, channels without programme get one; channels with a guide are unchanged. 3. Three countries on a Fire TV Stick: no crash, note load time and whether the guide is cut for memory. 4. "Turn off": the added programmes go. 5. Without internet: toast "The collection cannot be reached".
+- Status: JVM `PublicGuideLogicTest`; **not device tested**; the source was never contacted during development.
+
+### B-1115 Guided clean-up of a playlist (T-705, #620)
+
+- Expected: Settings > Playlists > "Tidy up the playlist" looks at the Live TV list and shows one page per topic that applies (countries, divider-only categories, readable names, duplicates, event times, missing logos), then a summary. Nothing changes before "Apply"; "Cancel" and Back change nothing. It uses hidden categories and existing switches. "Undo the clean-up" shows the categories again and turns those switches off. Categories without a recognisable country are never hidden by the country page. Hidden channels stay usable as fallbacks. Per profile.
+- Marker: `Tidy.apply(ctx, TidyLogic.toHide(` in `app/src/main/java/com/ipvio/stream/TidyUi.kt`
+- Marker: `fun countries(categories: List<Category>)` in `app/src/main/java/com/ipvio/stream/TidyLogic.kt`
+- Test steps (TV, remote): 1. Settings > Playlists > "Tidy up the playlist": walk through with OK and Down; the cursor never leaves the window. 2. Uncheck a country, "Apply": its categories are gone from Live TV. 3. "Undo the clean-up": they are back. 4. Cancel half way: nothing changed. 5. Large playlist: the first page appears without freezing.
+- Status: JVM `TidyLogicTest`; **not device tested**.
+
+### B-1116 Android picture-in-picture (T-706, #617)
+
+- Expected: on devices with picture-in-picture, the player menu has "Android picture-in-picture", and the switch "Picture-in-picture when pressing Home" (Settings > Player, off by default) makes Home do the same while a video plays. The window shows the picture only; selecting it returns to the player without reloading. Closing it stops playback as leaving the app does (decoder released after 8 s). Never in the Kids profile or with adult or private content. With the switch off, Home behaves as before. Devices without the feature show neither.
+- Marker: `android:supportsPictureInPicture="true"` in `app/src/main/AndroidManifest.xml`
+- Marker: `findActivity(ctx)?.isInPictureInPictureMode == true` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `val it = pipItem.value ?: PrivateCats.startedTitle(cur.itemId)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (PlaybackPrefs.pipHome && Pip.enter(this)) return` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps (required before a release; phone, Android TV and Fire TV): 1. Switch off: Home while playing stops as before; coming back goes to the home screen. 2. Switch on: live channel, Home: small window with sound. Select it: full screen, no reload. 3. Close the window: no sound any more; open the app: home screen. 4. Movie: position is kept. 5. Menu entry in the player. 6. Adult or private channel, movie and series episode, and Kids profile: no window and no menu entry. 7. Turn the TV off with the window open: no sound. 8. Fire TV: note whether the entries show at all.
+- Status: JVM `PipLogicTest`; **not device tested**.
+
+### B-1117 Planned recordings from the TV guide (T-707, #616)
+
+- Expected: holding OK on a programme in the TV guide opens a window: for a later programme "Record" with minutes before (default 2) and after (default the recording setting), else "Cancel recording" when planned; always "Remind automatically …" (B-1111). Short OK is unchanged. At the start time (30 s lead) the recording starts with the existing recorder, also with the app closed if Android allows the exact alarm; after a restart it is armed again and starts late if the show still runs. Overlapping plans ask once ("Record anyway"); on the same channel both get a file of their own over one connection. Settings > Live TV lists planned, running, failed and missed ones; deleting one that runs stops it. The stream address is stored encrypted and is not in any backup.
+- Marker: `fun due(list: List<Entry>, now: Long)` in `app/src/main/java/com/ipvio/stream/PlannedRecLogic.kt`
+- Marker: `RecordLogic.sameRecording(it.channelId, it.endAtMs, ch.id, endAtMs)` in `app/src/main/java/com/ipvio/stream/Recorder.kt`
+- Marker: `android:name=".PlannedRecordingReceiver"` in `app/src/main/AndroidManifest.xml`
+- Marker: `.combinedClickable(onLongClick = { PlannedRecordings.asking = ch to e })` in `app/src/main/java/com/ipvio/stream/PlayerGuide.kt`
+- Test steps (required before a release; Android TV and Fire TV): 1. Plan a show starting in 5 minutes, stay in the app: the recording starts and ends with the extra minutes. 2. Plan, close the app, TV on: does it record? 3. Plan, put the TV into standby: does it record? Note the result per device. 4. Plan, restart the device before the start. 5. Without enough free space: "Failed". 6. Two at the same time: warning; note what the provider does. 7. Stalker portal channel. 8. Cancel a planned and a running one. 9. Two shows in a row on the same channel with extra minutes: two complete files; cancelling one while both run leaves the other.
+- Status: JVM `PlannedRecLogicTest`, `RecordLogicTest`; **not device tested**.
+
+### B-1118 A Tvheadend playlist finds its guide (T-708, #622)
+
+- Expected: a playlist address ending in `/playlist/channels` (also `.m3u`, `/playlist/auth/channels`, with a web root and a query) that names no guide of its own gets `/xmltv/channels` of the same server, with the same query. Other playlists are unchanged.
+- Marker: `TvheadendLogic.guideUrl(u)?.let { urls.add(it) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Test steps (needs a Tvheadend server): 1. Add `http://<server>:9981/playlist/channels` (open access): channels load and play, the guide shows. 2. With an access code in the address: the same. 3. An Xtream and a plain M3U playlist: guide as before.
+- Status: JVM `TvheadendLogicTest`; **not device tested**, no Tvheadend server was available.
+
+### B-1119 The own Jellyfin server: browse and play (T-709, #621)
+
+- Expected: Settings > Playlists > "Own servers" > "Open Jellyfin" opens a window: sign in with address, name and password; then "Movies" and "Series" (with episodes), 200 per page. OK plays the file directly, from the position the server stored. Nothing is written back to the server, and the app keeps no history or resume point for these titles. The password is not stored; the token is stored encrypted and is in no backup. "Sign out" removes it. Without the window the app behaves as before.
+- Marker: `if (id.startsWith(JellyfinLogic.ID_PREFIX)) return` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `if (e.itemId.startsWith(JellyfinLogic.ID_PREFIX)) return` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `val sealed = Secrets.encrypt(token)` in `app/src/main/java/com/ipvio/stream/Jellyfin.kt`
+- Test steps (needs a Jellyfin server): 1. Sign in with a wrong, then the right password. 2. Movies: list with posters, "Load more"; play one; Back returns to the list. 3. A title left half-watched elsewhere starts there. 4. Series > episodes > play. 5. Home shows no Jellyfin title in history or Continue watching. 6. A file the device cannot play: a readable error. 7. Sign out, restart: signed out. 8. Remote only: the cursor stays in the window.
+- Status: JVM `JellyfinLogicTest`; **not device tested**, no server was available.
+
+### B-1120 Recordings copied to a WebDAV folder (T-710, #623)
+
+- Expected: Settings > Live TV, recordings: "Network folder (WebDAV)". The folder is checked before it is stored. With "Copy recordings automatically" each complete recording is copied after it ends, only on Wi-Fi or LAN, with a notification; each recording can also be copied by hand. The file on the device is never removed. A failed copy tries again for server and connection errors. Password encrypted, nothing in backups. Without a folder nothing changes.
+- Marker: `if (c != null && r.error == null && !r.deleted && WebDav.auto(c)) WebDav.enqueue(c, r.file)` in `app/src/main/java/com/ipvio/stream/Recorder.kt`
+- Marker: `"Aufnahme wird auf die Netzwerkfreigabe kopiert"` in `app/src/main/java/com/ipvio/stream/WebDav.kt`
+- Test steps (NAS or PC with WebDAV and basic login): 1. Wrong password: "Sign-in refused". 2. Right one: stored. 3. Record a few minutes: the file arrives in the folder and plays on the PC. 4. Server off during the copy: the recording stays; the copy comes later. 5. A recording over 2 GB. 6. Drive copy still works.
+- Status: JVM `WebDavLogicTest`; **not device tested**, no server was available.
+
+### B-1121 Playing field of a running football game (T-711, #624)
+
+- Expected: the overview of a running NFL or college football game shows a drawn field with the ball, the line to gain, down and distance and the last play, when ESPN's scoreboard carries them. It lags by the delay of the score window (default 30 s). With its own switch "Football field" (B-1123); "Hide results" is about finished games and does not touch it. No additional requests. Without data the page is as before.
+- Marker: `HubFieldPanel(g, Modifier.fillMaxWidth())` in `app/src/main/java/com/ipvio/stream/SportMatch.kt`
+- Marker: `situation = if (l.sport == "nfl") situation(comp) else null` in `app/src/main/java/com/ipvio/stream/SportData.kt`
+- Test steps (during a live game): 1. Open the game: after about the delay the field shows. 2. Compare the ball position and the possession with the picture, also after a change of possession (which end each team is on). 3. "Football field" off: no field, scores as before. 4. A soccer game: no change. 5. Cursor and tabs work as before with the remote.
+- Status: JVM `PlayingFieldLogicTest`; **not device tested**, the field names of the interface were not checked against a live answer.
+
+### B-1122 Genres and adult marks from open channel data (T-712)
+
+- Expected: "Use open channel data" (Settings > Live TV, also Settings > Parental controls) is off by default; then nothing is loaded for it and genres and adult detection are as before. On: the app loads the channel list of iptv-org about once a week. A live channel joins the genre categories the collection gives it and counts as adult when it is marked there, everywhere adult channels are treated specially (hidden, home pages, private categories, Kids profile, reminders, phone remote, picture-in-picture). The data only adds: no channel leaves a genre or loses its adult detection. Match by guide ID, else by cleaned name and named country; of several channels with one name only what they have in common. Movies and series are not affected. New data takes effect without a restart. With a PIN and hidden adult content the switch cannot be turned off outside the unlocked parental control page, also not by a settings reset.
+- Marker: `fun isAdult(i: Item): Boolean = isAdult(i.group, i.title) || KnownChannels.isAdult(i)` in `app/src/main/java/com/ipvio/stream/ParentalLogic.kt`
+- Marker: `ChannelDataLogic.inGenre(facts, g.key)` in `app/src/main/java/com/ipvio/stream/LiveGenre.kt`
+- Marker: `ChannelData.prepare(l, adult)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (!v && locked) return false` in `app/src/main/java/com/ipvio/stream/ChannelData.kt`
+- Test steps: 1. After the update: switch off, genre categories as before. 2. Switch on, wait a minute, open Live TV: genre categories have more channels, none is missing; check some for wrong matches. 3. Hide adult content: marked channels are gone from Live TV, search, Home and the phone remote; restart: they do not show for a moment. 4. Set a PIN, leave the page, switch it off under Live TV: a message, it stays on; reset the Live TV settings: it stays on; under Parental controls it goes off and the channels are back to the app's own detection. 5. No internet: no crash, the stored data stays in use. 6. Large playlist on a weak device: start with adult content hidden and opening Live TV are not noticeably slower. 7. Channel logos on and off as in B-1113.
+- Status: JVM `ChannelDataLogicTest`, `DictT712Test`; **not device tested**; the download was never run (the host is blocked in the build environment).
+
+### B-1123 Own servers tab and football field switch (T-713)
+
+- Expected: Settings > Playlists has a fourth tab "Own servers" with Jellyfin, Tvheadend (adds a playlist) and the network folder, which also stays with the recordings under Settings > Live TV. "Football field" (on by default, per profile, in the backup) shows or hides the field of B-1121 and nothing else. It stands under Settings > Sports Hub ("Sports Hub tabs" tab) and in the player menu of live channels. Not in the quick settings: they hold at most 7 rows and are full.
+- Marker: `if (SportHubPrefs.showField && g.state == 1 && g.situation != null)` in `app/src/main/java/com/ipvio/stream/SportMatch.kt`
+- Marker: `val PLAYLISTS = listOf(LISTS, LANGUAGES, REFRESH, SERVERS)` in `app/src/main/java/com/ipvio/stream/SettingsTabLogic.kt`
+- Test steps: 1. Settings > Playlists > "Own servers": reach every button with the remote; "Open Jellyfin" and Back; add a playlist from there. 2. The settings search finds "Jellyfin", "Tvheadend" and "Automatic reminders" and opens the right tab. 3. Switch "Football field" in one of the two places: the other one shows the same. 4. During a live football game: off hides the field at once, the scores stay.
+- Status: JVM `DictT713Test`, `PlayerMenuLogicTest`; **not device tested**.
+
+### B-1124 Color keys: actions by topic, technical window as a popup or staying (T-714)
+
+- Expected: on the phone page, Setup > "Color keys" > a key shows "None" and below it four groups: "Player" (everything for the running player, and "Mute"), "Live TV", "Movies and series" (also "Surprise me") and "General". The group of the current choice is open. "Technical info (popup)" shows the technical window (top left) for 8 seconds, a second press closes it earlier. "Technical info (stays on)" shows it until the key is pressed again or the player closes; it is the same switch as in the player menu. A key assigned to the former "Technical info" is the popup now.
+- Marker: `val GROUPS: List<Group>` in `app/src/main/java/com/ipvio/stream/ColourKeyLogic.kt`
+- Marker: `if (techOn || techPopup) PTechOverlay(player)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `function ckGroup(slot,cur,g)` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
+- Test steps: 1. Phone: open a key, look through the four groups, assign one action of each; reopen the key: the right group is open and the choice is ticked. 2. A channel and a movie: popup goes after 8 seconds; staying window stays after switching channels, a second press removes it. 3. Player menu: the switch for the technical window shows the same state.
+- Status: page checked in a desktop browser with test data; JVM `ColourKeyLogicTest`, `RemoteLogicTest`; **not device tested**.
+
+### B-1125 Live TV player: position of the buttons (T-714)
+
+- Expected: Settings > Live TV & guide > controls tab > "Button position": "Left" (default, as before), "Center" or "Right". It moves the row of buttons of the Live TV player, on TV and touch; the movie player, the recent channels and the rewind bar stay. More buttons than fit still scroll. Per profile, in the backup, reset with the page.
+- Marker: `fun setAlign(c: Context, side: Int)` in `app/src/main/java/com/ipvio/stream/PlayerButtonPrefs.kt`
+- Marker: `PlayerButtonsLogic.END -> Alignment.End` in `app/src/main/java/com/ipvio/stream/PlayerControls.kt`
+- Test steps: 1. Each position with 2 to 3 and with all buttons: nothing is cut off, Left and Right reach every button, the first button has the cursor when the controls open. 2. At "Right" the last button ends at the same margin as the badges at the top right. 3. Restart: the choice is kept. 4. Reset the settings page: left again.
+- Status: JVM `PlayerButtonsLogicTest`; **not device tested**.
+
+### B-1126 Incognito mode (T-720)
+
+- Expected: off by default and never stored. Switch in the player menu (movie and live, not in the Kids profile), under Settings > Storage > "History" and as color key action "Incognito mode on/off". While it is on, nothing new is written: history and recent channels, resume points, episode and movie progress, search history. What was stored before stays; a movie that was already started keeps its old position. A title watched in the mode also stays unrecorded after switching off, until it is started again. Marks set by hand, favorites and chosen audio tracks are still stored. An eye icon stands in the header, a badge in the player. It ends when the app is closed (not when the Home key only sends it to the background).
+- Marker: `if (!Incognito.records(e.itemId)) return` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `if (!Incognito.started(id)) return` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `!Incognito.records(seriesId)` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `if (t.length < 2 || Incognito.on) return` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `if (isFinishing) Incognito.set(false)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps: 1. Switch it on in Settings; watch a channel, a movie and an episode for a minute each and search for something: none of it in History, "Continue watching", recent channels or the search history. 2. A movie with a stored position: after watching in the mode the old position is still there. 3. Switch it off in the player during a movie, wait 10 s, leave: still nothing stored. Start it again: now it is stored. 4. Close the app with Back and open it: off. 5. Color key: message on screen, eye icon in the header. 6. Kids profile: no such row in the player menu.
+- Status: JVM `IncognitoLogicTest`; **not device tested**.
+
+### B-1127 Profile pictures (T-721)
+
+- Expected: Settings > Profiles > "Choose picture" opens a window with the first letter and twelve drawn pictures. The choice shows on the page, at "Who's watching?" and as the round button in the header (without a picture: the person icon). Kids profile: the main PIN is asked first when there is one. Stored per profile as `pic_<id>` in `ipvio_profiles`, part of the backup, removed with the profile; not synced between devices.
+- Marker: `m.getString("pic_$it", null)` in `app/src/main/java/com/ipvio/stream/Profiles.kt`
+- Marker: `ProfileFace(Profiles.picture(p.id)` in `app/src/main/java/com/ipvio/stream/Profiles.kt`
+- Marker: `Profiles.picture(Profiles.active)` in `app/src/main/java/com/ipvio/stream/Header.kt`
+- Test steps: 1. Choose a picture with the D-pad: the cursor starts on the current one, every picture can be reached, the focus is clearly visible. 2. Header and "Who's watching?" show it; the focus stays visible around the picture. 3. Choose the letter: as before. 4. Delete a profile with a picture and add a new one: letter. 5. Phone: the window scrolls and closes by a tap outside.
+- Status: JVM `ProfilePicLogicTest`; **not device tested**.
+
+### B-1128 Three layouts of the series page (T-717)
+
+- Expected: TV only, Settings > View > "Series page", per profile, default "Two columns" (B-473, unchanged). "Classic": info on top, below it the seasons as a list on the left and large episode rows on the right; Right and Left change the season as in B-474. "TIVIM8" (before T-723 "Episode cards"): info on top, below it the seasons as tabs (a long season: its sections as a second row) with "Jump to episode" beside them, below that one season as a row of cards that starts at the resume point. The cards follow the highlighted tab after 250 ms, OK and Down go into them at once; the tab keeps the cursor meanwhile. Up on a card goes to its season (or section), Up again to the buttons; Down on a card to director, cast and similar titles. The season never changes under the cursor of the cards. Left on the first card goes to "Play" at once. While the row in the settings has the cursor, the preview shows a series of the playlist in the marked layout (T-723). Hold OK = watched, Menu key = download. In the cinema view the strip looks as before; with "Classic" or "TIVIM8" OK and Down open a series as a full page, Back returns to the title. Phone, tablet, Kids profile and simple mode keep their pages.
+- Marker: `val layout = SeriesLayoutLogic.of(AppSettings.seriesPage, item.kind == Kind.SERIES, isTouch(), embedded)` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
+- Marker: `SeriesLayoutLogic.step(press, j, shown.size, seasonTabs || sectionTabs)` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
+- Marker: `.tabDown { if (sectionTabs && sn == season) focusActiveGroup() else toCards(sn, -1) }` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
+- Marker: `StudioLogic.Screen.SERIES -> if (!openSeries()) goTab(1)` in `app/src/main/java/com/ipvio/stream/AppearanceStudio.kt`
+- Marker: `if (SeriesLayoutLogic.ownPage(AppSettings.seriesPage, it.kind == Kind.SERIES, touch)) onOpen(it)` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Marker: `p.getInt("look_series", SeriesLayoutLogic.COLUMNS)` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Test steps, for each layout, with a series of several seasons and one with more than 60 episodes in a season: 1. Open it: "Play" has the cursor, info and episodes are both on the screen. 2. Down into the episodes, through all seasons and back up to the buttons; the cursor is never lost. 3. TIVIM8: "Play", Down: season tab, Right to season 3: its cards show, the cursor stays on the tab; Down: a card; Up: the tab of season 3; Up: the buttons. Left on the first card: "Play". Right on the last card: nothing. A series with one season: Up on a card leads to the buttons. 4. Play an episode, Back: the same episode has the cursor. 5. Choose a season and "Jump to episode". 5b. Settings > View > "Series page": the preview shows a series page and changes with the marked layout; on another row the lists are back; close the settings: no series page stays open. 6. A person or a similar title and Back: the same card. 7. Cinema view: OK and Down on a series, then Back. 8. Trailer on: it starts only while the buttons have the cursor. 9. Large display size and large text: nothing overlaps.
+- Status: JVM `SeriesLayoutLogicTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded, no pictures of the two new layouts yet.
+
+### B-1132 Own functions for the keys of the TV remote (T-715)
+
+- Expected: Settings > General > "Remote". Nothing is assigned at first: every key works as before, also the held OK in Live TV (last channel). A key can have one action on a press and one on a hold (600 ms, or when Android reports a long press), from the same groups as the color keys, one tab per group (T-722), plus one channel or one category. OK and the arrows have only a hold; it runs only in the Live TV player with nothing open, and a short press does exactly what it always does. "Add key" learns a key. Back, Home, digits, volume and keys that type a character cannot be assigned. A key without a "press" keeps its normal function on a short press. T-722, for remotes that report no hold: a second press of the same key within 400 ms runs the hold, and pulses after it do nothing; so a short press of a key with a "hold" (also a color key, never OK and the arrows) runs 400 ms later. Keys without a "hold" answer at once. Inactive in the Kids profile, in the simple mode, while a text is typed and for keys of the phone remote. Way back: "Reset all keys", or Back held for 5 seconds in the player (not the color keys). Stored for the device as `tv_keys`, in the backup, reset with the page.
+- Marker: `if (!RemoteNav.plainKey && ownKey(event)) return true` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `General.tvKeys.isEmpty() || Kids.active || Boomer.enabled || SimplePlayer.on` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `RemoteNav.backHold.key(down, event.repeatCount, event.eventTime, AppNav.playing && General.tvKeys.isNotEmpty())` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `if (RemoteNav.pairKey(event)) return true` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `RemoteNav.holdReady = ready` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `p.getString("tv_keys", null)` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `if (tab == 4) RemoteKeysSection(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Test steps: 1. Without any assignment: OK short and long, arrows, Info, Guide and Menu in the player and in the menus as before. 2. Hold OK = "TV guide in the player": holding opens it once, a short OK shows the controls, OK in lists and windows is unchanged. 3. Hold Up = a channel: it starts; with the controls or a list open, Up only moves the cursor. 4. "Add key" with a free key of the remote, press and hold, in the four tabs; press the key twice quickly: the hold runs, once, and the press does not; with Volume: the text says it cannot be assigned. 5. Back held for 5 seconds in the player: message, all keys normal, the player stays open; a short Back works as always. 6. Kids profile: no assigned key runs. 7. Restart: the keys are kept.
+- Status: JVM `RemoteMapLogicTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded. Which keys a device passes on is unknown until tried.
+
+### B-1133 Arrange the buttons of the Live TV player in the picture (T-716)
+
+- Expected: player menu > "Arrange buttons" (Live TV, not in the Kids profile) and Settings > Live TV & guide > controls tab > "Arrange in the live view". The row of the player stands at its real place, the channel keeps playing (from the settings: the last watched channel, muted). OK picks up a button, Left and Right move it, Up hides it, Down, OK or Back put it down; OK on a button in the "Hidden" row shows it again at the end. "Left", "Center", "Right" set the side, "Default" restores the row. Every step is stored at once, in the same place as the lists in the settings. Buttons this channel cannot use are dimmed. Touch: tap a button, then "Move left", "Move right" or "Hide".
+- Marker: `if (arrange) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PlayerMenuLogic.ARRANGE -> { panel = Panel.NONE` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `internal fun LiveKeyRow(` in `app/src/main/java/com/ipvio/stream/PlayerControls.kt`
+- Marker: `PlayerButtonEditorEntry(ctx)` in `app/src/main/java/com/ipvio/stream/PlayerButtonPrefs.kt`
+- Test steps: 1. Open it from the player menu: the picture keeps running, the first button has the cursor. 2. Pick up a button and move it to both ends; the cursor stays on it. 3. Hide a button, show it again. Hide all of them, show one. 4. Left, Center, Right and "Default". 5. "Done", then the controls: same buttons, same order, same place. 6. From the settings with a channel watched before, and in a new profile (black picture). 7. Back with a picked button puts it down, the next Back closes; keys reach the player again. 8. Arabic or Hebrew: Left moves to the left.
+- Status: JVM `PlayerButtonEditLogicTest`, `PlayerMenuLogicTest`; **not device tested**.
+
+### B-1134 Fixes of pull requests #639, #640, #643 to #651 and #653
+
+- Expected: (1) a movie card of the Watch Next row starts the movie, also when the stored address differs from the list. (2) A shortcut of a color key or the phone that waits for a playlist is dropped after 2 hours. (3) Deleting a playlist shown next to the main one removes its titles at once, also while a load runs. (4) Titles loaded on demand follow the content mode of the playlist. (5) A shown playlist with a new address is rebuilt also when a load was running (tried for 30 seconds). (6) "Reset all settings" with a parental PIN leaves both trailer switches off. (7) Episode progress holds at most its maximum of series.
+- Marker: `if (playing !== before) { WatchNext.request = null; return@LaunchedOnList }` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `if (all.isEmpty()) { awaitRequestExpired(navSince)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `withContext(Dispatchers.Default) { rebuild(app) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `it.lang !in shownHidden && PlaylistModeLogic.allows(mask, it.kind)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (!applyMulti(app)) switchScope.launch {` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `it == TrailerDefaultLogic.DONE_KEY` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `val over = p.all.size + (if (p.contains(seriesId)) 0 else 1) - MAX_SERIES` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `if (!failedAny) { lastOk = System.currentTimeMillis(); lastError = "" }` in `app/src/main/java/com/ipvio/stream/LiveSync.kt`
+- Test steps: 1. Watch Next: press a movie there: it starts at the stored position. 2. Show two playlists, delete the second: its titles are gone at once. 3. Playlist on "Live TV only" (portal), search for a movie: none is added. 4. Change the address of the second playlist during a refresh: its titles come from the new address. 5. Set a parental PIN, "Reset all settings", restart: trailers are off, the PIN is still there. 6. Add a playlist, change its categories, open the Drive page with a stored password (the field fills), disconnect Trakt and restart (still disconnected).
+- Status: source checks in JVM tests; **not device tested**.
+
+### B-1135 Provider categories named like a built-in row of Live TV (#638)
+
+- Expected: internal rows have keys that start with `#`. A provider category called ALL, HOME, GUIDE, SEARCH, MULTI, REC, NEW, HIDDEN or PL shows its own channels in Live TV and in the player's channel list, can be found with "Categories only", and is selected again after Back from the player. The remembered row of an older version is mapped to its new key. Order, hidden, favourite and private categories keep the plain names.
+- Marker: `LIVE_OLD_ROWS[k] ?: k` in `app/src/main/java/com/ipvio/stream/LiveLogic.kt`
+- Marker: `chanCat == LIVE_ALL -> liveAll` in `app/src/main/java/com/ipvio/stream/PlayerLive.kt`
+- Test steps: 1. A playlist with a category "ALL" and one "HOME": both open their channels, next to "All channels" and "Start". 2. Play a channel from "ALL", Back: the category is still "ALL". 3. In the player press Left: the list shows "ALL" of the provider, not every channel. 4. Search channels, "Categories only", "ALL": one hit, no crash. 5. Move, hide and favourite such a category.
+- Status: JVM `GroupIndexLogicTest`, `PlayerOverlayFilterLogicTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded.
+
+### B-1136 A playlist action stops the background rebuild of shown playlists (#642)
+
+- Expected: while playlists shown together are rebuilt after an automatic refresh, switching, reloading or adding a playlist starts at once. Only the rebuild stops; the refresh run itself goes on. The renewed playlist keeps its old titles until the next load reads the new ones.
+- Marker: `loadLock.tryTake(LoadLockLogic.Owner.BACKGROUND, u) else takeLoadLock(u)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `extras[url] = r; extrasRenewed.remove(url)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Test steps: 1. Two playlists shown together, the second with its own refresh plan that is due. Shortly after the start switch or reload the main playlist: it works. 2. Both playlists show their titles afterwards.
+- Status: source check in `BackgroundMergeLockSourceTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded.
+
+### B-1137 "Recently watched" of the Live TV player can be hidden (T-724)
+
+- Expected: Settings > Live TV & guide > tab "Controls" > "Show “Recently watched”", on by default. Off: the control bar of the Live TV player has no row of the last channels; the history itself and every other list stay. Per profile, in backup and sync, back on with "Reset" of the page.
+- Marker: `if (PlayerButtonPrefs.recent) RecentChannelsRow(liveAll, cur.itemId)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `recent = p.getBoolean("recent", true)` in `app/src/main/java/com/ipvio/stream/PlayerButtonPrefs.kt`
+- Test steps: 1. Live channel, OK: the row is there. 2. Switch it off, OK in the player: only the buttons; Up from them does nothing harmful. 3. Home still shows the last channels.
+- Status: the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded.
+
+### B-1138 Rewinding live through the archive stays in the Live TV player (T-725)
+
+- Expected: on a live channel with catch-up and without the local buffer, "10 seconds back" (or the chosen step) and "From the beginning" keep the Live TV player: channel name, live buttons and bar stay open, above them a timeline of the show with the time the picture is from; the LIVE sign says how far behind it is. Back and forward jump, Play / Pause is there. A jump past now, "Back to live" and the Back key lead to the live picture. A jump before the start of the show goes into the show before, if the archive has it. Left, Right, Up, Down, digits and channel keys work as on a live channel. The stream is opened from the archive of the provider, so a short loading remains; the last picture stands meanwhile (setting "keep the last picture"). Shows opened from the archive or the TV guide keep the archive player.
+- Marker: `val rewound = cur.archive?.fromLive == true` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (rewound && jumpOut[0]?.invoke(base + d * amount) == true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `playArchive(ch, pick.show, pick.offsetSec * 1000L, fromLive = true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps, on a channel with archive, Settings > Live TV & guide > "Rewind live TV" off: 1. OK, "10 seconds back": the same bar stays, a timeline appears, the cursor stays on the button. 2. Again back, forward, Up to the timeline, Left and Right, Down to the buttons. 3. Forward until now: LIVE. 4. Back once, then "Back to live"; back once, then the Back key twice. 5. Shortly after the start of a show go back several times: the show before plays. 6. While rewound: Up / Down switch the channel, Left opens the list, Right the guide. 7. A show from the archive menu: the archive player as before. 8. With "Rewind live TV" on: as before.
+- Status: JVM `CatchupSeekLogicTest`, `PlayerButtonsLogicTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded.
+
+### B-1130 Channel menu: qualities of a channel from all categories (T-718, #612)
+
+- Expected: only with the switch Settings > Live TV & guide > "Qualities from all categories" (shown while "Bundle channel qualities" is on; off by default, maintainer decision; device setting, in backup, sync and page reset). Off: the menu lists the qualities of the open category, as before. On: in a Live TV list with bundled qualities ("Bundle channel qualities" on; "All channels", a category, a genre row, the search), holding OK on a channel lists "Quality: …" for every variant the viewer can see in the playlists Live TV shows, best first, also from other categories. The same rule as the player: same name and language, never two different countries. Hidden categories add none (what "All channels" already listed from them stays), private categories and hidden adult channels add none. The menu opens at once with the variants of the open category, the others follow; the cursor stays on the top entry. The list is unchanged: same rows, "+n" counts the open category only. After a variant from another category, Up and Down in the player stay in the list the viewer came from and Back ends on that row. Favorites, own channel lists, recordings and "Events by time" are as before. The guide and logo windows of the menu get the variants of the open category as before.
+- Marker: `allChannels = if (bundleOn && General.bundleAll) live else null` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `LiveBundleLogic.menuQualities(item, variants, all, hidden)` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `if (choices.size > 1) for (v in choices)` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `val zap = LiveBundleLogic.zapList(list, ch, v, variantsOf[ch.id].orEmpty())` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `fun menuQualities(me: Item, here: List<Item>, all: List<Item>` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Test steps (**not device tested**, Fire TV first; a playlist with one channel in 3 or more qualities across categories): 0. Switch off: the menu as before. Then switch it on. 1. Live TV, open a category with only one of them, hold OK on the channel: all of them are listed, best first. 2. Choose one from another category: it plays; Up and Down zap through the category you came from; Back: the cursor is on the channel's row. 3. Hide the category of one variant (hold OK on the category > "Hide category"): that variant is gone from the menu; the same with "Make private". 4. A channel that exists in two countries: the other country's variants are not listed. 5. Large playlist: a large category and "All channels" open as fast as before, the menu opens without a delay. 6. A channel without other variants: no "Quality" entry. 7. Favorites, an own list and "Recordings": the menu as before. 8. "Bundle channel qualities" off: no "Quality" entries.
+- Status: JVM `LiveBundleMenuTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded.
+
+### B-1131 Movie buffer in the diagnostics report and larger read-ahead (T-719, #586)
+
+- Expected (report): each movie or episode playback of at least 10 s, or with an interruption, adds one line "Movie buffer: … Mbit/s, limit … MB or no app limit, at most … s, …" after its "Playback on demand" line. Each interruption is listed as buffered / waited seconds, "+" when the viewer jumped or left while it was waiting. A buffer emptied by a jump is no interruption. Numbers only. Live, archive and the home preview add no such line.
+- Expected (read-ahead): Settings > Player > "Network and frame rate" > "Larger read-ahead for movies (beta)", off by default and after a player reset. Off: the data sources are the same as before. On: a movie or episode file over http or https with a known length is read ahead into up to 128 MB outside the Java heap, over one connection; playback, jumps, resume, source switch, host change and error messages behave as without it, apart from fewer interruptions. A jump outside the player's buffer reconnects as before. Leaving the player, the next episode and a source switch end thread and connection; never two connections of one playback. Not on devices below Android 8.1 or with 3 GB or less (the row says so), never for live, archive, downloads, recordings, HLS or DASH. Short memory gives the ring back and playback goes on. Report line: "read-ahead off / not on this device / not used / N MB".
+- Marker: `ReadAhead.factory(ctx, HostFailover.DataSourceWrapper.Factory(GatedDataSource.Factory(DefaultDataSource.Factory(ctx, http)))) { loadControl.isMovie }` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `if (PlaybackPrefs.readAhead && possible) ReadAheadDataSource(app, upstream, movie) else upstream` in `app/src/main/java/com/ipvio/stream/ReadAhead.kt`
+- Marker: `p.getBoolean("read_ahead", false)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Marker: `loadControl.isMovie = !cur.live && cur.archive == null` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `ReadAhead.giveBack()` in `app/src/main/java/com/ipvio/stream/Mem.kt`
+- Marker: `while (thread.isAlive)` in `app/src/main/java/com/ipvio/stream/ReadAheadPipe.kt`
+- Marker: `PlaybackSummary.watchBuffer(player, loadControl)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `movie = !cur.live && cur.archive == null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (report): 1. Play a movie for a minute, leave the player, open the diagnostics report: one "Movie buffer" line with a believable bitrate. 2. Cut the network during a movie until the picture stands, restore it: the line lists one stop with the waiting time. 3. Jump far ahead: no stop for the jump. 4. A live channel and an archive show: no line.
+- Test steps (read-ahead, required before it can become the default): 1. Switch off (default): movie, episode, jumps and resume as before; the report line says "read-ahead off". 2. Settings > Player > "Network and frame rate": switch it on; on a device with 3 GB or less the text says it has no effect. 3. Play a large movie for two minutes, leave, open the report: "read-ahead 128 MB" (or less), not "not used". 4. Cut the network for 5 to 10 s during that movie: the picture goes on; longer: it stops and recovers by itself after the network is back. 5. With a provider login that allows one connection: jump 10 s, 10 min and back several times, next episode, "Previous" / another source, leave the player and at once start a live channel: no message about too many connections. 6. Pause for 10 minutes, then go on. 7. Home key, wait a minute, return: playback goes on at the same place. 8. A live channel, an archive show and a finished download: unchanged. 9. Watch a whole movie to the end; automatic next episode.
+- Status: JVM `MovieBufferLogicTest`, `ReadAheadLogicTest`, `ReadAheadPipeTest`, `DictT719Test`; the maintainer reported the device test as passed (2026-12-29); device, build and single steps not recorded.
+
+### B-1139 "Still watching?" after three episodes without input (T-727, #555)
+
+- Expected: with "next episode automatically", the player counts the episodes that end without a key or a touch since the one before. Before the next episode after three of them it pauses and asks "Still watching?"; the cursor is on "Continue watching". "Continue watching" starts the episode, "End" or Back leaves the player. Without an answer it stays paused and the screen may go dark. The place is kept. Any key or touch starts the count again. The countdown on "Next episode" does not show when the question will come. Switch: Settings > Player > "Ask after three episodes", on by default, per profile, in backup, sync and page reset; hidden while the next episode does not start by itself.
+- Marker: `if (!still.ask(inputs(), AppSettings.stillWatching)) { playEpisode(ep); return }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `askStill?.let { ep -> StillWatchingWindow(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `Calm.onTouch()   // T-727` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `p.getBoolean("still_watching", true)` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Test steps: 1. A series with short episodes: start one, jump near its end, let it go on, and again near the end of the following ones: every jump is input, no question. 2. Four short episodes without touching the remote: the question comes at the end of the fourth. 3. "Continue watching": the next episode starts. 4. Again, then Back: the series page; "Continue watching" on Home offers the next episode. 5. Leave the question open: the screen goes dark after the time of the device. 6. Switch off: no question. 7. With "skip credits automatically" and with "preload the next episode".
+- Status: JVM `StillWatchingLogicTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded.
+
+### B-1140 Time offset of the TV guide per channel (T-728, #555)
+
+- Expected: hold OK on a channel > "Time offset in the TV guide …": a window with -180 to +180 minutes, small steps near zero. Every row shows the show that would run now with it; the cursor starts on the current choice. It applies to the channel and its bundled qualities, at once and everywhere the guide is read: guide, info bar, reminders set afterwards, archive, planned recordings and the sports hub. The channel menu names the offset. On top of the general time zone and the automatic correction of T-702, which measures without it. Stored for the device as `shift` in `ipvio_epgmap`, in backup and sync. Reminders and recordings that are already planned keep their time. Limit: a channel that only has the provider's short guide can miss the running show with a large plus.
+- Marker: `EpgOffsetLogic.shift(raw, min).also { moved[i.id] = Moved(raw, min, it) }` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `val full = Xmltv.asSent(item)` in `app/src/main/java/com/ipvio/stream/EpgShift.kt`
+- Marker: `EpgOffsetLogic.shift(Epg.parseListings(body) { _, e -> e + min * 60L > from }, min)` in `app/src/main/java/com/ipvio/stream/EpgFull.kt`
+- Marker: `EpgOffsetHost()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `Channel("ipvio_epgmap", "epgshift", Category.EPG, GuideOffsets(), scoped = false)` in `app/src/main/java/com/ipvio/stream/ExtSyncLogic.kt`
+- Test steps: 1. Choose +60: guide, info bar and channel row of this channel move by one hour, the neighbours do not. 2. Open the window again: the cursor is on +60. 3. "No time offset": as before. 4. Set it, restart the app: still there. 5. Play an archive show of the moved channel: the right show starts. 6. From the channel list in the player. 7. Phone: the window scrolls and closes by a tap outside.
+- Status: JVM `EpgOffsetLogicTest`, `ExtSyncLogicTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded.
+
+### B-1141 DVB subtitles with a clock of their own (T-729, #555)
+
+- Expected: on a live MPEG-TS channel a subtitle more than 10 seconds away from picture and sound is moved to the newest picture or sound; the following ones keep their distance to it. Subtitles near the picture are not touched. The manual subtitle delay works on top. Not for movies, episodes, archive and HLS. One line per connection in the diagnostics report.
+- Marker: `t.textClock?.map(it, newestUs) ?: it` in `app/src/main/java/com/ipvio/stream/TsSpliceLogic.kt`
+- Marker: `text = type == C.TRACK_TYPE_TEXT)` in `app/src/main/java/com/ipvio/stream/TsSpliceExtractor.kt`
+- Test steps: 1. A channel with working DVB subtitles: as before. 2. A channel whose subtitles come too early or in bursts: they fit now, and the report has the line "subtitles had another clock".
+- Status: JVM `TsSpliceLogicTest`; the maintainer reported the device test as passed (2026-12-29); device and single steps not recorded, no such channel was available.
+
+### B-1142 A much too short Xtream list is noticed, a deleted playlist starts fresh (T-730)
+
+- Expected: when less than half of the provider's categories of channels, movies or series arrive (at least 5 categories), the app asks for a few of the missing ones. If they have entries, movies and series are loaded again alone, and categories still missing are asked for one by one (at most 200 per kind). Categories that are really empty cost at most three small requests per attempt and give no message. A list that stays short, or that cannot be checked because the provider does not answer, is still shown; Settings > Playlists has the line "The playlist arrived incomplete. Please try again later." and a load the user started shows it as a short message. Deleting a playlist removes the remembered way of loading and the content choice; adding the same address again asks for the content again.
+- Marker: `fun fill(missing: List<String>, probeOnly: Boolean, ask: (String) -> Int?): Verdict` in `app/src/main/java/com/ipvio/stream/XtreamShortLogic.kt`
+- Marker: `private fun fillMissing(` in `app/src/main/java/com/ipvio/stream/XtreamApi.kt`
+- Marker: `private suspend fun tellShort(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `forgetLoad(c, lists[i].url)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Test steps: 1. Add an Xtream playlist, then a second one with "Load everything": Settings > Playlists shows the full numbers for both. 2. Delete the second one and add it again: the content question comes again, the numbers are the same. 3. Leave categories out while adding, delete the playlist, add it again: nothing is preselected as left out. 4. A provider with many empty categories: no message, the load takes about as long as before. 5. After a load look at Settings > Diagnostics > Log for "categories arrived".
+- Status: JVM `XtreamShortLogicTest`, `XtreamShortListTest` (simulated provider); **not device tested**, no real provider with this fault.
+
+### B-1143 A content choice never hides titles unnoticed (T-731)
+
+- Expected: adding a playlist that is not in the list starts without a content choice left from an earlier time, also when the question is switched off. A second try after a failed or interrupted add keeps the answer already given. In the question every country and category starts selected, on the TV and on the phone page. Settings > Playlists shows under the numbers of a playlist with a choice "... entries are hidden by your choice. Change it with "Choose content"."; before the first read after the update, and when only the chosen categories are downloaded, it counts categories instead. Without a choice there is no such line. Choices of playlists already in the list stay. The log line "list has ... entries" names "by the content choice of the playlist" first.
+- Marker: `fun isOld(save: Boolean, resumed: Boolean, listed: Boolean, unfinished: Boolean): Boolean` in `app/src/main/java/com/ipvio/stream/ContentChoiceLogic.kt`
+- Marker: `if (oldChoice(u, prev, save, resumed)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `PlaylistStore.leftOut(ctx, pl.url)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `by the content choice of the playlist` in `app/src/main/java/com/ipvio/stream/LoadReportLogic.kt`
+- Test steps: 1. In 1.6 add a playlist, leave a country out, delete it. Update, add the same address: the question comes and everything is selected. 2. Press "Load": the full numbers, no line about hidden entries. 3. "Choose content", leave a category out: the line shows a number; "Load everything" removes it. 4. Update with a playlist that has a choice: nothing changes in it, the line counts categories, after a reload with a changed list entries. 5. Start adding, answer the question, cut the network, try again: no second question. 6. Send a playlist from the phone whose address was deleted before: the phone page moves on to the question.
+- Status: JVM `ContentLeftOutTest`; **not device tested**.
+
+### B-1144 The open categories page and title list take over new genres (T-732)
+
+- Expected: while Movies or Series > Categories is open, new genres, smart collections and a reloaded playlist appear by themselves, after 8 s without a key and at most every 45 s (a page without any genre: 3 s and 10 s). Not while a playlist loads or the cursor is on a poster. The selection stays on its category, an open folder and the search stay. With provider categories only a reloaded playlist counts. An open title list changes only on "New info · refresh", which reads the category again.
+- Marker: `snapshotFlow { CatRebuildLogic.outdated(latest.made, catContent(), auto = mode == 0) }.first { it }` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `sel = CatRebuildLogic.follow(names, seen[1] as String?, sel)` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `state.req = rereadOf(state.req, from.copy(list = now), fresh)` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Test steps: see `docs/tasks/T-732-live-categories.md`.
+- Status: JVM `CatRebuildLogicTest`; **not device tested**.
+
+### B-1145 Guide, archive and search take over a guide that arrives later (T-733)
+
+- Expected: when a TV guide finishes loading, the open TV guide (rows and detail panel), the archive page, the archive in the player, the search and "Search the TV guide" read their programme again, after 3 s without a key. A row, archive or hit list with the cursor on one of its shows waits until the cursor has left it. The cursor never moves by itself, except from a text or button that disappears. A programme that is there is not replaced by an empty answer.
+- Marker: `val step by rememberGuideStep { onShow[0] }` in `app/src/main/java/com/ipvio/stream/PlayerGuide.kt`
+- Marker: `val step by rememberGuideStep { inside[0] }` in `app/src/main/java/com/ipvio/stream/ArchivePage.kt`
+- Marker: `val step by rememberGuideStep { (inDays[0] || inShows[0]) && filled[0] }` in `app/src/main/java/com/ipvio/stream/PlayerArchive.kt`
+- Marker: `val guideStep by rememberGuideStep { inHits[0] }` in `app/src/main/java/com/ipvio/stream/SearchScreen.kt`
+- Marker: `val step by rememberGuideStep { inHits[0] }` in `app/src/main/java/com/ipvio/stream/GuideSearch.kt`
+- Test steps: see `docs/tasks/T-733-guide-refresh.md`.
+- Status: JVM `GuideStepLogicTest`; **not device tested**.
+
+### B-1146 The big picture shows other titles every day (T-734)
+
+- Expected: the slideshow on Home, Movies, Series and in the hubs picks other trending titles, in another order, every local day; every trending title of the playlist gets its turn. The newest titles behind them (also the only ones without a TMDB key) change their order daily too. During one day the choice stays the same, also after a restart. Trending titles of the day without stored info are looked up in a pause without key presses and shown from the next start. When a new day begins while the app runs, the titles change within about 10 minutes, in a pause without key presses.
+- Marker: `fun <T> candidates(trend: List<T>, newest: List<T>, day: Long, id: (T) -> String): List<T>` in `app/src/main/java/com/ipvio/stream/HeroPickLogic.kt`
+- Marker: `HomeSnapshotLogic.heroCandidates(trendItems, rowMovies, rowSeries, heroDay)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `val nextHero = (1..HeroPickLogic.DAYS_AHEAD)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Test steps: see `docs/tasks/T-734-daily-big-picture.md`.
+- Status: JVM `HeroPickLogicTest`; **not device tested**.
+
+### B-1147 VPN connects at the start of the app (T-735)
+
+- Expected: Settings > General > DNS & VPN, with a stored configuration: "Connect when the app starts" (off by default) below the connect button. Switching it on asks for the system's VPN permission when it is missing; refused: the switch stays off. With it on, the VPN connects once per app process without a key press; the stored list and Home appear at once, the first playlist download and the start of the last or chosen channel wait at most 8 s. A key pressed during that wait cancels the channel start. No system window at the start: without permission or with another VPN app active a toast names the settings page; the same after a failed connection. "Disconnect" stays until the next app process. Removing the configuration switches the switch off. With the switch off the start is unchanged. "Disconnect" during "Connecting …" ends disconnected.
+- Marker: `AppVpn.autoConnect(this)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `if (startup || resumed) AppVpn.awaitStart()` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `ToggleRow(VPN_AUTO_TITLE, VPN_AUTO_DESC, auto)` in `app/src/main/java/com/ipvio/stream/VpnSettings.kt`
+- Marker: `val permitted = !other && runCatching { consentIntent(app) == null }` in `app/src/main/java/com/ipvio/stream/AppVpn.kt`
+- Marker: `if (busy || (atStart && stoppedByHand)) return null` in `app/src/main/java/com/ipvio/stream/AppVpn.kt`
+- Test steps: see `docs/tasks/T-735-vpn-auto-connect.md`.
+- Status: JVM `VpnLogicTest`, `DictT735Test`; **not device tested**.
+
+### B-1148 VPN: warning when the connection drops (T-736)
+
+- Expected: a window over every screen (player, simple mode, Kids profile) when the VPN ends without "Disconnect" or "Delete VPN configuration" ("VPN disconnected"), or when its server does not answer ("The VPN server does not answer": no handshake about 20 s after connecting although data was sent, or a handshake older than 200 s while data goes out and nothing comes back). Buttons "Reconnect" and "Close", the cursor starts on "Close"; playback goes on; after closing the focus is where it was. One window per drop; armed again after a successful connection or an answer of the server. The window of a silent server closes by itself when the server answers again. "Reconnect" takes the tunnel down and up again, shows the system's permission window when Android asks for it, and ends with a toast (connected, or the reason). No warning for an idle tunnel, right after standby, while the device has no network, or during a connect. App not visible or small picture window: notification (channel "VPN"), only with the permission; the window follows. The status line of the VPN page shows the silent server.
+- Marker: `VpnWarningHost()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `AppVpn.onStart(this)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `if (ownCall) return` in `app/src/main/java/com/ipvio/stream/AppVpn.kt`
+- Marker: `takeDown(app)` in `app/src/main/java/com/ipvio/stream/AppVpn.kt`
+- Marker: `if (AppVpn.silent) VPN_SILENT_TITLE` in `app/src/main/java/com/ipvio/stream/VpnSettings.kt`
+- Marker: `fun health(h: Health, s: Sample): Health` in `app/src/main/java/com/ipvio/stream/VpnLogic.kt`
+- Test steps: see `docs/tasks/T-736-vpn-disconnect-warning.md`.
+- Status: JVM `VpnLogicTest`, `DictT736Test`; **not device tested**.
+
+### B-1149 VPN: kill switch for the app (T-737)
+
+- Expected: switch "Kill switch" on the VPN page (only with a stored configuration), off by default; on needs the VPN permission and connects right away. With it on and the VPN not connected (also while connecting or reconnecting, and in a process started in the background) no request of the app leaves the device, except the WireGuard library's own; loopback and private addresses written as numbers stay reachable, but video and licence requests over http or https are refused also to them (redirects). A file that does not route all traffic shows a warning line under the switches while the switch is on. A window "VPN not connected" or "VPN disconnected" with "Reconnect" (cursor) and "Continue without VPN"; Back closes it and the app stays blocked; it comes again after a failed connect or the next drop. "Continue without VPN" holds until the app is ended or the VPN connects. A playing stream is paused, no trailer is shown, downloads wait and go on later, nothing is marked as broken or counted as refreshed; the first playlist load and the last channel follow when the gate opens. "Delete VPN configuration" switches it off. With the switch off nothing changes.
+- Marker: `NetGate.install()` in `app/src/main/java/com/ipvio/stream/IpvioApp.kt`
+- Marker: `android:name=".IpvioApp"` in `app/src/main/AndroidManifest.xml`
+- Marker: `.addInterceptor(NetGate.interceptor)` in `app/src/main/java/com/ipvio/stream/Net.kt`
+- Marker: `.addNetworkInterceptor(NetGate.interceptor)` in `app/src/main/java/com/ipvio/stream/Net.kt`
+- Marker: `GatedDataSource.Factory(DefaultDataSource.Factory` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `GatedDataSource.Factory(DefaultDataSource.Factory` in `app/src/main/java/com/ipvio/stream/DownloadStore.kt`
+- Marker: `GatedDataSource.Factory(DefaultDataSource.Factory` in `app/src/main/java/com/ipvio/stream/LivePreview.kt`
+- Marker: `GatedDataSource.Factory(DefaultDataSource.Factory` in `app/src/main/java/com/ipvio/stream/DualView.kt`
+- Marker: `GatedDataSource.Factory(DefaultDataSource.Factory` in `app/src/main/java/com/ipvio/stream/MediaProbe.kt`
+- Marker: `if (value != St.ON) NetGate.tunnel(false)` in `app/src/main/java/com/ipvio/stream/AppVpn.kt`
+- Marker: `if (NetGate.blocked) return Result.success()` in `app/src/main/java/com/ipvio/stream/Updater.kt`
+- Marker: `onDismiss = { AppVpn.dismissBlocked() }` in `app/src/main/java/com/ipvio/stream/VpnWarning.kt`
+- Marker: `if (NetGate.blocksMedia(scheme, host)) throw NetBlockedException()` in `app/src/main/java/com/ipvio/stream/GatedDataSource.kt`
+- Marker: `if (kill && partial)` in `app/src/main/java/com/ipvio/stream/VpnSettings.kt`
+- Test steps: see `docs/tasks/T-737-vpn-kill-switch.md`.
+- Status: JVM `NetGateTest`, `VpnKillSwitchLogicTest`, `DictT737Test`; **not device tested**.
+
+### B-1150 Stalker: empty serial number and device IDs can be sent empty (T-738)
+
+- Expected: a Stalker playlist has the choice "Empty fields": "Automatic" (default) or "Send empty". It is under "Advanced" when adding a portal, in the edit window and on both phone pages. "Automatic" sends the same values as before, made from the MAC address. "Send empty" sends every empty field empty, each on its own; filled fields are sent unchanged. An interrupted entry with "Send empty" opens with "Advanced" open.
+- Expected: existing playlists keep their stored address and key. Changing the choice loads the list again with a new login and keeps favorites, history, "Continue watching", content choice and the other settings of the playlist. If the new login fails, the playlist stays as it was.
+- Marker: `val key: Int get() = details().trim().hashCode()` in `app/src/main/java/com/ipvio/stream/StalkerLogic.kt`
+- Marker: `val dev2 = if (src.sendEmpty) src.id2 else src.id2.ifEmpty { dev }` in `app/src/main/java/com/ipvio/stream/StalkerLogic.kt`
+- Marker: `if (!force && s != null && s.src == src && System` in `app/src/main/java/com/ipvio/stream/StalkerApi.kt`
+- Marker: `SelectRow("Leere Felder", if (sendEmpty)` in `app/src/main/java/com/ipvio/stream/PlaylistEditDialog.kt`
+- Marker: `StalkerLogic.sendsEmpty(f["ids"])` in `app/src/main/java/com/ipvio/stream/PhoneEditLogic.kt`
+- Test steps: see `docs/tasks/T-738-stalker-send-empty-ids.md`.
+- Status: JVM `StalkerSendEmptyTest`, `StalkerResolveTest`; **not device tested**.
+
+### B-1151 Discover results: rating row above the other buttons (T-739)
+
+- Expected: on the results, below the description, two large buttons with a thumb icon and text: "Like" and "Dislike". Below them in a second row "Play", "More info", "Trailer", "My list", "Next". "Like" does what "More like this" did (stores the reaction with "Learn from my reactions" on and shows similar titles, the cursor stays on it). "Dislike" does what "Not interested" did (stores the reaction and replaces the title). New results still put the cursor on "Play"; Up reaches the rating row. The welcome screen and "My profile" use the same two names. Replaces the button names and the single row of B-360.
+- Marker: `HeroButton(S.LIKE, AIcon.ThumbUp, false, Modifier.widthIn(min = dpx(F.RATE_WIDTH)), F.RATE_HEIGHT, showText = true)` in `app/src/main/java/com/ipvio/stream/DiscoverScreen.kt`
+- Marker: `HeroButton(S.DISLIKE, AIcon.ThumbDown, false, Modifier.widthIn(min = dpx(F.RATE_WIDTH)), F.RATE_HEIGHT, showText = true)` in `app/src/main/java/com/ipvio/stream/DiscoverScreen.kt`
+- Test steps (**not device tested**): see `docs/tasks/T-739-discover-rating-row.md`.
+
+### B-1152 App icon to choose from (T-740)
+
+- Expected: Settings > Design and color > "App icon" lists eight icons with a picture: Original (default), Gold, Platinum, Red, Ice blue, White, Soft, Night. OK switches icon and TV banner on the home screen of the device at once; the app keeps running, there is always exactly one entry to start it. "Undo" and "Reset" of the page act on it too. After an update everyone who chose nothing keeps the same start entry (`.MainActivity`). An entry of the manifest is never removed or renamed: a device that uses it could not start the app any more.
+- Marker: `android:name=".MainActivity"` in `app/src/main/AndroidManifest.xml`
+- Marker: `android:name=".IconNight"` in `app/src/main/AndroidManifest.xml`
+- Marker: `for ((icon, on) in AppIconLogic.steps(target))` in `app/src/main/java/com/ipvio/stream/AppIcon.kt`
+- Marker: `StudioSub.ICON -> IconPicks(st)` in `app/src/main/java/com/ipvio/stream/StudioPages.kt`
+- Test steps (**not device tested**): see `docs/tasks/T-740-selectable-app-icon.md`.

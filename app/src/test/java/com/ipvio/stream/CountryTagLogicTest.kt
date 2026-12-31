@@ -52,16 +52,6 @@ class CountryTagLogicTest {
         assertEquals(list.size, rows.sumOf { it.names.size })
     }
 
-    @Test fun theStartKeepsTheOwnLanguageEnglishAndEverythingUnclear() {
-        assertEquals(setOf("TR | Film"), CountryTagLogic.startExcluded(CountryTagLogic.rows(list, "de"), "de"))
-        // Nothing fits: nothing is left out
-        val foreign = listOf(cat("TR | Film"), cat("PL | Film"))
-        assertEquals(emptySet<String>(), CountryTagLogic.startExcluded(CountryTagLogic.rows(foreign, "de"), "de"))
-        // Croatian, Bosnian and Serbian share the tags of the region
-        val yu = listOf(cat("HR | Film"), cat("TR | Film"))
-        assertEquals(setOf("TR | Film"), CountryTagLogic.startExcluded(CountryTagLogic.rows(yu, "hr"), "hr"))
-    }
-
     @Test fun toggleOfARow() {
         val names = listOf("a", "b")
         assertEquals(setOf("x", "a", "b"), CountryTagLogic.toggle(names, setOf("x")))

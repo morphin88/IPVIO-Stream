@@ -188,10 +188,12 @@ class ParsedPlaylist(
 /**
  * T-067: entries of a list and where they went. [entries] = address lines with an #EXTINF line, [separators] = skipped
  * divider lines ("##### DE #####"), [hiddenLang] / [hiddenMode] = left out by the language filter or the content mode,
- * [episodes] = series entries (episodes or placeholders) that were combined into [Kind.SERIES] items.
+ * [episodes] = series entries (episodes or placeholders) that were combined into [Kind.SERIES] items,
+ * [leftOut] = entries of categories the content choice of the playlist leaves out (T-731; before, part of [hiddenMode]).
  */
 class ParseReport(
-    val entries: Int = 0, val separators: Int = 0, val hiddenLang: Int = 0, val hiddenMode: Int = 0, val episodes: Int = 0
+    val entries: Int = 0, val separators: Int = 0, val hiddenLang: Int = 0, val hiddenMode: Int = 0, val episodes: Int = 0,
+    val leftOut: Int = 0
 )
 
 /** Result of the quick scan pass (without creating titles): titles and amount of data per language. */
@@ -743,7 +745,7 @@ object M3uParser {
         val cut = CategoryCut.of(hidden)   // T-109c: categories the user left out (null = none)
         val cross = if (allLangs) CatalogModeLogic.Cross() else null
 
-        var nEntries = 0; var nSep = 0; var nLang = 0; var nMode = 0; var nEp = 0; var nJoin = 0
+        var nEntries = 0; var nSep = 0; var nLang = 0; var nMode = 0; var nEp = 0; var nJoin = 0; var nCut = 0
         // T-108 (F22): [spill] (database mode only): once its memory guard asks for it, the collected episodes go to device
         // storage and every later one too; the series are built from it at the end in the same order. Null: as before.
         var spilled: EpisodeSpill? = null
@@ -770,7 +772,7 @@ object M3uParser {
             val kd = classify(e, st, langOf) ?: run { nSep++; return@entries }
             if (kd.kind == Kind.LIVE) live?.add(TitleText.decode(e.title()), e.url)
             // T-109c: a category the user left out is not read further (it stays counted in the language numbers above)
-            if (cut != null && e.group in cut) { nMode++; return@entries }
+            if (cut != null && e.group in cut) { nCut++; return@entries }
             var part = ""
             if (LangTagLogic.hides(hidden, kd.lang, kd.kind)) {
                 if (kd.lang in hidden) nLang++ else nMode++
@@ -878,7 +880,7 @@ object M3uParser {
         }
         out.trimToSize()
         lastSeasonJoins = nJoin
-        return ParsedPlaylist(out, epgFromHeader(header), st.counts(), st.bytes, catchup, ParseReport(nEntries, nSep, nLang, nMode, nEp), cross?.sets())
+        return ParsedPlaylist(out, epgFromHeader(header), st.counts(), st.bytes, catchup, ParseReport(nEntries, nSep, nLang, nMode, nEp, nCut), cross?.sets())
         } finally {
             spilled?.close()   // T-108 (F22): the temporary episode storage is removed in every case
         }

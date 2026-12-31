@@ -155,6 +155,8 @@ class RemoteLogicTest {
         // "Search" is no colour key action any more; every simple action is offered
         assertTrue(ColourKeyLogic.Action.of("search") == null)
         for (a in ColourKeyLogic.SIMPLE) assertTrue(a.id, p.contains("'" + a.id + "'"))
+        // T-714: sorted into groups
+        for (g in ColourKeyLogic.GROUPS) assertTrue(g.en, p.contains("['" + g.en + "',['" + g.entries.first() + "'"))
     }
 
     @Test fun page_opens_the_assign_popup_on_a_plain_press_and_ignores_the_tap_that_opened_it() {

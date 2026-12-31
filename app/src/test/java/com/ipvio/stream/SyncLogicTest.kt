@@ -7,6 +7,11 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 class SyncLogicTest {
+    @Test fun theGuideCorrectionStaysOnTheDevice() {
+        val all = mapOf("tz_auto" to true, "tz_shift" to "provider.invalid=7200", "own_first" to true)
+        assertEquals(setOf("tz_auto", "own_first"), SyncLogic.exportable("ipvio_epg", all).keys)
+    }
+
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
     @Test fun pbkdf2MatchesRfc7914Vector() {

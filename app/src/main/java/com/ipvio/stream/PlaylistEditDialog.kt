@@ -83,6 +83,7 @@ private fun EditPlaylist(ctx: Context, index: Int, scope: CoroutineScope, onAdd:
     var sn by remember(url) { mutableStateOf(stalker?.sn.orEmpty()) }
     var id1 by remember(url) { mutableStateOf(stalker?.id1.orEmpty()) }
     var id2 by remember(url) { mutableStateOf(stalker?.id2.orEmpty()) }
+    var sendEmpty by remember(url) { mutableStateOf(stalker?.sendEmpty ?: false) }   // T-738
     var mode by remember(url) { mutableStateOf(orig.mode) }
     var typesErr by remember(url) { mutableStateOf<String?>(null) }   // T-371
     var shown by remember(url) { mutableStateOf(orig.shown) }
@@ -128,6 +129,8 @@ private fun EditPlaylist(ctx: Context, index: Int, scope: CoroutineScope, onAdd:
                     Field(sn, { sn = it; addressErr = null }, "Seriennummer (optional)")
                     Field(id1, { id1 = it; addressErr = null }, "Device ID (optional)")
                     Field(id2, { id2 = it; addressErr = null }, "Device ID 2 (optional)")
+                    SelectRow("Leere Felder", if (sendEmpty) "Leer senden" else "Automatisch", listOf("Automatisch", "Leer senden"), if (sendEmpty) 1 else 0) { sendEmpty = it == 1; addressErr = null }
+                    Hint(SEND_EMPTY_HINT)
                 }
                 StatusLine(addressErr, color = DS.Error, fontSize = 15.sp)
                 // T-371 (#440): Live TV, Movies and Series are three switches; the last one stays on
@@ -191,7 +194,7 @@ private fun EditPlaylist(ctx: Context, index: Int, scope: CoroutineScope, onAdd:
                             RemoteConfig.set(ctx, url, if (rcNow.isEmpty()) null else RemoteConfigLogic.Setting(rcNow, rcHttp && rcNow.startsWith("http://", true)))
                             if (rcNow.isNotEmpty()) PlaylistStore.loginFileSet(ctx, url)
                         }
-                        val newAddress = if (stalker != null) StalkerLogic.source(portal, mac, sn, id1, id2, stalker.model)?.encode()
+                        val newAddress = if (stalker != null) StalkerLogic.source(portal, mac, sn, id1, id2, stalker.model, sendEmpty)?.encode()
                             else if (acct != null && xHost.trim().trimEnd('/') == acct.base && xUser == acct.user && xPass == acct.pass) PlaylistLogic.normalizeUrl(url)   // login not touched: the address stays byte for byte
                             else if (acct != null) XtreamLogic.withLogin(url, xHost, xUser, xPass)?.let { PlaylistLogic.normalizeUrl(it) }
                             else PlaylistLogic.normalizeUrl(address)

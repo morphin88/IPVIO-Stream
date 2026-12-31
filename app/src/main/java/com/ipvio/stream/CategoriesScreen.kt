@@ -38,7 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class CatReq(
     val title: String,
@@ -54,7 +57,11 @@ data class CatReq(
     /** T-108e (E16): database mode: kind of the provider categories; the preview of a category is read from the database. */
     val dbKind: Kind? = null,
     /** T-276f: the categories are [ipvio] and nothing else (Anime hub): no other source to choose, no provider category behind a name. */
-    val fixed: Boolean = false
+    val fixed: Boolean = false,
+    /** T-659: the playlist choice and shown playlists this request was built from; null = built without them (hubs). */
+    val builtFor: CatStamp? = null,
+    /** T-732: the genres, collections and list this request shows; null = it is not built again (hubs). */
+    val made: CatContent? = null
 )
 
 /**
@@ -174,7 +181,9 @@ fun CategoriesScreen(
     start: CatReq, tab: Int,
     /** The last argument is the genre when an IPVIO genre category was opened, otherwise null (#27). */
     onPick: (String, List<Item>, Int, String?) -> Unit, onOpen: (Item) -> Unit,
-    onBack: () -> Unit, onGoTab: (Int) -> Unit
+    onBack: () -> Unit, onGoTab: (Int) -> Unit,
+    /** T-659: a new request for this page; the caller keeps it, so it is still there after leaving the page and coming back. */
+    onRebuilt: (CatReq) -> Unit
 ) {
     val ctx = LocalContext.current
     CatPrefs.init(ctx)
@@ -182,15 +191,35 @@ fun CategoriesScreen(
     // T-098: playlist selection on this page (same selection as the movies/series home screen). A change rebuilds the
     // categories for the selected playlists; until then the page keeps showing the previous ones.
     val section = when (start.area) { CatOrder.MOVIE -> 1; CatOrder.SERIES -> 2; else -> 0 }
-    var cur by remember(start) { mutableStateOf(start) }
-    val req = cur
+    val req = start
     val areaVer = AreaSource.version
     val srcNames = PlaylistStore.sourceNames
-    val openedWith = remember(start) { areaVer to srcNames }
-    LaunchedEffect(areaVer, srcNames) {
-        if (section != 0 && (areaVer to srcNames) != openedWith) runCatching { cur = catReqFor(ctx, section) }
+    // T-659: compared with what the request was built from, not with what was there when the page opened: the page is left for a
+    // title or the player and opened again with the same request
+    LaunchedEffect(start, areaVer, srcNames) {
+        if (section != 0 && CatRebuildLogic.stale(start.builtFor, areaVer, srcNames)) runCatching { onRebuilt(catReqFor(ctx, section)) }
     }
     var mode by remember { mutableIntStateOf(if (req.fixed || (AppSettings.ipvioFilter && req.ipvio.isNotEmpty())) 0 else 1) }
+    // T-732: genres recognised, collections loaded or a playlist reloaded while the page is open: it is built again by itself, in a
+    // moment without keys and never while the cursor is on a poster. Before, it kept what was there when it opened.
+    val inPosters = remember { booleanArrayOf(false) }
+    val latest by rememberUpdatedState(start)
+    LaunchedEffect(section) {
+        if (section == 0) return@LaunchedEffect
+        var last = 0L
+        while (true) {
+            snapshotFlow { CatRebuildLogic.outdated(latest.made, catContent(), auto = mode == 0) }.first { it }
+            fun first() = mode == 0 && latest.ipvio.isEmpty()
+            fun calm() = Calm.isCalm(CatRebuildLogic.quietMs(first()))
+            while (!CatRebuildLogic.mayRebuild(first(), if (last == 0L) null else android.os.SystemClock.uptimeMillis() - last, calm(), PlaylistStore.loading || inPosters[0])) delay(1_000)
+            last = android.os.SystemClock.uptimeMillis()
+            val next = try { catReqFor(ctx, section) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { continue }
+            while (!calm() || inPosters[0]) delay(500)   // a key was pressed while it was built
+            if (CatRebuildLogic.stale(next.builtFor, AreaSource.version, PlaylistStore.sourceNames)) continue   // another playlist choice meanwhile
+            onRebuilt(next)
+            withTimeoutOrNull(2_000) { snapshotFlow { latest }.first { it === next } }
+        }
+    }
     var az by remember { mutableStateOf(false) }
     val area = req.area
     if (area != null) { CatOrder.init(ctx); VodCatFavs.init(ctx) }
@@ -389,9 +418,9 @@ fun CategoriesScreen(
                 else if (CatPrefs.listView) key(title, query) {
                     ListMode(title, shown, sortScope, firstFocus, pillFocus, pickOrOpen, onOpen, onMove, mode == 1, countOf,
                         dbKindOf, favSet, if (area == null) null else ({ n: String -> VodCatFavs.toggle(ctx, area, n) }), stalker = !req.fixed,
-                        titleFocus = titleFocus, titleAbove = titleAbove, series = area == CatOrder.SERIES) { bgItem = it }
+                        titleFocus = titleFocus, titleAbove = titleAbove, series = area == CatOrder.SERIES, made = start.made, onGrid = { inPosters[0] = it }) { bgItem = it }
                 }
-                else TileMode(shown, sortOf, firstFocus, pickOrOpen, countOf)
+                else TileMode(shown, sortOf, firstFocus, pickOrOpen, countOf, start.made)
             }
         }
         Sidebar(tab, onGoTab, Modifier.align(SidebarPrefs.align()), sideFocus) { inSidebar = it }
@@ -436,12 +465,25 @@ private fun ListMode(
     /** T-276f: false = a category is not a provider category, so nothing is loaded from a Stalker portal under its name. */
     stalker: Boolean = true,
     titleFocus: FocusRequester, titleAbove: Boolean, series: Boolean,
+    /** T-732: changes when the page was built again; [onGrid] tells whether the cursor is on a poster. */
+    made: CatContent?, onGrid: (Boolean) -> Unit,
     onFocusItem: (Item) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     // #65: restore the category by its name first; the index is only the fallback (rows can move or change)
     val byName = CatMemory.selName[title]?.let { n -> entries.indexOfFirst { it.first == n } }?.takeIf { it >= 0 }
     var sel by remember { mutableIntStateOf(byName ?: (CatMemory.sel[title] ?: 0).coerceIn(0, maxOf(entries.lastIndex, 0))) }
+    // T-732: after a rebuild the selection stays on its category, wherever that stands now (in the same frame, before [sel] is read)
+    val seen = remember { arrayOf<Any?>(made, null) }
+    val onRow = remember { arrayOfNulls<String>(1) }   // the category row with the cursor
+    val lostRow = remember { booleanArrayOf(false) }
+    if (seen[0] != made) {
+        seen[0] = made
+        val names = entries.map { it.first }
+        lostRow[0] = onRow[0] != null && onRow[0] !in names
+        sel = CatRebuildLogic.follow(names, seen[1] as String?, sel)
+    }
+    seen[1] = entries.getOrNull(sel)?.first
     var inPreview by remember { mutableStateOf(false) }
     var inGrid by remember { mutableStateOf(false) }
     var pendingPreview by remember { mutableStateOf(false) }
@@ -512,6 +554,14 @@ private fun ListMode(
             // Keep the moved row in view (moving to the top or the bottom jumps far)
             if (catState.layoutInfo.visibleItemsInfo.none { it.index == j }) catState.scrollToItem(maxOf(j - 3, 0))
         }
+    }
+    // T-732: rows came in above the selection: keep it in view. The row under the cursor is gone: the cursor goes to the row in its place.
+    val firstMade = remember { made }
+    LaunchedEffect(made) {
+        if (made == firstMade) return@LaunchedEffect
+        withFrameNanos { }
+        if (catState.layoutInfo.visibleItemsInfo.none { it.index == sel }) catState.scrollToItem(maxOf(sel - 3, 0))
+        if (lostRow[0]) { lostRow[0] = false; focusSoon(FocusSwapLogic.MIN_WAIT_MS) { runCatching { firstFocus.requestFocus() }.getOrDefault(false) } }
     }
     // Issue 19: "Move with Up/Down" lets the category float: Up/Down move it, OK or Back puts it down
     var floating by remember { mutableStateOf<String?>(null) }
@@ -588,7 +638,9 @@ private fun ListMode(
                 Box {
                     CatListRow(
                         e.first, if (!stalker) all.size else CatStalkerLogic.count(countOf(e.first), portal, StalkerMore.added[e.first]?.size ?: 0, all.size), i == sel,
-                        (if (i == sel) Modifier.focusRequester(firstFocus) else Modifier).then(
+                        (if (i == sel) Modifier.focusRequester(firstFocus) else Modifier).onFocusChanged {
+                            if (it.hasFocus) onRow[0] = e.first else if (onRow[0] == e.first) onRow[0] = null
+                        }.then(
                             if (isFloating && onMove != null) Modifier.onPreviewKeyEvent { k ->
                                 // While floating every key belongs to the move: Up/Down move, OK puts it down, Left/Right do nothing
                                 if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent k.key != Key.Back
@@ -651,7 +703,7 @@ private fun ListMode(
             }
         }
         val gridTop = if (titleAbove) 8.dp else 24.dp
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onFocusChanged { inGrid = it.hasFocus }) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onFocusChanged { inGrid = it.hasFocus; onGrid(it.hasFocus) }) {
             // Grid: 2 rows with large covers (default 5 columns = 10 titles), columns adjustable in the "View" button
             val cols = cardCols(if (General.perRow > 0) General.perRow.coerceIn(3, 7) else 5)
             val gap = 14.dp
@@ -758,11 +810,24 @@ private fun CatListRow(
 @Composable
 private fun TileMode(
     entries: List<Pair<String, List<Item>>>, sortOf: (String) -> Int, firstFocus: FocusRequester, onPick: (String, List<Item>, Int) -> Unit,
-    countOf: (String) -> Int? = { null }
+    countOf: (String) -> Int? = { null }, made: CatContent? = null
 ) {
+    // T-732: the page was built again: the tile with the cursor stays in view; when it is gone, the first tile gets the cursor
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val onTile = remember { arrayOfNulls<String>(1) }
+    val firstMade = remember { made }
+    val heldTile = remember(made) { onTile[0] }
+    LaunchedEffect(made) {
+        if (made == firstMade || heldTile == null) return@LaunchedEffect
+        withFrameNanos { }
+        val at = entries.indexOfFirst { it.first == heldTile }
+        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == at }) gridState.scrollToItem(maxOf(at, 0))
+        if (at < 0) focusSoon(FocusSwapLogic.MIN_WAIT_MS) { runCatching { firstFocus.requestFocus() }.getOrDefault(false) }
+    }
     // T-266: unique keys (a duplicate key would crash the grid); the index stays the focus position
     val tileKeys = remember(entries) { LazyKeysLogic.unique(entries.map { it.first }) }
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(if (Design.narrow) 1 else 3),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -772,7 +837,9 @@ private fun TileMode(
         itemsIndexed(entries, key = { i, _ -> tileKeys[i] }, contentType = { _, _ -> "tile" }) { i, e ->
             // T-358: database mode with a Stalker portal: the database count holds only the first portal page
             val count = countOf(e.first)?.let { CatStalkerLogic.count(it, rememberPortalTotal(e.first, e.second.firstOrNull()?.kind), StalkerMore.added[e.first]?.size ?: 0, it) }
-            CatTile(e.first, e.second, if (i == 0) Modifier.focusRequester(firstFocus) else Modifier, count) { onPick(e.first, e.second, sortFor(e.first, sortOf(e.first))) }
+            CatTile(e.first, e.second, (if (i == 0) Modifier.focusRequester(firstFocus) else Modifier).onFocusChanged {
+                if (it.hasFocus) onTile[0] = e.first else if (onTile[0] == e.first) onTile[0] = null
+            }, count) { onPick(e.first, e.second, sortFor(e.first, sortOf(e.first))) }
         }
     }
 }

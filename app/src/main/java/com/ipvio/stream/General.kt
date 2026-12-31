@@ -31,6 +31,8 @@ object General {
     var confirmExit by mutableStateOf(true)
     /** T-160c: binding per colour key, press and hold (8 slots, all empty at first, see [ColourKeyLogic]); stored as "colour_keys". */
     var colourKeys by mutableStateOf(ColourKeyLogic.DEFAULTS)
+    /** T-715: own functions of the other keys of the TV remote ([RemoteMapLogic]); stored as "tv_keys". */
+    var tvKeys by mutableStateOf<List<RemoteMapLogic.Entry>>(emptyList())
     /** #95: keep the screen awake while the app is open, not only during playback (default off = as before). */
     var keepAwakeBrowse by mutableStateOf(true)
     /** Detail page: the trailer starts behind the header after 2 s, like Prime Video (default off since T-642). */
@@ -45,6 +47,8 @@ object General {
     var vodCats by mutableStateOf(false)
     /** Live TV: show the quality variants of one channel (8K/4K/FHD/HD/SD) as a single row. */
     var bundleLive by mutableStateOf(true)
+    /** T-718 (#612): the channel menu lists the qualities of all categories, not only of the open one. Off by default. */
+    var bundleAll by mutableStateOf(false)
     /** Live TV channel row size: 0 = small, 1 = normal (default), 2 = large. */
     var channelRowSize by mutableIntStateOf(ChannelRowLogic.DEFAULT_SIZE)
     /** Playlist refresh: 0 = at every start, 1 = every X hours, 2 = daily, 3 = weekly, 4 = by hand only */
@@ -144,6 +148,7 @@ object General {
         recommendRow = p.getBoolean("recommend_row", false)   // T-383
         confirmExit = p.getBoolean("confirm_exit", true)
         colourKeys = ColourKeyLogic.parse(p.getString("colour_keys", null))
+        tvKeys = RemoteMapLogic.parse(p.getString("tv_keys", null))
         // T-642: off for new installs; existing installs keep "on" once (TrailerDefaultLogic). Must run before the writes below
         val trailerMig = TrailerDefaultLogic.resolve(p.getBoolean(TrailerDefaultLogic.DONE_KEY, false), p.all.isEmpty())
         if (trailerMig.keepOn || trailerMig.markDone) {
@@ -165,6 +170,7 @@ object General {
         homeTiles = p.getBoolean("home_tiles", false)
         vodCats = p.getBoolean("vod_cats", false)
         bundleLive = p.getBoolean("bundle_live", true)
+        bundleAll = p.getBoolean("bundle_all", false)
         channelRowSize = p.getInt("channel_row_size", ChannelRowLogic.DEFAULT_SIZE).coerceIn(0, 2)
         // Users who never chose a mode get "daily": the first start still loads the list once (lastRefresh = 0),
         // later starts use the cache. Before 1.4 the default was "at every start", which re-downloaded the whole line each time.
@@ -202,6 +208,7 @@ object General {
         cardArt = p.getInt("card_art", 0).coerceIn(0, 1)
         previewStyle = p.getInt("preview_style", 0).coerceIn(0, 1)
         Parental.init(c)
+        ChannelData.init(c)   // T-712: before the playlist is read
         LangFilter.init(c)
         PlayerLocale.locale = Lang.locale()
     }
@@ -212,12 +219,18 @@ object General {
         colourKeys = ColourKeyLogic.with(colourKeys, slot, b)
         prefs(c).edit().putString("colour_keys", ColourKeyLogic.write(colourKeys)).apply()
     }
+    fun setTvKey(c: Context, key: Int, hold: Boolean, b: ColourKeyLogic.Binding) {
+        tvKeys = RemoteMapLogic.with(tvKeys, key, hold, b)
+        prefs(c).edit().putString("tv_keys", RemoteMapLogic.write(tvKeys)).apply()
+    }
+    fun resetTvKeys(c: Context) { tvKeys = emptyList(); prefs(c).edit().remove("tv_keys").apply() }
     fun setStartTab(c: Context, v: Int) { startTab = v.coerceIn(0, 4); prefs(c).edit().putInt("start_tab", startTab).apply() }
     fun setStartChannel(c: Context, id: String) { startChannel = id; prefs(c).edit().putString("start_channel", id).apply() }
     fun setResumeLive(c: Context, v: Boolean) { resumeLive = v; prefs(c).edit().putBoolean("resume_live", v).apply() }
     fun setResumeVod(c: Context, v: Boolean) { resumeVod = v; prefs(c).edit().putBoolean("resume_vod", v).apply() }
     fun setWatchNext(c: Context, v: Boolean) { watchNext = v; prefs(c).edit().putBoolean("watch_next", v).apply() }
     fun setRecommendRow(c: Context, v: Boolean) { recommendRow = v; prefs(c).edit().putBoolean("recommend_row", v).apply() }   // T-383
+    fun setBundleAll(c: Context, v: Boolean) { bundleAll = v; prefs(c).edit().putBoolean("bundle_all", v).apply() }
     fun setBundleLive(c: Context, v: Boolean) { bundleLive = v; prefs(c).edit().putBoolean("bundle_live", v).apply() }
     fun setChannelRowSize(c: Context, v: Int) { channelRowSize = v.coerceIn(0, 2); prefs(c).edit().putInt("channel_row_size", channelRowSize).apply() }
     fun setVodCats(c: Context, v: Boolean) { vodCats = v; prefs(c).edit().putBoolean("vod_cats", v).apply() }
@@ -269,7 +282,10 @@ object General {
 
     fun resetAll(c: Context) {
         // Parental control (PIN) survives a reset, otherwise it could be bypassed with one click
-        val keep = prefs(c).all.filterKeys { it.startsWith("parental_") }
+        // The one-time default markers survive too, so the trailer migration does not run again after the reset
+        val keep = prefs(c).all.filterKeys {
+            it.startsWith("parental_") || it == TrailerDefaultLogic.DONE_KEY || it == KeepAwakeDefaultLogic.DONE_KEY
+        }
         val e = prefs(c).edit().clear()
         for ((k, v) in keep) when (v) { is Boolean -> e.putBoolean(k, v); is String -> e.putString(k, v) }
         e.apply(); init(c); Updater.apply(c)
@@ -343,9 +359,10 @@ class BootReceiver : BroadcastReceiver() {
         if (a != Intent.ACTION_BOOT_COMPLETED && a != "android.intent.action.QUICKBOOT_POWERON") return
         // Reminders for shows: set the alarm again after the restart
         runCatching { Reminders.schedule(c) }
+        runCatching { PlannedRecordings.schedule(c) }   // T-707
         if (!General.autoStartEnabled(c) && !Boomer.isOn(c)) return
         try {
-            c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            c.startActivity(Intent(c, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
         }
     }

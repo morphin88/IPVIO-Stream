@@ -46,11 +46,22 @@ internal fun TransferSection(ctx: Context) {
     Hint("Verlauf, Weiterschauen, Favoriten, Listen und Einstellungen mitnehmen – z. B. vom Fire TV auf das Handy. Auf Wunsch auch die Playlists mit Zugangsdaten.")
     var serving by remember { mutableStateOf(false) }
     val ip = remember { PhoneImport.localIp() }
+    // T-668: the password is typed on this device; the server thread reads it
+    val password = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    var released by remember { mutableStateOf(false) }
+    var newPassword by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf<String?>(null) }
     val server = remember {
         PhoneImport { }.apply {
-            backup = { pl -> Backup.exportText(ctx, pl) }
+            backup = { pl -> Backup.exportText(ctx, pl, if (pl) password.get() else null) }
+            playlistsLocked = { password.get() == null }
+            restoreOnDevice = { t ->
+                val ask = Backup.mustAskPassword(ctx, t)
+                if (ask) Handler(Looper.getMainLooper()).post { locked = t }
+                ask
+            }
             restore = { t ->
-                val ok = Backup.restoreText(ctx, t) >= 0
+                val ok = Backup.restoreWithStored(ctx, t) >= 0
                 // Restart so all settings apply (after answering the phone)
                 if (ok) Handler(Looper.getMainLooper()).postDelayed({ Profiles.restart(ctx, BackupFlowLogic.NOTE_RESTORED) }, 1500)
                 ok
@@ -88,9 +99,15 @@ internal fun TransferSection(ctx: Context) {
                 }
                 Text("Altes Gerät: Sicherung herunterladen. Neues Gerät: hier ebenfalls starten und die Datei einspielen. Danach startet die App neu.", color = Muted, fontSize = 15.sp)
             }
-            PillButton("Übertragung beenden", Modifier.focusRequester(stopReq)) { server.stop(); serving = false }
+            if (released) Text("Playlists sind für den Download freigegeben.", color = Muted, fontSize = 15.sp)
+            PillRow {
+                PillButton("Übertragung beenden", Modifier.focusRequester(stopReq)) { server.stop(); serving = false; password.set(null); released = false }
+                PillButton("Playlists mit Passwort freigeben") { newPassword = true }
+            }
         }
     }
+    if (newPassword) NewBackupPasswordDialog({ newPassword = false }) { p -> newPassword = false; password.set(p); released = true }
+    locked?.let { t -> RestorePasswordDialog(ctx, t) { locked = null } }
 }
 
 /** QR code (black on white, with a border – so phone cameras also read it on a dark screen). */

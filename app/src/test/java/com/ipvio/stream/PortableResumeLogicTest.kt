@@ -104,7 +104,7 @@ class PortableResumeLogicTest {
     @Test fun noBackupCarriesAnAddressAndTheStoredListStays() {
         val stored = list(entry("11"), entry("22", s = 2, e = 3))
         val c = device(stored)
-        for (text in listOf(Backup.exportText(c, false)!!, Backup.exportText(c, true)!!, Backup.exportSync(c, null)!!)) {
+        for (text in listOf(Backup.exportText(c, false)!!, Backup.exportText(c, true, "full backup password")!!, Backup.exportSync(c, null)!!)) {
             assertFalse(text, text.contains("SECRET"))
             val files = JSONObject(text).getJSONObject("files")
             for (f in listOf("ipvio_watch", "ipvio_watch_p1")) {

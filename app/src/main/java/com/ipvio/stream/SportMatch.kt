@@ -198,7 +198,7 @@ object SportMatch {
         val hit = synchronized(cache) { cache[key] }
         if (hit != null && now - hit.first < 25_000) return@withContext hit.second
         try {
-            val req = Request.Builder().url("https://site.api.espn.com/apis/site/v2/sports/${l.path}/summary?event=${g.id}")
+            val req = Request.Builder().url(EspnLogic.site(l.path, "summary?event=${g.id}"))
                 .header("User-Agent", "IPVIO-Stream").build()
             Net.withTimeouts(8, 12).newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return@withContext hit?.second
@@ -358,6 +358,10 @@ private fun AlertsButton(g: SportData.Game, ctx: android.content.Context) {
 }
 
 private fun LazyListScope.overviewItems(g: SportData.Game, det: SportMatch.Detail?, done: Boolean, kind: Int) {
+    // T-711: the field of a running football game; T-713: with a switch of its own
+    if (SportHubPrefs.showField && g.state == 1 && g.situation != null) item(key = "field") {
+        HubFieldPanel(g, Modifier.fillMaxWidth())
+    }
     item(key = "panels") {
         val report = @Composable { m: Modifier ->
             HubPanel(m) {

@@ -25,12 +25,12 @@ object BackupCheckLogic {
      * are text. A new key that is not text belongs here; `BackupCheckLogicTest` compares the list with the source code.
      */
     private val NOT_TEXT: Map<String, Map<String, String>> = mapOf(
-        "ipvio_profiles" to flags("ask", "skip") + ints("active"),
+        "ipvio_profiles" to flags("ask", "skip", "strict") + ints("active"),
         "ipvio_general" to
             flags(
                 "auto_start", "resume_live", "resume_vod", "watch_next", "recommend_row", "confirm_exit",
                 "keep_awake_browse_on_v1", "keep_awake_browse", "trailer_preview", "trailer_home", "trailer_defaults_v2", "home_classic",
-                "home_tiles", "vod_cats", "bundle_live", "refresh_daily_v2", "show_clock", "sport_live", "parental_hide",
+                "home_tiles", "vod_cats", "bundle_live", "bundle_all", "refresh_daily_v2", "show_clock", "sport_live", "parental_hide",
                 "parental_home_hide",
             ) +
             ints(
@@ -44,28 +44,30 @@ object BackupCheckLogic {
             flags(
                 "ipvio_filter", "merge_seasons", "choose_content_set", "choose_content", "choose_only_download", "hide_title_prefixes",
                 "sub_only_chosen", "play_opts_open", "original_first", "cc_pref", "skip_intro", "show_info", "sys_kb", "auto_next", "show_end",
-                "auto_skip", "auto_outro", "clock_on", "auto_fps", "clock_bg", "endov_on", "endov_bg", "endov_label",
+                "auto_skip", "auto_outro", "preload_next", "still_watching", "clock_on", "auto_fps", "clock_bg", "endov_on", "endov_bg", "endov_label",
             ) +
             ints(
                 "grid_cols", "grid_rows", "card_w", "browse_sort", "sub_size", "sub_color", "sub_bg", "sub_edge", "sub_mode",
                 "seek_step", "hide_sec", "tz_mode", "clock_bg_op", "buf_mode", "buf_learned", "buf_clean", "clock_pos",
                 "clock_opacity", "clock_size", "endov_pos", "endov_opacity", "endov_size", "endov_bg_op", "menu_ver",
                 "look_ver", "look_accent", "look_bg", "look_custom", "look_custom2", "look_custom_was", "look_motion",
-                "look_scale", "look_style", "look_focus",
+                "look_scale", "look_style", "look_focus", "look_series",
             ),
         "ipvio_boomer" to flags("on", "logos", "lock") + ints("size", "tile", "text"),
         "ipvio_browse" to flags("detail2"),
         "ipvio_cat" to flags("list") + ints("cat_sort"),
         "ipvio_catorder" to ints("m_live", "m_movie", "m_series"),
         "ipvio_chlists" to ints("lead"),
-        "ipvio_epg" to flags("own_first", "guide_logos"),
+        "ipvio_epg" to flags("own_first", "guide_logos", "tz_auto"),
         "ipvio_discover" to flags("on", "menuOff", "picker", "personal", "learn", "explain", "autoUpdate", "useHistory"),
         "ipvio_dual" to flags("audio") + ints("split", "size", "corner"),
         "ipvio_guide" to flags("past") + ints("ver", "zoom", "row"),
         "ipvio_importedlists" to longs("MDBList|@sync"),
         "ipvio_lang" to flags("all", "script_migrated", "words_migrated"),
-        "ipvio_livetv" to flags("ts", "up_next", "genres", "guide_preview") + ints("mb", "dir", "pad", "ts_min", "ts_dir"),
+        "ipvio_logos" to ints("mode") + flags("data"),
+        "ipvio_livetv" to flags("ts", "up_next", "genres", "guide_preview", "card_colors", "names_events") + ints("mb", "dir", "pad", "ts_min", "ts_dir", "names_zone"),
         "ipvio_mobile" to flags("landscape"),
+        "ipvio_playerbtns" to flags("recent") + ints("align"),
         "ipvio_privatecats" to flags("parental"),
         "ipvio_side" to flags("labels") + ints("pos"),
         "ipvio_smartcat" to
@@ -73,8 +75,9 @@ object BackupCheckLogic {
             ints("kidsAge"),
         "ipvio_sportalerts" to flags("remindersOn", "on", "mini", "mnames", "mtime") + ints("delay", "mpos", "msize", "mlayout"),
         "ipvio_sportleagues" to ints("seed"),
+        "ipvio_watchlist" to flags("desc") + ints("hours"),
         "ipvio_sportset" to
-            flags("jump", "hideResults", "yours", "rowCrests", "rowChannel", "rowLeague") +
+            flags("jump", "hideResults", "field", "yours", "rowCrests", "rowChannel", "rowLeague") +
             ints("start", "density"),
     )
 

@@ -20,6 +20,25 @@ class PlaybackLogicTest {
         assertEquals(3, QualityLogic.cap(QualityLogic.AUTO, 3))
     }
 
+    @Test fun panelSizeOfATvThatDrawsItsMenusAt1080() {
+        // Seen on an Android TV 11 with a 4K panel: only a 1080p mode, "vendor.display-size" empty, "sys.display-size" set
+        val h = QualityLogic.screenHeight(listOf(1080, 1080), tv = true, panelSizes = listOf("", "3840x2160"))
+        assertEquals(2160, h)
+        assertEquals(4, QualityLogic.deviceMax(h, true, 0))
+        assertEquals(3, QualityLogic.deviceMax(h, false, 0))          // still no 4K without a 4K decoder
+        assertEquals(2160, QualityLogic.screenHeight(listOf(1080), true, listOf("3840x2160", null)))
+        assertEquals(2160, QualityLogic.screenHeight(listOf(1080), true, listOf(" 3840x1600\n")))
+    }
+
+    @Test fun panelSizeOnlyRaisesAndOnlyOnATv() {
+        assertEquals(1080, QualityLogic.screenHeight(listOf(1080), true, listOf("", null)))
+        assertEquals(1080, QualityLogic.screenHeight(listOf(1080), false, listOf("3840x2160")))
+        assertEquals(2160, QualityLogic.screenHeight(listOf(2160), true, listOf("1920x1080")))
+        for (bad in listOf("x", "3840", "3840x", "ax2160", "0x0", "-3840x-2160", "3840x2160x60"))
+            assertEquals(bad, 1080, QualityLogic.screenHeight(listOf(1080), true, listOf(bad)))
+        assertEquals(0, QualityLogic.screenHeight(emptyList(), true, listOf("")))
+    }
+
     @Test fun reihenfolgeDerQuellen() {
         val qs = listOf("4K", "FHD", "HD", null)
         assertEquals(listOf(0, 1, 2, 3), QualityLogic.order(qs, 4))

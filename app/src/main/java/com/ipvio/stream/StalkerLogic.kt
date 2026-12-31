@@ -23,15 +23,34 @@ object StalkerLogic {
     data class Source(
         val portal: String, val mac: String, val sn: String = "", val id1: String = "", val id2: String = "",
         /** Box model the login presents itself as (#75); the default MAG250 is not written, so old keys stay the same. */
-        val model: String = StalkerModelLogic.DEFAULT
+        val model: String = StalkerModelLogic.DEFAULT,
+        /** T-738: empty [sn], [id1] and [id2] are sent empty instead of with the values from the MAC. */
+        val sendEmpty: Boolean = false
     ) {
-        /** Key of the source in the play addresses (hash of the stored details, without the details themselves). */
-        val key: Int get() = encode().trim().hashCode()
+        /**
+         * Key of the source in the play addresses (hash of the stored details, without the details themselves).
+         * T-738: without [sendEmpty]. The ids of channels and movies are made from these addresses, so favourites, history and
+         * resume points stay when the choice is changed. Who needs to tell two logins apart compares the whole [Source].
+         */
+        val key: Int get() = details().trim().hashCode()
         /** Without the optional values exactly as before (so existing logins keep their key and their cache). */
-        fun encode(): String = "stalker:" + portal + "#mac=" + mac +
+        fun encode(): String = details() + (if (sendEmpty) "#ids=$IDS_EMPTY" else "")
+        private fun details(): String = "stalker:" + portal + "#mac=" + mac +
             (if (sn.isNotEmpty()) "#sn=$sn" else "") + (if (id1.isNotEmpty()) "#id1=$id1" else "") + (if (id2.isNotEmpty()) "#id2=$id2" else "") +
             (if (model != StalkerModelLogic.DEFAULT) "#stb=$model" else "")
     }
+
+    /** T-738: value of "#ids=" in the stored login and of the phone field `ids`. Any other value means "Automatic". */
+    const val IDS_EMPTY = "empty"
+
+    fun sendsEmpty(raw: String?): Boolean = raw?.trim() == IDS_EMPTY
+
+    /**
+     * T-738: the login of a play address. The same portal can be stored twice, once per choice for empty fields, with the same
+     * [key]: the one of the main playlist [main] goes first.
+     */
+    fun sourceOf(key: Int, urls: List<String>, main: String?): Source? =
+        (listOfNotNull(main) + urls).firstNotNullOfOrNull { u -> parse(u)?.takeIf { it.key == key } }
 
     /** Serial number / device ID as typed: only letters and digits (no separators, nothing that could break the stored text). */
     fun cleanId(raw: String): String = raw.trim().filter { it in '0'..'9' || it in 'a'..'z' || it in 'A'..'Z' }.take(64)
@@ -47,13 +66,13 @@ object StalkerLogic {
     }
 
     /** Login from the inputs; null = portal address or MAC invalid. */
-    fun source(portalRaw: String, macRaw: String, snRaw: String = "", id1Raw: String = "", id2Raw: String = "", modelRaw: String = ""): Source? {
+    fun source(portalRaw: String, macRaw: String, snRaw: String = "", id1Raw: String = "", id2Raw: String = "", modelRaw: String = "", sendEmpty: Boolean = false): Source? {
         var p = portalRaw.trim()
         if (p.isEmpty()) return null
         if (!p.startsWith("http://", true) && !p.startsWith("https://", true)) p = "http://$p"
         if (PlaylistLogic.normalizeUrl(p) == null) return null
         val m = normMac(macRaw) ?: return null
-        return Source(p, m, cleanId(snRaw), cleanId(id1Raw), cleanId(id2Raw), StalkerModelLogic.clean(modelRaw))
+        return Source(p, m, cleanId(snRaw), cleanId(id1Raw), cleanId(id2Raw), StalkerModelLogic.clean(modelRaw), sendEmpty)
     }
 
     fun isSource(url: String): Boolean = url.trim().startsWith("stalker:", true) && !url.trim().startsWith("stalker://", true)
@@ -64,15 +83,15 @@ object StalkerLogic {
         val body = u.substring("stalker:".length)
         val i = body.lastIndexOf("#mac=")
         if (i <= 0) return null
-        // After the MAC optionally "#sn=…", "#id1=…", "#id2=…"
+        // After the MAC optionally "#sn=…", "#id1=…", "#id2=…", "#stb=…", "#ids=…"
         val rest = body.substring(i + 5).split('#')
-        var sn = ""; var d1 = ""; var d2 = ""; var stb = ""
+        var sn = ""; var d1 = ""; var d2 = ""; var stb = ""; var ids = ""
         for (p in rest.drop(1)) {
             val kv = p.split('=', limit = 2)
             if (kv.size != 2) continue
-            when (kv[0]) { "sn" -> sn = kv[1]; "id1" -> d1 = kv[1]; "id2" -> d2 = kv[1]; "stb" -> stb = kv[1] }
+            when (kv[0]) { "sn" -> sn = kv[1]; "id1" -> d1 = kv[1]; "id2" -> d2 = kv[1]; "stb" -> stb = kv[1]; "ids" -> ids = kv[1] }
         }
-        return source(body.substring(0, i), rest[0], sn, d1, d2, stb)
+        return source(body.substring(0, i), rest[0], sn, d1, d2, stb, sendsEmpty(ids))
     }
 
     private val C_TAIL = Regex("""/c(/[^/]*)?$""", RegexOption.IGNORE_CASE)
@@ -144,11 +163,11 @@ object StalkerLogic {
     /** Device identifiers some portals expect when fetching the profile (derived from the MAC, always the same). */
     fun profileExtra(mac: String): String = profileExtra(Source("", mac))
 
-    /** Same, but values the user entered (serial number, device ID, device ID 2) take the place of the derived ones. */
+    /** Same, but values the user entered (serial number, device ID, device ID 2) take the place of the derived ones. T-738: [Source.sendEmpty] sends each empty field as it is. */
     fun profileExtra(src: Source, random: String = ""): String {
-        val sn = src.sn.ifEmpty { hash("MD5", src.mac).take(13) }
-        val dev = src.id1.ifEmpty { hash("SHA-256", src.mac) }
-        val dev2 = src.id2.ifEmpty { dev }
+        val sn = if (src.sendEmpty) src.sn else src.sn.ifEmpty { hash("MD5", src.mac).take(13) }
+        val dev = if (src.sendEmpty) src.id1 else src.id1.ifEmpty { hash("SHA-256", src.mac) }
+        val dev2 = if (src.sendEmpty) src.id2 else src.id2.ifEmpty { dev }
         // As a MAG250 sends it (TiviMate / STB Emu do the same); some portals only accept the token for playback after this
         val base = "&hd=1&ver=${enc(VER)}&num_banks=2&sn=${enc(sn)}&stb_type=${enc(src.model)}&client_type=STB&image_version=218&video_out=hdmi" +
             "&device_id=${enc(dev)}&device_id2=${enc(dev2)}&auth_second_step=1&hw_version=1.7-BD-00&not_valid_token=0"

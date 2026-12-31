@@ -23,7 +23,10 @@ object LiveGenre {
     fun isGenreKey(k: String) = k.startsWith("GEN:")
 
     fun matches(g: Genre, i: Item): Boolean =
-        if (g.re == null) SportLogic.isSportChannel(i) else g.re.containsMatchIn(i.group) || g.re.containsMatchIn(i.title)
+        if (g.re == null) SportLogic.isSportChannel(i) || known(g, i) else g.re.containsMatchIn(i.group) || g.re.containsMatchIn(i.title) || known(g, i)
+
+    /** T-712: the open channel data, when it is on, puts the channel in this genre. */
+    private fun known(g: Genre, i: Item): Boolean = ChannelDataLogic.inGenre(KnownChannels.facts(i), g.key)
 
     /**
      * Channels per genre; empty genres are missing. A pattern pass over every channel: T-277 (ANR with 56,632 channels) it
@@ -36,7 +39,8 @@ object LiveGenre {
         cached(live)?.let { return it }
         synchronized(computeLock) {
             cached(live)?.let { return it }
-            val r = compute(live)
+            var r: LinkedHashMap<String, List<Item>>
+            do { val g = gen; r = compute(live) } while (g != gen)   // [clear] came while it ran
             // Three results: a filtered source in Live TV no longer evicts the prepared result of all channels
             last.put(live, r)
             return r
@@ -46,6 +50,10 @@ object LiveGenre {
     /** The stored result for this list object, or null. Never runs the pass: safe while composing (T-277). */
     fun cached(live: List<Item>): LinkedHashMap<String, List<Item>>? =
         last.get(live)
+
+    /** T-712: other facts about the channels: every stored result is made again. */
+    fun clear() { gen++; last.clear() }
+    @Volatile private var gen = 0
 
     private val computeLock = Any()
     private val last = ListResults<Item, LinkedHashMap<String, List<Item>>>(max = 3)
@@ -65,10 +73,11 @@ object LiveGenre {
         val byGroup = HashMap<String, BooleanArray>()
         for (i in live) {
             val group = byGroup.getOrPut(i.group) { BooleanArray(ALL.size) { matchesName(ALL[it], i.group) } }
+            val facts = KnownChannels.facts(i)   // T-712
             for (n in ALL.indices) {
                 val g = ALL[n]
                 if (g.re == null && i.kind != Kind.LIVE) continue   // sport: channels only
-                if (group[n] || matchesName(g, i.title)) found[n].add(i)
+                if (group[n] || matchesName(g, i.title) || ChannelDataLogic.inGenre(facts, g.key)) found[n].add(i)
             }
         }
         val out = LinkedHashMap<String, List<Item>>()

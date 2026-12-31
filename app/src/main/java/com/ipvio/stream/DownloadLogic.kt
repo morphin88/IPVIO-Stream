@@ -20,6 +20,7 @@ object DownloadLogic {
 
     /** True when the address can be downloaded: a single file, an HLS or a DASH playlist. */
     fun supported(url: String): Boolean {
+        if (ClearKeyLogic.of(url) != null) return false   // T-680: a saved copy would stay encrypted
         val u = url.substringBefore('?').lowercase()
         return u.startsWith("http") || (u.isNotEmpty() && u.endsWith(".mpd"))
     }

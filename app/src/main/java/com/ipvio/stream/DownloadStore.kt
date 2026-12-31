@@ -80,6 +80,9 @@ object DownloadStore {
     /** T-592: true while the files are moved: the engine stays open but starts nothing. */
     @Volatile private var held = false
 
+    /** T-684: a download is loading from the provider now (main thread; does not start the engine). */
+    fun downloading(): Boolean = manager?.currentDownloads?.any { it.state == Download.STATE_DOWNLOADING } == true
+
     /** The reason as shown text, or null when none is known. */
     fun whyFailed(id: String): String? = failedWhy[id]
 
@@ -349,7 +352,7 @@ object DownloadStore {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        val m = DownloadManager(app, db, cache, DefaultDataSource.Factory(app, PlayerUaHttp.wrap(http) { PlayerUaHttp.sources(app) }), Executors.newFixedThreadPool(2).also { pool = it })
+        val m = DownloadManager(app, db, cache, GatedDataSource.Factory(DefaultDataSource.Factory(app, PlayerUaHttp.wrap(http) { PlayerUaHttp.sources(app) })), Executors.newFixedThreadPool(2).also { pool = it })
         // One download at a time: a slow connection gets the full bandwidth and the progress stays readable
         m.setMaxParallelDownloads(1)
         m.setRequirements(requirementsFor(wifiOnly(app)))
@@ -379,14 +382,46 @@ object DownloadStore {
             }
         })
         holdOthers(m)
+        watchGate(app)
         mine(m.currentDownloads).forEach { update(it) }
         Diag.note("Download engine started: ${m.currentDownloads.size} known downloads, folder ${dir.name}")
         manager = m
         return m
     }
 
+    private var gateWatched = false
+    private var pausedByGate = false
+    /** T-737: downloads that failed while the kill switch blocked; they are started again when it opens. */
+    private val failedBlocked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** T-737: while the kill switch blocks, the engine waits as it does without a network; nothing is removed. */
+    private fun watchGate(app: Context) {
+        if (gateWatched) return
+        gateWatched = true
+        NetGate.observe { ui.launch { gate(app) } }
+    }
+
+    private fun gate(app: Context) {
+        val m = manager ?: return
+        if (NetGate.blocked) {
+            if (!m.downloadsPaused) { m.pauseDownloads(); pausedByGate = true }
+            return
+        }
+        if (pausedByGate && !held) {
+            m.resumeDownloads()
+            // The service stopped itself while the engine waited: started again, so the downloads run in the foreground
+            if (Reminders.foreground) runCatching { DownloadService.start(app, VodDownloadService::class.java) }
+        }
+        pausedByGate = false
+        val again = failedBlocked.toList()
+        failedBlocked.clear()
+        again.forEach { id -> runCatching { retry(app, id) } }
+        resumeQueued(app, m)
+    }
+
     /** T-476: a failed download says so at once, with the reason (before: only the state on the Downloads page). */
     private fun failed(c: Context, d: Download, error: Exception?) {
+        if (NetGate.blocked) failedBlocked.add(plain(d))
         val chain = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
         val code = chain.firstNotNullOfOrNull { (it as? HttpDataSource.InvalidResponseCodeException)?.responseCode }
         val why = Lang.tr(DownloadFailureLogic.reason(code, chain.map { it.message.orEmpty() })).replace("{0}", code?.toString().orEmpty())
@@ -455,7 +490,7 @@ object DownloadStore {
     private fun resumeQueued(app: Context, m: DownloadManager) {
         ui.launch {
             while (manager === m && m.downloadsPaused && mine(m.currentDownloads).any { DownloadResumeLogic.waiting(it.state, it.stopReason) }) {
-                if (DownloadResumeLogic.mayStart(Reminders.foreground, AppNav.playing, held)) {
+                if (DownloadResumeLogic.mayStart(Reminders.foreground, AppNav.playing, held) && !NetGate.blocked) {
                     val started = runCatching { DownloadService.start(app, VodDownloadService::class.java) }
                         .onFailure { Diag.note("Waiting downloads not started, ${it.javaClass.simpleName}") }.isSuccess
                     if (started) break
@@ -504,7 +539,7 @@ object DownloadStore {
     fun enqueue(c: Context, item: Item, url: String, variantUrl: String? = null): String? {
         // T-379a: the address without a playlist header suffix (the cache key is the address the player plays); downloads send no playlist headers
         val src = StreamHeaderLogic.clean(variantUrl ?: url)
-        if (!DownloadLogic.supported(src)) return DownloadFailureLogic.NOT_STARTED
+        if (ClearKeyLogic.of(url) != null || !DownloadLogic.supported(src)) return DownloadFailureLogic.NOT_STARTED
         if (!DownloadLogic.hasRoom(freeBytes(c))) return DownloadFailureLogic.NO_SPACE
         val id = DownloadLogic.keyFor(item)
         progress[id] = 0

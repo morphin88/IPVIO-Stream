@@ -162,13 +162,18 @@ object DiscoverFlowLogic {
     // ---- Results layout ----
 
     /** Height of the title block on the results in design pixels: the text sits at its bottom, so the buttons never move. */
-    const val HERO_HEIGHT = 256
+    const val HERO_HEIGHT = 224
 
     /** Width of a poster in the row under the actions, in design pixels. */
-    const val POSTER_WIDTH = 176
+    const val POSTER_WIDTH = 148
 
-    /** Description length on the results (three centred lines). */
-    const val DESC_CHARS = 230
+    /** Description length on the results (two centred lines since T-739, the second row of keys needs the space). */
+    const val DESC_CHARS = 170
+
+    /** T-739: height and least width of the two rating keys, and the line for status and loading sign, in design pixels. */
+    const val RATE_HEIGHT = 58
+    const val RATE_WIDTH = 300
+    const val STATUS_HEIGHT = 28
 
     /**
      * Shade over the picture of the results, top to bottom (position, alpha of the page background): darker behind the

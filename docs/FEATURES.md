@@ -1,6 +1,6 @@
 # Features
 
-Feature register for version 1.6 (`versionName` in `app/build.gradle.kts`). The version reference was updated on 2026-12-26; task references were last updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
+Feature register for version 1.7 (`versionName` in `app/build.gradle.kts`). The version reference was updated on 2026-12-30; task references were last updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
 
 This file is the contract for what the app must keep doing. A feature is removed or hidden only after a decision by the maintainer, and the pull request must say so (see CLAUDE.md, section 6).
 
@@ -53,6 +53,8 @@ This file is the contract for what the app must keep doing. A feature is removed
 | Search and voice search | `SearchScreen.kt`, `SearchLogic.kt`, `VoiceSearch.kt` | yes | unknown | |
 | Recently added | `RecentSortLogic.kt` | yes | unknown | |
 | Profiles (max. 5) | `Profiles.kt` | yes | unknown | |
+| Kids profile: kids titles up to an age, picked channels, leaving needs the main PIN | `Kids.kt`, `KidsLogic.kt`, `KidsScreen.kt`, `KidsSettings.kt` | yes (`KidsLogicTest`) | no | T-688, B-1090 to B-1096. Needs a TMDB key |
+| "Always ask for the PIN at start" (off by default) | `Profiles.kt`, `KidsLogic.kt` | yes (`KidsLogicTest`) | no | T-688, B-1095 |
 | Parental control | `Parental.kt`, `ParentalLogic.kt` | yes | unknown | 4-digit PIN, SHA-256 with salt, lock after 5 failed attempts for 60 s |
 | Simple mode (simplified interface) | `Boomer.kt`, `BoomerExit.kt`, `BoomerSettings.kt`, `BoomerLogic.kt` | yes | unknown | |
 | Styles: IPVIO, Minimal, Modern dark, Cinema, Compact, Soft, Weak device (background, menu, start page and cards in one step; colour theme stays) | `StyleLogic.kt`, `SettingsHub.kt` (`DesignPage`), `Store.kt` (`AppSettings.applyStyle`) | yes | no | T-212, issue #300; `docs/DESIGN.md` 2.6 |
@@ -80,7 +82,7 @@ Branch `claude/t-275-discover` (T-275a to T-275h), not in `dev` yet. Plan: `docs
 | Feature | Code anchor | Code present | Device tested | Notes |
 |---|---|---|---|---|
 | Menu entry "Discover" (shown, dimmed with "Off", or hidden) | `DiscoverMenuLogic.kt`, `MenuLogic.kt` (area 13, in front of Settings), `Sidebar.kt` | yes (`DiscoverMenuLogicTest`) | no | T-275e, B-364. Existing users with a working TMDB key see it after the update (D3 reading, to be confirmed) |
-| Discover screen: no-key and off states, picker "Mood" / "Time" / "Type", up to five suggestions with "Play", "More like this", "Not interested", "My list", "Next" | `DiscoverScreen.kt`, `DiscoverScreenLogic.kt`, `DiscoverLogic.kt` | yes (`DiscoverScreenLogicTest`, `DiscoverLogicTest`) | no | T-275f, B-360. Only titles of the shown playlist with TMDB metadata; low coverage is shown as a note. "Start genre detection" from that note is not built |
+| Discover screen: no-key and off states, picker "Mood" / "Time" / "Type", up to five suggestions with "Like", "Dislike" (own row), "Play", "More info", "Trailer", "My list", "Next" | `DiscoverScreen.kt`, `DiscoverScreenLogic.kt`, `DiscoverLogic.kt` | yes (`DiscoverScreenLogicTest`, `DiscoverLogicTest`) | no | T-275f, B-360. Only titles of the shown playlist with TMDB metadata; low coverage is shown as a note. "Start genre detection" from that note is not built |
 | Candidate pool (cache per playlist, at most 12,000 titles) | `DiscoverPool.kt`, `DiscoverPoolLogic.kt` | yes (`DiscoverPoolLogicTest`) | no | T-275c. Build time and heap on a Fire TV not measured |
 | Settings > Discover (eight switches, "Reset recommendation profile", "Clear recommendation history") | `DiscoverSettingsPage.kt`, `DiscoverSettingsLogic.kt`, `DiscoverStore.kt`, `DiscoverPrefsLogic.kt` | yes (`DiscoverSettingsLogicTest`, `DiscoverPrefsLogicTest`) | no | T-275d, B-363. "Update automatically" is stored but not wired yet |
 | First-run intro and setup step for new users ("Turn on Discover", "Customize", "Skip for now") | `DiscoverIntro.kt`, `DiscoverIntroLogic.kt`, `MainActivity.kt` | yes (`DiscoverIntroLogicTest`) | no | T-275g, B-361. "Skip for now" = off, "Customize" = on; "new user" = fresh install (confirmed 17 Dec 2026) |
@@ -100,7 +102,7 @@ Branch `claude/t-275-discover` (T-275a to T-275h), not in `dev` yet. Plan: `docs
 | Feature | Code anchor | Code present | Device tested | Notes |
 |---|---|---|---|---|
 | Own DNS server (plain and DNS over HTTPS, system fallback) | `AppDns.kt`, `DnsLogic.kt` | yes | no | T-049f |
-| VPN with WireGuard (import a `.conf`, encrypted storage) | `AppVpn.kt`, `VpnLogic.kt`, `VpnSettings.kt` | yes | no | T-049e. No kill switch |
+| VPN with WireGuard (import a `.conf`, encrypted storage) | `AppVpn.kt`, `VpnLogic.kt`, `VpnSettings.kt` | yes | no | T-049e; connect at app start T-735 (off by default); warning when the tunnel ends or the server is silent T-736; kill switch for this app's traffic T-737 (off by default, `NetGate.kt`) |
 | Certificate consent for plain HTTP (TLS fallback) | `TlsFallback.kt`, `TlsFallbackLogic.kt` | yes | no | Open security item: silent HTTPS-to-HTTP downgrade, see `docs/SECURITY.md` |
 | Phone import, transfer, crash report | `PhoneImport.kt` | yes | unknown | Ports 8765-8775. Plain HTTP on the local network |
 | Phone remote and phone search | `RemoteHub.kt`, `RemoteLogic.kt`, `RemoteUi.kt`, `RemoteMore.kt`, `RemoteNav.kt`, `RemoteBrowse.kt`, `RemoteKeyLogic.kt` | yes | unknown | Routes `/r` and `/b/CODE` are protected (CLAUDE.md, section 5). T-160: tabs Remote, Search, Setup; T-382: now playing card, tracks, quick start bar, touchpad (B-635); D-pad and keys (`key`); browsing with posters (`browse`, `info`); colour key labels (`ckeys`). `/b/CODE` is not in the code (T-037, T-160) |
@@ -116,6 +118,7 @@ Branch `claude/t-275-discover` (T-275a to T-275h), not in `dev` yet. Plan: `docs
 | Feature | Code anchor | Code present | Device tested | Notes |
 |---|---|---|---|---|
 | Backup and restore (`ipvio_backup.json`) | `Backup.kt` | yes | unknown | Backup JSON keys are protected (CLAUDE.md, section 5). Since T-275h also `ipvio_discover` (Discover, B-362) |
+| Backup with playlists encrypted by a password | `BackupPasswordLogic.kt`, `BackupPasswordUi.kt` | yes | no | T-668, B-995 |
 | Google Drive backup and sync | `DriveSync.kt` (329 lines), `DriveLogic.kt`, `DriveUi.kt` | yes | no | Back in the code since 1.4.2 according to CLAUDE.md. Scope `drive.file`. See [GOOGLE_DRIVE.md](GOOGLE_DRIVE.md) |
 | Updates via GitHub Releases | `AppUpdate.kt`, `Updater.kt`, `UpdateCard.kt`, `UpdateVerify.kt` | yes | unknown | Verified by Android signature. No hash check |
 | Update card on first start (no longer shown since T-140; code kept, not mounted) | `UpdateCard.kt`, `UpdateCardLogic.kt` | no | unknown | T-014, T-025, T-140 |

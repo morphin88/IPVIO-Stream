@@ -42,6 +42,25 @@ class CatchupSeekLogicTest {
         assertNull(CatchupSeekLogic.pick(emptyList(), 100L))
     }
 
+    /** T-725: jumps while the Live TV player shows the archive. The show runs from 1000 to 4000. */
+    @Test
+    fun jump_staysInTheShowOrLeavesIt() {
+        val j = CatchupSeekLogic::jump
+        assertEquals(CatchupSeekLogic.Jump.SEEK, j(1000, 500_000, 2000, true))
+        assertEquals("the live edge", CatchupSeekLogic.Jump.LIVE, j(1000, 996_000, 2000, true))
+        assertEquals("not yet on air", CatchupSeekLogic.Jump.LIVE, j(1000, 1_500_000, 2000, true))
+        assertEquals(CatchupSeekLogic.Jump.PREVIOUS, j(1000, -4_000, 2000, true))
+        assertEquals("no earlier show: its start", CatchupSeekLogic.Jump.SEEK, j(1000, -4_000, 2000, false))
+    }
+
+    @Test
+    fun jump_backIntoTheEarlierShow_andTheDistanceToLive() {
+        assertEquals(1_796_000L, CatchupSeekLogic.inPrevious(show("A", 0, 1800), 1800, -4_000))
+        assertEquals("a gap between the shows: the end", 1_699_000L, CatchupSeekLogic.inPrevious(show("A", 0, 1700), 1800, -4_000))
+        assertEquals(0L, CatchupSeekLogic.inPrevious(show("A", 1000, 1800), 1800, -900_000))
+        assertEquals(500L, CatchupSeekLogic.behind(1000, 500_000, 2000)); assertEquals(0L, CatchupSeekLogic.behind(1000, 2_000_000, 2000))
+    }
+
     @Test
     fun pick_ignoresBrokenEntries_andOverlapTakesTheLaterStart() {
         val list = listOf(show("bad", 500, 500), show("A", 0, 2000), show("B", 1000, 3000))

@@ -105,6 +105,12 @@ object ContentChoiceLogic {
         return k.size to k.sumOf { it.count }
     }
 
+    /**
+     * T-731: a stored choice is old when the playlist is added anew: it is not in the list ([listed]) and this is no second try of
+     * an add that did not finish ([unfinished], its question was already answered) nor its continuation ([resumed]).
+     */
+    fun isOld(save: Boolean, resumed: Boolean, listed: Boolean, unfinished: Boolean): Boolean = save && !resumed && !listed && !unfinished
+
     /** Short id of a choice (changes with it): the number part of the pseudo code `~cut:<id>`. */
     fun choiceId(excluded: Set<String>): String = Integer.toHexString(encode(excluded).hashCode()) + "." + excluded.size
 

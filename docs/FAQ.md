@@ -270,7 +270,7 @@ Choose **Exit Simple Mode** at the very bottom, or hold Back for 10 seconds. For
 **Reset this page** on a settings page, or **Settings > Reset all**. Playlists, favorites and history stay.
 
 **Does the app work with a VPN?**
-Yes, with a VPN app on the device or the WireGuard function under **Settings > General**. It has no kill switch.
+Yes, with a VPN app on the device or the WireGuard function under **Settings > General**. With "Kill switch" on, this app uses no internet while that VPN is not connected; other apps and the device are not covered.
 
 ## Help
 

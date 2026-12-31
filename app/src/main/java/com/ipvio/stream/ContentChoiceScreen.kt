@@ -41,12 +41,12 @@ import java.text.NumberFormat
  * T-109c: the question for the content of a playlist (plan docs/tasks/T-109-playlist-setup-choice.md). It is asked every time a
  * playlist is added while "Choose content before loading" is on, whatever the size of the list, and it opens again from
  * Settings > Playlists > "Choose content" with the current choice.
- * Step 1 (first choice only): the countries found in the category names ([CountryTagLogic], T-392; before: the languages); those with the device's
- * language and English start selected, and the categories without a clear country stand first and are selected. OK on a tile keeps or drops all
+ * Step 1 (first choice only): the countries found in the category names ([CountryTagLogic], T-392; before: the languages). Everything starts
+ * selected (T-731; before, countries with other languages were left out unasked); the categories without a clear country stand first. OK on a tile keeps or drops all
  * categories of that country, OK held shows them.
  * Step 2: every category of the list, in folders by their common beginning ("DE", "FR", "4K" …), with a search for
  * characters and prefixes ("24/7", "EU | DE"), a filter by type and "Select all" / "Select none" for what the search shows.
- * One set of dropped categories ([excluded]) holds the whole choice; categories without a language start selected.
+ * One set of dropped categories ([excluded]) holds the whole choice; every category starts selected.
  * The answer is that set ([PlaylistStore.ContentAsk.choose]); null cancels.
  */
 @Composable
@@ -57,7 +57,7 @@ fun ContentPicker(ask: PlaylistStore.ContentAsk) {
     val changing = ask.initial != null   // opened from the settings: straight to the categories, Back cancels
     var step by remember(ask) { mutableIntStateOf(if (!choosesCountry || changing) 1 else 0) }
     var excluded by remember(ask) {
-        mutableStateOf(ask.initial ?: CountryTagLogic.startExcluded(rows, ask.appLang))
+        mutableStateOf(ask.initial ?: emptySet<String>())
     }
     var country by remember(ask) { mutableStateOf<CountryTagLogic.Row?>(null) }   // step 2 shows only this country (OK held on its tile)
     // Back: step 2 returns to step 1; on the first screen a hint, the second press cancels (the load stops, details stay saved)
@@ -158,7 +158,7 @@ private fun PhoneChoiceCard(ip: String, server: PhoneImport, phoneOpen: Boolean,
 }
 
 /** Name of a country row in the language of the app. */
-private fun countryName(key: String): String = CountryTagLogic.iso(key)?.let { java.util.Locale("", it).getDisplayCountry(Lang.locale()) } ?: when (key) {
+internal fun countryRowName(key: String): String = CountryTagLogic.iso(key)?.let { java.util.Locale("", it).getDisplayCountry(Lang.locale()) } ?: when (key) {
     CountryTagLogic.NONE -> Lang.tr("Ohne erkennbares Land")
     "#EU" -> Lang.tr("Europa")
     "#NORDIC" -> Lang.tr("Skandinavien")
@@ -180,7 +180,7 @@ private fun ContentCountries(
         if (last != null && focusSoon(FocusSwapLogic.waitMs(300)) { runCatching { lastTile.requestFocus() }.getOrDefault(false) }) return@LaunchedEffect
         focusSoon(FocusSwapLogic.waitMs(150)) { runCatching { go.requestFocus() }.getOrDefault(false) }
     }
-    val names = remember(rows) { rows.associate { it.key to countryName(it.key) } }
+    val names = remember(rows) { rows.associate { it.key to countryRowName(it.key) } }
     val german = remember(rows) { CountryTagLogic.germanNames(rows) }
     val touch = FirstStartTouchLogic.headerScrollsWithList(currentSizeClass())
     val header: @Composable () -> Unit = {
@@ -309,7 +309,7 @@ private fun ContentCategories(
     val touch = FirstStartTouchLogic.headerScrollsWithList(currentSizeClass())
     val header: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(country?.let { countryName(it.key) } ?: Lang.tr("Kategorien auswählen"), raw = true, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.focusParkAnchor(park))   // T-230
+            Text(country?.let { countryRowName(it.key) } ?: Lang.tr("Kategorien auswählen"), raw = true, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.focusParkAnchor(park))   // T-230
             if (openFolder != null) {
                 Text("  ·  ", color = Muted, fontSize = 26.sp, fontWeight = FontWeight.Bold, raw = true)
                 Text(openFolder ?: "", color = Accent2, fontSize = 26.sp, fontWeight = FontWeight.Bold, raw = true)

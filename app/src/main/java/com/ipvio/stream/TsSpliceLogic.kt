@@ -71,7 +71,9 @@ object TsSpliceLogic {
     const val NOTE_LIMIT = 3
 
     /** One track of the TS reader. */
-    class Track internal constructor(val audio: Boolean, val video: Boolean) {
+    class Track internal constructor(val audio: Boolean, val video: Boolean, text: Boolean = false) {
+        /** T-729: only for a subtitle track. */
+        val textClock: TextClock? = if (text) TextClock() else null
         internal val audioOrVideo get() = audio || video
         internal var lastUs = UNSET
         internal var offsetUs = 0L
@@ -80,6 +82,7 @@ object TsSpliceLogic {
         internal fun reset() {
             lastUs = UNSET
             offsetUs = 0L
+            textClock?.reset()
         }
 
         /** Whether [outUs] leaves this track's timeline: back from its last sample, or ahead of the newest sample of any track. */
@@ -102,6 +105,34 @@ object TsSpliceLogic {
     /** Same value as Media3's `C.TIME_UNSET` (guarded by Media3ContractTest). */
     const val UNSET = Long.MIN_VALUE + 1
 
+    /** T-729: a subtitle further than this from picture and sound has a clock of its own (they normally arrive a second or two ahead). */
+    const val TEXT_FAR_US = 10_000_000L
+
+    /**
+     * T-729 (#555, point 6): some channels send DVB subtitles with a clock far away from picture and sound, so they show too early,
+     * too late or in bursts. The first such subtitle is put at the newest picture or sound; the following ones keep their distance to it.
+     */
+    class TextClock {
+        private var offsetUs = 0L
+        /** Corrections so far, for the log. */
+        var corrections = 0
+            private set
+
+        fun reset() { offsetUs = 0L; corrections = 0 }
+
+        fun map(timeUs: Long, newestUs: Long): Long {
+            if (newestUs == UNSET || timeUs == UNSET) return timeUs
+            if (near(timeUs, newestUs)) { offsetUs = 0L; return timeUs }   // right by itself (again)
+            val moved = timeUs + offsetUs
+            if (offsetUs != 0L && near(moved, newestUs)) return moved
+            offsetUs = newestUs - timeUs
+            corrections++
+            return newestUs
+        }
+
+        private fun near(t: Long, newest: Long) = t - newest in -TEXT_FAR_US..TEXT_FAR_US
+    }
+
     /**
      * The shared time line of one extractor (one connection of one live item). It holds no state beyond that extractor, so two
      * items of the same channel (T-267) never share it.
@@ -123,7 +154,7 @@ object TsSpliceLogic {
         /** The latest jump, for the log; null after it was read with [takeJump]. */
         private var lastJump: Jump? = null
 
-        fun addTrack(audio: Boolean, video: Boolean): Track = Track(audio, video).also { tracks.add(it) }
+        fun addTrack(audio: Boolean, video: Boolean, text: Boolean = false): Track = Track(audio, video, text).also { tracks.add(it) }
 
         /** The jump smoothed over by the latest [map] call, once. */
         fun takeJump(): Jump? = lastJump.also { lastJump = null }
@@ -155,7 +186,7 @@ object TsSpliceLogic {
         /** The time to write for a sample of [t] with the reader's time [rawUs]. */
         fun map(t: Track, rawUs: Long): Long {
             if (!active || rawUs == UNSET) return rawUs
-            if (!t.audioOrVideo) return rawUs + offsetUs
+            if (!t.audioOrVideo) return (rawUs + offsetUs).let { t.textClock?.map(it, newestUs) ?: it }
             anySample = true
             var out = rawUs + offsetUs
             if (t.lastUs != UNSET) {

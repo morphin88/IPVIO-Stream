@@ -79,6 +79,20 @@ class StalkerResolveTest {
         assertEquals("", StalkerApi.lastDetail)
     }
 
+    /** T-738: both choices for empty fields have the same key, but not the same login. */
+    @Test fun anotherChoiceForEmptyFieldsLogsInAgain() {
+        loggedIn()
+        val empty = src.copy(sendEmpty = true)
+        val url = StalkerLogic.itemUrl(src.key, "live", "ffrt http://localhost/ch/1")
+        asked.clear()
+        assertEquals(address, runBlocking { StalkerApi.link(url, { empty }) })
+        assertEquals(1, count("handshake"))
+        assertTrue(synchronized(asked) { asked.single { "action=get_profile" in it } }.contains("&device_id=&device_id2=&"))
+        asked.clear()
+        assertEquals(address, runBlocking { StalkerApi.link(url, { empty }) })
+        assertEquals(0, count("handshake"))
+    }
+
     @Test fun aRequestLimitIsNotAnsweredWithANewLogin() {
         loggedIn()
         var n = 0

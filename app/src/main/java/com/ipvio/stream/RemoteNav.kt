@@ -3,6 +3,8 @@ package com.ipvio.stream
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
@@ -31,6 +33,66 @@ object RemoteNav {
 
     /** Press and hold of the TV remote's colour keys. */
     val tracker = ColourKeyLogic.Tracker()
+
+    /** T-715: the other keys of the TV remote. */
+    val keyTracker = RemoteMapLogic.Tracker()
+    val backHold = RemoteMapLogic.BackHold()
+
+    /** T-715: true while the Live TV player fills the screen with nothing open: only then a held OK or arrow runs its own function. */
+    var holdReady: (() -> Boolean)? = null
+
+    /** T-715: a key from the phone, or one given back to the app: it always keeps its normal function. */
+    var plainKey = false
+        private set
+
+    /** T-715: a short press that waited for a hold reaches the app now, as press and release. [up] is the release. */
+    fun replay(a: Activity, up: KeyEvent) = plain {
+        a.dispatchKeyEvent(KeyEvent(up.downTime, up.eventTime, KeyEvent.ACTION_DOWN, up.keyCode, 0, up.metaState, up.deviceId, up.scanCode, up.flags, up.source))
+        a.dispatchKeyEvent(up)
+    }
+
+    private fun <T> plain(block: () -> T): T {
+        val before = plainKey
+        plainKey = true
+        try { return block() } finally { plainKey = before }
+    }
+
+    private val gate = RemoteMapLogic.PressGate()
+    private val timer = Handler(Looper.getMainLooper())
+    private var waitingPress: (() -> Unit)? = null
+    private var waitingHold: (() -> Unit)? = null
+
+    /**
+     * T-722: runs [press] when no second press of [key] follows within [RemoteMapLogic.PAIR_MS], otherwise [hold]. For remotes
+     * that report no hold. Only for keys with an own function on hold; every other key answers at once.
+     */
+    fun pressOrPair(key: Int, now: Long, press: () -> Unit, hold: () -> Unit) {
+        flushPress()
+        waitingPress = press; waitingHold = hold
+        gate.short(key, now)
+        timer.postDelayed({ if (waitingPress === press && gate.due(key)) { clearWaiting(); press() } }, RemoteMapLogic.PAIR_MS)
+    }
+
+    /** T-722: true = the event belongs to a pair or to the pulses of a hold and is used up. */
+    fun pairKey(event: KeyEvent): Boolean {
+        if (plainKey) return false
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val key = RemoteMapLogic.keyOf(event.keyCode, event.scanCode)
+        return when (gate.key(key, down, event.repeatCount, event.eventTime)) {
+            RemoteMapLogic.PressGate.Next.SWALLOW -> true
+            RemoteMapLogic.PressGate.Next.HOLD -> { val run = waitingHold; clearWaiting(); run?.invoke(); true }
+            // Another key: the waiting press comes first
+            RemoteMapLogic.PressGate.Next.NORMAL -> { if (down) flushPress(); false }
+        }
+    }
+
+    private fun flushPress() {
+        val run = waitingPress ?: return
+        clearWaiting()
+        if (gate.due(gate.pending)) run()
+    }
+
+    private fun clearWaiting() { waitingPress = null; waitingHold = null }
 
     fun attach(a: Activity) { front = WeakReference(a) }
     fun detach(a: Activity) { if (front?.get() === a) front = null }
@@ -85,8 +147,8 @@ object RemoteNav {
             if (!d && !u) runCatching { (a as? ComponentActivity)?.onBackPressedDispatcher?.onBackPressed() }
             return true
         }
-        val d = runCatching { a.dispatchKeyEvent(down) }.getOrDefault(false)
-        val u = runCatching { a.dispatchKeyEvent(up) }.getOrDefault(false)
+        val d = runCatching { plain { a.dispatchKeyEvent(down) } }.getOrDefault(false)
+        val u = runCatching { plain { a.dispatchKeyEvent(up) } }.getOrDefault(false)
         return d || u
     }
 
@@ -96,6 +158,7 @@ object RemoteNav {
             ColourKeyLogic.Action.NONE -> return false
             ColourKeyLogic.Action.MUTE -> a?.let { toggleMute(it) }
             ColourKeyLogic.Action.PHONE -> RemoteUi.show = true
+            ColourKeyLogic.Action.INCOGNITO -> a?.let { Incognito.toggle(it) }
             ColourKeyLogic.Action.LAST_CHANNEL -> {
                 // In the player on a live channel: "0" is the player's own "last channel" key (PlayerScreen is not changed)
                 if (a != null && AppNav.playing && RemoteHub.player != null && RemoteHub.nowLive) inject(a, KeyEvent.KEYCODE_0)

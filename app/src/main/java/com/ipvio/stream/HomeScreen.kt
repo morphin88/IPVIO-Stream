@@ -69,7 +69,12 @@ private object HeroCache {
     val byTab = HashMap<Int, Pair<List<String>, List<Item>>>()
     /** T-285e: the tab whose titles the big picture shows now (-1: none yet) */
     var shownTab = -1
+    /** T-734: the day those titles were picked for */
+    var shownDay = -1L
 }
+
+/** T-734: today's number for the choice of the big picture. */
+private fun heroToday(): Long = System.currentTimeMillis().let { HeroPickLogic.day(it, java.util.TimeZone.getDefault().getOffset(it)) }
 
 private object HomeReturn {
     var returning = false
@@ -182,6 +187,8 @@ private class HomeData(
     val hubMovies: List<Item> = rowMovies, val hubSeries: List<Item> = rowSeries, val hubTrend: List<Item> = trendItems,
     /** T-574: the row "Recently added" from the list in memory (#125, #219), chosen here in the background, not while drawing. */
     val newMovies: List<Item> = emptyList(), val newSeries: List<Item> = emptyList(),
+    /** T-663: the cards of the rows of [movieG] / [seriesG], newest first as on their "Show all" page; chosen here in the background. */
+    val movieNew: Map<String, List<Item>> = emptyMap(), val seriesNew: Map<String, List<Item>> = emptyMap(),
     /** T-574: a new object for every build of the home data (see [HomeLookCache]). */
     val build: Any = Any()
 )
@@ -253,13 +260,16 @@ private suspend fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<
     val movieG = if (ipvio) ipvioGroups(rm) else rowMP
     val seriesG = if (ipvio) ipvioGroups(rs) else rowSP
     step()
+    val movieNew = RecentSortLogic.groupRows(movieG) { it.added }
+    val seriesNew = RecentSortLogic.groupRows(seriesG) { it.added }
+    step()
     val topM = topRated(rm)
     val topS = topRated(rs)
     step()
     return HomeData(
         live, movies, series, liveIdx.index.groups, movieP, seriesP,
         movieG, seriesG, topM, topS, if (liveCached) ByIdCache.get(all) else all.associateBy { it.id }, trendItems, genresOk, rm, rs, partial, genresDb, hm, hs, ht,
-        newRow(rm), newRow(rs)
+        newRow(rm), newRow(rs), movieNew, seriesNew
     )
 }
 
@@ -274,7 +284,7 @@ private fun snapshotTitle(id: String): Item? {
 }
 
 /** The categories page of movies (tab 1) or series (tab 2) from the computed home data. */
-private suspend fun catReqOf(ctx: Context, tab: Int, data: HomeData): CatReq {
+private suspend fun catReqOf(ctx: Context, tab: Int, data: HomeData, builtFor: CatStamp = catStamp(), made: CatContent = catContent()): CatReq {
     val vodBase = if (tab == 1) data.movies else data.series
     // T-287: over the home snapshot (a part of the playlist) neither the genres nor the imported lists are built: they would show only those titles
     val g: Map<String, List<Item>> = if (!data.genresOk || data.partial) emptyMap()
@@ -296,8 +306,14 @@ private suspend fun catReqOf(ctx: Context, tab: Int, data: HomeData): CatReq {
     val colls = if (data.partial) emptyMap() else SmartCatTitles.get(ctx, data, data.rowMovies, data.rowSeries, Parental.adultOffHome).of(kind)
         .mapKeys { SmartCatTexts.name(it.key) }
     return CatReq("$vodNoun · Kategorien", imported + g + colls, imported + prov, SORT_NEW, area = if (tab == 1) CatOrder.MOVIE else CatOrder.SERIES,
-        counts = db?.second ?: emptyMap(), dbKind = if (db != null) kind else null)
+        counts = db?.second ?: emptyMap(), dbKind = if (db != null) kind else null, builtFor = builtFor, made = made)
 }
+
+/** T-659: what a categories page is built from now. Read before building, so a change meanwhile builds it again. */
+private fun catStamp() = CatStamp(AreaSource.version, PlaylistStore.sourceNames)
+
+/** T-732: what there is to show now (all state, so a flow follows it). Read before building, as [catStamp]. */
+internal fun catContent() = CatContent(Classifier.version, SmartCatFetch.version, PlaylistStore.channels.let { if (it.isEmpty()) 0 else System.identityHashCode(it) })
 
 /**
  * T-108e (E16): the provider categories of [kind] in the database mode: every category of the database in the provider's
@@ -323,13 +339,15 @@ private fun dbProvider(ctx: Context, kind: Kind, window: Map<String, List<Item>>
  * selection is changed on the categories page itself (the home screen is not composed then). Same steps as the home screen.
  */
 internal suspend fun catReqFor(ctx: Context, tab: Int): CatReq {
+    val stamp = catStamp()
+    val made = catContent()
     val data = withContext(Dispatchers.Default) {
         val raw = PlaylistStore.channels
         val ks = AreaSource.sources(ctx, tab)
         val all = AreaCache.get(raw, tab, ks)
         homeBuilds.run { step -> buildHome(all, AppSettings.ipvioFilter, HomeVer.trend, Parental.adultOffHome, PlaylistStore.dbVodTotal, liveCached = false, step = step) }
     }
-    return catReqOf(ctx, tab, data)
+    return catReqOf(ctx, tab, data, stamp, made)
 }
 
 /**
@@ -356,7 +374,8 @@ private fun keepLiveLists(d: HomeData, prev: HomeData?): HomeData {
     val s = HomeRowsKeepLogic.keep(HomeRowsKeepLogic.Groups(d.seriesG, d.seriesP), HomeRowsKeepLogic.Groups(prev.seriesG, prev.seriesP))
     if (live === d.live && liveP === d.liveP && m.rows === d.movieG && m.provider === d.movieP && s.rows === d.seriesG && s.provider === d.seriesP) return d
     return HomeData(live, d.movies, d.series, liveP, m.provider, s.provider, m.rows, s.rows, d.topM, d.topS, d.byId, d.trendItems, d.genresOk, d.rowMovies, d.rowSeries, d.partial, d.genresDb, d.hubMovies, d.hubSeries, d.hubTrend,
-        d.newMovies, d.newSeries, d.build)
+        d.newMovies, d.newSeries,
+        if (m.rows === prev.movieG) prev.movieNew else d.movieNew, if (s.rows === prev.seriesG) prev.seriesNew else d.seriesNew, d.build)
 }
 
 private fun sameItems(a: List<Item>, b: List<Item>?): Boolean = HomeRowsKeepLogic.sameEntries(a, b)
@@ -394,6 +413,9 @@ private object HomeCache {
 
     /** For the wait after a change: better show the previous state than an empty skeleton. */
     @Synchronized fun last(): HomeData? = data
+
+    /** T-732: [d] was built from the list [all]. */
+    @Synchronized fun madeFrom(d: HomeData, all: List<Item>): Boolean = d === data && all === this.all
 
     /** T-108 (F36): forget the kept Home data (it holds the whole previous list) before a database-mode reload. */
     @Synchronized fun clear() { all = null; order = null; trend = null; data = null; ver = -1 }
@@ -573,6 +595,9 @@ fun HomeScreen(
     }
     val genM = dbLists?.genM?.takeIf { it.isNotEmpty() } ?: data.movieG
     val genS = dbLists?.genS?.takeIf { it.isNotEmpty() } ?: data.seriesG
+    // T-663: what the rows show of these groups (the database genres bring their own)
+    val movieNew = dbLists?.takeIf { it.genM === genM }?.genNewM ?: data.movieNew
+    val seriesNew = dbLists?.takeIf { it.genS === genS }?.genNewS ?: data.seriesNew
     val movieG = remember(IdentityKey(genM), IdentityKey(data.movieP), catVer, ignVer) { orderedGroups(genM, data.movieP, CatOrder.MOVIE, Kind.MOVIE) }
     val seriesG = remember(IdentityKey(genS), IdentityKey(data.seriesP), catVer, ignVer) { orderedGroups(genS, data.seriesP, CatOrder.SERIES, Kind.SERIES) }
     val topM = dbLists?.topM ?: data.topM
@@ -657,15 +682,15 @@ fun HomeScreen(
     // Adult titles never show up in the history rows (home, movie/series tab, history page), independent of the parental switch
     // derivedStateOf: the lists are rebuilt only when history / favorites / My list really change, not on every
     // recomposition; the same list object lets the rows below skip instead of recomposing all their cards
-    val hist by remember(byIdKey) { derivedStateOf { Parental.filter(History.ids.mapNotNull { byId[it] }) } }
+    val hist by remember(byIdKey, ChannelData.version) { derivedStateOf { Parental.filter(History.ids.mapNotNull { byId[it] }) } }
     val watchList by remember(byIdKey) { derivedStateOf { Library.watch.mapNotNull { byId[it] } } }
     val favLive by remember(byIdKey) { derivedStateOf { Library.favs.mapNotNull { byId[it] }.filter { it.kind == Kind.LIVE } } }
     // Home rows: the same short lists without adult titles if wanted (Live TV, favorites tab and history keep them)
     // T-563: a private title can be in the history merged from another device
     val histShown = remember(hist, PrivateCats.version) { PrivateCats.filter(hist) }
-    val histHome = remember(histShown, noAdult) { homeSafe(histShown, noAdult) }
+    val histHome = remember(histShown, noAdult, ChannelData.version) { homeSafe(histShown, noAdult) }
     val watchHome = remember(watchList, noAdult) { homeSafe(watchList, noAdult) }
-    val favLiveHome = remember(favLive, noAdult) { homeSafe(favLive, noAdult) }
+    val favLiveHome = remember(favLive, noAdult, ChannelData.version) { homeSafe(favLive, noAdult) }
     val rowMovies = data.rowMovies
     val rowSeries = data.rowSeries
     // Row lists that were built anew inside the rows on every recomposition
@@ -765,17 +790,24 @@ fun HomeScreen(
     val trendHub = remember(hubData, hubView, data.hubTrend) { data.hubTrend.filter(hubFilter) }
     val watchHub = remember(hubData, hubView, watchHome) { watchHome.filter(hubFilter) }
     val recentHub = remember(hubData, hubView, histHome) { histHome.filter(hubFilter) }
-    val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab, trendHub, hubNew) {
+    // T-734: other titles every day; a new day counts in a pause without key presses
+    val heroDay by produceState(heroToday()) {
+        while (true) {
+            delay(HeroPickLogic.DAY_CHECK_MS)
+            if (heroToday() != value) { Calm.await(); value = heroToday() }
+        }
+    }
+    val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab, trendHub, hubNew, heroDay) {
         when (tab) {
-            MenuLogic.ANIME, MenuLogic.KIDS -> (trendHub.take(8) + hubNew)
-            1 -> (trendItems.filter { it.kind == Kind.MOVIE }.take(8) + rowMovies.takeLast(30).reversed())
-            2 -> (trendItems.filter { it.kind == Kind.SERIES }.take(8) + rowSeries.takeLast(30).reversed())
-            else -> HomeSnapshotLogic.heroCandidates(trendItems, rowMovies, rowSeries) { it.id }
-        }.distinctBy { it.id }
+            MenuLogic.ANIME, MenuLogic.KIDS -> HeroPickLogic.candidates(trendHub, hubNew, heroDay) { it.id }
+            1 -> HeroPickLogic.candidates(trendItems.filter { it.kind == Kind.MOVIE }, rowMovies.takeLast(30), heroDay) { it.id }
+            2 -> HeroPickLogic.candidates(trendItems.filter { it.kind == Kind.SERIES }, rowSeries.takeLast(30), heroDay) { it.id }
+            else -> HomeSnapshotLogic.heroCandidates(trendItems, rowMovies, rowSeries, heroDay) { it.id }
+        }
     }
     // T-338: the big picture's candidates of the home page, on every tab (the snapshot is written on every tab)
-    val homeCandidates = remember(all, trendItems, rowMovies.size, rowSeries.size) {
-        HomeSnapshotLogic.heroCandidates(trendItems, rowMovies, rowSeries) { it.id }
+    val homeCandidates = remember(all, trendItems, rowMovies.size, rowSeries.size, heroDay) {
+        HomeSnapshotLogic.heroCandidates(trendItems, rowMovies, rowSeries, heroDay) { it.id }
     }
     // T-285f: until the lookup below has filled the big picture, the titles the stored index has a picture for are drawn in the
     // same frame as the rows (memory only). Before, the picture came about 0.4 s after the cached rows and pushed them down.
@@ -795,10 +827,17 @@ fun HomeScreen(
     val isAreaPage = isVod || hub   // T-276f/g: Movies, Series and the hubs look and behave alike
     val hubNoun = if (kidsTab) SmartCatTexts.KIDS_NOUN else "Anime"
     val hubTitle = if (kidsTab) "Kinder" else "Anime"
+    // T-732: a category row opened as a list; "New info" there reads the category again
+    val rowFrom: (Int, String, Boolean) -> BrowseFrom = { area, name, auto -> BrowseFrom(area, name, auto, if (HomeCache.madeFrom(data, all)) catContent().list else 0) }
+    val genreRows = wantIpvio && data.genresOk
     val openCats: () -> Unit = {
         // The hub's own categories and nothing else
         if (hub) snapCats(CatReq("$hubTitle · Kategorien", hubCats, emptyMap(), SORT_NEW, fixed = true))
-        else scope.launch { snapCats(catReqOf(ctx, tab, data)) }
+        else {
+            // T-732: the Home data can be older than the list or the genres: then the page builds itself again in a calm moment
+            val made = catContent().let { m -> m.copy(genres = if (data.genresDb) ver else m.genres, list = if (HomeCache.madeFrom(data, all)) m.list else 0) }
+            scope.launch { snapCats(catReqOf(ctx, tab, data, made = made)) }
+        }
     }
     // One header button per imported service (Letterboxd, Trakt, MyAnimeList) that has titles in this area
     val importedTabs = if (!isVod) emptyList() else remember(tab, byIdKey, PrivateCats.version) {
@@ -887,7 +926,7 @@ fun HomeScreen(
         )
     }
     // T-633: HD, FHD and 4K of one channel are one card, as in the Live TV list
-    val nowChannels = remember(favLiveHome, histHome, live, General.bundleLive) {
+    val nowChannels = remember(favLiveHome, histHome, live, General.bundleLive, noAdult, ChannelData.version) {
         HomeLiveRowLogic.own(favLiveHome + histHome.filter { it.kind == Kind.LIVE }, General.bundleLive)
             .ifEmpty { HomeLiveRowLogic.first(homeSafe(live.take(40), noAdult), General.bundleLive) }
     }
@@ -927,7 +966,7 @@ fun HomeScreen(
         val hit = HeroCache.byTab[tab]
         if (hit != null && hit.first == ids) {
             if (ready.toList() != hit.second) { ready.clear(); ready.addAll(hit.second) }
-            HeroCache.shownTab = tab
+            HeroCache.shownTab = tab; HeroCache.shownDay = heroDay
             return@LaunchedEffect
         }
         // T-285e: the pictures shown stay when they are all still candidates of the same tab (the full list replaced the cached
@@ -935,9 +974,9 @@ fun HomeScreen(
         // ones are looked up and appended. Otherwise the old pictures stay until the first new one is found and are then
         // replaced at once (before: cleared first, so the picture vanished and the rows moved up while it was looked up).
         val byId = candidates.associateBy { it.id }
-        val kept = TrendingLogic.keepHero(ready.map { it.id }, ids, HeroCache.shownTab == tab).mapNotNull { byId[it] }
+        val kept = TrendingLogic.keepHero(ready.map { it.id }, ids, HeroCache.shownTab == tab && HeroCache.shownDay == heroDay).mapNotNull { byId[it] }
         if (kept.isNotEmpty() && kept != ready.toList()) { ready.clear(); ready.addAll(kept) }
-        HeroCache.shownTab = tab
+        HeroCache.shownTab = tab; HeroCache.shownDay = heroDay
         var swapped = kept.isNotEmpty() || ready.isEmpty()
         val taken = kept.mapTo(HashSet()) { it.id }
         // T-285e: two passes. First the titles the stored index knows with a backdrop (no file read, no network), so the first
@@ -968,6 +1007,10 @@ fun HomeScreen(
         quickFirst?.let { MetaRepo.basic(ctx, it) }
         if (!swapped) ready.clear()   // none of the new candidates has a picture
         HeroCache.byTab[tab] = ids to ready.toList()
+        // T-734: titles already looked up are taken first, so a trending title without stored info would never get its turn:
+        // look the day's ones up now, for the next start
+        Calm.await()
+        for (c in candidates.take(HeroPickLogic.TREND_MAX)) if (MetaRepo.cached(c) == null) MetaRepo.basic(ctx, c)
     }
     // Switched here from another screen via the sidebar (e.g. search): focus the content
     // T-069b: composed while hidden under a page (e.g. back from the player to a detail page): the focus steps below run
@@ -1111,7 +1154,9 @@ fun HomeScreen(
         delay(HomeSnapshotLogic.WRITE_DELAY_MS)
         while (!Calm.isCalm(CalmLogic.HOME_QUIET_MS)) delay(2_000)
         val n = HomeSnapshotLogic.PERSONAL_ROW
-        val picked = homeCandidates + newMovies + newSeries + trendItems.take(n) + topM.take(n) + topS.take(n) + nowChannels +
+        // T-734: the trending titles of the next days too, so the big picture of the next start does not change when the list is there
+        val nextHero = (1..HeroPickLogic.DAYS_AHEAD).flatMap { d -> HeroPickLogic.trending(trendItems, heroDay + d) { it.id } }
+        val picked = homeCandidates + nextHero + newMovies + newSeries + trendItems.take(n) + topM.take(n) + topS.take(n) + nowChannels +
             live.take(HomeSnapshotLogic.LIVE_ROW) + resumeList.take(n).map { it.second } + histHome.take(n) + watchHome.take(n) +
             favLiveHome.take(n) + favVod.take(n)
         withContext(BgWork.io) { PlaylistStore.writeHomeSnapshot(ctx, all, picked, profile) }
@@ -1382,10 +1427,10 @@ fun HomeScreen(
                                     } }
                                     // T-285c: genre rows need the full list (not shown from the home snapshot)
                                     "sg" -> if (!data.partial) { seriesG.entries.take(3).forEach { (g, l) ->
-                                        item(key = "sg:$g", contentType = "row") { ItemsRow("Serien · $g", l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Serien · $g", l, SORT_NEW)) } }
+                                        item(key = "sg:$g", contentType = "row") { ItemsRow("Serien · $g", seriesNew[g] ?: l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Serien · $g", l, SORT_NEW, from = rowFrom(2, g, genreRows))) } }
                                     } }
                                     "mg" -> if (!data.partial) { movieG.entries.take(3).forEach { (g, l) ->
-                                        item(key = "mg:$g", contentType = "row") { ItemsRow("Filme · $g", l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Filme · $g", l, SORT_NEW)) } }
+                                        item(key = "mg:$g", contentType = "row") { ItemsRow("Filme · $g", movieNew[g] ?: l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Filme · $g", l, SORT_NEW, from = rowFrom(1, g, genreRows))) } }
                                     } }
                                     // T-276d: up to 5 smart collections, others every day; empty while the smart categories are off
                                     HomeLayout.COLLECTIONS -> homeColls.forEach { (g, l) ->
@@ -1413,7 +1458,7 @@ fun HomeScreen(
                                     empty = (if (isM) movies else series).isEmpty(), hero = heroItems, trend = trendK, top = if (isM) topM else topS,
                                     resume = resumeK, watch = watchK, recent = histK,
                                     new = if (isM) newMovies else newSeries, newAll = if (isM) rowMovies else rowSeries,
-                                    newDb = BrowseDbReq(if (isM) Kind.MOVIE else Kind.SERIES, null), groups = if (isM) movieG else seriesG,
+                                    newDb = BrowseDbReq(if (isM) Kind.MOVIE else Kind.SERIES, null), groups = if (isM) movieG else seriesG, from = { name, coll -> rowFrom(if (isM) 1 else 2, name, coll || genreRows) }, groupNew = if (isM) movieNew else seriesNew,
                                     colls = vodColls, collCount = vodCollCount, undo = ResumeUndo.last?.item?.kind == vodKind
                                 ),
                                 states[tab], scope, heroH, cardW, header, snapOpen, snapPlay, snapResume, snapBrowse
@@ -1538,12 +1583,16 @@ private class VodPage(
     val id: Int, val noun: String, val popTitle: String, val empty: Boolean, val hero: List<Item>, val trend: List<Item>, val top: List<Item>,
     val resume: List<Pair<Entry, Item>>, val watch: List<Item>, val recent: List<Item>,
     val new: List<Item>, val newAll: List<Item>, val newDb: BrowseDbReq?, val groups: Map<String, List<Item>>,
+    /** T-663: the cards of the rows of [groups], newest first; the whole group goes to "Show all". */
+    val groupNew: Map<String, List<Item>> = emptyMap(),
     /** T-276d: today's smart collections (name, titles) and how many there are in all. */
     val colls: List<Pair<String, List<Item>>> = emptyList(), val collCount: Int = 0,
     /** T-276f: false = an empty page does not point to the playlist's content mode (Anime hub: titles may not be recognised yet). */
     val modeHint: Boolean = true,
     /** T-633: a title of this page was just removed from "Continue watching": the row stays for its "Undo". */
-    val undo: Boolean = false
+    val undo: Boolean = false,
+    /** T-732: where the list of a category row comes from (name, is it a smart collection); null = it cannot be read again (hubs). */
+    val from: ((String, Boolean) -> BrowseFrom)? = null
 )
 
 /**
@@ -1590,8 +1639,12 @@ private fun LazyListScope.vodPage(
     val newDb = p.newDb
     if (!p.empty && new.isNotEmpty()) item(key = "new$id") { ItemsRow("Neu hinzugefügt", new, cardW, onOpen) { onBrowse(BrowseReq("Neu hinzugefügt · $noun", newAll, SORT_NEW, db = newDb)) } }
     if (VodPageLogic.showsTop(top.size)) item(key = "best$id") { ItemsRow("Top bewertet", top, cardW, onOpen, total = top.size) { onBrowse(BrowseReq("Top bewertet · $noun", top, SORT_RATING)) } }
-    p.groups.entries.take(VodPageLogic.GROUPS_MAX).forEach { (g, l) -> item(key = "G$id:$g", contentType = "row") { ItemsRow(g, l, cardW, onOpen, total = l.size) { onBrowse(BrowseReq(g, l, SORT_NEW)) } } }
-    p.colls.forEach { (g, l) -> item(key = "C$id:$g", contentType = "row") { ItemsRow(g, l, cardW, onOpen, total = l.size) { onBrowse(BrowseReq(g, l, SORT_PLAYLIST)) } } }
+    val from = p.from
+    p.groups.entries.take(VodPageLogic.GROUPS_MAX).forEach { (g, l) ->
+        val row = p.groupNew[g] ?: l   // T-663
+        item(key = "G$id:$g", contentType = "row") { ItemsRow(g, row, cardW, onOpen, total = l.size) { onBrowse(BrowseReq(g, l, SORT_NEW, from = from?.invoke(g, false))) } }
+    }
+    p.colls.forEach { (g, l) -> item(key = "C$id:$g", contentType = "row") { ItemsRow(g, l, cardW, onOpen, total = l.size) { onBrowse(BrowseReq(g, l, SORT_PLAYLIST, from = from?.invoke(g, true))) } } }
     if (VodPageLogic.showsMoreHint(p.groups.size, p.collCount)) item(key = "more$id", contentType = "hint") { EmptyHint("Weitere Kategorien findest du unter „Kategorien“ oben.") }
 }
 
@@ -1897,4 +1950,4 @@ private fun BillboardLayer(fade: () -> Float, calm: () -> Float, item: State<Ite
 
 /** Home rows without adult titles when Parental control > "never on the home pages" is on ([on]). */
 private fun homeSafe(list: List<Item>, on: Boolean): List<Item> =
-    PrivateCats.filter(if (!on) list else list.filterNot { ParentalLogic.isAdult(it.group, it.title) })
+    PrivateCats.filter(if (!on) list else list.filterNot { ParentalLogic.isAdult(it) })

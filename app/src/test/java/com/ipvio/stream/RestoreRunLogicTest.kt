@@ -96,7 +96,7 @@ class RestoreRunLogicTest {
         val calls = dir.listFiles()!!.filter { it.name != "Backup.kt" }.flatMap { f ->
             f.readLines().filter { "Profiles.restart(ctx, BackupFlowLogic.NOTE_" in it }.map { f.name to it }
         }
-        assertEquals(7, calls.size)
+        assertEquals(9, calls.size)   // T-690: "Undo last applied changes" is one of them
         assertEquals(emptyList<Pair<String, String>>(), calls.filter { (_, l) -> "}) { Profiles.restart(" !in l && "postDelayed({ Profiles.restart(" !in l })
     }
 }

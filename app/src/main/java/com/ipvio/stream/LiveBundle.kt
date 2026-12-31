@@ -113,6 +113,26 @@ object LiveBundleLogic {
         return (byCountry(same, HashMap()).firstOrNull { p -> p.any { it.id == me.id } } ?: listOf(me)).sortedByDescending { rank(it.title, it.quality) }
     }
 
+    /**
+     * T-718 (#612): the quality entries of the channel menu of [me]. [here] are its variants in the open category (empty when it
+     * has none), [all] every channel the viewer can see. The other categories add theirs by the rule of [qualities], except those
+     * in a [hidden] category. Best first; of two equally good ones the one of the open category stays in front.
+     */
+    fun menuQualities(me: Item, here: List<Item>, all: List<Item>, hidden: Set<String> = emptySet()): List<Item> {
+        val own = here.ifEmpty { listOf(me) }
+        val have = own.mapTo(HashSet()) { it.id }
+        val more = qualities(me, all.filterTo(ArrayList(own)) { it.id !in have && it.group !in hidden }).filter { it.id !in have }
+        return if (more.isEmpty()) own else (own + more).sortedByDescending { rank(it.title, it.quality) }
+    }
+
+    /**
+     * T-718: the list to zap through after [picked] was chosen in the menu of [row]. A variant from another category takes the
+     * place of its row, so Up and Down stay in [list]; otherwise [list] itself.
+     */
+    fun zapList(list: List<Item>, row: Item, picked: Item, here: List<Item>): List<Item> =
+        if (picked.id == row.id || here.any { it.id == picked.id } || list.any { it.id == picked.id }) list
+        else list.map { if (it.id == row.id) picked else it }
+
     private fun bundleNow(items: List<Item>): Result {
         val groups = LinkedHashMap<String, ArrayList<Item>>()
         for (i in items) {

@@ -9,6 +9,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -24,7 +25,10 @@ object AppDns : Dns {
     @Volatile private var raw = ""
     private val cache = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
     /** For the HTTPS servers: a client with the system DNS (it must not resolve through itself). */
-    private val doh: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).build() }
+    private val doh: OkHttpClient by lazy {
+        NetGate.watch(OkHttpClient.Builder().proxySelector(NetGate.selector).addInterceptor(NetGate.interceptor)
+            .connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).build())
+    }
     private val questions = DnsQueryLogic { server, host, type -> ask(server, host, type) }
     private var nextId = (System.nanoTime() and 0x7FFF).toInt()
 
@@ -43,6 +47,8 @@ object AppDns : Dns {
     private fun apply(text: String) { raw = text; servers = DnsLogic.parseServers(text); cache.clear(); questions.clear() }
 
     override fun lookup(hostname: String): List<InetAddress> {
+        // T-737: no name leaves the device while the kill switch blocks (the VPN's own server is looked up by the system)
+        if (NetGate.blocks(hostname) && !DnsLogic.isIpLiteral(hostname)) throw UnknownHostException(NetBlockedException().message)
         val list = servers
         if (list.isEmpty() || DnsLogic.isIpLiteral(hostname) || hostname.equals("localhost", ignoreCase = true)) return Dns.SYSTEM.lookup(hostname)
         val now = System.currentTimeMillis()
@@ -61,6 +67,8 @@ object AppDns : Dns {
     @Synchronized private fun id(): Int { nextId = (nextId + 1) and 0xFFFF; return nextId }
 
     private fun ask(server: String, host: String, type: Int): DnsLogic.Answer? {
+        // T-737: the UDP question does not pass the proxy selector
+        if (NetGate.blocks(server.takeUnless { DnsLogic.isDoh(it) })) return null
         val id = id()
         val q = DnsLogic.buildQuery(id, host, type)
         val data: ByteArray? = if (DnsLogic.isDoh(server)) {

@@ -93,7 +93,7 @@ class GuideSettingsBackupTest {
     @Test fun everyBackupCarriesTheSwitchesAndNoReadableAddress() {
         val c = source()
         val texts = listOf(
-            Backup.exportText(c, false)!!, Backup.exportText(c, true)!!,
+            Backup.exportText(c, false)!!, Backup.exportText(c, true, phrase)!!,
             Backup.exportSync(c, null)!!, Backup.exportSync(c, phrase)!!,
             Backup.export(c)!!.readText(),
         )

@@ -162,17 +162,6 @@ IQ|IRQ|ar|iraq
             .sortedWith(compareBy<Row>({ it.key != NONE }, { langs(it.key).none { l -> l in wanted } }, { -it.entries }, { -it.names.size }, { it.key }))
     }
 
-    /**
-     * The categories left out at the start: rows whose languages are known and are neither the language of the device nor English. A row without
-     * a known language stays in, and when no row fits at all, everything stays in: nothing disappears without a reason the user can see.
-     */
-    fun startExcluded(rows: List<Row>, appLang: String): Set<String> {
-        val wanted = wanted(appLang)
-        fun fits(r: Row) = langs(r.key).any { it in wanted }
-        if (rows.none { fits(it) }) return emptySet()
-        return rows.filter { langs(it.key).isNotEmpty() && !fits(it) }.flatMapTo(HashSet()) { it.names }
-    }
-
     private fun wanted(appLang: String): Set<String> = setOf("en", when (appLang) { "hr", "bs", "sr", "sl", "mk" -> "yu"; "sk" -> "cs"; "no", "nn" -> "nb"; "iw" -> "he"; else -> appLang })
 
     /** State of the categories [names] for the check mark of a row. */

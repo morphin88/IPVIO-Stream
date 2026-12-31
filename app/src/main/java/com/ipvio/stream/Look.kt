@@ -76,7 +76,12 @@ object Look {
         BgPreset("Aubergine", 0x150A26, 0x23123D, 0x341C58),
         BgPreset("Königsblau", 0x07123F, 0x0E1D5E, 0x172C80),
         BgPreset("Moos", 0x1A211C, 0x273029, 0x333E36),
-        BgPreset("Stahl", 0x1B1F25, 0x272C34, 0x353B45)
+        BgPreset("Stahl", 0x1B1F25, 0x272C34, 0x353B45),
+        // T-714: backgrounds of the further colour designs, appended.
+        BgPreset("Polarnacht", 0x0A1228, 0x121D3D, 0x1C2A54),
+        BgPreset("Pflaume", 0x1D0F1E, 0x2D1930, 0x3E2443),
+        BgPreset("Espresso", 0x1B1411, 0x2A201A, 0x3A2D25),
+        BgPreset("Petrol", 0x04211F, 0x0A302D, 0x12423E)
     )
 
     /**
@@ -139,7 +144,16 @@ object Look {
             "Cockpit", 2, StyleLogic.COMPACT,
             ReadyDesignLogic.base(StyleLogic.COMPACT, 14), ReadyDesignLogic.INTER, ReadyDesignLogic.TEXT_SMALL, FocusLogic.ACCENT,
             "Viel auf einmal in Stahlgrau und Blau: kleine Schrift und Karten, Menü oben, klassische Startseite."
-        )
+        ),
+        // T-714: colours only, 15 of them with the seven above
+        ReadyDesign("Polarlicht", 1, 15),
+        ReadyDesign("Kirschblüte", 5, 16),
+        ReadyDesign("Lagerfeuer", 7, 1),
+        ReadyDesign("Limonade", 9, 2),
+        ReadyDesign("Nebel", 11, 3),
+        ReadyDesign("Espresso", 6, 17),
+        ReadyDesign("Weinkeller", 4, 10),
+        ReadyDesign("Lagune", 8, 18)
     )
 
     /** Default: 85 % (index 1) – shows more content, elements stay easy to read. */

@@ -47,6 +47,8 @@ internal fun LiveQuickSettings(onPlaylist: () -> Unit, onClose: () -> Unit, onAl
         when (row) {
             QuickPanelLogic.Row.CHANNEL_ROWS ->
                 QuickEntry.Choice(row.title, listOf("Klein", "Normal", "Groß").map { Lang.tr(it) }, General.channelRowSize) { General.setChannelRowSize(ctx, it) }
+            QuickPanelLogic.Row.CARD_STYLE ->
+                QuickEntry.Choice(row.title, listOf("Normal", "Farbig").map { Lang.tr(it) }, if (LiveSettings.cardColors) 1 else 0) { LiveSettings.setCardColors(ctx, it == 1) }
             QuickPanelLogic.Row.CAT_ORDER -> {
                 CatOrder.version
                 QuickEntry.Choice(row.title, listOf("Anbieter-Reihenfolge", "A–Z", "Eigene Reihenfolge").map { Lang.tr(it) }, CatOrder.mode(CatOrder.LIVE).coerceIn(0, 2)) {

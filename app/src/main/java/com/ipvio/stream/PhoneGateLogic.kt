@@ -14,10 +14,11 @@ class PhoneGate(val code: String = PhoneImportLogic.newCode(SecureRandom()), pri
     @Volatile private var lockedAt = 0L
 
     /** 200 = right code, 403 = wrong code, 429 = locked. */
+    @Synchronized
     fun check(given: String?): Int = when {
         locked() -> 429
         given.orEmpty().trim() != code -> {
-            // thread-safe counter; the lock ends after one minute without new attempts
+            // one check at a time (T-667), so parallel guesses cannot pass the lock; the lock ends after one minute without new attempts
             if (fails.get() >= MAX_FAILS) fails.set(0)
             if (fails.incrementAndGet() >= MAX_FAILS) lockedAt = now()
             403

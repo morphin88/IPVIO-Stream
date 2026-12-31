@@ -121,8 +121,8 @@ internal fun rememberStartFocus(key: Any? = Unit): FocusRequester {
  * something: red at rest, never the accent colour. Both buttons keep their text.
  */
 @Composable
-internal fun AskDialog(title: String, text: String?, yes: String, onNo: () -> Unit, no: String = "Abbrechen", danger: Boolean = true, rawText: Boolean = false, onYes: () -> Unit) {
-    AppDialog(onNo) {
+internal fun AskDialog(title: String, text: String?, yes: String, onNo: () -> Unit, no: String = "Abbrechen", danger: Boolean = true, rawText: Boolean = false, onDismiss: () -> Unit = onNo, onYes: () -> Unit) {
+    AppDialog(onDismiss) {
         val start = rememberStartFocus()
         WindowCard(560.dp, scroll = true, gap = 16.dp) {
             WindowTitle(title)

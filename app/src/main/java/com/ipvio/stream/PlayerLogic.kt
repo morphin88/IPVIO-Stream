@@ -173,7 +173,8 @@ fun playbackErrorText(code: Int, status: Int, live: Boolean, tls: Boolean = fals
         else "Dieser Titel verweigert den Zugriff (403). Oft ist er nur in einigen Ländern oder nur auf der Website des Anbieters verfügbar."
     status == 401 || status == 403 -> "Zugang abgelehnt ($status). Benutzername, Passwort oder Abo beim Anbieter prüfen."
     status == 404 || status == 410 -> if (live) "Dieser Sender ist beim Anbieter nicht mehr vorhanden." else "Dieser Titel ist beim Anbieter nicht mehr vorhanden."
-    status == 429 || status == 458 || status == 509 -> "Maximale Verbindungen des Anbieters erreicht. Anderes Gerät oder Profil beenden und erneut versuchen."
+    // T-674: 407 too, but only from the provider's own server
+    status == 429 || status == 458 || status == 509 || (status == 407 && !thirdParty) -> "Maximale Verbindungen des Anbieters erreicht. Anderes Gerät oder Profil beenden und erneut versuchen."
     status == 512 -> "Der Server des Anbieters lehnt die Verbindung ab (512). Meist ist die Server-Adresse nicht mehr aktuell oder gesperrt."
     status in 500..599 -> "Der Anbieter hat gerade ein Problem ($status). Später erneut versuchen."
     status >= 400 -> "Der Anbieter lehnt die Wiedergabe ab ($status)."

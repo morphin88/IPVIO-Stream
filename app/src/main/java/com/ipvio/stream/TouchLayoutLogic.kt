@@ -44,6 +44,15 @@ object TouchLayoutLogic {
     const val RAIL_TOUCH_MIN = 96f
     const val RAIL_TOUCH_MAX = 190f
 
+    /**
+     * T-670: whether the sidebar opens over the content. Never on touch: there the closed bar and the open bar are built differently,
+     * so opening it replaced the entry that had just taken the cursor of a remote, and the cursor fell back to the search field
+     * (issue #591, boxes without the Android TV mark). The names are below the icons there anyway. [preview] is the running live
+     * preview of the studio, [demo] its menu page, which shows the bar open.
+     */
+    fun barOpens(focusIn: Boolean, keyPressed: Boolean, preview: Boolean, demo: Boolean, touch: Boolean): Boolean =
+        demo || (focusIn && keyPressed && !preview && !touch)
+
     /** The words of a menu name: the bar is as wide as the longest one, longer names take a second line. */
     fun words(label: String): List<String> = label.split(' ').filter { it.isNotEmpty() }
 }

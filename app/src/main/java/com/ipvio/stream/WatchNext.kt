@@ -56,7 +56,7 @@ object WatchNext {
             val profile = Profiles.active
             val shownProfile = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_PROFILE, profile)
             val action = WatchNextLogic.action(
-                enabled = General.watchNext, hasPlaylist = PlaylistStore.savedUrl(app) != null, hasEntries = entries.isNotEmpty(),
+                enabled = General.watchNext && !Kids.active, hasPlaylist = PlaylistStore.savedUrl(app) != null, hasEntries = entries.isNotEmpty(),
                 listLoaded = all.isNotEmpty() && !PlaylistStore.loading && PrivateCats.ready, otherProfile = shownProfile != profile
             )
             if (action == WatchNextLogic.Action.KEEP) return
@@ -102,7 +102,7 @@ object WatchNext {
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun values(c: Context, card: WatchNextLogic.Card): ContentValues {
-        val open = Intent(c, MainActivity::class.java)
+        val open = Intent(c, AppActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_ID, card.id)
         return ContentValues().apply {

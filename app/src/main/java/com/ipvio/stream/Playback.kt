@@ -5,10 +5,13 @@ import android.media.MediaCodecList
 import android.net.ConnectivityManager
 import android.os.Build
 import android.view.WindowManager
+import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 
 /**
  * What this device can do (determined once): largest screen resolution and whether a hardware decoder handles 4K (HEVC).
@@ -29,15 +32,21 @@ object DeviceCaps {
     }
 
     /** Blocking; waits for a running [initAsync]. */
+    @OptIn(UnstableApi::class)
     @Synchronized
     fun init(c: Context) {
         if (done) return
-        displayHeight = runCatching {
+        val modes = runCatching {
             @Suppress("DEPRECATION")
             val d = (c.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-            val modes = d.supportedModes.map { maxOf(it.physicalHeight, it.physicalWidth * 9 / 16) }
-            (modes + maxOf(d.mode.physicalHeight, d.mode.physicalWidth * 9 / 16)).maxOrNull() ?: 0
-        }.getOrDefault(0)
+            d.supportedModes.map { maxOf(it.physicalHeight, it.physicalWidth * 9 / 16) } +
+                maxOf(d.mode.physicalHeight, d.mode.physicalWidth * 9 / 16)
+        }.getOrDefault(emptyList())
+        // The panel of a TV, when its menus run below it. Both names are read: a TV may fill only one, whatever its Android version.
+        val tv = runCatching { Util.isTv(c.applicationContext) }.getOrDefault(false)
+        val panel = if (tv) listOf("vendor.display-size", "sys.display-size").map { runCatching { Util.getSystemProperty(it) }.getOrNull() }
+        else emptyList()
+        displayHeight = QualityLogic.screenHeight(modes, tv, panel)
         hevc4k = runCatching {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { ci ->
                 if (ci.isEncoder) return@any false
@@ -62,7 +71,8 @@ object DeviceCaps {
     }
 
     /** Does the device currently have internet? (Without a network an error does not count against the link.) */
-    fun online(c: Context): Boolean = runCatching {
+    // T-737: blocked by the kill switch counts as offline: no other source is tried and nothing is marked as broken
+    fun online(c: Context): Boolean = !NetGate.blocked && runCatching {
         val cm = c.getSystemService(ConnectivityManager::class.java)
         cm?.activeNetwork != null
     }.getOrDefault(true)
@@ -81,6 +91,9 @@ object PlaybackPrefs {
         private set
     /** #146: tunneled playback for Live TV (video and audio through one hardware path). Off by default. */
     var tunneling by mutableStateOf(false)
+        private set
+    /** T-676 (#583): the last picture of the old channel stays while the next live channel starts. On by default. */
+    var keepFrame by mutableStateOf(true)
         private set
     /** T-222: automatic retries after errors, [PlaybackTuningLogic.FEWER] … [PlaybackTuningLogic.MORE]; NORMAL = the old limits. */
     var retryLevel by mutableIntStateOf(PlaybackTuningLogic.NORMAL)
@@ -114,6 +127,9 @@ object PlaybackPrefs {
         autoFallback = p.getBoolean("fallback", true)
         probe = p.getBoolean("probe", true)
         tunneling = p.getBoolean("tunneling", false)
+        keepFrame = p.getBoolean("keep_frame", true)
+        readAhead = p.getBoolean("read_ahead", false)
+        pipHome = p.getBoolean("pip_home", false)
         retryLevel = PlaybackTuningLogic.clamp(p.getInt("retry_level", PlaybackTuningLogic.NORMAL))
         liveFallback = p.getBoolean("live_fallback", false)
         // T-307g: no stored value yet -> the default of the device (off on a weak device); a stored value always wins
@@ -144,6 +160,15 @@ object PlaybackPrefs {
     fun setFallback(c: Context, v: Boolean) { autoFallback = v; prefs(c).edit().putBoolean("fallback", v).apply() }
     fun setProbe(c: Context, v: Boolean) { probe = v; prefs(c).edit().putBoolean("probe", v).apply() }
     fun setTunneling(c: Context, v: Boolean) { tunneling = v; prefs(c).edit().putBoolean("tunneling", v).apply() }
+    /** T-719 (#586): larger read-ahead for movies (beta). Off by default; read when a stream is opened ([ReadAhead]). */
+    var readAhead by mutableStateOf(false)
+        private set
+    fun setReadAhead(c: Context, v: Boolean) { readAhead = v; prefs(c).edit().putBoolean("read_ahead", v).apply() }
+    /** T-706 (#617): the Home key puts the playing video into Android's small window. Off by default. */
+    var pipHome by mutableStateOf(false)
+        private set
+    fun setPipHome(c: Context, v: Boolean) { pipHome = v; prefs(c).edit().putBoolean("pip_home", v).apply() }
+    fun setKeepFrame(c: Context, v: Boolean) { keepFrame = v; prefs(c).edit().putBoolean("keep_frame", v).apply() }
     fun setRetryLevel(c: Context, v: Int) { retryLevel = PlaybackTuningLogic.clamp(v); prefs(c).edit().putInt("retry_level", retryLevel).apply() }
     fun setLiveFallback(c: Context, v: Boolean) { liveFallback = v; prefs(c).edit().putBoolean("live_fallback", v).apply() }
     fun setFpsAlways(c: Context, v: Boolean) { fpsAlways = v; prefs(c).edit().putBoolean("fps_always", v).apply() }
@@ -202,9 +227,13 @@ object TrackMemory {
  * Broken links: addresses that reported "no longer available" when playing or failed several times.
  * The app does NOT check thousands of addresses by itself (the provider would treat that as abuse) – it only remembers
  * what went wrong during playback. If a link plays again, it is released immediately.
+ * T-684: when the user switched it on ([retry]), marked Live TV channels are tried again once a week, one at a time and only while nothing plays ([DeadRetry]).
+ * The time of a try is stored as "_try_<hash>", the last run as "_retry_at" (keys with "_" are no broken links).
  */
 object DeadLinks {
     private const val MAX = 3000
+    private const val TRY = "_try_"
+    private const val RUN_AT = "_retry_at"
     private val map = HashMap<Int, Triple<Int, Long, Boolean>>()
     @Volatile private var inited = false
     /** Changes only when toggling "hide" and when clearing – not with every new error (otherwise the whole list would be recomputed). */
@@ -213,6 +242,9 @@ object DeadLinks {
     var hide by mutableStateOf(false)
         private set
     var count by mutableIntStateOf(0)
+        private set
+    /** T-684: "Retry broken channels". Off by default: a try takes a connection to the provider that another device may need. */
+    var retry by mutableStateOf(false)
         private set
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("ipvio_dead", Context.MODE_PRIVATE)
@@ -223,6 +255,7 @@ object DeadLinks {
         inited = true
         val p = prefs(c)
         hide = p.getBoolean("_hide", false)
+        retry = p.getBoolean("_retry_on", false)
         for ((k, v) in p.all) {
             if (k.startsWith("_")) continue
             val d = DeadLinkLogic.decode(v as? String) ?: continue
@@ -247,7 +280,7 @@ object DeadLinks {
         val n = Triple((old?.first ?: 0) + 1, System.currentTimeMillis(), permanent || old?.third == true)
         map[k] = n
         val e = prefs(c).edit().putString(k.toString(), DeadLinkLogic.encode(n.first, n.second, n.third))
-        if (map.size > MAX) map.entries.sortedBy { it.value.second }.take(map.size - MAX).toList().forEach { map.remove(it.key); e.remove(it.key.toString()) }
+        if (map.size > MAX) map.entries.sortedBy { it.value.second }.take(map.size - MAX).toList().forEach { map.remove(it.key); e.remove(it.key.toString()).remove(TRY + it.key) }
         e.apply()
         count = map.values.count { DeadLinkLogic.dead(it.first, it.third) }
     }
@@ -256,7 +289,7 @@ object DeadLinks {
     fun ok(c: Context, url: String) {
         init(c)
         if (map.remove(url.hashCode()) != null) {
-            prefs(c).edit().remove(url.hashCode().toString()).apply()
+            prefs(c).edit().remove(url.hashCode().toString()).remove(TRY + url.hashCode()).apply()
             count = map.values.count { DeadLinkLogic.dead(it.first, it.third) }
         }
     }
@@ -268,12 +301,56 @@ object DeadLinks {
         version++
     }
 
+    /** T-684: the weekly retry of marked channels on or off; off also stops a running try. */
+    @Synchronized
+    fun setRetry(c: Context, v: Boolean) {
+        init(c)
+        retry = v
+        prefs(c).edit().putBoolean("_retry_on", v).apply()
+    }
+
     @Synchronized
     fun clear(c: Context) {
         map.clear()
-        prefs(c).edit().clear().putBoolean("_hide", hide).apply()
+        prefs(c).edit().clear().putBoolean("_hide", hide).putBoolean("_retry_on", retry).apply()
         count = 0
         version++
+    }
+
+    /** T-684: hash and last failure of every address that counts as broken. */
+    @Synchronized
+    fun marked(): Map<Int, Long> = map.filterValues { DeadLinkLogic.dead(it.first, it.third) }.mapValues { it.value.second }
+
+    /** T-684: last weekly retry per hash. */
+    @Synchronized
+    fun triedAt(c: Context): Map<Int, Long> = prefs(c).all.entries.mapNotNull { (k, v) ->
+        val hash = k.removePrefix(TRY).takeIf { k.startsWith(TRY) }?.toIntOrNull() ?: return@mapNotNull null
+        (v as? Long)?.let { hash to it }
+    }.toMap()
+
+    @Synchronized
+    fun tried(c: Context, url: String) {
+        if (url.hashCode() in map) prefs(c).edit().putLong(TRY + url.hashCode(), System.currentTimeMillis()).apply()
+    }
+
+    fun retryRunAt(c: Context): Long = prefs(c).getLong(RUN_AT, 0L)
+
+    fun setRetryRunAt(c: Context, at: Long) = prefs(c).edit().putLong(RUN_AT, at).apply()
+
+    private var revived = false
+
+    /** T-684: the channel answered the weekly retry. */
+    @Synchronized
+    fun revive(c: Context, url: String) {
+        ok(c, url)
+        revived = true
+    }
+
+    /** T-684: after a retry run: the shown list is filtered again when a hidden channel answered ([ok] alone keeps it). */
+    @Synchronized
+    fun refreshShown() {
+        if (revived && hide) version++
+        revived = false
     }
 
     /** List without broken movies and channels (series stay: there it concerns single episodes). */

@@ -104,6 +104,39 @@ object Lang {
         loadT649Texts()  // T-649: filters of the channel search
         loadT652Texts()  // T-652: hide prefixes before titles
         loadT656Texts()  // T-656: settings tabs, trailer hint
+        loadT668Texts()  // T-668: password of a backup with playlists
+        loadT690Texts()  // T-690: further areas of the live sync
+        loadT688Texts()  // T-688: Kids profile
+        loadT684Texts()  // T-684: retry broken channels
+        loadT674Texts()  // T-674: connection possibly used by another device
+        loadT686Texts()  // T-686: preload the next episode
+        loadT676Texts()  // T-676: last picture when changing channels
+        loadT738Texts()  // T-738: empty serial number and device IDs of a portal
+        loadT740Texts()  // T-740: app icon to choose from
+        loadT731Texts()  // T-731: what the content choice hides
+        loadT735Texts()  // T-735: VPN at the start
+        loadT736Texts()  // T-736: VPN dropped or server silent
+        loadT713Texts()  // T-713: automatic reminders, own servers, football field
+        loadT714Texts()  // T-714: technical window by key, button position, colour designs
+        loadT715Texts()  // T-715, T-716: keys of the TV remote, buttons in the live view
+        loadT717Texts()  // T-717: layouts of the series page
+        loadT727Texts()  // T-718, T-727, T-728: qualities of all categories, "Still watching?", guide time offset
+        loadT722Texts()  // T-722, T-724: remote keys, "Recently watched" of the player
+        loadT719Texts()  // T-719: larger read-ahead for movies
+        loadT720Texts()  // T-720, T-721: incognito mode, profile pictures
+        loadT712Texts()  // T-712: open channel data
+        loadT711Texts()  // T-711: playing field
+        loadT710Texts()  // T-710: network folder
+        loadT709Texts()  // T-709: Jellyfin
+        loadT707Texts()  // T-707: planned recordings
+        loadT706Texts()  // T-706: picture-in-picture
+        loadT705Texts()  // T-705: clean-up
+        loadT704Texts()  // T-704: public guides
+        loadT703Texts()  // T-703: channel logos
+        loadT702Texts()  // T-702: time zone of the guide
+        loadT701Texts()  // T-701: watchlist
+        loadT700Texts()  // T-700: events in channel names
+        loadT682Texts()  // T-682: card style of the Live TV channel cards
         loadT632Texts()  // T-632: new channels category
         loadT631Texts()  // T-631: hide the episode pictures of a series
         loadT630Texts()  // T-630: TV guide without data
@@ -111,6 +144,7 @@ object Lang {
         loadT362Texts()  // T-362: "Always show playback options" switch
         loadT276Texts()  // T-276d: smart categories
         loadT479Texts()  // T-479: settings search words for what came from dev
+        loadT737Texts()  // T-737: VPN kill switch
         loadT647Texts()  // T-647: sports of the extra sources
         // 1.4.5: only registered here; I18nCore parses a language the first time it is used (German: never)
         I18nCore.loadColumn(I18nCore.CODES.indexOf("nl"), DictNl1, DictNl2, DictNl3, DictNl4, DictNl5, DictNl6, DictEnNl, DictNlW, DictT051Nl, DictT055Nl, DictT070Nl, DictT071Nl, DictT078Nl, DictT079Nl, DictTrailerNl, DictT080Nl, DictT081Nl, DictT106Nl, DictT109Nl, DictLastModNl)

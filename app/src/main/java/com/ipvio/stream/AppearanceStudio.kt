@@ -70,7 +70,7 @@ internal class StudioInfo(val title: String, val spot: StudioLogic.Spot, val key
 
 /** Lists one level below the rail's page. */
 internal enum class StudioSub(val title: String) {
-    STYLE("Stil"), DESIGNS("Fertige Designs"), ACCENT("Farbthema"), CUSTOM("Eigene Farben"), BACKGROUND("Hintergrund")
+    STYLE("Stil"), DESIGNS("Fertige Designs"), ACCENT("Farbthema"), CUSTOM("Eigene Farben"), BACKGROUND("Hintergrund"), ICON("App-Symbol")
 }
 
 /** State of the open studio: the explained row, the open list, undo and the row that gets the focus next. */
@@ -123,13 +123,13 @@ internal fun Modifier.studioRow(id: String, info: StudioInfo): Modifier {
 /**
  * T-388: the Appearance studio. A window over the app: the settings in a rail at the end, the real app smaller next to it
  * ([studioFrame]) and an explanation of the marked setting below. The window covers everything but the preview, so the remote moves
- * only in the rail and nothing that changes is hidden. [goTab] and [closeLists] bring the app behind to the screen the setting acts on.
+ * only in the rail and nothing that changes is hidden. [goTab], [closeLists] and [openSeries] (false = the playlist has none) bring the app behind to the screen the setting acts on.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AppearanceStudio(ctx: Context, goTab: (Int) -> Unit, closeLists: () -> Unit, onDone: () -> Unit) {
+internal fun AppearanceStudio(ctx: Context, goTab: (Int) -> Unit, closeLists: () -> Unit, openSeries: suspend () -> Boolean, onDone: () -> Unit) {
     val touch = isTouch()
-    val st = remember(ViewLive.page) { CatPrefs.init(ctx); BrowsePrefs.init(ctx); SportHubPrefs.init(ctx); StudioState(ctx, touch).also { it.landing = ViewLive.row ?: StudioPages.first(ViewLive.page) } }
+    val st = remember(ViewLive.page) { CatPrefs.init(ctx); BrowsePrefs.init(ctx); SportHubPrefs.init(ctx); AppIcon.load(ctx); StudioState(ctx, touch).also { it.landing = ViewLive.row ?: StudioPages.first(ViewLive.page) } }
     // The app behind opens the screen of the marked setting; a quick move over several rows opens nothing
     val screen = ViewLive.spot.screen
     var shown by remember { mutableStateOf<StudioLogic.Screen?>(null) }
@@ -144,6 +144,7 @@ internal fun AppearanceStudio(ctx: Context, goTab: (Int) -> Unit, closeLists: ()
             StudioLogic.Screen.BROWSE -> { goTab(1); delay(wait); AppNav.openBrowseSignal++ }
             StudioLogic.Screen.CATEGORIES -> { goTab(1); delay(wait); AppNav.openCatsSignal++ }
             StudioLogic.Screen.SPORT -> goTab(MenuLogic.SPORT)
+            StudioLogic.Screen.SERIES -> if (!openSeries()) goTab(1)
         }
     }
     // T-430: the studio keeps the size it opened with, so display and text size change in the preview only. A Dialog is built anew

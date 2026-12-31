@@ -6,7 +6,7 @@ The TV runs a small web page on your home network. You open it on your phone by 
 
 1. On the TV, open **Phone search** (button at the bottom of the sidebar) or a page that shows a QR code, for example **Playlists > Enter on phone**.
 2. Scan the QR code with the phone camera, or type the address shown under it.
-3. Enter the **4-digit code** shown on the TV. The phone remembers it for the session.
+3. Enter the **6-digit code** shown on the TV. The phone remembers it for the session.
 
 Protection: the code is checked on every request. After **5 wrong codes** the page is locked for one minute. The TV keeps running when you close its QR card, so the phone stays connected.
 
@@ -95,7 +95,7 @@ Changes take effect on the TV at once.
 
 | Problem | What to check |
 |---|---|
-| Phone shows "Wrong code" or "locked" | Read the 4-digit code again from the TV. After 5 wrong tries, wait one minute. |
+| Phone shows "Wrong code" or "locked" | Read the 6-digit code again from the TV. After 5 wrong tries, wait one minute. |
 | The page does not open | Same Wi-Fi? Phone and TV on the same network, no guest network or VPN on the phone. |
 | "The device is not connected to a Wi-Fi" on the TV | Connect the TV to the Wi-Fi first. |
 | Button on the phone says "Error. Is the TV still on?" | The TV app must be open and running. |

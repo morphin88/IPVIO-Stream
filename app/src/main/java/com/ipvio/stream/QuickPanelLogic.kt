@@ -17,7 +17,7 @@ object QuickPanelLogic {
         CARD_SIZE("Kartengröße"), CARD_ART("Bilder bei Filmen und Serien"), BANNER("Banner wechselt"), STRAIGHT_CATS("Filme und Serien direkt zu den Kategorien"),
         TEXT_SIZE("Schriftgröße"), CLOCK("Uhr anzeigen"), ALL_HOME("Startseite anpassen"),
         // Live TV
-        CHANNEL_ROWS("Senderzeilen"), CAT_ORDER("Sortierung der Kategorien"), GENRES("Genre-Kategorien in Live TV"),
+        CHANNEL_ROWS("Senderzeilen"), CARD_STYLE("Kartenstil"), CAT_ORDER("Sortierung der Kategorien"), GENRES("Genre-Kategorien in Live TV"),
         BUNDLE("Sender-Qualitäten bündeln"), PLAYLIST("Playlist"), ALL_LIVE("Alle Live-TV-Einstellungen"),
         // TV guide (the last row is ALL_LIVE: channels and guide share one settings page)
         ZOOM("Zoom"), ROW_HEIGHT("Zeilenhöhe"), PAST("Vergangene Sendungen"), GUIDE_PREVIEW("Vorschau im TV-Guide"),
@@ -43,7 +43,7 @@ object QuickPanelLogic {
 
     /** [playlists] = more than one playlist is stored. */
     fun live(playlists: Boolean): List<Row> =
-        listOfNotNull(Row.CHANNEL_ROWS, Row.CAT_ORDER, Row.GENRES, Row.BUNDLE, Row.PLAYLIST.takeIf { playlists }, Row.ALL_LIVE)
+        listOfNotNull(Row.CHANNEL_ROWS, Row.CARD_STYLE, Row.CAT_ORDER, Row.GENRES, Row.BUNDLE, Row.PLAYLIST.takeIf { playlists }, Row.ALL_LIVE)
 
     /** The guide has no preview window on touch, so its switch is left out there. */
     fun guide(touch: Boolean): List<Row> =

@@ -2,7 +2,8 @@ name: Build APK
 
 on:
   push:
-    branches: [ main, dev ]
+    # main is covered by release.yml, which tests and builds there (T-662)
+    branches: [ dev ]
   pull_request:
   workflow_dispatch:
 

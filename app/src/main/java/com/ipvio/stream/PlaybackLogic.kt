@@ -15,6 +15,22 @@ object QualityLogic {
     fun rank(q: String?): Int = when (q) { "4K" -> 4; "FHD", "2K" -> 3; "HD" -> 2; else -> 1 }
 
     /**
+     * Height of the screen for [deviceMax]: the largest of the display modes ([modeHeights]) and, on a TV, of the panel sizes the
+     * system states in [panelSizes] ("3840x2160"). Many 4K TVs draw their menus at 1920x1080 and list only that mode. 0 = unknown.
+     */
+    fun screenHeight(modeHeights: List<Int>, tv: Boolean, panelSizes: List<String?>): Int =
+        (modeHeights + (if (tv) panelSizes.map { sizeHeight(it) } else emptyList())).maxOrNull() ?: 0
+
+    /** "3840x2160" as a screen height (a wide screen counts by its width, as the display modes do); 0 = empty or not a size. */
+    private fun sizeHeight(size: String?): Int {
+        val parts = size?.trim()?.split("x") ?: return 0
+        if (parts.size != 2) return 0
+        val w = parts[0].toIntOrNull() ?: return 0
+        val h = parts[1].toIntOrNull() ?: return 0
+        return if (w > 0 && h > 0) maxOf(h, w * 9 / 16) else 0
+    }
+
+    /**
      * What this device handles well: 4K only with a 4K screen AND a hardware decoder for 4K (HEVC).
      * [learnedCap] = limit the app has learned because 4K stuttered here several times (0 = none).
      */
@@ -179,7 +195,7 @@ object DeadLinkLogic {
      */
     fun counts(status: Int, decoderProblem: Boolean, online: Boolean): Boolean = when {
         !online || decoderProblem -> false
-        status == 401 || status == 403 || status == 429 || status == 458 || status == 509 -> false
+        status == 401 || status == 403 || status == 407 || status == 429 || status == 458 || status == 509 -> false
         status in 500..599 -> false
         else -> true
     }

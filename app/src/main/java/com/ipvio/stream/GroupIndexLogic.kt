@@ -102,12 +102,13 @@ object LiveCatLayoutLogic {
      * @param multiPlaylist more than one playlist: first row chooses the playlist
      * @param hasRecordings the recordings row exists
      * @param hasNew there are channels the provider added (T-632)
+     * @param hasEvents channel names carry events (T-700)
      * @param sort the user's category order ([CatOrder.sorted] for Live TV)
      */
     fun build(
         genreKeys: Collection<String>, genresOn: Boolean, catFavs: List<String>, hidden: List<String>,
         groups: Map<String, Any?>, allGroupKeys: Collection<String>, ownListKeys: List<String>,
-        multiPlaylist: Boolean, hasRecordings: Boolean, sort: (List<String>) -> List<String>, hasNew: Boolean = false
+        multiPlaylist: Boolean, hasRecordings: Boolean, sort: (List<String>) -> List<String>, hasNew: Boolean = false, hasEvents: Boolean = false
     ): Layout {
         val hiddenSet = HashSet(hidden)
         val genreRows = if (genresOn) genreKeys.filter { it !in hiddenSet } else emptyList()
@@ -115,10 +116,23 @@ object LiveCatLayoutLogic {
         val orderKeys = (genreRows + favCats + groups.keys.toList()).distinct()
         val moveKeys = (orderKeys + allGroupKeys.toList()).distinct()
         val anyHiddenShown = hidden.any { it in groups || it in genreKeys }
-        val names = (if (multiPlaylist) listOf("PL") else emptyList()) + listOf("HOME", "GUIDE", "SEARCH", "MULTI", FAV_CAT) +
-            (if (hasRecordings) listOf("REC") else emptyList()) + ownListKeys + listOf("NEW", "ALL") +
+        // Internal rows start with '#'; a provider group whose name is a reserved key (an internal row, a genre key, an
+        // own list key or in the '#' namespace) gets an escaped row key. Its raw name stays in orderKeys/moveKeys for CatOrder,
+        // HiddenCats and CatFavs. A genre row keeps its key, also when a provider group has the same name.
+        val sortedKeys = sort(orderKeys).filter { it !in hiddenSet }
+        val names = (if (multiPlaylist) listOf(LIVE_PL) else emptyList()) + listOf(LIVE_HOME, LIVE_GUIDE, LIVE_SEARCH, LIVE_MULTI, FAV_CAT) +
+            (if (hasRecordings) listOf(LIVE_REC) else emptyList()) + ownListKeys + listOf(LIVE_NEW_ROW, LIVE_ALL) +
             (if (hasNew) listOf(NEW_CAT) else emptyList()) +
-            sort(orderKeys).filter { it !in hiddenSet } + (if (anyHiddenShown) listOf("HIDDEN") else emptyList())
+            (if (hasEvents) listOf(EVENTS_CAT) else emptyList()) +
+            sortedKeys.flatMap { k ->
+                val genre = k in genreRows
+                val group = k in groups
+                when {
+                    genre && group -> listOf(k, liveGroupKey(k)).distinct()
+                    group -> listOf(liveGroupKey(k))
+                    else -> listOf(k)
+                }
+            } + (if (anyHiddenShown) listOf(LIVE_HIDDEN) else emptyList())
         return Layout(orderKeys, moveKeys, names, anyHiddenShown)
     }
 }

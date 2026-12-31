@@ -275,8 +275,9 @@ object DiscoverScreenLogic {
 
     // Actions under the billboard. Play, My list, In my list and Next reuse existing dictionary rows.
     const val PLAY = "Abspielen"
-    const val MORE = "Mehr davon"
-    const val NOT_INTERESTED = "Kein Interesse"
+    /** T-739: thumbs up ("more like this") and thumbs down ("not interested"), the two main keys of the results. */
+    const val LIKE = "Mag ich"
+    const val DISLIKE = "Mag ich nicht"
     const val MY_LIST = "Meine Liste"
     const val IN_LIST = "In Meiner Liste"
     const val NEXT = "Weiter"
@@ -294,7 +295,7 @@ object DiscoverScreenLogic {
     const val NO_SIMILAR = "Keine ähnlichen Titel in deiner Playlist"
     /** T-275i: says which title the actions under the billboard act on. */
     const val ACTION_HINT = "Die Aktionen gelten für den großen Titel oben."
-    /** T-275i: "My profile" info (read only): button and labels. "Kein Interesse" (NOT_INTERESTED) is reused for the count. */
+    /** T-275i: "My profile" info (read only): button and labels. DISLIKE is reused for the count. */
     const val PROFILE_BUTTON = "Mein Profil"
     const val PROFILE_LIKED = "Gefällt mir"
     const val PROFILE_HISTORY = "Gesehene Titel"
@@ -313,7 +314,7 @@ object DiscoverScreenLogic {
     /** Every text of the picker and the results. */
     fun allTexts(): List<String> =
         Mood.values().map { moodText(it) } + TimeSlot.values().map { timeText(it) } + ContentType.values().map { typeText(it) } +
-            STEP_TITLES + listOf(PLAY, MORE, NOT_INTERESTED, MY_LIST, IN_LIST, NEXT) +
+            STEP_TITLES + listOf(PLAY, LIKE, DISLIKE, MY_LIST, IN_LIST, NEXT) +
             listOf(NO_POOL_TITLE, NO_POOL_TEXT, NONE_TITLE, NONE_TEXT, WIDEN_TIME, WIDEN_TYPE, COVERAGE_LOW, COVERAGE_LABEL, NO_SIMILAR, WIDEN_GENRE, ACTION_HINT, PROFILE_BUTTON, PROFILE_LIKED, PROFILE_HISTORY, PROFILE_GENRES, PROFILE_MOODS, UNDO, PROFILE_LIMIT, PROFILE_EMPTY, MORE_SHOW)
 
     /** The new texts of this step: each needs a row in `DictT275.kt` (test). */

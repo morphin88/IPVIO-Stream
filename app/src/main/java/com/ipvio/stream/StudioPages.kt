@@ -44,6 +44,7 @@ internal object StudioPages {
             StudioSub.ACCENT -> AccentPicks(st)
             StudioSub.CUSTOM -> CustomColours(st)
             StudioSub.BACKGROUND -> BackgroundPicks(st)
+            StudioSub.ICON -> IconPicks(st)
             null -> when (page) {
                 StudioLogic.VIEW -> ViewRail(st)
                 StudioLogic.DESIGN -> DesignRail(st)
@@ -152,6 +153,16 @@ private fun ViewRail(st: StudioState) {
         listOf("Das zeigt eine Karte, wenn sie kurz markiert bleibt.", "Gilt für das Raster und die Kategorien. Startseite und Kino zeigen die Infos oben.") + (if (DevicePerf.reduceVisuals) listOf(WEAK_OFF) else emptyList()), active = !DevicePerf.reduceVisuals,
         trial = { v, i -> v.copy(previewStyle = i) }
     ) { General.setPreviewStyle(ctx, it) }
+
+    // T-717: phone and tablet have their own page. The preview opens a series of the playlist (T-723)
+    if (!st.touch) StudioChoice(
+        "Serienseite", SeriesLayoutLogic.NAMES, AppSettings.seriesPage, StudioLogic.SERIES,
+        listOf(
+            "Zwei Spalten: Infos links, Staffeln und Folgen rechts. Klassisch: Infos oben, darunter Staffeln und große Folgenzeilen. TIVIM8: Infos oben, darunter die Staffeln als Reiter und die Folgen als Reihe von Karten.",
+            "Mit „Klassisch“ und „TIVIM8“ öffnet auch die Kino-Ansicht eine Serie als ganze Seite."
+        ),
+        trial = { v, i -> v.copy(seriesPage = i) }
+    ) { AppSettings.setSeriesPage(ctx, it) }
 
     StudioHeading("Kategorien")
     StudioChoice(
@@ -262,6 +273,9 @@ private fun DesignRail(st: StudioState) {
         CUSTOM_SLOT
     )
     StudioLink(StudioSub.BACKGROUND, Lang.tr(Look.BGS[Look.bgIdx].name), listOf(now.bg, now.surf2), top, "Die Farbe der Seite und der Flächen darauf.", Look.BGS[Look.bgIdx].name)
+    // T-740: icon and banner on the home screen of the device
+    val icon = AppIconLogic.byId(AppIcon.current).title
+    StudioLink(StudioSub.ICON, Lang.tr(icon), emptyList(), top, APP_ICON_HINT, icon)
 
     StudioChoice(
         "Fokus", FOCUS_NAMES, Look.focusStyle, top,
@@ -397,6 +411,12 @@ private fun BackgroundPicks(st: StudioState) = Look.BGS.indices.forEach { i ->
     StudioPick(Look.BGS[i].name, Look.bgIdx == i, listOf(p.bg, p.surf2), p) {
         AppSettings.setLook(st.ctx, Look.accentIdx, Look.custom, i, Look.motionChoice, Look.uiScale, Look.custom2)
     }
+}
+
+/** T-740: OK switches at once. It cannot be tried in the preview, because it changes the home screen of the device and not the app. */
+@Composable
+private fun IconPicks(st: StudioState) = AppIconLogic.ALL.forEach { i ->
+    StudioPick(i.title, AppIcon.current == i.id, emptyList(), null, listOf(APP_ICON_HINT, APP_ICON_WAIT), picture = AppIcon.picture(i.id)) { AppIcon.set(st.ctx, i.id) }
 }
 
 private const val CUSTOM_SLOT = "Farbe wählen"

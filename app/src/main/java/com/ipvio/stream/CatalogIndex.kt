@@ -19,7 +19,8 @@ import kotlin.coroutines.coroutineContext
 
 /**
  * T-385: slow title index of the shown Stalker playlist (rules in [CatalogIndexLogic]). Reads every page of every movie and
- * series category that the first load left out, one request every [CatalogIndexLogic.GAP_MS], and appends the titles to a
+ * series category that the first load left out, one request every [CatalogIndexLogic.GAP_MS] (T-684: two pages of a category
+ * at once until a request gets no answer, see [CatalogIndexPaceLogic]), and appends the titles to a
  * gzip file (`stalker_index_<key>.gz`, one gzip member per write; a reader reads all members). The state of each category
  * is in `stalker_index_<key>.tsv`, so the index goes on where it stopped after a restart. It waits while something plays
  * and while a portal search runs. Search reads the file directly ([find]), so the titles cost no memory until found.
@@ -121,7 +122,11 @@ object CatalogIndex {
         var knownLoaded = false
         val buf = ArrayList<CatalogIndexLogic.Row>()
         var sincePages = 0
-        var perPageMs = 0L
+        var roundMs = 0L
+        var width = 1
+        var pagesRead = 0
+        var slowed = false
+        val meter = CatalogIndexPaceLogic.Meter()
         val lastFp = HashMap<String, String>()
         val out = CatalogIndexFileLogic(file(c, u))
         /** false = the titles could not be written (T-572): they stay in [buf], and the state is not saved, so no page counts as read. */
@@ -149,7 +154,7 @@ object CatalogIndex {
         fun show(paused: Boolean) {
             val (read, all) = CatalogIndexLogic.progress(cats)
             val now = System.currentTimeMillis()
-            state = State(read, all, titles + buf.size, if (read >= all) null else CatalogIndexLogic.leftMs(all - read, perPageMs),
+            state = State(read, all, titles + buf.size, if (read >= all) null else CatalogIndexPaceLogic.leftMs(all - read, roundMs, width),
                 paused, CatalogIndexLogic.complete(cats, now))
         }
         show(false)
@@ -176,19 +181,30 @@ object CatalogIndex {
                     is CatalogIndexLogic.Step.Idle -> { if (!save()) continue; show(false); delay((step.atMs - now).coerceIn(60_000, 3_600_000)); continue }
                     is CatalogIndexLogic.Step.Read -> {
                         val t0 = System.currentTimeMillis()
-                        val pg = StalkerApi.indexPage(src, step.cat.type, step.cat.id, step.cat.name, step.page)
-                        val rows = pg.rows
-                        if (rows == null) { show(true); save(); Diag.note("T-385 title index waits: ${if (pg.limited) "429" else "no answer"}"); delay(CatalogIndexLogic.BACKOFF_MS); continue }
-                        // The same page again (a portal that ignores p=): the category ends here
-                        val fp = CatalogIndexLogic.fingerprint(rows.map { it.id })
-                        val again = lastFp[step.cat.key] == fp
-                        lastFp[step.cat.key] = fp
-                        perPageMs = if (perPageMs == 0L) System.currentTimeMillis() - t0 else (perPageMs * 4 + (System.currentTimeMillis() - t0)) / 5
-                        if (!again) buf += rows
-                        val pages = CatalogIndexLogic.pagesOf(pg.total, pg.per)
-                        val updated = CatalogIndexLogic.afterRead(step.cat, step.page, if (again) 0 else rows.size, pages, System.currentTimeMillis())
-                        cats = cats.map { if (it.type == updated.type && it.id == updated.id) updated else it }
-                        if (++sincePages >= CatalogIndexLogic.FLUSH_PAGES || updated.done) save()
+                        val ask = CatalogIndexPaceLogic.pages(step.cat, step.page, pagesRead, slowed)
+                        val got = if (ask.size == 1) listOf(StalkerApi.indexPage(src, step.cat.type, step.cat.id, step.cat.name, step.page))
+                            else StalkerApi.indexPages(src, step.cat.type, step.cat.id, step.cat.name, ask)
+                        val took = System.currentTimeMillis() - t0
+                        val answers = got.map { CatalogIndexPaceLogic.Page(it.rows, it.total, it.per) }
+                        val kept = CatalogIndexPaceLogic.keep(step.cat, answers, lastFp[step.cat.key], System.currentTimeMillis())
+                        if (kept.pages > 0) {
+                            kept.fingerprint?.let { lastFp[step.cat.key] = it }
+                            roundMs = if (roundMs == 0L || width != ask.size) took else (roundMs * 4 + took) / 5
+                            width = ask.size
+                            pagesRead += kept.pages
+                            sincePages += kept.pages
+                            buf += kept.rows
+                            put(kept.cat)
+                            meter.add(ask.size, kept.pages, took + CatalogIndexLogic.GAP_MS)?.let(Diag::note)
+                        }
+                        val missing = got.firstOrNull { it.rows == null }
+                        if (missing != null) {
+                            if (!slowed) meter.slowed()?.let(Diag::note)
+                            slowed = true
+                            width = 1
+                            show(true); save(); Diag.note("T-385 title index waits: ${if (missing.limited) "429" else "no answer"}"); delay(CatalogIndexLogic.BACKOFF_MS); continue
+                        }
+                        if (sincePages >= CatalogIndexLogic.FLUSH_PAGES || kept.cat.done) save()
                     }
                     is CatalogIndexLogic.Step.Refresh -> {
                         if (!knownLoaded) { if (!save()) continue; readIds(file(c, u), known); knownLoaded = true }

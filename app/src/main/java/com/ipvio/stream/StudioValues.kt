@@ -14,13 +14,18 @@ internal data class StudioValues(
     val style: Int, val accent: Int, val custom: Int, val custom2: Int, val bg: Int, val motion: Int, val scale: Int,
     val focus: Int, val font: Int, val textScale: Int, val clock: Boolean, val fitX: Int, val fitY: Int, val simple: Simple,
     /** T-404: the arrangement of the Sports Hub. */
-    val hub: SportHubLogic.Layout
+    val hub: SportHubLogic.Layout,
+    /** T-717: layout of the series page. */
+    val seriesPage: Int,
+    /** T-740: the app icon on the home screen of the device. */
+    val icon: String
 ) {
     /** T-389: the simple mode (not whether it is on, and not the PIN itself). */
     data class Simple(val order: List<String>, val hidden: Set<String>, val size: Int, val logos: Boolean, val lock: Boolean, val tv: List<String>, val films: List<String>)
 
     fun apply(c: Context) {
         val n = now()
+        if (icon != n.icon) AppIcon.set(c, icon)
         if (hub != n.hub) SportHubPrefs.apply(c, hub)
         if (simple.order != n.simple.order || simple.hidden != n.simple.hidden) BoomerLayout.set(c, simple.order, simple.hidden)
         if (simple.size != n.simple.size) Boomer.setSize(c, simple.size)
@@ -39,6 +44,7 @@ internal data class StudioValues(
         if (perRow != n.perRow) General.setPerRow(c, perRow)
         if (kinoPerRow != n.kinoPerRow) General.setKinoPerRow(c, kinoPerRow)
         if (sort != n.sort) AppSettings.setBrowseSort(c, sort)
+        if (seriesPage != n.seriesPage) AppSettings.setSeriesPage(c, seriesPage)
         if (catList != n.catList) CatPrefs.set(c, catList)
         if (menuPos != n.menuPos || menuLabels != n.menuLabels) SidebarPrefs.set(c, menuPos, menuLabels)
         if (menuOrder != n.menuOrder || menuHidden != n.menuHidden) AppSettings.setMenu(c, menuOrder, menuHidden)
@@ -60,7 +66,7 @@ internal data class StudioValues(
         SidebarPrefs.preview(menuPos, menuLabels)
         Look.styleIdx = style; Look.accentIdx = accent; Look.bgIdx = bg; Look.motionChoice = motion; Look.uiScale = scale; Look.focusStyle = focus
         General.fontIdx = font; General.textScaleIdx = textScale
-        SportHubPrefs.preview(hub)
+        SportHubPrefs.preview(hub); AppSettings.previewSeriesPage(seriesPage)
     }
 
     companion object {
@@ -72,7 +78,7 @@ internal data class StudioValues(
             Look.styleIdx, Look.accentIdx, Look.custom, Look.custom2, Look.bgIdx, Look.motionChoice, Look.uiScale,
             Look.focusStyle, General.fontIdx, General.textScaleIdx, General.showClock, General.fitX, General.fitY,
             Simple(BoomerLayout.order, BoomerLayout.hidden, Boomer.size, Boomer.logos, Boomer.lock, Boomer.custom.toList(), Boomer.vod.toList()),
-            SportHubPrefs.layout()
+            SportHubPrefs.layout(), AppSettings.seriesPage, AppIcon.current
         )
     }
 }

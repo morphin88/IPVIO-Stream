@@ -78,8 +78,8 @@ class LiveListLogicTest {
         r.fallback(sel, row, cards, touch, keys, now)
 
     @Test fun channelWithoutRow_cursorGoesToTheFirstCardOnHome() {
-        assertEquals(LiveRestore.Fallback.FIRST_CARD, at(LiveRestore("HOME", 3, 0), "HOME"))
-        assertEquals(LiveRestore.Fallback.CATEGORY, at(LiveRestore("HOME", 3, 0), "HOME", cards = false))
+        assertEquals(LiveRestore.Fallback.FIRST_CARD, at(LiveRestore(LIVE_HOME, 3, 0), LIVE_HOME))
+        assertEquals(LiveRestore.Fallback.CATEGORY, at(LiveRestore(LIVE_HOME, 3, 0), LIVE_HOME, cards = false))
     }
 
     @Test fun channelWithoutRow_cursorGoesToTheShownCategory() {

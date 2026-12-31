@@ -222,4 +222,12 @@ class RecordLogicTest {
         val all = listOf(RecordLogic.NO_SPACE, RecordLogic.TIME_LIMIT, RecordLogic.ENDED, RecordLogic.FILE_LIMIT, RecordLogic.WRITE_FAILED, RecordLogic.UNFINISHED)
         assertEquals(all.size, all.map { RecordLogic.reasonText(it) }.toSet().size)
     }
+
+    /** T-707 (B-1117): two planned shows in a row on one channel overlap by their extra minutes; both are recorded. */
+    @Test fun aPlannedRecordingDoesNotTakeOverTheOneBefore() {
+        assertTrue(RecordLogic.sameRecording("ch", 1_000L, "ch", null))      // by hand: one per channel, as before
+        assertTrue(RecordLogic.sameRecording("ch", 1_000L, "ch", 1_000L))    // the same plan again
+        assertFalse(RecordLogic.sameRecording("ch", 1_000L, "ch", 9_000L))   // the next show
+        assertFalse(RecordLogic.sameRecording("other", 1_000L, "ch", null))
+    }
 }

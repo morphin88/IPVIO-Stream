@@ -80,7 +80,7 @@ object PreviewRow {
             val settings = DiscoverStore.settings(app)
             val discoverOn = DiscoverSettingsLogic.effectiveOn(settings.on, MetaRepo.enabled())
             val action = PreviewRowLogic.action(
-                enabled = General.recommendRow, discoverOn = discoverOn, hasPlaylist = PlaylistStore.savedUrl(app) != null,
+                enabled = General.recommendRow && !Kids.active, discoverOn = discoverOn, hasPlaylist = PlaylistStore.savedUrl(app) != null,
                 listLoaded = PlaylistStore.channels.isNotEmpty() && !PlaylistStore.loading,
                 otherProfile = prefs.getInt(KEY_PROFILE, profile) != profile
             )
@@ -163,7 +163,7 @@ object PreviewRow {
         var channel = findChannel(c)
         if (channel == null) {
             if (cards.isEmpty()) return
-            val open = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val open = Intent(c, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val values = ContentValues().apply {
                 put(TvContract.Channels.COLUMN_TYPE, TvContract.Channels.TYPE_PREVIEW)
                 put(TvContract.Channels.COLUMN_DISPLAY_NAME, Lang.tr("Empfohlen für dich"))
@@ -191,7 +191,7 @@ object PreviewRow {
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun values(c: Context, channel: Long, card: PreviewRowLogic.Card): ContentValues {
-        val open = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_ID, card.id)
+        val open = Intent(c, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_ID, card.id)
         return ContentValues().apply {
             put(TvContract.PreviewPrograms.COLUMN_CHANNEL_ID, channel)
             put(TvContract.PreviewPrograms.COLUMN_INTERNAL_PROVIDER_ID, card.id)

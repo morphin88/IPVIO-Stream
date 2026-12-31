@@ -36,4 +36,12 @@ class HlsLogicTest {
         assertTrue(HlsLogic.isHls("http://h/x.m3u8?token=1"))
         assertFalse(HlsLogic.isHls("http://h/x.mp4"))
     }
+
+    @Test fun relayScriptWithAPlaylistParameterIsHls() {
+        assertTrue(HlsLogic.isHls("https://h/proxy5.php?src=https://cdn.example/live/a.m3u8"))
+        assertTrue(HlsLogic.isHls("https://h/proxy5.php?src=https%3A%2F%2Fcdn.example%2Fa.m3u8%3Ft%3D1|Referer=x"))
+        assertFalse(HlsLogic.isHls("https://h/proxy5.php?src=https%3A%2F%2Fcdn.example%2Fa.htm"))
+        assertFalse(HlsLogic.isHls("http://h/get.php?username=u&password=p&type=m3u_plus&output=m3u8"))
+        assertFalse(HlsLogic.isHls("http://h/live.ts?next=https://cdn.example/a.m3u8"))
+    }
 }

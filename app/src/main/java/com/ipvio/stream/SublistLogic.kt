@@ -112,7 +112,7 @@ data class SublistFilter(
     /** Does [item] pass every active criterion? */
     fun matches(item: Item): Boolean {
         if (!enabled) return true
-        if (!includeAdult && ParentalLogic.isAdult(item.group, item.title)) return false
+        if (!includeAdult && ParentalLogic.isAdult(item)) return false
         if (kind != null && item.kind != kind) return false
         val groups = groupsByKind[item.kind].orEmpty()
         val titles = titlesByKind[item.kind].orEmpty()

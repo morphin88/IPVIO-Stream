@@ -113,9 +113,9 @@ internal fun DiscoverWelcome(on: Boolean, last: Choice?, onStart: () -> Unit, on
         Spacer(Modifier.height(dpx(14)))
         // The three actions on the results that teach Discover, as outline marks (not focusable: they only name the actions)
         Row(horizontalArrangement = Arrangement.spacedBy(dpx(12)), verticalAlignment = Alignment.CenterVertically) {
-            Badge(S.MORE, fg = Tok.TextMid, icon = AIcon.Sparkle, iconTint = AccentMark)
+            Badge(S.LIKE, fg = Tok.TextMid, icon = AIcon.ThumbUp, iconTint = AccentMark)
+            Badge(S.DISLIKE, fg = Tok.TextMid, icon = AIcon.ThumbDown, iconTint = AccentMark)
             Badge(S.MY_LIST, fg = Tok.TextMid, icon = AIcon.Plus, iconTint = AccentMark)
-            Badge(S.NOT_INTERESTED, fg = Tok.TextMid, icon = AIcon.EyeOff, iconTint = AccentMark)
         }
     }
 }

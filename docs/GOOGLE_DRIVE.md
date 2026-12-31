@@ -48,6 +48,41 @@ Live sync and the daily automatic backup are two independent switches, stored pe
 device that has no `auto_daily` yet, it is filled once from `auto`, so both switches keep the state they had; from then on
 each one changes only its own value. Neither key is part of a backup.
 
+## Live sync (T-690, #576)
+
+Live sync ("Live sync" in the Drive tab, switched on per device) keeps devices in step without a button. Each device writes
+only its own file `ipvio_live_<device>.json` (format 3) and merges the files of the others. No backup is restored.
+
+"Favorites and lists" and "History and continue watching" are merged and written while the app runs. Under "Sync more areas"
+there are further areas, each **off by default**:
+
+| Switch | What travels |
+| --- | --- |
+| Playlists and logins | playlists with backup servers, expiry date and identifier, own API keys. Only with a sync password, encrypted |
+| Your own lists and groups | own channel lists, sublists, favorite categories of Movies and Series, favorite teams |
+| Hidden categories and channels | hidden, ignored and private categories, hidden languages, language filter |
+| Order of categories, channels and favorites | order and sort of categories, order of favorites and the watch list |
+| TV guide and channel mapping | own guide switches, own choice of guide channel, fallback channels, chosen channels of games. The address of an own guide only with a sync password, encrypted |
+| Profiles | new profiles and their names; Kids profiles stay on their device |
+| App and playback settings | a fixed list of settings (start, language, clock, subtitles, audio language, design colors, sidebar, home layout, Sports Hub and more) |
+
+Rules:
+
+- Changes of other devices in these areas are **applied at the next start of the app**. The Drive tab then says "Changes from
+  other devices are waiting." with "Restart now". Before writing, the app saves the data ("Undo last applied changes").
+- Changes of different entries are all kept. For the same entry the newer change wins (device clocks are trusted).
+- A device that switches an area on keeps its own entries; where another device already has the same entry, that value wins.
+  Switching an area off and on again joins it anew.
+- **Playlists, profiles and settings are never removed by the sync.** What is removed on one device stays on the others and
+  does not come back on the device where it was removed. Removed entries of hidden categories, own lists and guide choices are
+  removed on the others too. Private categories are not made public on a profile with a PIN.
+- Not synced: parental control PIN, TMDB consent, smart categories, VPN, DNS, TLS exceptions, downloads, recordings, screen
+  fit, text size, cards per row, autostart, remote colour keys, sound and decoder settings, buffer learning, audio delay.
+- Wrong or missing sync password: the encrypted areas are neither read nor changed; the Drive tab says so. Offline: nothing is
+  written; changes made meanwhile are noted and sent later.
+- The new areas are extra fields (`ext`, `secure`) of the live file. Older app versions read only `logs` and ignore them.
+- "Undo last applied changes" does not undo playback engine settings and sublists, and keeps added playlists.
+
 Without the two values below the Google Drive tab (and "From Google Drive" on the first start) shows only a note that Google Drive is not set up in this build. The transfer over Wi-Fi
 (Settings > Backup > Phone (Wi-Fi)) always works without any setup.
 

@@ -16,14 +16,14 @@ object TrailerWarm {
     suspend fun run(c: Context) {
         val app = c.applicationContext
         awaitQuiet()
-        if (done || !wanted(app)) return
+        if (done || !wanted(app) || NetGate.blocked) return
         // Loads the WebView package and its native library; the only WebView call that is allowed off the main thread
         val t0 = SystemClock.uptimeMillis()
         val works = withContext(Dispatchers.IO) { runCatching { WebSettings.getDefaultUserAgent(app) } }
         val background = SystemClock.uptimeMillis() - t0
         works.onFailure { return failed(it) }
         awaitQuiet()
-        if (done || !wanted(app)) return
+        if (done || !wanted(app) || NetGate.blocked) return
         val t1 = SystemClock.uptimeMillis()
         // Never shown and loads nothing: creating the first one is what starts the engine
         runCatching { WebView(app).destroy() }.onFailure { return failed(it) }

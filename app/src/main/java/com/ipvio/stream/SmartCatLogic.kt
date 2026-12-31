@@ -151,13 +151,18 @@ object SmartCatLogic {
      * What to load next, null = everything is there. First the [FIRST_PAGES] pages of every list, then the rest. A failed
      * request must not change the stored state, so it comes up again. [skip]: lists (key, series?) TMDB cannot answer for good;
      * they are left out of this pass.
+     *
+     * [beforeAges] (T-661): only what the age ratings of the Kids hub wait for: the first round of every list and all pages of
+     * the "adult animation" list, which keeps titles out of the hub. null = the ratings can be asked now.
      */
     fun next(
-        states: Collection<ListState>, now: Long, lists: List<CollectionRules.Coll> = CollectionRules.LISTS, skip: Set<Pair<String, Boolean>> = emptySet()
+        states: Collection<ListState>, now: Long, lists: List<CollectionRules.Coll> = CollectionRules.LISTS, skip: Set<Pair<String, Boolean>> = emptySet(),
+        beforeAges: Boolean = false
     ): Step? {
         val byKey = states.associateBy { it.key to it.isTv }
         for (limit in listOf(FIRST_PAGES, MAX_PAGES)) for (c in lists) for (isTv in listOf(false, true)) {
             if (c.rule(isTv) == null || (c.key to isTv) in skip) continue
+            if (beforeAges && limit == MAX_PAGES && c.key != CollectionRules.ADULT_ANIMATION_LIST) continue
             val old = byKey[c.key to isTv]
             val s = old?.takeIf { valid(it, c.version, now) }
             if (s != null && (complete(s) || s.pagesDone >= limit)) continue

@@ -29,10 +29,13 @@ object LiveTapLogic {
      * Pause after an answer 401 or 403 that the provider may give because it still counts the old connection of the login (B-396), after
      * [refusals] earlier ones; -1 = this answer is no such case, or it came too often. A [recording] has nobody else who tries again
      * and waits as long as the player does (28 s).
+     * T-674: 407, 429, 458 and 509 of the provider are never final; they always get the longer pause (up to 20 s).
      */
-    fun refusedPauseMs(status: Int, refusals: Int, providerHost: Boolean, recording: Boolean): Long =
-        if (LiveRecoverLogic.limitRetry(true, status, refusals, providerHost) && (recording || refusals < VIEWER_TRIES)) LiveRecoverLogic.limitDelayMs(refusals + 1)
-        else -1L
+    fun refusedPauseMs(status: Int, refusals: Int, providerHost: Boolean, recording: Boolean): Long = when {
+        providerHost && status in LiveRecoverLogic.BUSY_STATUSES -> LiveRecoverLogic.limitDelayMs(refusals + 1, status)
+        LiveRecoverLogic.limitRetry(true, status, refusals, providerHost) && (recording || refusals < VIEWER_TRIES) -> LiveRecoverLogic.limitDelayMs(refusals + 1)
+        else -> -1L
+    }
 
     /**
      * Whether the buffer of a portal channel asks the portal for a new address before its next request: after every refusal, as the

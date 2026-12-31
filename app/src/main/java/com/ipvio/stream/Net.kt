@@ -8,14 +8,18 @@ import java.util.concurrent.TimeUnit
  * the connection pool and threads instead of each area creating its own – saves memory on weak devices.
  */
 object Net {
-    val base: OkHttpClient = OkHttpClient.Builder()
+    val base: OkHttpClient = NetGate.watch(OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         // T-049f: own DNS server (Settings > General); falls back to the system DNS
         .dns(AppDns)
+        // T-737: kill switch. First in the chain, so a refused request never counts against a server; and per hop
+        .proxySelector(NetGate.selector)
+        .addInterceptor(NetGate.interceptor)
+        .addNetworkInterceptor(NetGate.interceptor)
         // Backup servers: if an Xtream server fails, requests go to one of the backup servers entered for it
         .addInterceptor(HostFailover.Interceptor)
-        .build()
+        .build())
 
     fun withTimeouts(connectSec: Long, readSec: Long): OkHttpClient =
         base.newBuilder().connectTimeout(connectSec, TimeUnit.SECONDS).readTimeout(readSec, TimeUnit.SECONDS).build()

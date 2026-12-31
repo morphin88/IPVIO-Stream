@@ -321,7 +321,7 @@ You prefer the simple home page? Choose **Classic** under **Settings > Customize
 Open **Settings > Menu**. It works like the home page. **Search**, the TV guide and **Archive** are hidden at first. **Home** and **Settings** always stay.
 
 ### Set up profiles and a PIN
-1. **Settings > Profiles > Add profile**. Up to five. Each has its own history, favorites and settings.
+1. **Settings > Profiles > Add profile**. Up to five. Each has its own history, favorites and settings. **Choose picture** gives it a picture.
 2. **Add PIN** locks a profile.
 3. **Settings > Parental controls > Set PIN**, then switch on **Hide adult content**.
 
@@ -345,11 +345,19 @@ To leave: choose **Exit Simple Mode** at the very bottom, or hold Back for 10 se
 Some Fire TV models block this. The app cannot change it.
 
 ### Use the color keys
-Red, green, yellow and blue are free at first. You assign them on the phone, there is no page for it on the TV.
+Red, green, yellow and blue are free at first. You assign them on the phone, or on the TV under **Settings > General > Remote**.
 1. Open the [phone page](#use-the-phone-as-remote-and-keyboard), then **Setup > Color keys**.
-2. Choose what a key does on **Press** and on **Hold**, for example **Last channel**, **TV guide** or **A channel …**.
+2. Choose what a key does on **Press** and on **Hold**, for example **Last channel**, **TV guide** or **A channel …**. The actions are sorted into **Player**, **Live TV**, **Movies and series** and **General**.
 
 No color keys on your remote? They also work on the phone remote.
+
+### Give the keys of your TV remote their own function
+
+1. Open **Settings > General > Remote**.
+2. Choose a key, then **Press** or **Hold**, then the action. OK and the arrows only have a hold, for the Live TV player.
+3. A key is missing? Choose **Add key** and press it. If nothing happens, the device keeps that key for itself.
+
+To undo everything, choose **Reset all keys**, or hold Back for 5 seconds in the player.
 
 ### Refresh the playlist by itself
 **Settings > Playlists > Update automatically**. At first: daily at 04:00. A single playlist can have its own plan under **Edit**. An update waits while something is playing.
@@ -357,11 +365,11 @@ No color keys on your remote? They also work on the phone remote.
 ### Use your own TV guide
 1. Enter the XMLTV address under **Settings > Live TV & guide** and choose **Save & load**. Separate several addresses with spaces.
 2. Yours should win over the provider? Switch on **Use my own TV guide first**.
-3. One channel shows the wrong program? Hold OK on it, then **Choose TV guide …**.
+3. One channel shows the wrong program? Hold OK on it, then **Choose TV guide …**. The right program at the wrong time: **Time offset in the TV guide …**.
 
 ### Use a VPN or another DNS server
 Both are under **Settings > General**.
-- **VPN:** download a WireGuard file (`.conf`) from your VPN provider and choose it. There is no kill switch.
+- **VPN:** download a WireGuard file (`.conf`) from your VPN provider and choose it. "Kill switch" (off by default) blocks the internet of this app while the VPN is not connected. It does not cover other apps, external players or the device.
 - **DNS server:** pick Cloudflare, Google, Quad9 or your own address, then **Test DNS**. It does not apply to the video stream itself.
 
 ---

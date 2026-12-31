@@ -72,7 +72,7 @@ class ParserSameOutputTest {
         assertEquals(what, old.bytes, new.bytes)
         assertEquals(what, old.catchup, new.catchup)
         assertEquals(what, old.cross?.toSet(), new.cross?.toSet())
-        fun r(p: ParseReport) = listOf(p.entries, p.separators, p.hiddenLang, p.hiddenMode, p.episodes)
+        fun r(p: ParseReport) = listOf(p.entries, p.separators, p.hiddenLang, p.hiddenMode + p.leftOut, p.episodes)
         assertEquals(what, r(old.report), r(new.report))
         assertEquals(what, OldM3uParser.lastSeasonJoins, M3uParser.lastSeasonJoins)
     }

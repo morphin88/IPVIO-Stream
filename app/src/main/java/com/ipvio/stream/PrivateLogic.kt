@@ -10,7 +10,7 @@ object PrivateLogic {
 
     /** True if the item belongs to a private category, or [parental] is on and the parental check flags it. */
     fun isPrivate(item: Item, keys: Set<String>, parental: Boolean): Boolean =
-        (keys.isNotEmpty() && key(item.kind, item.group) in keys) || (parental && ParentalLogic.isAdult(item.group, item.title))
+        (keys.isNotEmpty() && key(item.kind, item.group) in keys) || (parental && ParentalLogic.isAdult(item))
 
     /** The list without private items; the same list object when nothing is private (keeps caches keyed by identity). */
     fun visible(all: List<Item>, keys: Set<String>, parental: Boolean): List<Item> {
@@ -34,7 +34,7 @@ object PrivateLogic {
             val kind = if (i > 0) runCatching { Kind.valueOf(k.substring(0, i)) }.getOrNull() else null
             if (kind != null) byKind.getOrPut(kind) { HashSet() }.add(k.substring(i + 1))
         }
-        return { it -> byKind[it.kind]?.contains(it.group) == true || (parental && ParentalLogic.isAdult(it.group, it.title)) }
+        return { it -> byKind[it.kind]?.contains(it.group) == true || (parental && ParentalLogic.isAdult(it)) }
     }
 
     /** Stored text (one key per line) → keys; blank lines are dropped. */

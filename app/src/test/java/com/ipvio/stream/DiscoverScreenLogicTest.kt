@@ -157,8 +157,8 @@ class DiscoverScreenLogicTest {
     @Test fun englishLabels() {
         I18nCore.load(DictT275)
         val en = I18nCore.CODES.indexOf("en")
-        assertEquals("More like this", I18nCore.translate(L.MORE, en))
-        assertEquals("Not interested", I18nCore.translate(L.NOT_INTERESTED, en))
+        assertEquals("Like", I18nCore.translate(L.LIKE, en))
+        assertEquals("Dislike", I18nCore.translate(L.DISLIKE, en))
         assertEquals("Mind-bending", I18nCore.translate(L.moodText(Mood.MIND_BENDING), en))
         assertEquals("60–90 min", I18nCore.translate(L.timeText(TimeSlot.UP_TO_90), en))
     }

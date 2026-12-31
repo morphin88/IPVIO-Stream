@@ -240,4 +240,5 @@ object Catchup {
 }
 
 /** Running archive show in the player: channel and show. */
-data class ArchiveRef(val chId: String, val chTitle: String, val prog: EpgEntry)
+/** [fromLive] = T-725: reached by rewinding the live picture: the Live TV player stays, with a timeline. */
+data class ArchiveRef(val chId: String, val chTitle: String, val prog: EpgEntry, val fromLive: Boolean = false)

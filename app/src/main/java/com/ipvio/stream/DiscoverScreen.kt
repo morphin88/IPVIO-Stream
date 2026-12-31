@@ -402,7 +402,7 @@ private fun DiscoverResults(
     }
     val nextFocus = remember { FocusRequester() }
 
-    /** "Next" and "Not interested": the focused card makes room for the next title of the ranking (off the main thread). */
+    /** "Next" and thumbs down: the focused card makes room for the next title of the ranking (off the main thread). */
     fun replace(drop: DiscoverCard) {
         ses.skipIds += drop.item.id
         ses.skipKeys += drop.scored.candidate.tmdbKey
@@ -443,7 +443,7 @@ private fun DiscoverResults(
         Box(Modifier.fillMaxWidth().height(dpx(F.HERO_HEIGHT)), contentAlignment = Alignment.BottomCenter) {
             DiscoverHero(card, settings.explain)
         }
-        Box(Modifier.height(dpx(40)).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(dpx(F.STATUS_HEIGHT)).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val line = when {
                 ses.noSimilar -> S.NO_SIMILAR
                 ses.startedOver -> F.STARTED_OVER
@@ -453,39 +453,47 @@ private fun DiscoverResults(
             if (line != null) Text(line, color = Tok.TextMid, fontSize = DS.TextHint, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
             else if (ses.busy || trailer.loading) LoadingCircle(dpx(26))
         }
-        // Play is the one accent key, the other actions show their name below while they have the focus; wraps on a narrow screen
+        // T-739: two rows of keys. On top the rating (thumbs up, thumbs down), large and with text; below what to do with the
+        // title. One group: only the key with the cursor looks filled; Play stays the one accent key
         KeyGroup { group ->
-            FlowRow(
-                group.widthIn(max = dpx(1440)),
-                horizontalArrangement = Arrangement.spacedBy(dpx(14), Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(dpx(12))
-            ) {
-                HeroButton(S.PLAY, AIcon.Play, true, Modifier.focusRequester(ContentFocus.req), 50) { onPlay(card.item) }
-                HeroButton("Mehr Infos", AIcon.Info, false, Modifier, 50) { onOpen(card.item) }
-                // T-405: always there, muted without a trailer, so nothing moves when the title changes
-                val muted = V.dimmed(found, last)
-                HeroButton(F.TRAILER, AIcon.Film, false, Modifier.focusRequester(trailer.button).graphicsLayer { alpha = if (muted) 0.45f else 1f }, 50, title = true) {
-                    val item = card.item
-                    when (V.press(found)) {
-                        V.Press.PLAY -> found?.key?.let { key -> trailer.ask(PageTrailer.Ask(item.id, key, item.title, found.lang) { onPlay(item) }) }
-                        V.Press.TELL_NONE -> noTrailer = true
-                        V.Press.WAIT -> {}
+            Column(group.widthIn(max = dpx(1440)), horizontalAlignment = Alignment.CenterHorizontally) {
+                @Composable
+                fun keys(gap: Int, content: @Composable () -> Unit) = FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(dpx(gap), Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(dpx(12))
+                ) { content() }
+                keys(20) {
+                    HeroButton(S.LIKE, AIcon.ThumbUp, false, Modifier.widthIn(min = dpx(F.RATE_WIDTH)), F.RATE_HEIGHT, showText = true) {
+                        DiscoverStore.like(ctx, on, signal(card))
+                        onMore(card.item)
+                    }
+                    HeroButton(S.DISLIKE, AIcon.ThumbDown, false, Modifier.widthIn(min = dpx(F.RATE_WIDTH)), F.RATE_HEIGHT, showText = true) {
+                        DiscoverStore.dislike(ctx, on, signal(card))
+                        replace(card)
                     }
                 }
-                HeroButton(S.MORE, AIcon.Sparkle, false, Modifier, 50) {
-                    DiscoverStore.like(ctx, on, signal(card))
-                    onMore(card.item)
+                // On TV the space for the names of the keys above already separates the rows
+                if (isTouch()) Spacer(Modifier.height(dpx(12)))
+                keys(14) {
+                    HeroButton(S.PLAY, AIcon.Play, true, Modifier.focusRequester(ContentFocus.req), 50) { onPlay(card.item) }
+                    HeroButton("Mehr Infos", AIcon.Info, false, Modifier, 50) { onOpen(card.item) }
+                    // T-405: always there, muted without a trailer, so nothing moves when the title changes
+                    val muted = V.dimmed(found, last)
+                    HeroButton(F.TRAILER, AIcon.Film, false, Modifier.focusRequester(trailer.button).graphicsLayer { alpha = if (muted) 0.45f else 1f }, 50, title = true) {
+                        val item = card.item
+                        when (V.press(found)) {
+                            V.Press.PLAY -> found?.key?.let { key -> trailer.ask(PageTrailer.Ask(item.id, key, item.title, found.lang) { onPlay(item) }) }
+                            V.Press.TELL_NONE -> noTrailer = true
+                            V.Press.WAIT -> {}
+                        }
+                    }
+                    val inList = Library.isWatch(card.item.id)
+                    HeroButton(if (inList) S.IN_LIST else S.MY_LIST, if (inList) AIcon.Check else AIcon.Plus, false, Modifier, 50, title = true, on = inList) {
+                        Library.toggleWatch(ctx, card.item.id)
+                        if (!inList) DiscoverStore.like(ctx, on, signal(card))
+                    }
+                    HeroButton(S.NEXT, AIcon.Right, false, Modifier.focusRequester(nextFocus), 50) { replace(card) }
                 }
-                HeroButton(S.NOT_INTERESTED, AIcon.EyeOff, false, Modifier, 50) {
-                    DiscoverStore.dislike(ctx, on, signal(card))
-                    replace(card)
-                }
-                val inList = Library.isWatch(card.item.id)
-                HeroButton(if (inList) S.IN_LIST else S.MY_LIST, if (inList) AIcon.Check else AIcon.Plus, false, Modifier, 50, title = true, on = inList) {
-                    Library.toggleWatch(ctx, card.item.id)
-                    if (!inList) DiscoverStore.like(ctx, on, signal(card))
-                }
-                HeroButton(S.NEXT, AIcon.Right, false, Modifier.focusRequester(nextFocus), 50) { replace(card) }
             }
         }
         Spacer(Modifier.height(dpx(if (isTouch()) 20 else 14)))   // on TV the line for the names of the keys is part of the space
@@ -525,7 +533,7 @@ private suspend fun askTrailer(ctx: android.content.Context, item: Item) {
 }
 
 /**
- * T-377: the shown title, centred: title (one line, long titles smaller, as the Home banner), meta line, up to three lines
+ * T-377: the shown title, centred: title (one line, long titles smaller, as the Home banner), meta line, up to two lines
  * of description and, with "Show explanations" on, the explanation behind a small accent sparkle. Crossfades when the
  * title changes (instant with reduced motion).
  */
@@ -548,7 +556,7 @@ private fun DiscoverHero(card: DiscoverCard, explain: Boolean) {
             m?.overview?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     raw = true, text = TitleText.short(it, F.DESC_CHARS), color = Tok.TextMid, fontSize = spx(20), lineHeight = spx(29),
-                    maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = dpx(960))
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = dpx(960))
                 )
             }
             if (explain) Row(horizontalArrangement = Arrangement.spacedBy(dpx(8)), verticalAlignment = Alignment.CenterVertically) {
@@ -663,7 +671,7 @@ private suspend fun discoverNext(ranked: List<Scored>, cards: List<Scored>, inde
         null
     }
 
-/** T-275i: "My profile": liked and "Not interested" titles with "Undo" per title, titles watched, points by genre, moods picked. */
+/** T-275i: "My profile": liked and disliked titles with "Undo" per title, titles watched, points by genre, moods picked. */
 @Composable
 private fun DiscoverProfile(ctx: android.content.Context, on: Boolean) {
     val ses = DiscoverSession
@@ -692,7 +700,7 @@ private fun DiscoverProfile(ctx: android.content.Context, on: Boolean) {
         items(p.liked, key = { "l" + it.tmdbKey }) { sig ->
             ProfileRow(names[sig.tmdbKey]?.second ?: sig.tmdbKey) { undo(sig.tmdbKey) }
         }
-        item { Text(raw = true, text = Lang.tr(S.NOT_INTERESTED) + ": ${p.disliked.size}", color = Accent2, fontSize = DS.TextHint, fontWeight = FontWeight.Bold) }
+        item { Text(raw = true, text = Lang.tr(S.DISLIKE) + ": ${p.disliked.size}", color = Accent2, fontSize = DS.TextHint, fontWeight = FontWeight.Bold) }
         if (p.disliked.isEmpty()) item { Text(Lang.tr(S.PROFILE_EMPTY), color = Tok.TextLow, fontSize = DS.TextHint) }
         items(p.disliked, key = { "d" + it.tmdbKey }) { sig ->
             ProfileRow(names[sig.tmdbKey]?.second ?: sig.tmdbKey) { undo(sig.tmdbKey) }

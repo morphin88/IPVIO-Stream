@@ -31,6 +31,9 @@ import org.json.JSONObject
  * - T-559: reading, JSON and merging run on a worker, on a copy of the lists ([LiveMergeLogic]). Only the writing is on the
  *   main thread, and only when the lists are still the copied ones; otherwise the merge is worked out again.
  *
+ * - T-690: playlists, lists, hidden items, order, TV guide, profiles and settings travel in the same file, each area with its
+ *   own switch, see [ExtSync]. They are recorded here and written at the next start.
+ *
  * Each device writes only its own live file ([DriveLogic.liveFileName]), apart from the manual backup file.
  * Only the active profile is merged into the app; the logs of other profiles are kept and uploaded unchanged.
  * Everything here is silent: errors are only kept in [lastError] for the Drive section in the settings.
@@ -67,6 +70,8 @@ object LiveSync {
     private var unmerged = false
     /** Device id -> its logs (key "file/key"), so a merge always sees all devices, not only the one that changed. */
     private val remote = HashMap<String, Map<String, LiveSyncLogic.Log>>()
+    /** T-690: the other areas as they were uploaded last. */
+    private var lastExt: String? = null
     /** Android keeps the change listeners only weakly: hold them here. */
     private val listeners = ArrayList<Pair<SharedPreferences, SharedPreferences.OnSharedPreferenceChangeListener>>()
 
@@ -98,7 +103,17 @@ object LiveSync {
     /** Switches from the settings; a switch turned on syncs at once. */
     fun setSwitches(c: Context, on: Boolean, fav: Boolean, hist: Boolean) {
         DriveSwitches.setLive(drivePrefs(c), on, fav, hist)
+        if (!on) { ExtSync.clear(c); lastExt = null }
         if (on && started) { dirtyFav = true; dirtyHist = true; schedule(0L); scope.launch { pull() } }
+    }
+
+    /** T-690: a switch of one of the other areas. */
+    fun setExtSwitch(c: Context, cat: ExtSyncLogic.Category, on: Boolean) {
+        ExtSync.setOn(c, cat, on)
+        if (!started) return
+        dirtyHist = true
+        // Records with the new set of areas, then uploads
+        scope.launch { pull(); schedule(0L) }
     }
 
     /** Starts the live sync once the data of the active profile is loaded (AppContent). Main thread. */
@@ -137,7 +152,8 @@ object LiveSync {
         foreground = false
         pollJob?.cancel()
         pollJob = null
-        if (dirtyFav || dirtyHist) schedule(0L)
+        // T-690: the other areas have no change listener: a last upload records what was changed
+        if (dirtyFav || dirtyHist || app?.let { ExtSync.categories(it).isNotEmpty() } == true) schedule(0L)
     }
 
     private fun onLocalChange(cat: SyncLogic.Category) {
@@ -188,9 +204,12 @@ object LiveSync {
         val now = System.currentTimeMillis()
         val t = LiveMergeLogic.track(copy(c), cats(c), now, activeKey)
         if (!LiveMergeLogic.gate.write(ticket) { saveBases(c, t.bases) }) return null
+        // Old versions read only "logs"; "ext" and "secure" are new fields next to it
+        val ext = ExtSync.record(c, false) ?: return null
+        lastExt = ext.text
         return JSONObject().put("v", FORMAT).put("kind", "live").put("at", now)
             .put("device", JSONObject().put("id", Backup.deviceId(c)).put("name", Backup.deviceName()))
-            .put("app", BuildConfig.VERSION_NAME).put("logs", t.logs).toString()
+            .put("app", BuildConfig.VERSION_NAME).put("logs", t.logs).put("ext", ext.ext).put("secure", ext.secure).toString()
     }
 
     private fun parseLive(text: String): Map<String, LiveSyncLogic.Log>? = runCatching {
@@ -288,28 +307,47 @@ object LiveSync {
         mutex.withLock {
             val listed = DriveSync.listLive(c)
             val files = listed.getOrNull()
-            if (files == null) { listed.exceptionOrNull()?.let { failed(it) }; return }
+            if (files == null) {
+                listed.exceptionOrNull()?.let { failed(it) }
+                recordExt(c, false)   // offline: note the time of the changes made here
+                return
+            }
             val me = Backup.deviceId(c)
             val present = HashSet<String>()
+            var failedAny = false
+            var complete = true
             for (r in files) {
                 val dev = r.deviceId ?: continue
                 if (dev == me) continue
                 present += dev
-                if (seen[r.id] == r.modified && remote.containsKey(dev)) continue
+                // Also again after [ExtSync.clear] (switched off and on, signed in anew): the other areas must not look empty
+                if (seen[r.id] == r.modified && remote.containsKey(dev) && ExtSync.knows(dev)) continue
                 val got = DriveSync.download(c, r)
                 val text = got.getOrNull()
-                if (text == null) { got.exceptionOrNull()?.let { failed(it) }; continue }
-                val logs = withContext(Dispatchers.IO) { parseLive(text) } ?: continue
+                if (text == null) { failedAny = true; got.exceptionOrNull()?.let { failed(it) }; complete = false; continue }
+                val logs = withContext(Dispatchers.IO) { parseLive(text)?.also { ExtSync.onRemote(dev, text) } } ?: continue
                 remote[dev] = logs
                 seen[r.id] = r.modified
                 unmerged = true
             }
             // A device whose live file is gone (deleted in Drive) no longer counts
             if (remote.keys.retainAll(present)) unmerged = true
-            lastOk = System.currentTimeMillis()
-            lastError = ""
+            ExtSync.keepRemotes(present)
+            // A failed download keeps its error and does not count as a successful sync
+            if (!failedAny) { lastOk = System.currentTimeMillis(); lastError = "" }
+            recordExt(c, complete)
             if (!unmerged || !merge(c)) return
             // Our own file should show the merged state too (keeps tombstones of other devices alive)
+            dirtyHist = true
+            schedule(maxOf(FAV_DELAY_MS, lastUpload + HIST_GAP_MS - System.currentTimeMillis()))
+        }
+    }
+
+    /** T-690: records the changes of the other areas and uploads when there is something new. */
+    private suspend fun recordExt(c: Context, complete: Boolean) {
+        if (ExtSync.categories(c).isEmpty()) return
+        val ext = withContext(Dispatchers.IO) { runCatching { ExtSync.record(c, complete) }.getOrNull() } ?: return
+        if (complete && ext.text != lastExt) {
             dirtyHist = true
             schedule(maxOf(FAV_DELAY_MS, lastUpload + HIST_GAP_MS - System.currentTimeMillis()))
         }

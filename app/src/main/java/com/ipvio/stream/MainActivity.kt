@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import coil.Coil
 
-class MainActivity : ComponentActivity() {
+class AppActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)   // T-602: first, so a crash in one of the start steps is recorded
@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
         BbSwitch.onChange = { applyWindowBackground(); BillboardSurface.sync(this) }   // a changed measurement mask takes effect at once
         // Load settings early so colors and size are right in the very first frame.
         Profiles.init(this); StartPerf.step("Profiles.init")
+        // T-690: changes of other devices are written before any store reads its file
+        ExtSync.applyAtStart(this); StartPerf.step("ExtSync.applyAtStart")
         SublistStore.clearActiveOnce(this)   // T-035: the sublist tab is gone; drop active filters once
         StartPerf.step("SublistStore.clearActiveOnce")
         Profiles.prewarm(this); StartPerf.step("Profiles.prewarm")
@@ -76,6 +78,8 @@ class MainActivity : ComponentActivity() {
         StartPerf.step("General.init")
         AppDns.init(this)   // T-049f: before the first connection
         StartPerf.step("AppDns.init")
+        AppVpn.autoConnect(this)   // T-735: connect the VPN at the start, if switched on (once per process)
+        StartPerf.step("AppVpn.autoConnect")
         // T-047: read the stored playlist while the first screen is built (not with the profile picker: the profile is not chosen yet)
         // T-307f: weak device = tier 0 or a small heap (same rule as the small start window, T-302)
         val weakStart = CatalogModeLogic.weakWindow(Mem.tier(this), Runtime.getRuntime().maxMemory() / 1_000_000)
@@ -167,33 +171,77 @@ class MainActivity : ComponentActivity() {
         StartPerf.created()   // T-339
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) Calm.onTouch()   // T-727
+        return super.dispatchTouchEvent(event)
+    }
+
     /** T-049a: OK on a sports alert (goal, kick-off) jumps to a channel that shows the game; every other key as usual. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         // T-096: background work waits while the viewer presses keys
         if (event.action == android.view.KeyEvent.ACTION_DOWN) { Calm.onKey(); StartKeys.onKey(event.keyCode) }   // T-285g: first key opens the sidebar
+        if (RemoteNav.pairKey(event)) return true   // T-722
         // T-160c: colour keys run the shortcut chosen in Settings (press and hold); keys without an action pass on as before
         val colour = RemoteNav.colourOf(event.keyCode)
-        if (colour >= 0 && !BoomerLogic.allows(BoomerLogic.Notice.COLOUR_KEYS, Boomer.enabled)) return true
+        // T-688: no shortcuts in the Kids profile
+        if (colour >= 0 && (Kids.active || !BoomerLogic.allows(BoomerLogic.Notice.COLOUR_KEYS, Boomer.enabled))) return true
         if (colour >= 0) {
             val acts = General.colourKeys
             val press = acts[ColourKeyLogic.slot(colour, false)]
             val hold = acts[ColourKeyLogic.slot(colour, true)]
             if (!press.empty || !hold.empty) {
                 val fire = when (event.action) {
-                    android.view.KeyEvent.ACTION_DOWN -> RemoteNav.tracker.down(colour, event.repeatCount, event.eventTime)
+                    android.view.KeyEvent.ACTION_DOWN -> RemoteNav.tracker.down(colour, event.repeatCount, event.eventTime, event.isLongPress)
                     android.view.KeyEvent.ACTION_UP -> RemoteNav.tracker.up(colour, event.eventTime)
                     else -> null
                 }
-                if (fire != null) RemoteNav.run(this, if (fire) hold else press)
+                if (fire == false && !hold.empty && !RemoteNav.plainKey)
+                    RemoteNav.pressOrPair(event.keyCode, event.eventTime, { RemoteNav.run(this, press) }) { RemoteNav.run(this, hold) }
+                else if (fire != null) RemoteNav.run(this, if (fire) hold else press)
                 return true
             }
         }
+        if (!RemoteNav.plainKey && ownKey(event)) return true   // T-715
         val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER
-        if (ok && !Boomer.enabled && SportAlerts.current?.game != null && SportAlerts.jumpTarget(SportAlerts.current) != null) {
+        if (ok && !SimplePlayer.on && SportAlerts.current?.game != null && SportAlerts.jumpTarget(SportAlerts.current) != null) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) SportAlerts.jump()
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** T-715: own functions of the other keys of the TV remote (Settings > General). True = the key is used up. */
+    private fun ownKey(event: android.view.KeyEvent): Boolean {
+        val down = event.action == android.view.KeyEvent.ACTION_DOWN
+        if (!down && event.action != android.view.KeyEvent.ACTION_UP) return false
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            return RemoteNav.backHold.key(down, event.repeatCount, event.eventTime, AppNav.playing && General.tvKeys.isNotEmpty()) {
+                General.resetTvKeys(this)
+                AppToast.show(this, Lang.tr("Die Tasten der Fernbedienung sind wieder normal."), long = true)
+            }
+        }
+        val key = RemoteMapLogic.keyOf(event.keyCode, event.scanCode)
+        val step = if (down) {
+            // As for the color keys: nothing in the Kids profile and the simple mode, and nothing while a text is typed
+            val off = General.tvKeys.isEmpty() || Kids.active || Boomer.enabled || SimplePlayer.on || currentFocus?.onCheckIsTextEditor() == true ||
+                (key in RemoteMapLogic.HOLD_ONLY && RemoteNav.holdReady?.invoke() != true)
+            RemoteNav.keyTracker.down(key, if (off) null else RemoteMapLogic.of(General.tvKeys, key), event.repeatCount, event.eventTime, event.isLongPress)
+        } else RemoteNav.keyTracker.up(key, event.eventTime, event.isCanceled)
+        val own = RemoteMapLogic.of(General.tvKeys, key)
+        // T-722: a short press of a key with a "hold" waits for a second one; not OK and the arrows, they have to answer at once
+        val pairs = !down && !own.hold.empty && key !in RemoteMapLogic.HOLD_ONLY
+        when (step) {
+            RemoteMapLogic.Step.PASS -> return false
+            RemoteMapLogic.Step.WAIT -> {}
+            RemoteMapLogic.Step.PRESS, RemoteMapLogic.Step.REPLAY -> if (pairs) {
+                val up = android.view.KeyEvent(event)
+                RemoteNav.pressOrPair(key, event.eventTime, {
+                    if (step == RemoteMapLogic.Step.PRESS) RemoteNav.run(this, own.press) else if (!isFinishing) RemoteNav.replay(this, up)
+                }) { RemoteNav.run(this, own.hold) }
+            } else if (step == RemoteMapLogic.Step.PRESS) RemoteNav.run(this, own.press) else RemoteNav.replay(this, event)
+            RemoteMapLogic.Step.HOLD -> RemoteNav.run(this, own.hold)
+        }
+        return true
     }
 
     /** T-548: a key, touch or mouse event: a playlist list that comes back late does not close a page the viewer works in. */
@@ -291,6 +339,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Reminders.foreground = true
+        AppVpn.onStart(this)   // T-736: watch the VPN server while the app is visible
         if (Mem.trimTick != trimSeen) { trimSeen = Mem.trimTick; indexRun++ }   // T-555
         startFrameLog()
         BbSwitch.logMask()   // T-292: the mask next to the `Frames:` lines
@@ -300,6 +349,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         Reminders.foreground = false
+        AppVpn.onStop()   // T-736
+        if (Pip.active) AppNav.leftByUser = true   // T-706: the small window was closed
         PlayerHandover.releaseKept("stop")   // T-342b (b4): no kept player in the background
         stopFrameLog()
         // W-010b: upload pending changes when leaving the app
@@ -313,7 +364,20 @@ class MainActivity : ComponentActivity() {
     /** Home key (or app switch) by the user – not on the screensaver and not on trailer/external player. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // T-706: the video goes on in the small window; coming back from it stays in the player
+        PlaybackPrefs.init(this)
+        if (PlaybackPrefs.pipHome && Pip.enter(this)) return
         AppNav.leftByUser = true
+    }
+
+    /** T-706: into and out of the small window. */
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        Pip.active = isInPictureInPictureMode
+        // no reminder cards inside the small window
+        Reminders.foreground = !isInPictureInPictureMode && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        // closed, not opened again: the next start behaves like after the Home key
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) AppNav.leftByUser = true
     }
 
     /** Back in the app after the Home key: to the home screen (see AppContent). */
@@ -343,6 +407,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (isFinishing) Incognito.set(false)   // T-720: ends with the app; what ran until now stays unrecorded
         // T-602: the frame thread ends with its activity (before: one more for every activity of the process)
         stopFrameLog()
         if (frameThreadLazy.isInitialized()) frameThread.quitSafely()
@@ -420,12 +485,14 @@ fun App(pick: Boolean = false) {
     ) {
         val c = LocalContext.current
         var picked by remember { mutableStateOf(!pick) }
-        if (!picked) ProfilePicker { id ->
+        if (!picked) ProfilePicker(atStart = true) { id ->
             // T-526: another profile needs a restart. Memory may still hold the previous profile's lists and settings (the
             // process lives on after Back), and they would be shown and saved as the new profile's.
             if (id != Profiles.active) Profiles.switchTo(c, id)
             else { AppSettings.init(c); Parental.init(c); LangFilter.init(c); Boomer.init(c); HomeLayout.init(c); BoomerLayout.init(c); StartKeys.reset(); picked = true }
         }
+        // T-688: the Kids profile has its own screen; the app (and with it every way into it from outside) is not composed
+        else if (Kids.active) Box(Modifier.fillMaxSize()) { KidsRoot(); AppToastHost() }
         else {
             // after the start: the playlist and the home screen come first (T-096: and a moment without keys)
             LaunchedEffect(Unit) { delay(StartupLogic.SPORT_ALERTS_DELAY_MS); StartQueue.runSettled(StartQueueLogic.RANK_SPORT) { runCatching { SportAlerts.run(c.applicationContext) } } }   // T-318c: the loop never ends: only its start is queued
@@ -436,9 +503,12 @@ fun App(pick: Boolean = false) {
             }
         }
         // New version available: dialog with one button (above every screen)
-        if (BoomerLogic.allows(BoomerLogic.Notice.UPDATE, Boomer.enabled)) UpdatePromptHost()
+        if (!Kids.active && BoomerLogic.allows(BoomerLogic.Notice.UPDATE, Boomer.enabled)) UpdatePromptHost()
         // Provider certificate does not match its address: ask once per host before an unencrypted connection (#69)
         TlsConsentDialog()
+        // T-736: the VPN dropped or its server is silent (above every screen, also Boomer mode and the player)
+        // T-737: also the window of the app blocked by the kill switch
+        VpnWarningHost()
         // #95: keep the screen awake while the app is open, if the user switched it on (default off)
         KeepScreenOn("browse", General.keepAwakeBrowse)
         // T-140: the first-start update card (T-014) is no longer shown: it covered the phone code on the Add playlist screen.
@@ -559,6 +629,7 @@ private fun AppContent() {
         while (!LateInitLogic.ready(1, StartGate.homeShown, android.os.SystemClock.uptimeMillis() - t0)) delay(200)
         val t1 = android.os.SystemClock.uptimeMillis()
         runCatching { Reminders.init(ctx); Reminders.schedule(ctx) }
+        runCatching { PlannedRecordings.schedule(ctx) }   // T-707: also starts one that is due already
         runCatching { AudioLevel.init(ctx) }
         runCatching { DownloadStore.hasAny(ctx) }   // T-613: waiting downloads go on also without the sidebar (Simple Mode)
         while (!LateInitLogic.liveSyncMayStart(Reminders.foreground)) delay(500)
@@ -586,6 +657,8 @@ private fun AppContent() {
     val trail = remember { mutableStateListOf<Any>() }
     val detail = top as? Item
     val personTop = top as? PersonRef
+    /** T-723: series page in the preview of the Appearance studio. */
+    var studioSeries by remember { mutableStateOf<Item?>(null) }
     fun pushTop(x: Any) {
         (x as? Item)?.let { PlaylistStore.noteOpened(it) }   // T-108f (F4)
         if (!BoomerLogic.hasPage(Boomer.enabled, (x as? Item)?.kind)) return
@@ -654,10 +727,28 @@ private fun AppContent() {
             }
         }
     }
+    // T-684: once a list is there, marked Live TV channels are tried again (weekly each; waits while anything streams)
+    LaunchedEffect(hasChannels) { if (hasChannels) DeadRetry.start(ctx) }
     // New app version on GitHub? Check silently once a day; a find appears in the bell at the top right.
     LaunchedEffect(Unit) {
         delay(StartupLogic.UPDATE_CHECK_DELAY_MS)   // only after the start, the playlist takes priority (T-096: 15 s, before 3 s)
         StartQueue.run(StartQueueLogic.RANK_UPDATE_CHECK) { runCatching { AppUpdate.startCheck(ctx) } }   // T-318c
+    }
+
+    // T-737: see the start load below
+    var reloadAfterBlock by remember { mutableStateOf(false) }
+    LaunchedEffect(reloadAfterBlock, AppVpn.blocked) {
+        if (!reloadAfterBlock || AppVpn.blocked) return@LaunchedEffect
+        val u = PlaylistStore.savedUrl(ctx) ?: return@LaunchedEffect
+        while (PlaylistStore.loading || AppNav.playing || adding) delay(500)
+        val startedAt = System.currentTimeMillis()
+        val skip = !SettingsLogic.refreshDue(PlaylistRefresh.effective(ctx, u), PlaylistRefresh.lastFor(ctx, u), startedAt, General.zone())
+        if (!skip || PlaylistStore.channels.isEmpty()) {
+            val ok = PlaylistStore.load(ctx, u, false, skip)
+            if (StartupLogic.shouldMarkRefreshed(ok, skip, PlaylistStore.refreshError)) PlaylistRefresh.markFor(ctx, u)
+        }
+        StartQueue.run(StartQueueLogic.RANK_OTHERS) { runCatching { PlaylistStore.refreshOthersDue(ctx, launchStartedAt = startedAt) } }
+        reloadAfterBlock = false
     }
 
     LaunchedEffect(Unit) {
@@ -683,7 +774,10 @@ private fun AppContent() {
             // T-048b: the plan of this playlist (its own, otherwise the general one)
             val startedAt = System.currentTimeMillis()
             val skip = !RefreshTestHook.due && !SettingsLogic.refreshDue(PlaylistRefresh.effective(ctx, u), PlaylistRefresh.lastFor(ctx, u), startedAt, General.zone())
+            val blockedBefore = NetGate.blocked
             val ok = try { PlaylistStore.load(ctx, u, false, skip, startup = true) } finally { startupPending = false; PlaylistStore.dropHomeSnap() }
+            // T-737: the load of the start met the kill switch: it runs again when the gate opens
+            if (NetGate.blocked || (blockedBefore && (PlaylistStore.refreshError != null || PlaylistStore.channels.isEmpty()))) reloadAfterBlock = true
             // T-172 (#233): a failed download with the stored list on screen must not count as today's refresh
             if (StartupLogic.shouldMarkRefreshed(ok, skip, PlaylistStore.refreshError)) PlaylistRefresh.markFor(ctx, u)
             // Other playlists with their own plan that is due: in the background, after the first screens
@@ -859,7 +953,7 @@ private fun AppContent() {
         val liveAll = liveNow()
         val ch = ChannelIndexes.of(liveAll).firstKnown(PrivateCats.shownIds(History.ids)) ?: liveAll.firstOrNull() ?: return
         AppNav.focusTab = -1
-        ZapContext.list = liveAll; ZapContext.key = "ALL"
+        ZapContext.list = liveAll; ZapContext.key = LIVE_ALL
         AppNav.openGuide = true
         start(ch, ch.title, ch.url)
     }
@@ -977,11 +1071,14 @@ private fun AppContent() {
         }
     }
     // T-160: area or shortcut from the phone remote or a colour key (RemoteNav.run)
+    val navSince = remember(RemoteNav.request) { android.os.SystemClock.elapsedRealtime() }   // As for the reminder below
     LaunchedOnList(RemoteNav.request) { all ->
         val b = RemoteNav.request ?: return@LaunchedOnList
         val a = b.action
         if (!BoomerLogic.allowsShortcut(a, Boomer.enabled)) { RemoteNav.request = null; return@LaunchedOnList }
-        if (all.isEmpty()) return@LaunchedOnList
+        // A shortcut pressed while the list is empty must not fire hours later
+        if (all.isEmpty()) { awaitRequestExpired(navSince); if (RemoteNav.request === b) RemoteNav.request = null; return@LaunchedOnList }
+        if (OpenRequestLogic.expired(android.os.SystemClock.elapsedRealtime() - navSince)) { RemoteNav.request = null; return@LaunchedOnList }
         val liveAll = liveOf(all)
         RemoteNav.request = null
         RemoteUi.show = false
@@ -1054,16 +1151,17 @@ private fun AppContent() {
         // The request stays set until then: clearing it cancels this effect
         val before = playing
         val ready = !LazySeries.isStub(item) || LazySeries.load(ctx, item) != null
-        WatchNext.request = null
-        if (item.kind == Kind.LIVE || playing !== before) return@LaunchedOnList   // something else was started meanwhile
+        if (item.kind == Kind.LIVE || playing !== before) { WatchNext.request = null; return@LaunchedOnList }   // something else was started meanwhile
         RemoteUi.show = false
         top = null; trail.clear(); browse = null; cats = null; adding = false
         pushTop(item)
-        if (!ready) return@LaunchedOnList   // the series page says why and tries again
+        if (!ready) { WatchNext.request = null; return@LaunchedOnList }   // the series page says why and tries again
         Sources.prepareResume(item, e)   // T-530
-        if (playing !== before) return@LaunchedOnList
+        if (playing !== before) { WatchNext.request = null; return@LaunchedOnList }
         val t = WatchStore.target(ctx, item, e)
         start(item, t.first, t.second, e.pos)
+        // Clear the request only after the suspending call above, else this effect cancels itself before start()
+        WatchNext.request = null
     }
     // T-383: a recommendation card opens the page of its title (nothing to resume). Only titles this app published are believed.
     LaunchedEffect(PreviewRow.request) {
@@ -1102,6 +1200,10 @@ private fun AppContent() {
     }
     // "Stop" on the phone: close the player
     LaunchedEffect(RemoteHub.closeTick) { if (RemoteHub.closeTick > 0 && playing != null) playing = null }
+    // T-709: a title chosen in the Jellyfin window
+    LaunchedEffect(Jellyfin.play) {
+        Jellyfin.play?.let { (item, url, at) -> Jellyfin.play = null; start(item, item.title, url, at) }
+    }
     // Reminders while the app is open: card with "Switch" (instead of a notification)
     var remindNow by remember { mutableStateOf<Reminder?>(null) }
     LaunchedEffect(Unit) {
@@ -1113,9 +1215,30 @@ private fun AppContent() {
         }
     }
 
+    // T-701: the watchlist searches the loaded guide, after a guide load, after a change of the words and every 30 minutes
+    LaunchedEffect(Xmltv.channelCount, WatchList.version, Profiles.active, hasChannels) {
+        if (!hasChannels || Kids.active) return@LaunchedEffect
+        WatchList.init(ctx)
+        delay(20_000)
+        while (true) {
+            runCatching { WatchList.scan(ctx, PlaylistStore.channels) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            delay(1_800_000)
+        }
+    }
+
     // Settings "Play last channel / last movie or series at start" (once per app start).
     // What counts is what ran last: a channel or a movie / series.
     LaunchedEffect(hasChannels) {
+        // T-735: the last channel would connect before the tunnel is up and break when it comes up
+        // T-737: with the kill switch it also waits while the app is blocked; "Reconnect" or "Continue without VPN" opens it
+        if (hasChannels && !General.startupHandled && (AppVpn.connectingAtStart || AppVpn.blocked)) {
+            val used = StartGate.used
+            val wasBlocked = AppVpn.blocked
+            AppVpn.awaitStart()
+            snapshotFlow { AppVpn.blocked }.first { !it }
+            // A key pressed during the wait: the viewer is already busy, nothing is opened over that
+            if (StartGate.used && (!used || wasBlocked)) General.startupHandled = true
+        }
         val all = PlaylistStore.channels   // T-263: read when the effect runs, not while composing
         if (all.isNotEmpty() && !General.startupHandled && WatchNext.request == null && PreviewRow.request == null) {
             General.startupHandled = true
@@ -1147,7 +1270,7 @@ private fun AppContent() {
         val minSp = TouchLayoutLogic.minText(touch, LocalUiFactor.current)
         SideEffect { if (Design.k != dk) Design.k = dk; Design.narrow = slim; Design.minSp = minSp }
         val p = playing
-        val d = detail
+        val d = detail ?: studioSeries?.takeIf { ViewLive.active }
         val b = browse
         val c = cats
         // T-056: name of the shown screen, for the opening time in the diagnostics log
@@ -1256,7 +1379,8 @@ private fun AppContent() {
                 // T-356: the version shown (a series may switch to its version in a preferred language) is played and recorded
                 val shown = rememberShownVersion(d)
                 // the page keeps its state per id, which the language versions of a series share: rebuild it per language
-                key(shown.lang) { DetailScreen(
+                // T-723: in the preview of the settings each layout starts anew
+                key(shown.lang, if (ViewLive.active) AppSettings.seriesPage else 0) { DetailScreen(
                     shown, all, onPlay = { url, t, pos -> start(shown, t, url, pos) },
                     onPerson = { pushTop(it) }, onOpenItem = { pushTop(it) }, onBack = { popTop() }
                 ) }
@@ -1277,14 +1401,17 @@ private fun AppContent() {
                     val sibs = BrowseSiblings.entries.takeIf { !fixed && genre == null && it.any { e -> e.first == name } }
                     // T-108e: a provider category can page from the database in the test build (list = exactly that category)
                     val dbReq = list.firstOrNull()?.kind?.takeIf { genre == null && it != Kind.LIVE && !fixed && !isTopEntry(name) }?.let { BrowseDbReq(it, name) }
-                    browse = BrowseState(BrowseReq(name, list, sort, genre, category = if (genre == null && !fixed) name else null, siblings = sibs, db = dbReq, sortFixed = !isTopEntry(name), sortScope = BrowseSiblings.scope.takeIf { sibs != null }))
+                    browse = BrowseState(BrowseReq(name, list, sort, genre, category = if (genre == null && !fixed) name else null, siblings = sibs, db = dbReq, sortFixed = !isTopEntry(name), sortScope = BrowseSiblings.scope.takeIf { sibs != null },
+                        // T-732: "New info" in the list reads the category again
+                        from = c.made?.takeIf { !fixed && !isTopEntry(name) && c.area != null }?.let { BrowseFrom(if (c.area == CatOrder.MOVIE) 1 else 2, name, genre != null || c.ipvio[name] === list, it.list) }))
                 },
                 onOpen = open,
                 onBack = { cats = null },
                 onGoTab = {
                     if (it == MenuLogic.SETTINGS && StudioLogic.isStudio(SettingsNav.openPage)) studioCats = c
                     if (it != MenuLogic.EPG) cats = null; goTab(it)
-                }
+                },
+                onRebuilt = { cats = it }
             ) }
             adding -> Box(Modifier.fillMaxSize().screenEnter()) { AddPlaylistScreen(addRestore) { firstLoaded ->
                 adding = false
@@ -1324,6 +1451,10 @@ private fun AppContent() {
         if (RemoteUi.show) RemoteOverlay(Modifier.align(Alignment.Center))
         // T-153: guide channel picker of the channel menu (Live TV and player)
         EpgPickerHost()
+        EpgOffsetHost()   // T-728
+        OwnLogoHost()
+        PlanRecordingHost()
+        if (playing == null) JellyfinHost()
         // W-004: not over the player or the add screen, and not at the same time as the update dialog
         if (p == null && !adding && !discoverSetup && BoomerLogic.allows(BoomerLogic.Notice.WHATS_NEW, Boomer.enabled) && (AppUpdate.available == null || AppUpdate.promptDismissed)) WhatsNewHost()
         // T-388: Appearance studio: settings in a rail, the real app smaller next to it (studioFrame)
@@ -1337,7 +1468,13 @@ private fun AppContent() {
                 ViewLive.close()
                 rows.launch { states[MenuLogic.HOME].scrollToItem(0) }
             }
-            AppearanceStudio(ctx, goTab = { goTab(it) }, closeLists = { cats = null; browse = null }) { closeStudio(ViewLive.returnTab) }
+            AppearanceStudio(ctx, goTab = { goTab(it) }, closeLists = { cats = null; browse = null; studioSeries = null }, openSeries = {
+                studioSeries = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val series = PlaylistStore.channels.toList().asSequence().filter { it.kind == Kind.SERIES && !PrivateCats.isPrivate(it) }
+                    StudioLogic.sample(series) { i -> if (LazySeries.isStub(i)) 0 else i.episodes.distinctBy { it.season }.size }
+                }
+                studioSeries != null
+            }) { closeStudio(ViewLive.returnTab) }
             // Playback from outside (a reminder) and the Home key end the studio
             val homeAt = remember { AppNav.homeSignal }
             LaunchedEffect(playing, AppNav.homeSignal) { if (playing != null || AppNav.homeSignal != homeAt) { studioCats = null; ViewLive.close() } }

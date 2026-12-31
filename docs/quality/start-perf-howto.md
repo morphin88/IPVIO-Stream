@@ -3,7 +3,7 @@
 Test builds only (debug and bench, `TestBuildLogic.allowed`). The build for users writes nothing.
 
 ## Why bench
-The debug APK is debuggable, not R8-optimized and does not use the baseline profile. Its start time (cold start 6.5 s, Home rows 9.6 s on the Fire TV stick AFTKM) is not the time users see. The `bench` build type is optimized like the release (signed with the debug key, test app ID `com.ipvio.stream.test`); CI uploads it as the artifact `ipvio-stream-bench` on pushes to `dev` and on manual runs of "Build APK" (not on pull requests, T-484); to measure another branch, start the workflow by hand on it.
+The debug APK is debuggable, not R8-optimized and does not use the baseline profile. Its start time (cold start 6.5 s, Home rows 9.6 s on the Fire TV stick AFTKM) is not the time users see. The `bench` build type is optimized like the release (signed with the debug key, test app ID `com.ipvio.stream.test`); CI uploads it as the artifact `ipvio-stream-bench` only on manual runs of "Build APK" (Actions > Build APK > Run workflow, T-662): start it by hand on the branch you want to measure.
 
 ## Steps
 1. Install the debug APK of a CI run once and add the playlist (as before). Then `adb install -r` the **bench** APK of the **same run**; the playlist stays (same signing key).
@@ -14,7 +14,7 @@ The debug APK is debuggable, not R8-optimized and does not use the baseline prof
 3. Send `t339-start-perf-<date>-<time>\SUMMARY.txt` (one block per run and a median block).
 4. Without the script: `adb shell setprop log.tag.StartPerf D` (Fire OS drops debug lines otherwise), `adb logcat -c`, start the app, then `adb logcat -d -s StartPerf:D`.
 
-Standing check for `dev`: run it with the bench APK of every merge into `dev` that touches the start, Home or the Sports Hub, and keep the SUMMARY in `docs/quality/`. Compare medians with the run before.
+Standing check for `dev`: run it with a bench APK (manual run on `dev`) of every merge into `dev` that touches the start, Home or the Sports Hub, and keep the SUMMARY in `docs/quality/`. Compare medians with the run before.
 
 ## Lines (tag `StartPerf`; `at=` is milliseconds after process start)
 | Line | Meaning |

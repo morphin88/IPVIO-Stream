@@ -26,3 +26,6 @@ folge	word list of SportShowGroupLogic (T-473), matched against guide titles, ne
 der	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown
 das	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown
 männer	word list of SportShowGroupLogic (T-473), matched against guide titles, never shown
+refresh_minute	preference key of the update plan, not text
+mar march märz marz mars marzo maart março mart	T-700: month words matched against channel names, not shown text
+sep sept september septembre septiembre settembre setembro eylül	T-700: month words matched against channel names, not shown text

@@ -335,7 +335,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦Geçer
 DNS speichern¦DNS’i kaydet
 DNS testen¦DNS’i test et
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Cihazı WireGuard üzerinden VPN sağlayıcının sunucusuna bağlar, video akışı için de. Sağlayıcından bir WireGuard yapılandırma dosyası (.conf) indirip burada seç. Anahtar şifreli saklanır ve hiçbir zaman gösterilmez. Kill-switch yoktur: bağlantı koparsa trafik VPN olmadan devam eder. VPN’in cihazında çalışıp çalışmadığı doğrulanmadı.
 WireGuard-Datei auswählen¦WireGuard dosyası seç
 Andere Datei auswählen¦Başka bir dosya seç
 VPN verbunden¦VPN bağlı
@@ -789,7 +788,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦Neispr
 DNS speichern¦Spremi DNS
 DNS testen¦Testiraj DNS
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Povezuje uređaj preko WireGuarda s serverom tvog VPN dobavljača, i za videostream. Preuzmi WireGuard konfiguracijsku datoteku (.conf) od svog dobavljača i odaberi je ovdje. Ključ se sprema šifrirano i nikad se ne prikazuje. Nema kill-switcha: ako veza pukne, promet se nastavlja bez VPN-a. Nije provjereno radi li VPN na tvom uređaju.
 WireGuard-Datei auswählen¦Odaberi WireGuard datoteku
 Andere Datei auswählen¦Odaberi drugu datoteku
 VPN verbunden¦VPN povezan
@@ -1241,7 +1239,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦Neispr
 DNS speichern¦Spremi DNS
 DNS testen¦Testiraj DNS
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Povezuje uređaj preko WireGuarda s poslužiteljem tvog VPN pružatelja, i za videostream. Preuzmi WireGuard konfiguracijsku datoteku (.conf) od svog pružatelja i odaberi je ovdje. Ključ se sprema šifrirano i nikad se ne prikazuje. Nema kill-switcha: ako veza pukne, promet se nastavlja bez VPN-a. Nije provjereno radi li VPN na tvom uređaju.
 WireGuard-Datei auswählen¦Odaberi WireGuard datoteku
 Andere Datei auswählen¦Odaberi drugu datoteku
 VPN verbunden¦VPN povezan
@@ -1694,7 +1691,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦Neispr
 DNS speichern¦Sačuvaj DNS
 DNS testen¦Testiraj DNS
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Povezuje uređaj preko WireGuarda sa serverom tvog VPN dobavljača, i za video-stream. Preuzmi WireGuard konfiguracioni fajl (.conf) od svog dobavljača i izaberi ga ovde. Ključ se čuva šifrovano i nikad se ne prikazuje. Nema kill-switcha: ako veza pukne, saobraćaj se nastavlja bez VPN-a. Nije proveren rad VPN-a na tvom uređaju.
 WireGuard-Datei auswählen¦Izaberi WireGuard fajl
 Andere Datei auswählen¦Izaberi drugi fajl
 VPN verbunden¦VPN povezan
@@ -2145,7 +2141,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦No vá
 DNS speichern¦Guardar DNS
 DNS testen¦Probar DNS
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Conecta el dispositivo mediante WireGuard con el servidor de tu proveedor de VPN, también para el flujo de vídeo. Descarga de tu proveedor un archivo de configuración de WireGuard (.conf) y elígelo aquí. La clave se guarda cifrada y nunca se muestra. No hay kill switch: si la conexión se corta, el tráfico sigue sin VPN. No se ha comprobado si la VPN funciona en tu dispositivo.
 WireGuard-Datei auswählen¦Elegir archivo de WireGuard
 Andere Datei auswählen¦Elegir otro archivo
 VPN verbunden¦VPN conectada
@@ -2601,7 +2596,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦Invali
 DNS speichern¦Enregistrer le DNS
 DNS testen¦Tester le DNS
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Connecte l’appareil via WireGuard au serveur de ton fournisseur VPN, y compris pour le flux vidéo. Télécharge chez ton fournisseur un fichier de configuration WireGuard (.conf) et choisis-le ici. La clé est enregistrée chiffrée et n’est jamais affichée. Pas de kill-switch : si la connexion coupe, le trafic continue sans VPN. Le fonctionnement du VPN sur ton appareil n’a pas été vérifié.
 WireGuard-Datei auswählen¦Choisir un fichier WireGuard
 Andere Datei auswählen¦Choisir un autre fichier
 VPN verbunden¦VPN connectée
@@ -3058,7 +3052,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦Non va
 DNS speichern¦Salva DNS
 DNS testen¦Prova DNS
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Collega il dispositivo tramite WireGuard al server del tuo fornitore VPN, anche per il flusso video. Scarica dal fornitore un file di configurazione WireGuard (.conf) e scegline uno qui. La chiave è memorizzata cifrata e non viene mai mostrata. Non c’è kill switch: se la connessione cade, il traffico continua senza VPN. Non è stato verificato se la VPN funziona sul tuo dispositivo.
 WireGuard-Datei auswählen¦Scegli file WireGuard
 Andere Datei auswählen¦Scegli un altro file
 VPN verbunden¦VPN connessa
@@ -3523,7 +3516,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦Ongeld
 DNS speichern¦DNS opslaan
 DNS testen¦DNS testen
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Verbindt het apparaat via WireGuard met de server van je VPN-aanbieder, ook voor de videostream. Download bij je aanbieder een WireGuard-configuratiebestand (.conf) en kies het hier. De sleutel wordt versleuteld opgeslagen en nooit getoond. Er is geen kill-switch: valt de verbinding weg, dan loopt het verkeer door zonder VPN. Niet gecontroleerd of de VPN op jouw apparaat werkt.
 WireGuard-Datei auswählen¦WireGuard-bestand kiezen
 Andere Datei auswählen¦Ander bestand kiezen
 VPN verbunden¦VPN verbonden
@@ -3784,7 +3776,6 @@ Ungültig: eine IP-Adresse wie 1.1.1.1 oder eine https-Adresse eingeben.¦غير
 DNS speichern¦حفظ DNS
 DNS testen¦اختبار DNS
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦يربط الجهاز عبر WireGuard بخادم مزوّد VPN الخاص بك، بما في ذلك بث الفيديو. نزّل ملف إعداد WireGuard ‏(.conf) من مزوّدك واختره هنا. يُحفظ المفتاح مشفّراً ولا يُعرض أبداً. لا يوجد مفتاح إيقاف (kill switch): إذا انقطع الاتصال يستمر المرور بلا VPN. لم يُتحقق مما إذا كان VPN يعمل على جهازك.
 WireGuard-Datei auswählen¦اختر ملف WireGuard
 Andere Datei auswählen¦اختر ملفاً آخر
 VPN verbunden¦VPN متصل

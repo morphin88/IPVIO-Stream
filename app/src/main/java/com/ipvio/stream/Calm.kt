@@ -15,6 +15,12 @@ object Calm {
     @Volatile var keyCount = 0L
         private set
 
+    /** T-727: touches so far; background work does not wait for them. */
+    @Volatile var touchCount = 0L
+        private set
+
+    fun onTouch() { touchCount++ }
+
     /** T-318b: uptime of the last key press (0 = none yet). */
     fun lastKeyUptime(): Long = lastKeyMs
 

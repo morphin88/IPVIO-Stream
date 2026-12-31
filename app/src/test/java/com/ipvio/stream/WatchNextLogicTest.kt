@@ -100,7 +100,7 @@ class WatchNextLogicTest {
     @Test
     fun mainActivityTakesACardWhileTheAppIsRunning() {
         val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
-        val main = manifest.substringAfter("android:name=\".MainActivity\"").substringBefore("<intent-filter>")
+        val main = manifest.substringAfter("android:name=\".AppActivity\"").substringBefore("/>")
         assertTrue(main.contains("android:launchMode=\"singleTop\""))
     }
 }

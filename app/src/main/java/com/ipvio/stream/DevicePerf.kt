@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import coil.Coil
 import coil.ImageLoader
 import coil.memory.MemoryCache
@@ -54,5 +55,16 @@ object DevicePerf {
         .allowRgb565(true)
         .bitmapFactoryMaxParallelism(profile.decoders)
         .crossfade(false)
+        // T-737: the loader's own client with the gate of the kill switch; while blocked, stored pictures are read without asking
+        .okHttpClient { NetGate.imageClient }
+        .components {
+            add(coil.intercept.Interceptor { chain ->
+                val data = chain.request.data.toString()
+                val web = data.startsWith("http", ignoreCase = true)
+                if (web && NetGate.blocked && NetGate.blocks(data.toHttpUrlOrNull()?.host))
+                    chain.proceed(chain.request.newBuilder().networkCachePolicy(coil.request.CachePolicy.DISABLED).build())
+                else chain.proceed(chain.request)
+            })
+        }
         .build()
 }

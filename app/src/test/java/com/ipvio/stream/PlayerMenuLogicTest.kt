@@ -33,7 +33,7 @@ class PlayerMenuLogicTest {
         val plain = PlayerMenuLogic.live(subtitles = false, quality = false, lastChannel = false, seekable = false, speed = false)
         assertEquals(
             listOf(PlayerMenuLogic.TRACKS, PlayerMenuLogic.AV_DELAY, PlayerMenuLogic.ASPECT, PlayerMenuLogic.SECOND, PlayerMenuLogic.SLEEP,
-                PlayerMenuLogic.CLOCK, PlayerMenuLogic.TECH, PlayerMenuLogic.EXTERNAL),
+                PlayerMenuLogic.CLOCK, PlayerMenuLogic.FIELD, PlayerMenuLogic.ARRANGE, PlayerMenuLogic.TECH, PlayerMenuLogic.EXTERNAL),
             plain
         )
         val all = PlayerMenuLogic.live(subtitles = true, quality = true, lastChannel = true, seekable = true, speed = true)

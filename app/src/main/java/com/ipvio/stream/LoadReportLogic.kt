@@ -13,6 +13,8 @@ object LoadReportLogic {
             .append(live).append(" live, ").append(movies).append(" movies, ").append(series).append(" series")
         if (r.episodes > 0) sb.append(" (from ").append(r.episodes).append(" series entries)")
         val left = ArrayList<String>()
+        // T-731: first, so a line cut off at the end still says it
+        if (r.leftOut > 0) left.add("${r.leftOut} by the content choice of the playlist")
         if (r.separators > 0) left.add("${r.separators} divider lines")
         if (r.hiddenLang > 0) left.add("${r.hiddenLang} by the language filter (" + hiddenLangs.sorted().joinToString(",") + ")")
         if (r.hiddenMode > 0) left.add("${r.hiddenMode} by the content mode of the playlist")

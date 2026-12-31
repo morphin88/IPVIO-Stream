@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.upstream.Allocator
  * @param byteLimit byte limit given to the delegate, or -1 when it has none.
  * @param minBufferUs T-379e: the delegate's minimum buffer (playout time); 0 = no byte limit raise.
  * @param maxHeapBytes T-379e: the Java heap limit, caps the raise ([BufferTuneLogic.heapCap]).
+ * @param backBufferUs T-672: the delegate's back buffer; live channels do not keep one ([BackBufferSourceFactory]).
  */
 @OptIn(UnstableApi::class)
 class OnDemandLoadControl(
@@ -34,11 +35,23 @@ class OnDemandLoadControl(
     private val maxBufferUs: Long,
     private val byteLimit: Int,
     private val minBufferUs: Long = 0L,
-    private val maxHeapBytes: Long = 0L
+    private val maxHeapBytes: Long = 0L,
+    val backBufferUs: Long = 0L
 ) : LoadControl {
     /** T-379e: bitrate the selected audio and video tracks announce (0 = none); set per stream by [onTracksSelected]. */
     @Volatile private var announcedBps = 0L
     @Volatile private var raiseNoted = false
+
+    /**
+     * T-719: for the diagnostics report (read by [PlaybackSummary]): the app's byte limit in force (0 = none of its own, then
+     * Media3's applies), and the most playout time buffered so far with the bitrate seen there.
+     */
+    @Volatile var reportLimitBytes = 0L
+        private set
+    @Volatile var reportMostUs = 0L
+        private set
+    @Volatile var reportBps = 0L
+        private set
 
     /** Written by the main thread, read by the playback thread. */
     @Volatile private var onDemand = false
@@ -61,9 +74,15 @@ class OnDemandLoadControl(
         preview = on
     }
 
+    val isOnDemand: Boolean get() = onDemand
+
+    /** T-719: a movie or an episode, not live and not from the archive: only those get the larger read-ahead ([ReadAhead]). */
+    @Volatile var isMovie = false
+
     /** Movie, episode or catch-up show (true) or live channel (false). Set before the stream is opened. */
     fun setOnDemand(on: Boolean) {
         onDemand = on
+        if (!on) isMovie = false
     }
 
     override fun onPrepared(playerId: PlayerId) {
@@ -80,6 +99,7 @@ class OnDemandLoadControl(
                 .filter { MimeTypes.isVideo(it.sampleMimeType) || MimeTypes.isAudio(it.sampleMimeType) }.map { it.bitrate }
         )
         raiseNoted = false
+        reportLimitBytes = byteLimit.coerceAtLeast(0).toLong(); reportMostUs = 0L; reportBps = 0L   // T-719
         delegate.onTracksSelected(parameters, trackGroups, trackSelections)
     }
 
@@ -98,15 +118,27 @@ class OnDemandLoadControl(
                 parameters.bufferedDurationUs, delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong(), previewMaxUs, previewMaxBytes
             )
         ) return false
+        if (parameters.bufferedDurationUs > reportMostUs) noteForReport(parameters)   // T-719: reads only
         val load = delegate.shouldContinueLoading(parameters)
         if (load || preview || minBufferUs <= 0L || byteLimit <= 0) return load
         // T-379e: the delegate stopped at its byte limit; a high bitrate stream may not have its minimum seconds yet, so loading goes on up to the raised limit
         val allocated = delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong()
-        val bps = BufferTuneLogic.bitrateBps(announcedBps, BufferTuneLogic.measuredBps(allocated, parameters.bufferedDurationUs))
-        val limit = BufferTuneLogic.limit(byteLimit, minBufferUs, bps, maxHeapBytes)
+        // T-672: the allocated bytes include the back buffer, and the raise must not take the minimum ahead away from it
+        val back = PlayerFocusBufferLogic.heldBackUs(onDemand, backBufferUs, parameters.playbackPositionUs)
+        val bps = BufferTuneLogic.bitrateBps(announcedBps, BufferTuneLogic.measuredBps(allocated, parameters.bufferedDurationUs + back))
+        val limit = BufferTuneLogic.limit(byteLimit, minBufferUs + back, bps, maxHeapBytes)
         val go = BufferTuneLogic.keepLoading(false, parameters.bufferedDurationUs, minBufferUs, allocated, limit)
+        if (go && limit > byteLimit) reportLimitBytes = limit   // T-719
         if (go && !raiseNoted && limit > byteLimit) { raiseNoted = true; Diag.note(BufferTuneLogic.line(limit, bps)) }
         return go
+    }
+
+    /** T-719: a new most for the report line; nothing here changes what is loaded. */
+    private fun noteForReport(parameters: LoadControl.Parameters) {
+        val allocated = delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong()
+        val back = PlayerFocusBufferLogic.heldBackUs(onDemand, backBufferUs, parameters.playbackPositionUs)
+        reportMostUs = parameters.bufferedDurationUs
+        reportBps = BufferTuneLogic.bitrateBps(announcedBps, BufferTuneLogic.measuredBps(allocated, parameters.bufferedDurationUs + back))
     }
 
     override fun shouldContinuePreloading(playerId: PlayerId, timeline: Timeline, mediaPeriodId: MediaPeriodId, bufferedDurationUs: Long): Boolean =

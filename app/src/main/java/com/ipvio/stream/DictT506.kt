@@ -9,7 +9,6 @@ fun loadT506Texts() {
 }
 
 val DictT506 = """
-Technische Infos¦Technical info¦Teknik bilgiler¦Tehničke informacije¦Tehničke informacije¦Tehničke informacije¦Información técnica¦Infos techniques¦Info tecniche¦Technische info¦معلومات تقنية¦Informacje techniczne¦技术信息¦Informações técnicas¦מידע טכני¦Технічні відомості
 Endzeit ein/aus¦End time on/off¦Bitiş saati aç/kapat¦Vrijeme kraja uklj./isklj.¦Vrijeme završetka uklj./isklj.¦Vreme kraja uklj./isklj.¦Hora de fin sí/no¦Heure de fin oui/non¦Ora di fine sì/no¦Eindtijd aan/uit¦وقت الانتهاء تشغيل/إيقاف¦Godzina zakończenia wł./wył.¦结束时间开/关¦Hora de término ligar/desligar¦שעת סיום הפעלה/כיבוי¦Час завершення увімк./вимк.
 Untertitel ein/aus¦Subtitles on/off¦Altyazı aç/kapat¦Titlovi uklj./isklj.¦Titlovi uklj./isklj.¦Titlovi uklj./isklj.¦Subtítulos sí/no¦Sous-titres oui/non¦Sottotitoli sì/no¦Ondertiteling aan/uit¦الترجمة تشغيل/إيقاف¦Napisy wł./wył.¦字幕开/关¦Legendas ligar/desligar¦כתוביות הפעלה/כיבוי¦Субтитри увімк./вимк.
 Nächste Tonspur¦Next audio track¦Sonraki ses parçası¦Sljedeći zvučni zapis¦Sljedeći zvučni zapis¦Sledeći audio zapis¦Siguiente pista de audio¦Piste audio suivante¦Traccia audio successiva¦Volgende audiotrack¦المسار الصوتي التالي¦Następna ścieżka dźwiękowa¦下一个音轨¦Próxima faixa de áudio¦רצועת השמע הבאה¦Наступна звукова доріжка

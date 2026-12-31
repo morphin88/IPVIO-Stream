@@ -22,6 +22,7 @@ class DriveBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         val c = applicationContext
         DriveSync.init(c)
         if (!DriveSync.available() || !DriveSync.connected || !DriveSync.autoBackup(c)) return Result.success()
+        if (NetGate.blocked) return Result.retry()   // T-737: later, as without a network
         val pass = DriveSync.passphrase(c)?.takeIf { SyncLogic.validPassphrase(it) }
         val text = withContext(Dispatchers.IO) { Backup.exportSync(c, pass) }
         if (text == null) { DriveSync.setAutoError(c, "Backup could not be created"); return Result.success() }

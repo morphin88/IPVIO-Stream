@@ -4,6 +4,40 @@ package com.ipvio.stream
 const val FAV_CAT = "#FAV"
 /** T-632: the category of the channels the provider added ("NEW" is the row "New channel list"). */
 const val NEW_CAT = "#NEW"
+/** Internal rows of the Live TV category column: '#' prefix like [FAV_CAT] and [NEW_CAT], so provider category names do not collide. */
+const val LIVE_PL = "#PL"
+const val LIVE_HOME = "#HOME"
+const val LIVE_GUIDE = "#GUIDE"
+const val LIVE_SEARCH = "#SEARCH"
+const val LIVE_MULTI = "#MULTI"
+const val LIVE_REC = "#REC"
+const val LIVE_NEW_ROW = "#NEWLIST"
+const val LIVE_ALL = "#ALL"
+const val LIVE_HIDDEN = "#HIDDEN"
+/** Prefix of a provider group row key in the Live TV category column when its name is a reserved key. */
+const val LIVE_GROUP_ESCAPE = "#G:"
+
+/** The provider group name of a Live TV category row key (inverse of [liveGroupKey]). */
+fun liveGroupName(k: String): String = if (k.startsWith(LIVE_GROUP_ESCAPE)) k.removePrefix(LIVE_GROUP_ESCAPE) else k
+
+/** Row key of the provider group [g] in the Live TV category column: the name itself, or escaped when it is a reserved key. */
+fun liveGroupKey(g: String): String =
+    if (g.startsWith("#") || g in LIVE_OLD_ROWS || g.startsWith(ChannelListLogic.PREFIX) || LiveGenre.isGenreKey(g)) LIVE_GROUP_ESCAPE + g else g
+
+/** Whether the Live TV category row key [k] stands for a provider group (not an internal row, genre row or own list). */
+fun liveIsGroupKey(k: String): Boolean = liveGroupKey(liveGroupName(k)) == k
+
+/** The keys internal rows had in older versions. A provider group with such a name is escaped, so a remembered "ALL" is always the old row. */
+private val LIVE_OLD_ROWS = mapOf(
+    "PL" to LIVE_PL, "HOME" to LIVE_HOME, "GUIDE" to LIVE_GUIDE, "SEARCH" to LIVE_SEARCH, "MULTI" to LIVE_MULTI,
+    "REC" to LIVE_REC, "NEW" to LIVE_NEW_ROW, "ALL" to LIVE_ALL, "HIDDEN" to LIVE_HIDDEN
+)
+
+/** The remembered Live TV row of an older version (internal rows without '#'): maps it to the current row key. */
+fun liveSelFromOld(k: String): String = LIVE_OLD_ROWS[k] ?: k
+
+/** T-700: the category "Events by time". */
+const val EVENTS_CAT = "#EVENTS"
 
 /** Own channel list: name and channels in own order (channel IDs as with the favorites). */
 data class ChList(val id: Int, val name: String, val ids: List<String>)

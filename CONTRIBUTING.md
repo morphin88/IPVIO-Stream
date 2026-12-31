@@ -7,6 +7,7 @@ Everything in the repository is in English: code, comments, commit messages, pul
 - Start feature and fix branches from `dev`; open pull requests into `dev`.
 - `main` is for releases only. It changes through a merge commit from `dev` ("Create a merge commit", not squash).
 - No force pushes to `main` or `dev`.
+- Only `main`, `dev` and `gh-pages` are permanent. Delete every other branch, on GitHub and locally, as soon as its work is finished (CLAUDE.md section 16).
 
 ## One task, one problem
 

@@ -74,6 +74,25 @@ class ColourKeyLogicTest {
         assertFalse(B(A.CHANNEL, "x").empty)
     }
 
+    @Test fun the_choice_list_of_the_phone_is_sorted_by_topic() {
+        val groups = ColourKeyLogic.GROUPS
+        assertEquals(listOf("Player", "Live TV", "Filme und Serien", "Allgemein"), groups.map { it.de })
+        // Every binding stands in exactly one group: the plain actions, one channel, both category pages, one category
+        val all = groups.flatMap { it.entries }
+        assertEquals(all.size, all.toSet().size)
+        assertEquals(A.entries.filter { !it.needsArg && it != A.NONE }.map { it.id }.toSet() + setOf("ch:", "cats:m", "cats:s", "cat:"), all.toSet())
+        // Everything for the running player is in the group "Player", "Surprise me" with the movies
+        assertTrue(groups[0].entries.containsAll(A.entries.filter { it.player }.map { it.id }))
+        assertTrue("surprise" in groups[2].entries)
+    }
+
+    @Test fun technical_info_can_pop_up_or_stay() {
+        // The stored id of the former action stays, so an assigned key keeps working
+        assertEquals("pinfo", A.PLAYER_INFO.id)
+        assertTrue(A.PLAYER_INFO.player && A.PLAYER_INFO_STAY.player)
+        assertTrue(ColourKeyLogic.INFO_POPUP_MS in 5_000L..10_000L)
+    }
+
     @Test fun area_actions_open_menu_areas() {
         assertEquals(MenuLogic.FAVS, ColourKeyLogic.tabOf(A.FAVORITES))
         assertEquals(3, ColourKeyLogic.tabOf(A.LIVE))

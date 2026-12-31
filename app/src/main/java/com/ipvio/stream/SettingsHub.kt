@@ -117,11 +117,13 @@ internal val SETTING_HITS = listOf(
     SettingHit("Standard-Ansicht", 2, "raster kino liste grid cinema", "Standard-Ansicht"),
     SettingHit("Titel pro Zeile", 2, "raster spalten kino grid columns"),
     SettingHit("Standardsortierung", 2, "sortierung sort", "Standardsortierung"),
+    SettingHit("Serienseite", 2, "", "Serienseite"),   // T-717
     SettingHit("Ansicht der Kategorien", 2, "kategorien kacheln liste", "Ansicht der Kategorien"),
     SettingHit("Seitenleiste (links, rechts, oben)", 4, "sidebar menü", "Position"),
     SettingHit("Schriftgröße der ganzen App", 3, "text schrift font", "Schriftgröße"),
     SettingHit("Farbthema", 3, "theme farbe color design", "Farbthema"),
     SettingHit("Eigene Farben", 3, "farbe color", "Eigene Farben"),
+    SettingHit("App-Symbol", 3, "icon logo launcher banner startbildschirm", "App-Symbol"),   // T-740
     SettingHit("Anzeigegröße", 3, "größe skalierung scale size", "Anzeigegröße"),
     SettingHit("Animationen", 3, "bewegung motion", "Animationen"),
     SettingHit("Fokus", 3, "fokus focus markierung weiß akzent umrandung rahmen", "Fokus"),
@@ -134,8 +136,11 @@ internal val SETTING_HITS = listOf(
     SettingHit("Stream-Info am Start", 5, "player info technik", SettingsTabLogic.PLAYBACK),
     SettingHit("Intro überspringen", 5, "serie intro", SettingsTabLogic.INTRO),
     SettingHit("Nächste Folge automatisch", 5, "serie autoplay folge", SettingsTabLogic.INTRO),
+    SettingHit("Nach drei Folgen nachfragen", 5, "serie folge schlafen sleep", SettingsTabLogic.INTRO),   // T-727
+    SettingHit("Nächste Folge vorab laden", 5, "serie folge preload", SettingsTabLogic.INTRO),
     SettingHit("Uhrzeit im Bild (Player)", 5, "player clock", SettingsTabLogic.CLOCK),
     SettingHit("Puffer bei langsamem Internet", 5, "buffer netz", SettingsTabLogic.BUFFER),
+    SettingHit("Größeres Vorauslesen für Filme (Beta)", 5, "buffer netz", SettingsTabLogic.BUFFER),   // T-719
     SettingHit("Bildrate anpassen", 5, "fps framerate", SettingsTabLogic.BUFFER),
     SettingHit("Untertitel-Stil", 6, "untertitel subtitles cc", SettingsTabLogic.SUB_STYLE),
     SettingHit("Ton und Sprachen der Spur", 6, "audio ton sprache", SettingsTabLogic.SOUND),
@@ -147,8 +152,21 @@ internal val SETTING_HITS = listOf(
     SettingHit("TV-Programm (EPG)", 8, "live guide programm epg", SettingsTabLogic.GUIDE),
     SettingHit("Genre-Kategorien in Live TV", 8, "live tv kategorie", SettingsTabLogic.CHANNELS),
     SettingHit("Senderzeilen", 8, "live sender zeilen", SettingsTabLogic.CHANNELS),
+    SettingHit("Kartenstil", 8, "live sender karten farbe", SettingsTabLogic.CHANNELS),   // T-682
+    SettingHit("Freie Senderdaten nutzen", 8, "live sender genre erwachsene iptv-org", SettingsTabLogic.CHANNELS),   // T-712
+    SettingHit("Senderlogos ergänzen", 8, "live sender logo bild iptv-org", SettingsTabLogic.CHANNELS),   // T-703
+    SettingHit("Uhrzeiten aus Sendernamen lesen", 8, "live sender event sport uhrzeit zeitzone ppv", SettingsTabLogic.CHANNELS),   // T-700
     SettingHit("Rückspulzeit", 8, "timeshift puffer stunden usb speicher", SettingsTabLogic.REWIND),   // T-527
     SettingHit("Player-Tasten (Live TV)", 8, "player tasten knöpfe buttons live score overlay reihenfolge", SettingsTabLogic.CONTROLS),
+    SettingHit("Tasten anordnen", 8, "", SettingsTabLogic.CONTROLS),   // T-716
+    SettingHit("Fernbedienung", 0, "", SettingsTabLogic.REMOTE),   // T-715
+    SettingHit("„Zuletzt gesehen“ zeigen", 8, "zuletzt gesehen recent sender reihe", SettingsTabLogic.CONTROLS),   // T-724
+    SettingHit("Position der Tasten", 8, "", SettingsTabLogic.CONTROLS),   // T-714
+    SettingHit("Automatische Erinnerungen", 8, "", SettingsTabLogic.REMINDERS),   // T-713
+    SettingHit("Eigene Server", 9, "", SettingsTabLogic.SERVERS),
+    SettingHit("Jellyfin", 9, "", SettingsTabLogic.SERVERS),
+    SettingHit("Tvheadend", 9, "", SettingsTabLogic.SERVERS),
+    SettingHit("Netzwerkfreigabe (WebDAV)", 9, "", SettingsTabLogic.SERVERS),
     SettingHit("Playlists verwalten", 9, "playlist liste", SettingsTabLogic.LISTS),
     SettingHit("Staffeln zusammenfassen", 9, "serien staffel", SettingsTabLogic.LISTS),
     SettingHit("Playlists automatisch aktualisieren", 9, "refresh update aktualisieren", SettingsTabLogic.REFRESH),
@@ -160,6 +178,7 @@ internal val SETTING_HITS = listOf(
     SettingHit("PIN", 12, "pin passwort jugendschutz"),
     SettingHit("Inhalte ab 18", 12, "adult erwachsene jugendschutz"),
     SettingHit("Cache und Speicher", 13, "cache speicher storage"),
+    SettingHit("Inkognito-Modus", 13, "", "Verlauf"),
     SettingHit("Sicherung erstellen", SettingsNav.BACKUP, "backup sicherung"),
     SettingHit("Sicherung wiederherstellen", SettingsNav.BACKUP, "backup restore einspielen"),
     SettingHit("Google Drive", SettingsNav.BACKUP, "drive cloud google sync", BackupFlowLogic.TAB_DRIVE),
@@ -170,6 +189,7 @@ internal val SETTING_HITS = listOf(
     SettingHit("Startseite anpassen (Reihen und Widgets)", 17, "home startseite reihen"),
     SettingHit("Einfacher Modus", StudioLogic.BOOMER, "boomer senioren eltern großeltern große kacheln"),
     SettingHit("Sports Hub", 18, "sport liga"),
+    SettingHit("Football-Spielfeld", 18, ""),   // T-713
     SettingHit("Sports Hub anpassen", 18, "sport reiter abschnitte dichte reihenfolge übersicht start-reiter anpassen", SPORT_STUDIO_ROW),
     SettingHit("Update-Prüfung", SettingsNav.UPDATES, "update version"),
     SettingHit("Automatisch nach Updates suchen", SettingsNav.UPDATES, "update glocke"),
@@ -700,6 +720,28 @@ internal fun SelectRow(label: String, value: String, options: List<String>, sele
     }
 }
 
+/** T-715: a row that opens a window: name on the left, what is set below it (both already translated). */
+@Composable
+internal fun KeyMapRow(name: String, value: String, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val focus = focusColors()
+    val shape = RoundedCornerShape(DS.RadiusKey)
+    val m = settingsMetrics()
+    FocusInkScope(f) {
+        Row(
+            Modifier.fillMaxWidth().widthIn(max = m.rowMaxWidth.dp).clip(shape).background(focusFill(f, Surf)).focusOutline(f, shape)
+                .border(DS.Line, if (f) focus.line else Color.Transparent, shape)
+                .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick).heightIn(min = touchMin())
+                .padding(horizontal = 18.dp, vertical = m.selectPadV.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(raw = true, text = name, color = if (f) focus.text else Color.White, fontSize = m.rowTitle.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.widthIn(min = 120.dp))
+            Text(raw = true, text = value, color = if (f) focus.text else Accent2, fontSize = m.rowTitle.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            AppIcon(AIcon.Right, if (f) focus.text else Muted, size = 18.dp)
+        }
+    }
+}
+
 @Composable
 private fun RegionPage(ctx: Context) {
     val langOpts = listOf("Automatisch (Gerät)") + I18nCore.NATIVE
@@ -729,7 +771,7 @@ private fun ParentalPage(ctx: Context, onExit: () -> Unit) {
     // Counting via regex over all titles: in the background, not while drawing
     val src = PlaylistStore.channels
     val hideNow = Parental.hideAdult
-    val hiddenCount by produceState(0, Parental.version, src, hideNow, PlaylistStore.dbKey) {
+    val hiddenCount by produceState(0, Parental.version, src, hideNow, PlaylistStore.dbKey, ChannelData.version) {
         value = if (hideNow) 0 else withContext(Dispatchers.IO) { adultCount(ctx, src) }
     }
     when (step) {
@@ -771,6 +813,7 @@ private fun ParentalPage(ctx: Context, onExit: () -> Unit) {
                 "Zeigt Titel und Sender für Erwachsene nie in den Reihen der Startseiten (Start, Filme, Serien), auch nicht unter „Zuletzt geschaut“ oder „Weiter schauen“. In Live TV, in den Kategorien und in der Suche bleiben sie erreichbar.",
                 Parental.homeHide
             ) { Parental.setHomeHide(ctx, it) }
+            ChannelDataRow(ctx)   // T-712
             PrivateCatsSection(ctx)
             SectionTitle("PIN")
             SettingBox {
@@ -870,6 +913,7 @@ private fun GeneralPage(ctx: Context) {
     DnsSection(ctx)
     VpnSection(ctx)
     }
+    if (tab == 4) RemoteKeysSection(ctx)   // T-715
     }
 }
 
@@ -899,6 +943,8 @@ private fun StoragePage(ctx: Context, openDownloads: () -> Unit) {
     Text("Gesamt: " + SettingsLogic.fmtBytes(sizes.sum()), color = Accent2, fontSize = 15.sp)
     }
     if (tab == 1) {
+    // T-720
+    ToggleRow("Inkognito-Modus", "Solange er an ist, merkt sich die App nichts: kein Verlauf, kein „Weiterschauen“, keine Gesehen-Markierung, keine Suchbegriffe. Er endet, wenn du ihn ausschaltest oder die App beendest.", Incognito.on) { Incognito.set(it) }
     SettingBox {
         Hint("Meine Liste und Favoriten bleiben immer erhalten.")
         PillRow {
@@ -944,6 +990,12 @@ private fun PlayerPage(ctx: Context) {
     }
     ToggleRow("Nächste Folge automatisch", "Startet die nächste Folge nach dem Abspann von selbst.", AppSettings.autoNext) {
         AppSettings.setPlayerExtra(ctx, it, AppSettings.hideSec, AppSettings.showEndTime, AppSettings.autoSkipIntro)
+    }
+    if (AppSettings.autoNext) ToggleRow("Nach drei Folgen nachfragen", "Laufen drei Folgen nacheinander, ohne dass du eine Taste drückst, fragt der Player vor der nächsten, ob du noch schaust.", AppSettings.stillWatching) {
+        AppSettings.setStillWatching(ctx, it)
+    }
+    ToggleRow("Nächste Folge vorab laden", "Lädt die nächste Folge kurz vor dem Ende, sobald die laufende vollständig geladen ist. Dann startet sie fast ohne Wartezeit. Nicht bei Portal-Zugängen (Stalker).", AppSettings.preloadNext) {
+        AppSettings.setPreloadNext(ctx, it)
     }
     ToggleRow("Abspann automatisch überspringen", "Startet die nächste Folge, sobald der Abspann beginnt. Geht nur, wenn für die Serie Abspann-Zeiten bekannt sind (TheIntroDB); sonst bleibt es beim Hinweis in den letzten 30 Sekunden.", AppSettings.autoSkipOutro) {
         AppSettings.setAutoOutro(ctx, it)
@@ -1015,6 +1067,13 @@ private fun PlayerPage(ctx: Context) {
     SelectRow("Puffer (bei langsamem Internet)", bufNames[AppSettings.bufferMode], bufNames, AppSettings.bufferMode, help = listOf("Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe ${AppSettings.bufferLearned}). Gilt ab dem nächsten gestarteten Titel.")) { AppSettings.setBufferMode(ctx, it) }
     // T-222: playback tuning (new keys in ipvio_playback; the defaults keep the old behaviour)
     PlaybackPrefs.init(ctx)
+    // T-719 (#586): off by default; on a device without the memory for it the text says so
+    ToggleRow(
+        "Größeres Vorauslesen für Filme (Beta)",
+        if (ReadAhead.supported(ctx)) "Lädt Filme und Folgen weiter im Voraus in den Arbeitsspeicher, bis zu 128 MB zusätzlich. Das kann Aussetzer überbrücken, wenn Leitung oder Anbieter kurz langsam sind. Ist die Leitung dauerhaft zu langsam, hilft es nicht. Nicht für Live TV und Archiv. Gilt ab dem nächsten gestarteten Titel."
+        else "Auf diesem Gerät ohne Wirkung: Dafür braucht es mindestens Android 8.1 und mehr als 3 GB Arbeitsspeicher.",
+        PlaybackPrefs.readAhead
+    ) { PlaybackPrefs.setReadAhead(ctx, it) }
     val retryNames = listOf("Weniger – schneller aufgeben", "Normal", "Mehr – länger versuchen")
     SelectRow("Automatische Neuversuche", retryNames[PlaybackPrefs.retryLevel], retryNames, PlaybackPrefs.retryLevel, help = listOf("Wie oft der Player nach einem Verbindungsfehler selbst neu startet, bevor er eine Meldung zeigt oder eine andere Quelle nimmt: Filme und Serien 1, 3 oder 6 Mal, Live TV 20, 50 oder 100 Mal. „Mehr“ hilft bei Anbietern, die oft kurz abbrechen; „Weniger“ zeigt einen Fehler schneller.")) { PlaybackPrefs.setRetryLevel(ctx, it) }
     ToggleRow("Live-Vorschau auf der Startseite", "Spielt einen markierten Sender auf der Startseite ohne Ton im großen Bild. Das braucht eine zweite Verbindung zum Anbieter und etwas Arbeitsspeicher. Aus: nur das letzte Standbild oder das Logo.", PlaybackPrefs.homePreview) {
@@ -1347,7 +1406,7 @@ private fun adultCount(c: Context, src: List<Item>): Int {
         n += found
         fromDb.add(k)
     }
-    return n + src.count { it.kind !in fromDb && ParentalLogic.isAdult(it.group, it.title) }
+    return n + src.count { it.kind !in fromDb && ParentalLogic.isAdult(it) }
 }
 
 /** Unsaved "ignore" switches of the filter page, shared by both sections. */
@@ -1642,6 +1701,8 @@ private fun LivePage(ctx: Context) {
         }
     }
     // T-153: own guide as fallback or first, guide logos, own choice per channel
+    GuideShiftSection(ctx)
+    PublicGuideSection(ctx)
     ToggleRow("Eigenen TV-Guide zuerst verwenden", "Aus: das Programm des Anbieters zuerst, dein TV-Guide füllt nur die Lücken. An: dein TV-Guide zuerst.", Xmltv.ownFirst) {
         Xmltv.setOwnFirst(ctx, it)
         Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels, force = true)
@@ -1652,9 +1713,17 @@ private fun LivePage(ctx: Context) {
     }
     if (tab == 1) {
     ToggleRow("Genre-Kategorien in Live TV", "Sport, Filme, Dokumentationen, Kinder, Nachrichten und Musik stehen vor den Kategorien deines Anbieters. Aus = nur die Kategorien deines Anbieters, in seiner Reihenfolge, direkt nach „Alle Sender“.", LiveSettings.genres) { LiveSettings.setGenres(ctx, it) }
+    ChannelDataRow(ctx)   // T-712
     ToggleRow("Sender-Qualitäten bündeln", SettingsTouchLogic.hint(isTouch(), SettingsTouchLogic.BUNDLE_TV), General.bundleLive) { General.setBundleLive(ctx, it) }
+    // T-718 (#612): off by default
+    if (General.bundleLive) ToggleRow("Qualitäten aus allen Kategorien", "Das Menü eines Senders zeigt seine Qualitäten aus allen Kategorien, nicht nur aus der geöffneten. Ausgeblendete und private Kategorien zählen nicht mit.", General.bundleAll) { General.setBundleAll(ctx, it) }
     val rowSizes = listOf("Klein", "Normal", "Groß")
     SelectRow("Senderzeilen", rowSizes[General.channelRowSize], rowSizes, General.channelRowSize, help = listOf("Kleinere Zeilen zeigen mehr Sender auf einmal, das hilft auf großen Fernsehern. Größere Zeilen lassen sich aus der Ferne leichter lesen.")) { General.setChannelRowSize(ctx, it) }
+    val cardStyles = listOf("Normal", "Farbig")
+    val cardStyle = if (LiveSettings.cardColors) 1 else 0
+    SelectRow("Kartenstil", cardStyles[cardStyle], cardStyles, cardStyle, help = listOf("Farbig: Jede Senderkarte auf der Startseite von Live TV hat hinter dem Logo eine eigene Farbe. Normal: schlichte Karten.")) { LiveSettings.setCardColors(ctx, it == 1) }
+    EventNamesSection(ctx)
+    ChannelLogosSection(ctx)
     SettingBox {
         Text("Favoriten: ${Library.favs.size} Sender · ${CatFavs.list.size} Kategorien", color = Color.White, fontSize = settingsMetrics().rowTitle.sp, fontWeight = FontWeight.SemiBold)
         Hint(SettingsTouchLogic.hint(isTouch(), SettingsTouchLogic.FAVS_TV))
@@ -1723,6 +1792,15 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
                 PlaylistStore.typeCounts(ctx, pl.url)?.let { t ->
                     Text(PlaylistCountLogic.summary(t, Lang.tr("Live TV"), Lang.tr("Filme"), Lang.tr("Serien")), color = Muted, fontSize = 15.sp, maxLines = 1)
                 }
+                // T-731: what the content choice hides, so missing titles have a visible reason
+                val out by produceState<Pair<Int, Int>?>(null, pl.url, PlaylistStore.loading, PlaylistStore.reloadingOther, PlaylistStore.rechooseAsk, PlaylistStore.channels.size) {
+                    value = withContext(Dispatchers.IO) { PlaylistStore.leftOut(ctx, pl.url) }
+                }
+                out?.let { (entries, cats) ->
+                    val line = if (entries > 0) CUT_ENTRIES else CUT_CATEGORIES
+                    val n = java.text.NumberFormat.getIntegerInstance().format(if (entries > 0) entries else cats)
+                    Text(Lang.tr(line).replace("{#0}", n), color = Muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, raw = true)
+                }
                 val nb = PlaylistStore.backups(ctx, pl.url).size
                 if (nb > 0) Text("Backup-Server: $nb", color = Muted, fontSize = 15.sp, maxLines = 1)
                 val down = PlaylistStore.downServers(ctx, pl.url)
@@ -1754,6 +1832,14 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
         PillButton("Aktive Playlist neu laden", icon = AIcon.Refresh) { reload() }
         PillButton("Mit Handy bearbeiten", icon = AIcon.Phone) { phoneEdit = true }
     }
+    // T-705: guided clean-up of the Live TV list
+    var tidy by remember { mutableStateOf(false) }
+    var tidyDone by remember { mutableStateOf(Tidy.done(ctx) != null) }
+    PillRow {
+        PillButton("Playlist aufräumen") { tidy = true }
+        if (tidyDone) PillButton("Aufräumen rückgängig machen") { Tidy.undo(ctx); tidyDone = false }
+    }
+    if (tidy) TidyDialog(ctx) { tidy = false; tidyDone = Tidy.done(ctx) != null }
     // T-100: live status of the reload right below the buttons (the full loading screen does not appear while a list is shown)
     PlaylistLoadInline()
     PlaylistStore.refreshError?.let { Text(Lang.tr("Aktualisierung fehlgeschlagen: {0}").replace("{0}", Lang.tr(it)), color = DS.Error, fontSize = 15.sp, raw = true) }
@@ -1821,6 +1907,17 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
         }
     }
     }
+    // T-713: everything that needs a server of the user's own
+    if (tab == 3) {
+    Hint("Nur nötig, wenn du zu Hause selbst einen Server betreibst, zum Beispiel auf einem Computer oder NAS.")
+    SectionTitle("Jellyfin")
+    Hint("Filme und Serien von deinem eigenen Jellyfin-Server ansehen.")
+    PillRow { PillButton("Jellyfin öffnen") { Jellyfin.open = true } }   // T-709
+    SectionTitle("Tvheadend")
+    Hint("Tvheadend ist ein Programm, das Fernsehen über Antenne, Kabel oder Satellit in dein Heimnetz bringt. Füge seine Senderliste als Playlist hinzu, der TV-Guide kommt dann von selbst. Adresse, zum Beispiel: http://192.168.1.10:9981/playlist/channels")
+    PillRow { PillButton("+ Weitere Playlist hinzufügen") { onAdd() } }
+    NetworkFolderSection(ctx)   // T-710: also with the recordings in Settings > Live TV
+    }
     }
 }
 
@@ -1856,31 +1953,47 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
     // the cursor does not stay on the slot of the removed profile
     val profileFocus = rememberFocusRemove()
     val profileKeys = Profiles.list.map { it.id.toString() }
+    // T-688: Kids profiles; with a main PIN every change to them asks for it
+    val gate = remember { KidsGate(ctx) }
+    var kidsNew by remember { mutableStateOf(false) }
+    var kidsOptions by remember { mutableIntStateOf(-1) }
+    var picFor by remember { mutableIntStateOf(-1) }   // T-721
     Profiles.list.toList().forEach { p -> androidx.compose.runtime.key(p.id) {
         val isActive = p.id == Profiles.active
+        val isKids = p.id in Profiles.kids
         // Layout: the name on its own line, the actions underneath (scrolls sideways when they do not fit, e.g. on a phone)
         Column(
             Modifier.fillMaxWidth().settingsPanel().padding(settingsMetrics().panelPad.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Profiles.picture(p.id)?.let { ProfilePicture(it, 36.dp) }   // T-721
                 androidx.compose.foundation.text.BasicText(
                     Profiles.displayName(p) + if (isActive) "  ·  " + Lang.tr("aktiv") else "",
                     modifier = Modifier.weight(1f),
                     style = androidx.compose.ui.text.TextStyle(color = if (isActive) Accent2 else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
+                if (isKids) Badge("Kinderprofil")
                 if (Parental.hasPinFor(ctx, p.id)) AppIcon(AIcon.Lock, Accent2, size = 22.dp)
             }
+            if (isKids && !Kids.mainHasPin(ctx)) Hint("Das Hauptprofil hat keine PIN. Ohne PIN lässt sich das Kinderprofil nicht abschließen.")
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!isActive) SmallPill("Wechseln") { if (Parental.hasPinFor(ctx, p.id)) { enterFor = p.id; enterMsg = null } else Profiles.switchTo(ctx, p.id) }
-                SmallPill("Umbenennen", profileFocus.target(p.id.toString())) { editing = p.id; name = p.name }
-                SmallPill(if (Parental.hasPinFor(ctx, p.id)) "PIN ändern" else "PIN hinzufügen") {
+                // T-688: a Kids profile opens without a PIN
+                if (!isActive) SmallPill("Wechseln") { if (!isKids && Parental.hasPinFor(ctx, p.id)) { enterFor = p.id; enterMsg = null } else Profiles.switchTo(ctx, p.id) }
+                SmallPill("Umbenennen", profileFocus.target(p.id.toString())) { val edit = { editing = p.id; name = p.name }; if (isKids) gate.run(edit) else edit() }
+                SmallPill("Bild wählen") { if (isKids) gate.run { picFor = p.id } else picFor = p.id }   // T-721
+                if (isKids) SmallPill("Einstellungen") { gate.run { kidsOptions = p.id } }
+                else SmallPill(if (Parental.hasPinFor(ctx, p.id)) "PIN ändern" else "PIN hinzufügen") {
                     pinFor = p.id; pinStep = if (Parental.hasPinFor(ctx, p.id)) 0 else 1; firstPin = null; pinMsg = null
                 }
                 if (!isActive && p.id != 0) ConfirmPill("Löschen") {
-                    profileFocus.before(profileKeys, p.id.toString())
-                    Profiles.remove(ctx, p.id)
+                    val remove = {
+                        profileFocus.before(profileKeys, p.id.toString())
+                        Profiles.remove(ctx, p.id)
+                        Unit
+                    }
+                    if (isKids) gate.run(remove) else remove()
                 }
             }
         }
@@ -1889,8 +2002,17 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
         Field(name, { name = it }, "Name des Profils", phone = PhoneKeyboardLogic.Mode.SHARED)
         PillButton("Name speichern", light = true) { Profiles.rename(ctx, editing, name); editing = -1 }
     }
+    Profiles.list.firstOrNull { it.id == picFor }?.let { p ->
+        ProfilePictureDialog(Profiles.displayName(p), Profiles.displayName(p).take(1).uppercase(), Profiles.pics[p.id] ?: ProfilePicLogic.NONE, { picFor = -1 }) {
+            Profiles.setPicture(ctx, p.id, it); picFor = -1
+        }
+    }
     // T-079: the PIN is set per profile with its own button (not right after "Add profile")
     if (Profiles.list.size < Profiles.MAX) PillButton("Profil hinzufügen") { Profiles.add(ctx) }
+    if (Profiles.list.size < Profiles.MAX) PillButton("Kinderprofil hinzufügen") { kidsNew = true }
+    if (kidsNew) KidsCreate(ctx, { id -> kidsNew = false; if (id >= 0) kidsOptions = id }) { kidsNew = false }
+    if (kidsOptions >= 0) KidsOptions(ctx, kidsOptions, gate) { kidsOptions = -1 }
+    KidsGatePin(ctx, gate)
     if (pinFor >= 0) {
         val pinName = Profiles.list.firstOrNull { it.id == pinFor }?.let { Profiles.displayName(it) } ?: ""
         val title = when (pinStep) {
@@ -1927,6 +2049,12 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
         }
     }
     ToggleRow("Beim Start fragen: Wer schaut?", "Zeigt beim Öffnen der App die Profilauswahl, sobald es mehr als ein Profil gibt.", Profiles.askAtStart) { Profiles.setAsk(ctx, it) }
+    // T-688
+    if (Profiles.askAdultPin || Profiles.list.any { Parental.hasPinFor(ctx, it.id) }) {
+        ToggleRow("Beim Start immer nach der PIN fragen", "Ein Profil mit PIN fragt beim Start auch dann danach, wenn es zuletzt genutzt wurde.", Profiles.askAdultPin) { v ->
+            gate.run { Profiles.setAskAdultPin(ctx, v) }
+        }
+    }
 }
 
 /**

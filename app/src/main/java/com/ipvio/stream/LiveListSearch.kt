@@ -48,7 +48,7 @@ internal class LiveListSearch {
     fun hits(sel: String, base: List<Item>, hidden: List<String>): List<Item> {
         val q = if (on(sel)) text.value else ""
         // "All channels" and the genre rows also hold channels of hidden categories: they are no hits
-        val hide = if (sel == "ALL" || LiveGenre.isGenreKey(sel)) hidden else emptyList()
+        val hide = if (sel == LIVE_ALL || LiveGenre.isGenreKey(sel)) hidden else emptyList()
         val found by produceState<Pair<Any, List<Item>>?>(null, IdentityKey(base), q, hide) {
             if (q.isBlank()) { value = null; return@produceState }
             kotlinx.coroutines.delay(120)   // a new letter cancels the pending search

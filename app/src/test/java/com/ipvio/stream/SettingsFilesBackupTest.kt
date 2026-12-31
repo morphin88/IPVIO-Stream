@@ -16,6 +16,7 @@ class SettingsFilesBackupTest {
         "ipvio_drive" to "Google account of this device",
         "ipvio_sync" to "sync identity of this device",
         "ipvio_livesync" to "bookkeeping of the live sync",
+        "ipvio_livesync_ext" to "bookkeeping of the further live sync areas (T-690)",
         "ipvio_trakt" to "Trakt sign-in of this device",
         "ipvio_keys" to "API keys: only sealed with a passphrase, see Backup.exportSync",
         "ipvio_mdblist" to "MDBList key, deliberately not carried (see MdbListApi)",
@@ -26,6 +27,10 @@ class SettingsFilesBackupTest {
         "ipvio_tls" to "certificates accepted on this device",
         "ipvio_vpn" to "VPN of this device",
         "ipvio_dns" to "DNS of this network",
+        "ipvio_webdav" to "network folder of this home with an encrypted password, only for this device (T-710)",
+        "ipvio_jellyfin" to "sign-in at the own Jellyfin server, token encrypted, only for this device (T-709)",
+        "ipvio_plannedrec" to "planned recordings with encrypted stream addresses, only for this device (T-707)",
+        "ipvio_tour" to "what the clean-up changed on this device, only to undo it (T-705)",
     )
 
     /** Not carried today although a viewer sets something there: open, the backup keys are the maintainer's decision. */

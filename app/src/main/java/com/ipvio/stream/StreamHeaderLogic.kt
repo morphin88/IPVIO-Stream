@@ -7,6 +7,8 @@ package com.ipvio.stream
  * The headers travel with the address as a normalized pipe suffix: `url|User-Agent=<encoded>&Referer=<encoded>`.
  * The id of an item stays the hash of the address as the playlist wrote it (the parser builds the id before the suffix is added).
  * Only [NAMES] are accepted, values are cleaned and limited (CLAUDE.md section 10). Values are never logged; use [namesOf].
+ * T-680: the same suffix also carries the ClearKey parameters of [ClearKeyLogic] (names starting with [ClearKeyLogic.PREFIX]).
+ * They are not headers: [split] and [headersOf] leave them out, [clean] cuts them off with the rest of the suffix.
  */
 object StreamHeaderLogic {
     const val MAX_VALUE = 512
@@ -140,6 +142,21 @@ object StreamHeaderLogic {
         return h.entries.joinToString("&", prefix = "|") { it.key + "=" + encode(it.value) }
     }
 
+    /** T-680: the ClearKey parameters of the suffix of [url], as written ("" when none). */
+    fun drmPart(url: String): String {
+        val bar = url.indexOf('|')
+        if (bar < 0) return ""
+        val tail = url.substring(bar + 1)
+        if (!looksLikeHeaders(tail)) return ""
+        return tail.split('&').filter { it.startsWith(ClearKeyLogic.PREFIX) }.joinToString("&")
+    }
+
+    /** [base] with the header suffix and the ClearKey parameters [drm]. */
+    private fun join(base: String, headers: Map<String, String>, drm: String): String {
+        val s = suffixOf(headers)
+        return if (drm.isEmpty()) base + s else base + s + (if (s.isEmpty()) "|" else "&") + drm
+    }
+
     /** [url] (without a suffix) with [headers] attached; unchanged when none are accepted. */
     fun withHeaders(url: String, headers: Map<String, String>): String = clean(url) + suffixOf(headers)
 
@@ -151,7 +168,7 @@ object StreamHeaderLogic {
         val fromTags = split("x$suffix").second
         val all = LinkedHashMap<String, String>(fromTags)
         all.putAll(own)
-        return base + suffixOf(all)
+        return join(base, all, drmPart("x$suffix").ifEmpty { drmPart(url) })
     }
 
     /**
@@ -170,7 +187,8 @@ object StreamHeaderLogic {
     /** Address and headers of [from] applied to a new address [to] (for example the archive address of a channel). */
     fun carry(from: String, to: String): String {
         val h = headersOf(from)
-        return if (h.isEmpty()) to else withHeaders(to, h)
+        val drm = drmPart(from)
+        return if (h.isEmpty() && drm.isEmpty()) to else join(clean(to), h, drm)
     }
 
     // ---- JSON object of "#EXTHTTP:" ----
@@ -244,6 +262,9 @@ object StreamHeaderLogic {
     class Collector {
         private var tags: LinkedHashMap<String, String>? = null
         private var info: LinkedHashMap<String, String>? = null
+        // T-680: ClearKey of `inputstream.adaptive.drm` and of `...drm_legacy`
+        private var drm: ClearKeyLogic.Config? = null
+        private var legacy: ClearKeyLogic.Config? = null
 
         private fun tagMap() = tags ?: LinkedHashMap<String, String>().also { tags = it }
 
@@ -274,6 +295,10 @@ object StreamHeaderLogic {
                 val key = body.substring(0, eq).trim().lowercase()
                 if (key == "inputstream.adaptive.stream_headers" || key == "inputstream.adaptive.common_headers") {
                     tagMap().putAll(parsePairs(body.substring(eq + 1).trim()))
+                } else if (key == "inputstream.adaptive.drm") {
+                    drm = ClearKeyLogic.parseDrm(body.substring(eq + 1))
+                } else if (key == "inputstream.adaptive.drm_legacy") {
+                    legacy = ClearKeyLogic.parseLegacy(body.substring(eq + 1))
                 }
             } else if (line.startsWith("#EXTHTTP:", ignoreCase = true)) {
                 tagMap().putAll(parseJsonObject(line.substring(9)))
@@ -284,16 +309,21 @@ object StreamHeaderLogic {
         fun take(): String? {
             val t = tags
             val a = info
+            val key = drm ?: legacy   // "drm" wins over "drm_legacy"
             tags = null
             info = null
-            if (t == null && a == null) return null
+            drm = null
+            legacy = null
+            if (t == null && a == null && key == null) return null
             val all = LinkedHashMap<String, String>()
             if (a != null) all.putAll(a)
             if (t != null) {
                 // tag names are canonicalized by sanitize; map keys of the pairs may be in any case
                 for ((k, v) in t) canonical(k)?.let { all[it] = v }
             }
-            return suffixOf(all).ifEmpty { null }
+            val headers = suffixOf(all)
+            if (key == null) return headers.ifEmpty { null }
+            return headers + (if (headers.isEmpty()) "|" else "&") + ClearKeyLogic.params(key)
         }
 
         private fun attr(line: String, key: String): String? {

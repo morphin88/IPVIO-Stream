@@ -15,7 +15,8 @@ How playback works in the code (state of T-222, December 2026). Paths are under 
 
 `DefaultHttpDataSource` (redirects across http/https, 10 s connect, 15 s read) → `DefaultDataSource` →
 `HostFailover.DataSourceWrapper` (backup servers of a login) → `DownloadStore.playbackFactory` (finished downloads and
-cached segments are read from the device) → `TapAwareDataSource` (`tap://` addresses of the live buffer, `LiveTimeshift.kt`)
+cached segments are read from the device; with "Larger read-ahead for movies" on, `ReadAhead.factory` sits between
+`HostFailover` and this step, T-719) → `TapAwareDataSource` (`tap://` addresses of the live buffer, `LiveTimeshift.kt`)
 → `NonIdrHlsMediaSourceFactory` (HLS live channels without IDR frames) with `CuelessMkvExtractor` and the load error policy
 `IptvLoadErrorPolicy` (`PlayerNet.kt`: 6 retries inside Media3 with a growing pause up to 5 s, none for final HTTP 4xx and
 certificate mismatches).
@@ -60,13 +61,34 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
   split without an own limit. PiP and split on tier 0 fill their minimum (4 s) before the byte limit counts
   (`secondStreamTimeFirst`), so a high bitrate does not leave a 2-second cushion; the main player keeps "size first".
 
+- Back buffer (T-672, B-1010): `PlayerFocusBufferLogic.backBufferMs` per RAM tier (0 / 15 s / 30 s), kept from the keyframe.
+  Media3 reads the length once when the player is built, so for live channels `BackBufferSourceFactory` drops played video
+  again in `discardBuffer`. With the byte limit of the 1 GB to 3 GB tier the back buffer shares that limit; the T-379e raise
+  counts it so that the minimum ahead is still reached where the heap cap allows.
+
+## Audio focus (T-672)
+
+Only the player of the player screen requests it (`PlayerHandover.obtain`, Media3 handling, default attributes); the kept
+player and the Home preview do not. Short loss: paused by Media3 with suppression reason "transient audio focus loss",
+resumed by itself. Ducking: 20 % volume. Permanent loss: `playWhenReady` false. The extra picture is muted while paused
+for this. It is not lowered during ducking, and the multi view has no audio focus handling.
+
 ## Errors, retries and stalls
+
+- Connection limit (T-674): `LiveRecoverLogic.BUSY_STATUSES` (407, 429, 458, 509) of the provider's server are waited out like 401/403,
+  with pauses of 5, 10, 15, then 20 s, also in the live buffer (`LiveTapLogic`), and `MSG_IN_USE` is shown.
+- Frozen picture (T-674): `FrozenPictureWatch` reads `renderedOutputBufferCount` every 2 s. No new frame for 8 s while the position
+  moves, after frames had flowed (at least 5 per second): the player is stopped and reconnected; from the second time on a title
+  `VideoDecoderSwitch` puts the software video decoders first. At most 3 times per title; not with tunneling; main player only.
 
 - Playback error (`onPlayerError`): an audio decoder error first switches the audio track. Otherwise the player retries the
   same stream up to the limit of "Automatic retries" (`PlaybackTuningLogic.errorRetries`; normal: 3 for movies and episodes,
   50 live). Live retries are quiet for the first two tries and start at once (`LiveRecoverLogic`). A retry is planned on the
   handler and runs only if the same stream still plays (T-222). After the last retry: the link may be marked as broken
   (`DeadLinks`), another source is tried (`switchSource`), or the error text shows.
+- With "Retry broken channels" on (off by default), marked Live TV channels are tried again outside the player, once a week each (T-684, `DeadRetry`): one at a time, only
+  while nothing streams; only the start of the stream is read (`DeadRetryProbe`, HLS down to the newest part). A channel
+  that answers loses its mark; a failed try changes nothing.
 - Stuck buffering (5-second tick): buffering longer than 10 s (live) or 30 s (movies) reconnects; live without limit, movies
   and episodes up to `PlaybackTuningLogic.watchdogTries` (normal 2). Movies, episodes and catch-up reconnect through
   `reconnectStalled` (T-235): Media3 ignores `prepare()` unless the player is IDLE, so a buffering player is stopped and
@@ -130,6 +152,14 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
 (`ipvio_eprog`). It runs every 5 s while a movie or episode plays, on pause, in the background, before the next episode and
 when the player closes. The 5-second tick skips the save when stream, position and duration did not change
 (`ProgressSaveLogic`, T-222). Live and archive playback store no resume point.
+
+## Preloading the next episode (T-686)
+
+`preloadNext()` (5-second tick) queues the next episode as the second playlist item (`NextPreload`, rules in `NextPreloadLogic`) once
+the running episode is completely loaded, plays and has at most 3 minutes left. `pauseAtEndOfMediaItems` is on meanwhile, so the
+player never moves on by itself: the end arrives as `END_OF_MEDIA_ITEM` and goes through `onEnded` and `playEpisode` as before,
+which then seeks to the queued item. Every `setMediaItem` drops it; a load error of the queued item drops it too, and the episode
+opens as usual. Switch: `preload_next` in `ipvio_settings`.
 
 ## Recomposition
 
@@ -195,6 +225,38 @@ context that began before its start (`PlaybackSummaryLogic.pick`), a taken-over 
 fatal error), rates it (stutter: 2 rebuffers, 5 % buffering time or 60 dropped frames per minute) and keeps the last 20 in memory. The report shows one log line per
 playback plus the values "Playbacks" and "Player settings" (`diagReportLines`). Nothing is stored. Unverified: the `PlaybackStats` getter names (written from memory).
 
+## Movie buffer line (T-719 step 1)
+
+For movies and episodes (`!cur.live && cur.archive == null`) the report gets a second line per playback, `MovieBufferLog.line`:
+`PlaybackSummary.watchBuffer` notes each rebuffer that does not follow a jump (seconds buffered when it began, seconds until it
+went on), `OnDemandLoadControl` reports the app's byte limit in force, the most playout time buffered and the bitrate seen
+there (announced or measured, the larger one). At the start of an interruption the buffer is nearly empty by definition, so
+"at most" is the figure that says how much the buffer could hold. A rebuffer that ends in a player error is listed with "+".
+
+## Larger read-ahead for movies (T-719 step 2)
+
+`PlaybackPrefs.readAhead` (`read_ahead` in `ipvio_playback`), off by default. `ReadAhead.factory` hands out the data sources
+behind it unwrapped while the switch is off or the device is below `ReadAheadLogic.supported` (Android 8.1, memory class 2).
+
+`ReadAheadDataSource.open` opens the upstream as before, on the loader thread, so open errors, the backup servers and the TLS
+fallback behave as before. A ring is considered when the length is known, the address is http or https, the player says movie or
+episode (`OnDemandLoadControl.isMovie`) and the request carries `Icy-MetaData`, which only `ProgressiveMediaPeriod` sends (MP4,
+MKV, TS in one piece; not HLS, DASH or subtitles). The first 8 MB of each open are read directly, so the short opens for header,
+index or a badly interleaved file never start one. Then `ReadAheadPipe` takes the open connection: its thread reads into a
+`ReadRing` in `SharedMemory` (at most 128 MB, at most an eighth of the free memory, at least 32 MB), the loader reads from the
+ring. One ring at a time.
+
+- End and errors: the thread closes the connection at the end of the file or after an error. The loader gets an error only when
+  the ring is empty, the same object, so retry, source switch and messages work as before.
+- `close()`: stops the thread, waits until it has closed the connection, frees the ring. Media3 closes before every new
+  position, so **a jump outside the player's buffer reconnects as before**; nothing is served from the ring after a jump.
+- Short memory (`Mem.trim`, which includes the app going to the background, or the system's low-memory flag, checked every 2 s by
+  the thread): the ring is freed at once; the next read closes the old connection and asks for the rest at its position.
+
+Known limits: a read that waits for a silent network ends only with the read timeout (15 s), so closing can take that long while
+the line is dead. Data read ahead is thrown away on a jump or when leaving (up to 128 MB more traffic each time). An MP4 whose
+sound and picture lie more than 8 MB apart would start a ring again and again (**unverified** whether such files occur).
+
 ## Display frame rate (T-270)
 
 "Match frame rate" (`AppSettings.autoFps`) sets Media3's `videoChangeFrameRateStrategy` (`PlayerScreen.kt`): only a seamless switch. Media3 takes the rate from the format, and without one from its own estimator, which needs 15 frame durations within 1 ms of each other. `FrameRateProbe.kt` adds the case of a format without a rate: it takes the presentation times of the first 16 frames (`VideoFrameMetadataListener`), `FrameRateProbeLogic` averages the gaps (leaves out gaps under 0.6 or over 1.6 times the median, needs two thirds usable) and snaps to 23.976, 24, 25, 29.97, 30, 50, 59.94 or 60 within 1.5 %. The result goes to `Surface.setFrameRate(rate, FIXED_SOURCE)` of the player's `SurfaceView` (Android 11 and newer) on the main thread. A new stream, a seek or a stop restarts the probe; a stream where no rate is found takes back a rate this probe set before. The second picture and the previews are not probed. Not handled: a `TextureView` surface (the player uses a `SurfaceView`), interlaced streams whose decoder outputs fields (not seen, **unverified**).
@@ -241,6 +303,10 @@ package `com.ipvio.stream`; the moved declarations are `internal`.
 The other player menus and parts are in `PlayerPanels.kt` (`PChoiceList`, `TracksPanel`, `EpisodesPanel`, `SyncRows`),
 `PlayerControls.kt` (`PSimplePanel`, `PPanelRow`, control bar parts) and `SubSearchUi.kt`. What stayed in
 `PlayerScreen.kt` and why is listed in the task file (phase 3).
+
+## Still picture on channel change (T-676)
+
+`switchTo` copies the surface of the old live channel (`ZapFrame.hold`, PixelCopy) before the new address reaches the player; the open effect waits at most 150 ms for it. The picture is drawn over the video area with the shape of the old video and removed by `onRenderedFirstFrame`, a player error, a channel without video, a failed open, or after 8 s. Rules in `ZapFrameLogic`. DRM is not set up by the player; a surface that cannot be copied gives no picture.
 
 ## Menu levels (T-393)
 

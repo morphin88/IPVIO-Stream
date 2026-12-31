@@ -167,8 +167,15 @@ fun TrailerPreview(
         delay(REVEAL_DELAY_MS)
         shown = true
     }
+    // T-737: the WebView does not pass the kill switch: no trailer while blocked. "Not failed", so no other app is opened
+    val blocked = AppVpn.blocked
     LaunchedEffect(done) { if (done) onEnded?.invoke(!playing) }
-    if (!run || !started || done) return
+    LaunchedEffect(blocked, asked) {
+        if (!blocked || !asked) return@LaunchedEffect
+        AppToast.show(ctx, Lang.tr(VPN_BLOCKED_TEXT))
+        onEnded?.invoke(false)
+    }
+    if (!run || !started || done || blocked) return
     val content = remember(activity) { activity?.findViewById<FrameLayout>(android.R.id.content) } ?: return
     androidx.compose.runtime.key(attempt) {
         val n = attempt

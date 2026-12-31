@@ -162,7 +162,7 @@ object Reminders {
                 NotificationChannel(CHANNEL, Lang.tr("Erinnerungen"), NotificationManager.IMPORTANCE_HIGH)
             )
             if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-            val open = Intent(c, MainActivity::class.java)
+            val open = Intent(c, AppActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(EXTRA_CH, r.chId)
             val pi = PendingIntent.getActivity(c, r.key.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

@@ -123,6 +123,37 @@ class ProfileStoredDataTest {
         assertEquals(2, c.mem(live).size)
     }
 
+    /** T-688: the Kids mark is stored, goes with the profile, and a new profile with the same number does not get it. */
+    @Test
+    fun theKidsMarkBelongsToItsProfile() {
+        file("ipvio_profiles", "ids" to "0", "active" to 0)
+        val c = start()
+        assertEquals(1, Profiles.addKids(c, "Kids"))
+        assertEquals("1", storage.getValue("ipvio_profiles")["kids"])
+        assertTrue(Profiles.remove(c, 1))
+        assertFalse("kids" in storage.getValue("ipvio_profiles"))
+        Profiles.add(c)
+        assertEquals(emptySet<Int>(), Profiles.kids)
+        assertFalse("strict" in storage.getValue("ipvio_profiles"))
+    }
+
+    /** T-721: the picture is stored, goes with the profile, and a new profile with the same number does not get it. */
+    @Test
+    fun thePictureBelongsToItsProfile() {
+        file("ipvio_profiles", "ids" to "0,1", "active" to 0, "pic_0" to "999")
+        val c = start()
+        assertEquals(emptyMap<Int, Int>(), Profiles.pics)   // a number this version does not know
+        Profiles.setPicture(c, 1, 3)
+        Profiles.rename(c, 1, "Kim")   // commit
+        assertEquals("s", BackupCheckLogic.typeOf("ipvio_profiles", "pic_1"))   // else a restore leaves it out
+        assertEquals(mapOf(1 to 3), start().let { Profiles.pics })
+        val d = start()
+        assertTrue(Profiles.remove(d, 1))
+        assertFalse("pic_1" in storage.getValue("ipvio_profiles"))
+        Profiles.add(d)
+        assertEquals(emptyMap<Int, Int>(), Profiles.pics)
+    }
+
     /** S3-15: one write that the click waits for, not one per file. */
     @Test
     fun deletingWaitsForTheProfileListOnly() {

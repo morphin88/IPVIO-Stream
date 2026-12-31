@@ -200,17 +200,20 @@ class HomeSnapshotLogicTest {
         val trend = (1..12).map { "t$it" }
         val movies = (1..40).map { "m$it" }
         val series = (1..30).map { "s$it" }
-        val c = HomeSnapshotLogic.heroCandidates(trend, movies, series, id)
-        assertEquals(trend.take(8) + movies.takeLast(25).reversed() + series.takeLast(15).reversed(), c)
+        val c = HomeSnapshotLogic.heroCandidates(trend, movies, series, 5L, id)
+        assertEquals(HeroPickLogic.trending(trend, 5L, id), c.take(8))
+        assertEquals((movies.takeLast(25) + series.takeLast(15)).toSet(), c.drop(8).toSet())
+        assertEquals(48, c.size)
     }
 
     @Test fun heroCandidatesListEveryTitleOnce() {
-        val c = HomeSnapshotLogic.heroCandidates(listOf("a", "b"), listOf("b", "m1"), listOf("m1", "s1"), id)
-        assertEquals(listOf("a", "b", "m1", "s1"), c)
+        val c = HomeSnapshotLogic.heroCandidates(listOf("a", "b"), listOf("b", "m1"), listOf("m1", "s1"), 5L, id)
+        assertEquals(listOf("a", "b", "m1", "s1"), c.sorted())
+        assertEquals(setOf("a", "b"), c.take(2).toSet())
     }
 
     @Test fun heroCandidatesOfEmptyListsAreEmpty() {
-        assertTrue(HomeSnapshotLogic.heroCandidates(emptyList<String>(), emptyList(), emptyList(), id).isEmpty())
+        assertTrue(HomeSnapshotLogic.heroCandidates(emptyList<String>(), emptyList(), emptyList(), 5L, id).isEmpty())
     }
 
     @Test fun snapshotShowsWhileTheStoredListIsParsedAgain() {

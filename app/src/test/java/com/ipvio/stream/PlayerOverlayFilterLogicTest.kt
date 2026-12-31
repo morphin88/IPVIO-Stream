@@ -25,7 +25,8 @@ class PlayerOverlayFilterLogicTest {
         val cats = listOf("FR", "DE", "UK")
         assertEquals(0, PlayerOverlayFilterLogic.catRowIndex("FAV", "FAV", lists, cats))
         assertEquals(2, PlayerOverlayFilterLogic.catRowIndex("l2", "FAV", lists, cats))
-        assertEquals(3, PlayerOverlayFilterLogic.catRowIndex("ALL", "FAV", lists, cats))
+        assertEquals(3, PlayerOverlayFilterLogic.catRowIndex(LIVE_ALL, "FAV", lists, cats))
+        assertEquals("a provider category called ALL is its own row", 5, PlayerOverlayFilterLogic.catRowIndex("ALL", "FAV", listOf("L:1"), listOf("News", "Sport", "ALL")))
         assertEquals(5, PlayerOverlayFilterLogic.catRowIndex("DE", "FAV", lists, cats))
         assertEquals(0, PlayerOverlayFilterLogic.catRowIndex("gone", "FAV", lists, cats))
     }

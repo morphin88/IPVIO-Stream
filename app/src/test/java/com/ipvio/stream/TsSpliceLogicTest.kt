@@ -298,4 +298,26 @@ class TsSpliceLogicTest {
         n.summary()
         assertEquals(j.note(), n.onJump(j))
     }
+
+    /** T-729 (#555): subtitles with a clock of their own. */
+    @Test fun subtitlesFarFromThePictureAreMovedToIt() {
+        val c = TsSpliceLogic.TextClock(); val s = 1_000_000L
+        assertEquals("near: untouched", 102 * s, c.map(102 * s, 100 * s))
+        assertEquals("far ahead: at the picture", 110 * s, c.map(5_000 * s, 110 * s))
+        assertEquals("the next keeps its distance", 113 * s, c.map(5_003 * s, 112 * s))
+        assertEquals(1, c.corrections)
+        assertEquals("right by itself again", 121 * s, c.map(121 * s, 120 * s))
+        assertEquals("behind works the same", 130 * s, c.map(1 * s, 130 * s))
+    }
+
+    @Test fun onlySubtitleTracksOfALiveStreamAreCorrected() {
+        val s = 1_000_000L
+        val line = TsSpliceLogic.Timeline().apply { active = true }
+        val video = line.addTrack(audio = false, video = true); val text = line.addTrack(false, false, text = true); val meta = line.addTrack(false, false)
+        assertEquals("before the first picture nothing is known", 900 * s, line.map(text, 900 * s))
+        line.map(video, 10 * s)
+        assertEquals(10 * s, line.map(text, 900 * s)); assertEquals(900 * s, line.map(meta, 900 * s))
+        line.active = false
+        assertEquals(900 * s, line.map(text, 900 * s))
+    }
 }

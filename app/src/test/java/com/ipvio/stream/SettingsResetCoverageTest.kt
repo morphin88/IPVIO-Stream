@@ -55,23 +55,36 @@ class SettingsResetCoverageTest {
      * brings it back to the default.
      */
     private val handled = mapOf(
+        "AppIcon.set" to "AppIcon.set(ctx, AppIconLogic.DEFAULT.id)",   // T-740
         "DevicePerf.set" to "DevicePerf.set(", "MobilePrefs.set" to "MobilePrefs.set(",
         "BrowsePrefs.set" to "BrowsePrefs.set(", "CatPrefs.set" to "CatPrefs.set(", "SidebarPrefs.set" to "SidebarPrefs.set(",
         "DualPrefs.set" to "DualPrefs.set(", "DeadLinks.setHide" to "DeadLinks.setHide(",
+        "DeadLinks.setRetry" to "DeadLinks.setRetry(",
         "PlaybackPrefs.setQuality" to "PlaybackPrefs.setQuality(", "PlaybackPrefs.setFallback" to "PlaybackPrefs.setFallback(",
         "PlaybackPrefs.setProbe" to "PlaybackPrefs.setProbe(", "PlaybackPrefs.setTunneling" to "PlaybackPrefs.setTunneling(",
         "PlaybackPrefs.setRetryLevel" to "PlaybackPrefs.setRetryLevel(", "PlaybackPrefs.setLiveFallback" to "PlaybackPrefs.setLiveFallback(",
         "PlaybackPrefs.setSoundMode" to "PlaybackPrefs.setSoundMode(", "PlaybackPrefs.setFpsAlways" to "PlaybackPrefs.setFpsAlways(",
         "PlaybackPrefs.setHomePreview" to "PlaybackPrefs.setHomePreview(",
+        "PlaybackPrefs.setKeepFrame" to "PlaybackPrefs.setKeepFrame(",
+        "PlaybackPrefs.setReadAhead" to "PlaybackPrefs.setReadAhead(",   // T-719
         "LiveSettings.setTimeshift" to "LiveSettings.setTimeshift(", "LiveSettings.setBufferMb" to "LiveSettings.setBufferMb(",
         "LiveSettings.setRewindMin" to "LiveSettings.setRewindMin(", "LiveSettings.setBufferDir" to "LiveSettings.setBufferDir(",
         "LiveSettings.setRecDir" to "LiveSettings.setRecDir(", "LiveSettings.setRecPad" to "LiveSettings.setRecPad(",
         "LiveSettings.setUpIsNext" to "LiveSettings.setUpIsNext(", "LiveSettings.setGenres" to "LiveSettings.setGenres(",
         "LiveSettings.setGuidePreview" to "LiveSettings.setGuidePreview(",
+        "LiveSettings.setCardColors" to "LiveSettings.setCardColors(",
+        "EventNames.setOn" to "EventNames.setOn(", "EventNames.setZone" to "EventNames.setZone(",   // T-700
+        "WatchList.setHours" to "WatchList.setHours(", "WatchList.setInDesc" to "WatchList.setInDesc(",   // T-701
+        "EpgShift.setOn" to "EpgShift.setOn(",   // T-702
+        "ChannelLogos.setMode" to "ChannelLogos.setMode(",   // T-703
+        "ChannelData.setOn" to "ChannelData.setOn(",   // T-712
+        "PlaybackPrefs.setPipHome" to "PlaybackPrefs.setPipHome(",   // T-706
+        "WebDav.setAuto" to "WebDav.setAuto(",   // T-710
         "Reminders.setLead" to "Reminders.setLead(", "DriveSync.setAutoRecordings" to "DriveSync.setAutoRecordings(",
         "Xmltv.setOwnFirst" to "Xmltv.setOwnFirst(", "Xmltv.setPreferGuideLogos" to "Xmltv.setPreferGuideLogos(",
         "AudioLevel.setMode" to "AudioLevel.reset(", "AudioLevel.setCustom" to "AudioLevel.reset(",
         "SportHubPrefs.setJump" to "SportHubPrefs.setJump(", "SportHubPrefs.setHideResults" to "SportHubPrefs.setHideResults(",
+        "SportHubPrefs.setShowField" to "SportHubPrefs.setShowField(",   // T-713
         "SportHubPrefs.setStart" to "SportHubPrefs.resetLayout(", "SportHubPrefs.showTab" to "SportHubPrefs.resetLayout(",
         "SportAlerts.setEnabled" to "SportAlerts.resetSettings(", "SportAlerts.setRemindersOn" to "SportAlerts.resetSettings(",
         "DiscoverStore.setFlag" to "DiscoverStore.resetSettings(",
@@ -86,9 +99,15 @@ class SettingsResetCoverageTest {
         "SportLeagues.setSport",                                   // what the user follows, like favorites
         "SportAlerts.setTeamMute", "SportAlerts.setGameMute",      // chosen per team and game
         "Xmltv.setCustom", "AppUpdate.setUrl",                     // own addresses
+        "ChannelLogos.setOwn",                                     // T-703: own logos, chosen per channel
         "AppDns.set",                                              // DNS server: kept by both resets (maintainer decision)
         "Parental.setHide", "Parental.setHomeHide", "Parental.setPin", "Parental.setPinFor", "PrivateCats.setParental",   // child protection
         "Profiles.setAsk",                                         // part of the profile setup
+        "Profiles.setAskAdultPin",                                 // T-688: child protection, only with the main PIN
+        "Profiles.setPicture",                                     // T-721: part of the profile, like its name
+        "Incognito.set",                                           // T-720: never stored, ends with the app
+        "Parental.setPinOnly",
+        "Kids.setAge", "Kids.setUnrated", "Kids.setLiveIds",       // T-688: settings of the Kids profile
         "PlaylistRefresh.set", "PlaylistMode.set"                  // per playlist
     )
 

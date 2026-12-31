@@ -46,7 +46,9 @@ enum class AIcon {
     // T-395: arrow that turns back (undo in the Appearance studio); a full circle there looked like "Reset"
     Undo,
     // T-631: a picture struck through (hide the episode pictures of a series); not the eye, which is "Watched"
-    PictureOff
+    PictureOff,
+    // T-739: rating of a Discover result
+    ThumbUp, ThumbDown
 }
 
 @Composable
@@ -152,10 +154,27 @@ private fun DrawScope.eye(c: Color, u: Float) {
     ring(c, u, 12f, 12f, 3f)
 }
 
+/** Thumb pointing up: cuff and hand as outlines. */
+private fun DrawScope.thumb(c: Color, u: Float) {
+    drawRoundRect(c, Offset(3f * u, 10.5f * u), Size(4f * u, 10f * u), CornerRadius(1f * u), style = Stroke(width = 2f * u))
+    val p = Path().apply {
+        moveTo(7f * u, 11f * u); lineTo(10.5f * u, 10.5f * u); lineTo(13f * u, 3.5f * u)
+        cubicTo(15f * u, 3f * u, 16.3f * u, 4.8f * u, 15.6f * u, 7f * u)
+        lineTo(14.8f * u, 10f * u); lineTo(19.3f * u, 10f * u)
+        cubicTo(20.8f * u, 10f * u, 21.7f * u, 11.3f * u, 21.2f * u, 12.8f * u)
+        lineTo(19.1f * u, 19f * u)
+        cubicTo(18.8f * u, 19.9f * u, 18f * u, 20.5f * u, 17f * u, 20.5f * u)
+        lineTo(7f * u, 20.5f * u)
+    }
+    drawPath(p, c, style = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
 private fun DrawScope.drawAIcon(icon: AIcon, c: Color) {
     val u = size.minDimension / 24f
     when (icon) {
         AIcon.Play -> fillPoly(c, u, 8f, 5.5f, 18.5f, 12f, 8f, 18.5f)
+        AIcon.ThumbUp -> thumb(c, u)
+        AIcon.ThumbDown -> scale(1f, -1f) { thumb(c, u) }
         AIcon.Star -> { val p = star(u); drawPath(p, c); drawPath(p, c, style = Stroke(width = 1.4f * u, join = StrokeJoin.Round)) }
         AIcon.StarOutline -> drawPath(star(u), c, style = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
         AIcon.Check -> poly(c, u, 2.6f, false, 5f, 12.5f, 10f, 17.5f, 19f, 7f)

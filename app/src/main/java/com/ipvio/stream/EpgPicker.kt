@@ -34,6 +34,11 @@ object EpgPicker {
     /** The channel (and its quality variants) being edited; null = picker closed. */
     var target by mutableStateOf<List<Item>?>(null)
 
+    /** T-728: the channel (and its quality variants) whose time offset is chosen; null = closed. */
+    var offsetTarget by mutableStateOf<List<Item>?>(null)
+
+    fun openOffset(item: Item, variants: List<Item> = emptyList()) { offsetTarget = (listOf(item) + variants).distinctBy { it.id } }
+
     fun open(item: Item, variants: List<Item> = emptyList()) {
         target = (listOf(item) + variants).distinctBy { it.id }
     }
@@ -87,6 +92,46 @@ fun EpgPickerHost(modifier: Modifier = Modifier) {
                         Text("Noch keine Senderliste: lade den TV-Guide unter Einstellungen > Live TV einmal neu.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(12.dp))
                     }
                     else -> items(shown, key = { "g" + it.id }) { g -> EpgPickRow(g.name, EpgOverrideLogic.subLine(g, multi), g.icon, g.id == current) { choose(g.id) } }
+                }
+            }
+        }
+    } }
+    }
+}
+
+/** T-728 (#555): own time offset of the guide for one channel. Every row shows what would be running with it. Drawn like [EpgPickerHost]. */
+@Composable
+fun EpgOffsetHost() {
+    val targets = EpgPicker.offsetTarget ?: return
+    val ctx = LocalContext.current
+    val ch = targets.first()
+    fun close() { EpgPicker.offsetTarget = null }
+    val current = Xmltv.offsetOf(ch)
+    val shows = remember(ch.id) { Xmltv.asSent(ch) }
+    val nowSec = remember { System.currentTimeMillis() / 1000 }
+    val at = EpgOffsetLogic.STEPS.indexOf(current).let { if (it < 0) EpgOffsetLogic.STEPS.indexOf(0) else it }
+    val state = androidx.compose.foundation.lazy.rememberLazyListState((at - 2).coerceAtLeast(0))
+    val first = remember { FocusRequester() }
+    PageWindow(::close) {
+    LaunchedEffect(Unit) { focusSoon(FocusSwapLogic.waitMs(600)) { runCatching { first.requestFocus() }.getOrDefault(false) } }
+    Box(Modifier.fillMaxSize().background(DS.Scrim).touchScrim { close() }, contentAlignment = Alignment.Center) { CompositionLocalProvider(LocalInWindow provides true) {
+        Column(
+            Modifier.width(720.dp).fillMaxHeight(0.9f).touchCard().windowSurface().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (isTouch()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                WindowTitle("Zeitversatz im TV-Guide", Modifier.weight(1f))
+                PillButton("Schließen") { close() }
+            } else WindowTitle("Zeitversatz im TV-Guide")
+            Text(raw = true, text = ch.title, color = Accent2, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Wähle die Zeile mit der Sendung, die gerade wirklich läuft. Minus: Das Programm beginnt früher als angezeigt. Plus: später.", color = Muted, fontSize = 15.sp)
+            LazyColumn(Modifier.weight(1f), state = state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(EpgOffsetLogic.STEPS, key = { it }) { min ->
+                    EpgPickRow(
+                        if (min == 0) Lang.tr("Kein Zeitversatz") else EpgOffsetLogic.label(min),
+                        EpgOffsetLogic.runningAt(shows, min, nowSec)?.let { hhmm(it.start + min * 60L) + "  " + it.title } ?: "–",
+                        null, min == current, if (min == EpgOffsetLogic.STEPS[at]) Modifier.focusRequester(first) else Modifier
+                    ) { Xmltv.setOffset(ctx, targets, min); close(); AppToast.show(ctx, Lang.tr("Zeitversatz gespeichert")) }
                 }
             }
         }

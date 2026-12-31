@@ -129,7 +129,15 @@ private fun ChannelRow(c: Item, selected: Boolean, modifier: Modifier, onFocus: 
 
 @Composable
 private fun ChannelShows(ch: Item, channels: List<Item>, showsReq: FocusRequester, onPlay: (Item, EpgEntry, List<Item>) -> Unit, modifier: Modifier) {
-    val progs by produceState<List<EpgEntry>?>(null, ch.id) { value = null; value = EpgFull.archive(ch) }
+    // T-733: read again when a new guide is there, unless the cursor is on a day or a show
+    val inside = remember { booleanArrayOf(false) }
+    val step by rememberGuideStep { inside[0] }
+    val stepSeen = remember(ch.id) { intArrayOf(step) }
+    val progs by produceState<List<EpgEntry>?>(null, ch.id, step) {
+        if (stepSeen[0] != step) { stepSeen[0] = step; value = GuideStepLogic.keep(value, EpgFull.archive(ch)); return@produceState }
+        value = null
+        value = EpgFull.archive(ch)
+    }
     val now = System.currentTimeMillis() / 1000
     val zone = epgZone()
     val offsetAt = { sec: Long -> zone.getOffset(sec * 1000) / 1000 }
@@ -144,7 +152,7 @@ private fun ChannelShows(ch: Item, channels: List<Item>, showsReq: FocusRequeste
     }
     var focusedShow by remember(ch.id) { mutableStateOf<EpgEntry?>(null) }
 
-    Column(modifier) {
+    Column(modifier.onFocusChanged { inside[0] = it.hasFocus }) {
         when {
             progs == null -> LoadingLine("Lädt …", Modifier.padding(top = dpx(8)))
             days.isEmpty() -> HubEmpty(AIcon.Catchup, "Kein Programm bekannt", "Für diesen Sender liefert dein Anbieter kein Programm für vergangene Tage. Wähle links einen anderen Sender.")

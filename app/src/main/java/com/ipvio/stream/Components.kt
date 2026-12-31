@@ -296,7 +296,11 @@ fun PosterCard(
 }
 
 @Composable
-fun LiveCard(item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onLong: (() -> Unit)? = null, nowTitle: String? = null, progress: Float? = null) {
+fun LiveCard(
+    item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onLong: (() -> Unit)? = null, nowTitle: String? = null, progress: Float? = null,
+    /** T-682: card style "Colored": a colour per channel behind the logo. */
+    colored: Boolean = false
+) {
     val ctx = LocalContext.current
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, focusTween(), label = "live")
@@ -311,7 +315,9 @@ fun LiveCard(item: Item, onClick: () -> Unit, modifier: Modifier = Modifier, onL
                 // T-224a: a long press on touch does the same as the long OK
                 .tapOrHold(onLong = { if (onLong != null) onLong() else Library.toggleFav(ctx, item.id) }, onClick = onClick)
         ) {
-            LogoPlate(Modifier.fillMaxWidth().height(110.dp), DS.Overlay1) {
+            // T-682: the look before the redesign, a still gradient in the channel's colour
+            val tint = if (colored) Brush.linearGradient(listOf(colorFor(item).copy(alpha = .8f), Surf2)) else null
+            LogoPlate(Modifier.fillMaxWidth().height(110.dp), DS.Overlay1, tint) {
                 if (item.logo != null) ArtImage(item.logo, item.title, Modifier.fillMaxSize().padding(20.dp), contentScale = ContentScale.Fit)
                 else Text(raw = true, text = item.shownTitle.take(2).uppercase(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                 // T-113: outline badge like every mark (before: red surface)

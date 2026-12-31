@@ -54,6 +54,9 @@ fun AddPlaylistScreen(restore: Boolean = false, onDone: (firstPlaylistLoaded: Bo
     var sn by remember { mutableStateOf(pendS?.sn ?: "") }
     var devId by remember { mutableStateOf(pendS?.id1 ?: "") }
     var devId2 by remember { mutableStateOf(pendS?.id2 ?: "") }
+    // T-738: what the portal gets for the fields left empty
+    val startSendEmpty = remember { pendS?.sendEmpty ?: false }
+    var sendEmpty by remember { mutableStateOf(startSendEmpty) }
     var url by remember { mutableStateOf(if (pend != null && pendX == null && pendS == null) pend.url else "") }
     var host by remember { mutableStateOf(pendX?.first ?: "") }
     var user by remember { mutableStateOf(pendX?.second ?: "") }
@@ -105,14 +108,22 @@ fun AddPlaylistScreen(restore: Boolean = false, onDone: (firstPlaylistLoaded: Bo
         }
     }
     var serving by remember { mutableStateOf(false) }
+    var lockedBackup by remember { mutableStateOf<String?>(null) }
+    lockedBackup?.let { t -> RestorePasswordDialog(ctx, t) { lockedBackup = null } }
     DisposableEffect(Unit) {
         // Round 20: upload a playlist file from the phone, read the crash report on the phone
         receiver.uploadDir = ImportFiles.tmpDir(ctx)
         receiver.saveUpload = { name, f -> ImportFiles.save(ctx, name, f) }
         receiver.crash = { phoneDiagReport(ctx) }
         // Full transfer from another device (settings, history, playlists with logins): also possible from the phone page
+        // T-668: an encrypted backup asks for its password here, not on the phone page
+        receiver.restoreOnDevice = { t ->
+            val ask = Backup.mustAskPassword(ctx, t)
+            if (ask) Handler(Looper.getMainLooper()).post { lockedBackup = t }
+            ask
+        }
         receiver.restore = { t ->
-            val ok = Backup.restoreText(ctx, t) >= 0
+            val ok = Backup.restoreWithStored(ctx, t) >= 0
             if (ok) Handler(Looper.getMainLooper()).postDelayed({ Profiles.restart(ctx, BackupFlowLogic.NOTE_RESTORED) }, 1500)
             ok
         }
@@ -126,10 +137,10 @@ fun AddPlaylistScreen(restore: Boolean = false, onDone: (firstPlaylistLoaded: Bo
             Handler(Looper.getMainLooper()).post { ListImportApply.run(ctx, name, bytes) }
         }
         // T-648: the phone page stays and moves on to the content choice. Only where the TV asks and serves that choice
-        // ([ContentPicker]): on a TV, with the switch on, for a playlist without a stored choice
+        // ([ContentPicker]): on a TV, with the switch on, for a playlist without a choice of its own
         receiver.follow = { inp ->
             val u = (if (inp.isXtream) PlaylistStore.xtreamUrl(inp.host, inp.user, inp.pass) else inp.url)?.let { PlaylistLogic.normalizeUrl(it) }
-            if (u != null && tv && AppSettings.chooseContent && ContentChoiceStore.get(ctx, u) == null) PhoneHandover.shared.start(u) else null
+            if (u != null && tv && PlaylistStore.asksContent(ctx, u)) PhoneHandover.shared.start(u) else null
         }
         serving = receiver.start()
         onDispose { receiver.stop(); PhoneHandover.shared.clear() }
@@ -156,13 +167,16 @@ fun AddPlaylistScreen(restore: Boolean = false, onDone: (firstPlaylistLoaded: Bo
             return@rememberLauncherForActivityResult
         }
         scope.launch {
-            restoreRun.run({
+            var text: String? = null
+            val code = restoreRun.run({
                 runCatching {
                     val bytes = ctx.contentResolver.openInputStream(uri)?.use { BackupCheckLogic.readLimited(it) } ?: return@runCatching -1
-                    Backup.restoreText(ctx, String(bytes, Charsets.UTF_8))
+                    val t = String(bytes, Charsets.UTF_8)
+                    text = t
+                    Backup.restoreWithStored(ctx, t)
                 }.getOrDefault(-1)
             }) { Profiles.restart(ctx, BackupFlowLogic.NOTE_RESTORED) }
-            PlaylistStore.error = "Keine gültige Sicherung gefunden."
+            if (code == Backup.ERR_PASSPHRASE) { lockedBackup = text } else { PlaylistStore.error = "Keine gültige Sicherung gefunden." }
         }
     }
     // T-230 (audit B3): switching between step 1 and 2 replaces the focused button; the focus waits on an invisible anchor
@@ -204,12 +218,12 @@ fun AddPlaylistScreen(restore: Boolean = false, onDone: (firstPlaylistLoaded: Bo
     var types by remember { mutableStateOf(pend?.let { PlaylistMode.types(ctx, it.url) } ?: PlaylistModeLogic.ALL) }
     var typesErr by remember { mutableStateOf<String?>(null) }
     // T-376c: the rarely needed fields (and the content type switches, problem 5) sit behind "Advanced", on TV and touch
-    var advanced by remember { mutableStateOf(backups.any { it.isNotBlank() } || sn.isNotBlank() || devId.isNotBlank() || devId2.isNotBlank() || startNativeUa || startCustomUa.isNotEmpty() || startModel != StalkerModelLogic.DEFAULT) }
+    var advanced by remember { mutableStateOf(backups.any { it.isNotBlank() } || sn.isNotBlank() || devId.isNotBlank() || devId2.isNotBlank() || startNativeUa || startCustomUa.isNotEmpty() || startModel != StalkerModelLogic.DEFAULT || startSendEmpty) }
     // #75: box model for portals that accept only certain models (pressed again for the next one)
     var stbModel by remember { mutableStateOf(startModel) }
     if (PlaylistStore.loading) { PlaylistLoadingOverlay(); return }
 
-    fun address(): String? = if (stalker) StalkerLogic.source(portal, mac, sn, devId, devId2, stbModel)?.encode() else if (xtream) PlaylistStore.xtreamUrl(host, user, pass) else url
+    fun address(): String? = if (stalker) StalkerLogic.source(portal, mac, sn, devId, devId2, stbModel, sendEmpty)?.encode() else if (xtream) PlaylistStore.xtreamUrl(host, user, pass) else url
 
     // Same start for "Add" and "Choose languages"; the second one asks for the languages first (#73, 19 Nov feedback)
     fun startLoad(chooseLanguages: Boolean, reset: Boolean = false) {
@@ -362,7 +376,10 @@ fun AddPlaylistScreen(restore: Boolean = false, onDone: (firstPlaylistLoaded: Bo
                                     Field(sn, { sn = it }, "Seriennummer (optional)", height = FieldH)
                                     Field(devId, { devId = it }, "Device ID (optional)", height = FieldH)
                                     Field(devId2, { devId2 = it }, "Device ID 2 (optional)", height = FieldH)
-                                    Text("Seriennummer und Device IDs nur eintragen, wenn dein Anbieter sie verlangt (wie bei TiviMate oder STB Emu). Leer = die App erzeugt eigene Werte.", color = Tok.TextMid, fontSize = DS.TextHint, lineHeight = 21.sp)
+                                    ListButton(if (sendEmpty) "Leere Felder: Leer senden" else "Leere Felder: Automatisch", Modifier.fillMaxWidth(), chevron = false) { sendEmpty = !sendEmpty }
+                                    Text(SEND_EMPTY_HINT, color = Tok.TextMid, fontSize = DS.TextHint, lineHeight = 21.sp)
+                                    // It also says what the app does with empty fields, so it only fits "Automatic"
+                                    if (!sendEmpty) Text("Seriennummer und Device IDs nur eintragen, wenn dein Anbieter sie verlangt (wie bei TiviMate oder STB Emu). Leer = die App erzeugt eigene Werte.", color = Tok.TextMid, fontSize = DS.TextHint, lineHeight = 21.sp)
                                     ListButton("STB $stbModel", Modifier.fillMaxWidth(), chevron = false) { stbModel = StalkerModelLogic.next(stbModel) }
                                 } else {
                                     ListButton(Lang.tr(if (customOn) "Kennung: eigene" else if (nativeUa) "Kennung: IPVIO" else "Kennung: VLC"), Modifier.fillMaxWidth(), chevron = false) {

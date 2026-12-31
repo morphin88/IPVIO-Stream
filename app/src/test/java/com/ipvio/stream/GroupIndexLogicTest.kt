@@ -178,7 +178,7 @@ class GroupIndexLogicTest {
         val genreKeys = LiveGenreLogic.visible(genres.keys, hidden, genresOn)
         val liveOrderKeys = (genreKeys + favCats + groups.keys.toList()).distinct()
         val liveMoveKeys = (liveOrderKeys + groupsAll.keys.toList()).distinct()
-        val names = (if (multi) listOf("PL") else emptyList()) + listOf("HOME", "GUIDE", "SEARCH", "MULTI", FAV_CAT) + (if (recs) listOf("REC") else emptyList()) + ownLists + listOf("NEW", "ALL") + sort(liveOrderKeys).filter { it !in hidden } + (if (hidden.any { it in groups || it in genres }) listOf("HIDDEN") else emptyList())
+        val names = (if (multi) listOf(LIVE_PL) else emptyList()) + listOf(LIVE_HOME, LIVE_GUIDE, LIVE_SEARCH, LIVE_MULTI, FAV_CAT) + (if (recs) listOf(LIVE_REC) else emptyList()) + ownLists + listOf(LIVE_NEW_ROW, LIVE_ALL) + sort(liveOrderKeys).filter { it !in hidden }.map { if (it in groups) liveGroupKey(it) else it } + (if (hidden.any { it in groups || it in genres }) listOf(LIVE_HIDDEN) else emptyList())
         return OldLayout(liveOrderKeys, liveMoveKeys, names)
     }
 
@@ -200,7 +200,7 @@ class GroupIndexLogicTest {
         assertEquals(old.orderKeys, new.orderKeys)
         assertEquals(old.moveKeys, new.moveKeys)
         assertEquals(old.names, new.names)
-        assertEquals("HIDDEN" in old.names, new.anyHiddenShown)
+        assertEquals(LIVE_HIDDEN in old.names, new.anyHiddenShown)
     }
 
     @Test fun layoutEqualsTheOldColumnInEveryCombination() {
@@ -218,8 +218,8 @@ class GroupIndexLogicTest {
         val l = LiveCatLayoutLogic.build(genres.keys, true, emptyList(), listOf("Sport", "sport"), groupsAll, groupsAll.keys, emptyList(), false, false, providerSort)
         assertFalse("Sport" in l.names)
         assertFalse("sport" in l.names)
-        assertTrue("HIDDEN" in l.names)
-        assertEquals("HIDDEN", l.names.last())
+        assertTrue(LIVE_HIDDEN in l.names)
+        assertEquals(LIVE_HIDDEN, l.names.last())
         // a move saves the whole order: the hidden group is still in it
         assertTrue("Sport" in l.moveKeys)
         // the hidden genre row is not in the move keys of this list when it is hidden (as before: genre rows come from the visible ones)
@@ -238,5 +238,34 @@ class GroupIndexLogicTest {
         val l = LiveCatLayoutLogic.build(genres.keys, true, emptyList(), emptyList(), filtered, groupsAll.keys, emptyList(), false, false, providerSort)
         assertFalse("Adult" in l.names)
         assertTrue("Adult" in l.moveKeys)
+    }
+
+    @Test fun providerNamesThatLookLikeReservedKeysAreEscaped() {
+        val groups = mapOf("ALL" to null, "HOME" to null, "NEW" to null, "REC" to null, "PL" to null, "HIDDEN" to null, "GEN:news" to null, "L:1" to null, "#FAV" to null, "News" to null)
+        val l = LiveCatLayoutLogic.build(emptySet(), false, emptyList(), emptyList(), groups, groups.keys, listOf("L:2"), true, true, { it }, true)
+        assertEquals("no duplicate row keys", l.names.size, l.names.toSet().size)
+        for (raw in groups.keys) assertTrue(raw, liveGroupKey(raw) in l.names)
+        assertEquals(groups.keys.toList(), l.orderKeys)   // raw names stay for CatOrder, HiddenCats and CatFavs
+        assertEquals("#G:ALL", liveGroupKey("ALL"))   // the plain name is the old key of the internal row
+        // the remembered row of a provider category stays that category, whatever its name is
+        for (raw in groups.keys + listOf("GUIDE", "SEARCH", "MULTI")) assertEquals(raw, liveGroupName(liveSelFromOld(liveGroupKey(raw))))
+        assertEquals("#G:#ALL", liveGroupKey("#ALL"))
+        assertEquals("#G:#FAV", liveGroupKey("#FAV"))
+        assertEquals("GEN:news", liveGroupName(liveGroupKey("GEN:news")))
+        assertTrue(liveIsGroupKey(liveGroupKey("L:1")))
+        assertFalse(liveIsGroupKey(LIVE_ALL))
+        assertFalse(liveIsGroupKey(LIVE_NEW_ROW))
+        assertFalse(liveIsGroupKey("L:2"))
+        assertFalse(liveIsGroupKey("GEN:sport"))
+        assertFalse(liveIsGroupKey(FAV_CAT))
+        assertEquals(LIVE_ALL, liveSelFromOld("ALL"))
+        assertEquals("News", liveSelFromOld("News"))
+    }
+
+    @Test fun aGenreRowAndAProviderGroupWithTheSameNameBothStay() {
+        val l = LiveCatLayoutLogic.build(listOf("GEN:news"), true, emptyList(), emptyList(), mapOf("GEN:news" to null), listOf("GEN:news"), emptyList(), false, false, { it })
+        assertTrue("GEN:news" in l.names)
+        assertTrue(liveGroupKey("GEN:news") in l.names)
+        assertEquals(l.names.size, l.names.toSet().size)
     }
 }

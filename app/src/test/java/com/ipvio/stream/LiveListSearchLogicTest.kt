@@ -48,10 +48,10 @@ class LiveListSearchLogicTest {
     }
 
     @Test fun buttonStandsAboveAChannelListOnly() {
-        assertTrue(LiveListSearchLogic.offered("ALL", 3))
+        assertTrue(LiveListSearchLogic.offered(LIVE_ALL, 3))
         assertTrue(LiveListSearchLogic.offered("UK | 4K", 1))
-        assertFalse(LiveListSearchLogic.offered("ALL", 0))
-        assertFalse(LiveListSearchLogic.offered("HOME", 3))
-        assertFalse(LiveListSearchLogic.offered("SEARCH", 3))
+        assertFalse(LiveListSearchLogic.offered(LIVE_ALL, 0))
+        assertFalse(LiveListSearchLogic.offered(LIVE_HOME, 3))
+        assertFalse(LiveListSearchLogic.offered(LIVE_SEARCH, 3))
     }
 }

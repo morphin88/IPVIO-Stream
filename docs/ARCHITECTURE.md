@@ -71,6 +71,8 @@ Technology stack (audit section 3):
 
 Android components declared in `AndroidManifest.xml:54-90`: `MainActivity`, `RestartActivity` (process `:restart`), `FileProvider`, `ReminderReceiver`, `VodDownloadService` (type dataSync), `RecordService` (type dataSync), `BootReceiver` (exported).
 
+Application class `IpvioApp` (T-737): its only work is to install the gate of the VPN kill switch (`NetGate`) before anything can send a request, also in processes started by WorkManager, an alarm or a boot receiver.
+
 Logical building blocks, derived from the audit's feature table. The package is flat, so these are groupings, not packages:
 
 | Block | Main files |
@@ -83,7 +85,7 @@ Logical building blocks, derived from the audit's feature table. The package is 
 | Phone server | `PhoneImport.kt`, `RemoteHub.kt`, `RemoteLogic.kt`, `RemoteUi.kt` |
 | Local data | `Store.kt`, `Profiles.kt`, `Backup.kt`, `Secrets.kt`, `Parental.kt`, `ParentalLogic.kt` |
 | Discover (T-275) | `DiscoverScreen.kt` (screen, `DiscoverGate`, `DiscoverSession`), `DiscoverIntro.kt`, `DiscoverSettingsPage.kt`, `DiscoverStore.kt`, `DiscoverPool.kt`; pure logic with JVM tests: `DiscoverLogic.kt` (engine), `DiscoverPrefsLogic.kt`, `DiscoverPoolLogic.kt`, `DiscoverScreenLogic.kt`, `DiscoverMenuLogic.kt`, `DiscoverSettingsLogic.kt`, `DiscoverIntroLogic.kt`; texts in `DictT275.kt` |
-| Network and security | `Net.kt`, `TlsFallback.kt` |
+| Network and security | `Net.kt`, `TlsFallback.kt`, `NetGate.kt`, `GatedDataSource.kt` (VPN kill switch, T-737: every new network path must pass it, see `docs/SECURITY.md`) |
 | Updates | `AppUpdate.kt`, `Round17Logic.kt` (contains `UpdateLogic`), `Updater.kt` |
 | Languages | `Lang.kt`, `I18nCore.kt` (16 languages), dictionaries `Dict*` |
 
@@ -103,6 +105,7 @@ Libraries (all declared with versions in `app/build.gradle.kts`; the version cat
 | Jellyfin media3-ffmpeg-decoder 1.9.0+1 | loaded by reflection | version gap to Media3 1.11.1, not tested on a device |
 | okhttp 4.12.0 | imported in 27 files | |
 | coil-compose 2.7.0 | imported in 24 files | |
+| xz 1.13 (`org.tukaani:xz`) | `EpgStreamLogic.kt`, `Epg.kt` | unpacks `.xz` TV guides (T-678) |
 | work-runtime-ktx 2.10.0 | see "Background work" above | |
 | junit 4.13.2 | tests | |
 | androidx.core (FileProvider), lifecycle | transitive, no own declaration | `AppUpdate.kt:10`, `PlayerScreen.kt:79-80` |
@@ -136,7 +139,7 @@ TODO: playback start, playlist refresh by the user, phone import.
 ## 7. Deployment view
 
 - Distribution: APK in GitHub Releases. In-app update checks GitHub Releases once a day (`AppUpdate.kt:28-34, 138`). Signing: see [RELEASE.md](RELEASE.md).
-- CI: `build.yml` runs unit tests and a debug build on push to `main` and `dev` and on pull requests; the bench build only on `dev` and on manual runs. `release.yml` runs on push to `main`: tests, lint report (not blocking yet), signed release APK, then the GitHub release `v<versionName>` with `IPVIO-Stream.apk` and `update.json`. `pr-checks.yml` warns when app code changes without test changes. `issue-helper.yml` answers new issues with Claude, read only (T-487). `build.yml` and `release.yml` pin commit SHAs.
+- CI: `build.yml` runs unit tests and a debug build on push to `dev` and on pull requests; the bench build only on manual runs. `release.yml` runs on push to `main`: tests, lint report (not blocking yet), signed release APK, then the GitHub release `v<versionName>` with `IPVIO-Stream.apk` and `update.json`. `pr-checks.yml` warns when app code changes without test changes. `issue-helper.yml` answers new issues with Claude, read only (T-487). `build.yml` and `release.yml` pin commit SHAs.
 - Branches and release rules: [CLAUDE.md](../CLAUDE.md) section 16 and [ADR 0006](adr/0006-branch-model-and-release-pipeline.md).
 - Network ports: the phone server uses ports 8765-8775 (`PhoneImport.kt:343`).
 

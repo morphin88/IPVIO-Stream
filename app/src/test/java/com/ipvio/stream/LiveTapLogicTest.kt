@@ -41,6 +41,14 @@ class LiveTapLogicTest {
         for (s in listOf(404, 410, 451, 500, 520)) assertEquals("$s", emptyList<Long>(), pauses(s, providerHost = true, recording = true))
     }
 
+    @Test fun busyAnswersOfTheProviderAreNeverFinalAndWaitLonger() {
+        for (s in listOf(407, 429, 458, 509)) {
+            assertEquals("$s", 5_000L, LiveTapLogic.refusedPauseMs(s, 0, providerHost = true, recording = false))
+            assertEquals("$s", 20_000L, LiveTapLogic.refusedPauseMs(s, 9, providerHost = true, recording = false))
+            assertEquals("$s", -1L, LiveTapLogic.refusedPauseMs(s, 0, providerHost = false, recording = true))
+        }
+    }
+
     @Test fun whenTheBufferAsksThePortal() {
         assertTrue("after a refusal", LiveTapLogic.asksPortal(refused = true, failures = 1, recording = false))
         // The player asks by itself in its rounds (PortalRetryLogic)

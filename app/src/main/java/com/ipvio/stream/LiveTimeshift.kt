@@ -46,6 +46,9 @@ object LiveSettings {
     /** T-168 (#221): OK on a channel in the TV guide first shows it in a muted preview window. Default off. */
     var guidePreview by mutableStateOf(false)
         private set
+    /** T-682 (#582): "Card style". True = "Colored", a colour per channel on the channel cards. Default false ("Normal"). */
+    var cardColors by mutableStateOf(false)
+        private set
     private var inited = false
 
     fun init(c: Context) {
@@ -61,17 +64,19 @@ object LiveSettings {
         upIsNext = p.getBoolean("up_next", false)
         genres = p.getBoolean("genres", true)
         guidePreview = p.getBoolean("guide_preview", false)
+        cardColors = p.getBoolean("card_colors", false)
         LiveTaps.clearLeftovers(c)
     }
 
     private fun save(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         .putBoolean("ts", timeshift).putInt("mb", bufferMb).putInt("dir", recDir).putInt("pad", recPad)
         .putBoolean("up_next", upIsNext).putBoolean("genres", genres).putBoolean("guide_preview", guidePreview)
-        .putInt("ts_min", rewindMin).putInt("ts_dir", bufferDir).apply()
+        .putInt("ts_min", rewindMin).putInt("ts_dir", bufferDir).putBoolean("card_colors", cardColors).apply()
 
     fun setUpIsNext(c: Context, v: Boolean) { upIsNext = v; save(c) }
     fun setGenres(c: Context, v: Boolean) { genres = v; save(c) }
     fun setGuidePreview(c: Context, v: Boolean) { guidePreview = v; save(c) }
+    fun setCardColors(c: Context, v: Boolean) { cardColors = v; save(c) }
     fun setTimeshift(c: Context, v: Boolean) { timeshift = v; save(c) }
     fun setBufferMb(c: Context, v: Int) { bufferMb = v; save(c) }
     fun setRewindMin(c: Context, v: Int) { rewindMin = v; save(c) }
@@ -274,6 +279,9 @@ object LiveTimeshift {
 
     /** T-527a: true when the free space, not the chosen time, cuts the buffer. */
     val spaceLimited: Boolean get() = tap?.spaceLimited == true
+
+    /** T-674: the server refuses the buffer's connection, possibly because another device uses it. */
+    val limited: Boolean get() = tap?.limited == true
 
     /** Jump by [deltaMs] (negative = back). Not beyond the live picture, not before the buffer. */
     fun seekBy(player: ExoPlayer, deltaMs: Long) {

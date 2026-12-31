@@ -345,7 +345,7 @@ class CatalogWriter private constructor(
             put("lang.counts", CatalogLogic.encodeMap(parsed.counts))
             put("lang.bytes", CatalogLogic.encodeMap(parsed.bytes))
             val r = parsed.report
-            put("report", "${r.entries},${r.separators},${r.hiddenLang},${r.hiddenMode},${r.episodes}")
+            put("report", "${r.entries},${r.separators},${r.hiddenLang},${r.hiddenMode + r.leftOut},${r.episodes}")
             for ((k, v) in counts.meta()) put(k, v)
             // T-108d (B14): what the live channels need besides their rows
             for ((k, v) in liveRange.meta()) put(k, v)

@@ -31,6 +31,7 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
     private val timeline = TsSpliceLogic.Timeline()
     private val notes = TsSpliceLogic.JumpNotes()   // R-18
     private var decided = false
+    private var textNoted = false
 
     override fun sniff(input: ExtractorInput): Boolean = delegate.sniff(input)
 
@@ -38,11 +39,12 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
         delegate.init(object : ExtractorOutput by output {
             override fun track(id: Int, type: Int): TrackOutput {
                 val inner = output.track(id, type)
-                val track = timeline.addTrack(audio = type == C.TRACK_TYPE_AUDIO, video = type == C.TRACK_TYPE_VIDEO)
+                val track = timeline.addTrack(audio = type == C.TRACK_TYPE_AUDIO, video = type == C.TRACK_TYPE_VIDEO, text = type == C.TRACK_TYPE_TEXT)
                 return object : TrackOutput by inner {
                     override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
                         val out = timeline.map(track, timeUs)
                         timeline.takeJump()?.let { j -> notes.onJump(j)?.let { Diag.note(it) } }
+                        track.textClock?.let { if (it.corrections == 1 && !textNoted) { textNoted = true; Diag.note("Live TS: subtitles had another clock than picture and sound, corrected") } }   // T-729
                         inner.sampleMetadata(out, flags, size, offset, cryptoData)
                     }
                 }

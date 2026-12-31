@@ -127,6 +127,13 @@ object RecordLogic {
 
     const val AWAKE_MAX_MS = 24L * 3600_000
 
+    /**
+     * T-707: does the running recording of [channel] until [end] already do what is asked for ([wantChannel])? By hand ([wantEnd] =
+     * null) one recording per channel is enough; a planned one has its own end, so two shows in a row overlap by their extra minutes.
+     */
+    fun sameRecording(channel: String, end: Long, wantChannel: String, wantEnd: Long?): Boolean =
+        channel == wantChannel && (wantEnd == null || end == wantEnd)
+
     /** S7-08: [name] ("… .ts"), or the first of "… (2).ts", "… (3).ts" that is not [taken]. Existing files keep their names. */
     fun freeName(name: String, taken: (String) -> Boolean): String {
         if (!taken(name)) return name

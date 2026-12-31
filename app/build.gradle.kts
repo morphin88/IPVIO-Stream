@@ -37,8 +37,8 @@ android {
         minSdk = 24
         targetSdk = 37
         // Raise both for every release; the GitHub release tag must match versionName (e.g. tag "v1.1").
-        versionCode = 25
-        versionName = "1.6"
+        versionCode = 26
+        versionName = "1.7"
         // Name under the icon; the debug build overrides it (see buildTypes)
         manifestPlaceholders["appLabel"] = "IPVIO Stream"
 
@@ -137,8 +137,10 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     // Unpacks RAR (4 and 5), ZIP and 7z: the Bulgarian subtitle sites deliver archives, about half of them RAR5 (BgSubLogic, SubArchive)
     implementation("me.zhanghai.android.libarchive:library:1.1.6")
+    // T-678: XZ for Java (0BSD), unpacks .xz TV guides (EpgStreamLogic.kt)
+    implementation("org.tukaani:xz:1.13")
 
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     testImplementation("junit:junit:4.13.2")
     // Real JSON implementation for JVM unit tests (the Android android.jar only has stubs that throw).

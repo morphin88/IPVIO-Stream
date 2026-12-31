@@ -20,7 +20,7 @@ object StudioLogic {
     fun isStudio(page: Int): Boolean = page in PAGES
 
     /** Screen of the app the preview shows. */
-    enum class Screen { HOME, BROWSE, CATEGORIES, SPORT }
+    enum class Screen { HOME, BROWSE, CATEGORIES, SPORT, SERIES }
 
     /** State the preview shows on top: one highlighted card, the big preview, the open menu. */
     enum class Demo { NONE, CARD, BIG, MENU }
@@ -39,6 +39,16 @@ object StudioLogic {
     fun cardFocus(cinema: Boolean) = Spot(if (cinema) Screen.CATEGORIES else Screen.BROWSE, demo = Demo.CARD)
     val BROWSE = Spot(Screen.BROWSE)
     val CATEGORIES = Spot(Screen.CATEGORIES)
+    /** T-723: the page of one series of the playlist. */
+    val SERIES = Spot(Screen.SERIES)
+
+    /** T-723: a series that shows the layouts well: the first one with several seasons that are already known, else the first one. */
+    fun <T> sample(all: Sequence<T>, seasons: (T) -> Int): T? {
+        var first: T? = null
+        for (x in all.take(SAMPLE_MAX)) { if (seasons(x) in 2..12) return x; if (first == null) first = x }
+        return first
+    }
+    private const val SAMPLE_MAX = 5_000
     fun menu(id: Int = -1) = Spot(Screen.HOME, demo = Demo.MENU, menuId = id)
     fun block(id: String) = Spot(Screen.HOME, listOf(id), mark = true)
 

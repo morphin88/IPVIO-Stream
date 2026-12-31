@@ -22,4 +22,26 @@ object CatchupSeekLogic {
         val e = list.filter { it.end > it.start && target >= it.start && target < it.end }.maxByOrNull { it.start } ?: return null
         return Pick(e, target - e.start)
     }
+
+    /** T-725: this close to now the archive ends: a jump there goes back to the live picture. */
+    const val EDGE_SEC = 5L
+
+    enum class Jump { SEEK, LIVE, PREVIOUS }
+
+    /**
+     * T-725: a jump to [toMs] of a show that started at [startSec], while the Live TV player shows the archive. LIVE = the
+     * target is not yet in the past, PREVIOUS = it is before the show and there is an earlier one ([hasPrevious]).
+     */
+    fun jump(startSec: Long, toMs: Long, nowSec: Long, hasPrevious: Boolean): Jump = when {
+        startSec + toMs / 1000 >= nowSec - EDGE_SEC -> Jump.LIVE
+        toMs < 0 && hasPrevious -> Jump.PREVIOUS
+        else -> Jump.SEEK
+    }
+
+    /** Position in the earlier show [previous] for a jump [toMs] (negative) before the start [startSec] of the present one. */
+    fun inPrevious(previous: EpgEntry, startSec: Long, toMs: Long): Long =
+        ((startSec - previous.start) * 1000L + toMs).coerceIn(0L, ((previous.end - previous.start) * 1000L - 1000L).coerceAtLeast(0L))
+
+    /** How far the picture at [posMs] of the show is behind the live one, in seconds. */
+    fun behind(startSec: Long, posMs: Long, nowSec: Long): Long = (nowSec - startSec - posMs / 1000).coerceAtLeast(0L)
 }

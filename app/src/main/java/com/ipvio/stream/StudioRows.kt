@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +41,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -155,9 +157,10 @@ private fun Dots(dots: List<Color>) {
 /**
  * One choice of a list with colours. While it has the focus the whole app is drawn in [trial] (after a short rest, nothing is
  * stored; not on a weak device, there only OK changes the colours). OK stores it and the list stays open.
+ * [picture] (T-740) = a small picture in front of the name.
  */
 @Composable
-internal fun StudioPick(name: String, chosen: Boolean, dots: List<Color>, trial: LookPalette?, lines: List<String> = emptyList(), style: ((StudioValues) -> StudioValues)? = null, onPick: () -> Unit) {
+internal fun StudioPick(name: String, chosen: Boolean, dots: List<Color>, trial: LookPalette?, lines: List<String> = emptyList(), style: ((StudioValues) -> StudioValues)? = null, picture: Int? = null, onPick: () -> Unit) {
     val st = LocalStudio.current
     var f by remember { mutableStateOf(false) }
     val info = StudioInfo(name, StudioLogic.TOP) { lines + (if (Look.trial != null || StudioTrial.active) listOf("Nur Vorschau – OK übernimmt das Design.") else emptyList()) }
@@ -168,6 +171,7 @@ internal fun StudioPick(name: String, chosen: Boolean, dots: List<Color>, trial:
         Modifier.studioRow(name, info).onFocusChanged { f = it.isFocused }.semantics { toggleableState = ToggleableState(chosen) },
         role = Role.RadioButton, onClick = { st.show(info); if (!chosen) st.change("pick:$name", onPick) }
     ) { hot ->
+        if (picture != null) Image(painterResource(picture), null, Modifier.size(48.dp).clip(RoundedCornerShape(DS.RadiusKey)))
         Dots(dots)
         RailTexts(name, null, hot)
         if (chosen) AppIcon(AIcon.Check, if (hot) Color.White else Accent2, size = 18.dp)

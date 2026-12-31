@@ -49,7 +49,9 @@ internal fun DriveTab(ctx: Context) {
     if (!DriveSync.connected) {
         DriveConnect(ctx) { status = it }
     } else {
-        var pass by remember { mutableStateOf(DriveSync.passphrase(ctx).orEmpty()) }
+        var pass by remember { mutableStateOf("") }
+        // Keystore decrypt off the main thread, as in AddPlaylistRestoreUi
+        LaunchedEffect(Unit) { pass = withContext(Dispatchers.IO) { DriveSync.passphrase(ctx).orEmpty() } }
         var remotes by remember { mutableStateOf<List<DriveSync.Remote>?>(null) }
         var asking by remember { mutableStateOf(false) }
         val validPass = SyncLogic.validPassphrase(pass)
@@ -133,7 +135,9 @@ internal fun DriveTab(ctx: Context) {
                 color = Muted, fontSize = 15.sp
             )
             if (LiveSync.lastError.isNotEmpty()) Text(raw = true, text = Lang.tr("Letzter Fehler") + ": " + LiveSync.lastError, color = Muted, fontSize = 15.sp)
+            ExtSyncRows(ctx)
         }
+        SyncUndoRow(ctx)
         // #279: the daily backup in the background (off by default)
         var autoOn by remember { mutableStateOf(DriveSync.autoBackup(ctx)) }
         ToggleRow(
@@ -151,6 +155,53 @@ internal fun DriveTab(ctx: Context) {
             remotes = null
             pass = ""
             status = "Getrennt. Die Sicherungen in Google Drive bleiben erhalten."
+        }
+    }
+    StatusLine(status)
+}
+
+/** T-690 (#576): the further areas of the live sync, each off until switched on. */
+@Composable
+private fun ExtSyncRows(ctx: Context) {
+    Text("Weitere Bereiche synchronisieren", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Hint("Änderungen anderer Geräte in diesen Bereichen werden beim nächsten Start der App übernommen. Der Abgleich löscht keine Playlists und keine Profile.")
+    ExtSyncRow(ctx, ExtSyncLogic.Category.PLAYLISTS, "Playlists und Zugangsdaten",
+        "Auch eigene API-Schlüssel. Wird nur mit Sync-Passwort und verschlüsselt übertragen.")
+    ExtSyncRow(ctx, ExtSyncLogic.Category.LISTS, "Eigene Listen und Gruppen", null)
+    ExtSyncRow(ctx, ExtSyncLogic.Category.HIDDEN, "Ausgeblendete Kategorien und Sender", null)
+    ExtSyncRow(ctx, ExtSyncLogic.Category.ORDER, "Reihenfolge von Kategorien, Sendern und Favoriten", null)
+    ExtSyncRow(ctx, ExtSyncLogic.Category.EPG, "TV-Programm und Senderzuordnung",
+        "Die Adresse eines eigenen TV-Programms wird nur mit Sync-Passwort übertragen.")
+    ExtSyncRow(ctx, ExtSyncLogic.Category.PROFILES, "Profile", null)
+    ExtSyncRow(ctx, ExtSyncLogic.Category.SETTINGS, "App- und Wiedergabe-Einstellungen",
+        "Einstellungen, die nur zu diesem Gerät passen, bleiben hier, zum Beispiel Bildschirmanpassung, Textgröße und Ton.")
+    if (ExtSync.problem.isNotEmpty()) Hint(ExtSync.problem)
+    if (ExtSync.pending) SettingBox {
+        Hint("Änderungen von anderen Geräten warten.")
+        PillRow { PillButton("Jetzt neu starten") { Profiles.restart(ctx) } }
+    }
+}
+
+@Composable
+private fun ExtSyncRow(ctx: Context, cat: ExtSyncLogic.Category, title: String, hint: String?) {
+    var on by remember { mutableStateOf(ExtSync.isOn(ctx, cat)) }
+    ToggleRow(title, hint, on) { on = it; LiveSync.setExtSwitch(ctx, cat, it) }
+}
+
+/** T-690: puts back what was there before the last start that took over changes of other devices. */
+@Composable
+private fun SyncUndoRow(ctx: Context) {
+    val at = remember { Backup.syncUndoAvailableAt(ctx) }
+    if (at <= 0L) return
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    SettingBox {
+        Hint("Vor der letzten Übernahme von anderen Geräten hat die App eine Sicherung angelegt. Playlists bleiben beim Rückgängigmachen erhalten.")
+        ConfirmPill("Letzte Übernahme rückgängig") {
+            scope.launch {
+                restoreRun.run({ Backup.undoLastSync(ctx) }) { Profiles.restart(ctx, BackupFlowLogic.NOTE_UNDONE) }
+                status = "Rückgängig machen ist fehlgeschlagen."
+            }
         }
     }
     StatusLine(status)

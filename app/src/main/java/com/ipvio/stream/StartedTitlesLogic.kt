@@ -11,7 +11,11 @@ class StartedTitles(private val max: Int = 32) {
     }
 
     @Synchronized
-    fun note(i: Item) { byId[i.id] = Item(i.id, i.kind, i.title, null, "", null, i.group) }
+    fun note(i: Item) { byId[i.id] = Item(i.id, i.kind, i.title, null, "", null, i.group, tvgId = i.tvgId) }
+
+    /** T-706: title and category of [id] (no address), null when it was not started lately. */
+    @Synchronized
+    fun find(id: String): Item? = byId[id]
 
     @Synchronized
     fun isPrivate(id: String, keys: Set<String>, parental: Boolean): Boolean {

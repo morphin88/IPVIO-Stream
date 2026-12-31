@@ -1,5 +1,23 @@
 package com.ipvio.stream
 
+import kotlinx.coroutines.CompletableDeferred
+
+/** T-666: lets others wait until the newest pass of a background job has ended, also when a new pass replaces it meanwhile. */
+class PassSignal {
+    @Volatile private var current = CompletableDeferred(Unit)
+
+    /** A new pass starts. Complete the result when this pass has ended, however it ended. */
+    fun begin(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { current = it }
+
+    /** Returns when the newest pass has ended; at once when none was started. Cancellable. */
+    suspend fun await() {
+        do {
+            val pass = current
+            pass.await()
+        } while (pass !== current)
+    }
+}
+
 /**
  * T-233: which titles the genre detection ([Classifier]) still has to work on, and the counts it reports. Pure logic,
  * no Android imports.

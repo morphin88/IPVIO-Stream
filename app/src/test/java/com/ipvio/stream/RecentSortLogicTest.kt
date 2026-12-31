@@ -95,4 +95,20 @@ class RecentSortLogicTest {
         assertEquals(emptyList<String>(), RecentSortLogic.roundRobin(emptyList<G>(), 40) { it.group })
         assertEquals(emptyList<String>(), RecentSortLogic.roundRobin(list, 0) { it.group }.map { it.name })
     }
+
+    /** T-663: a category row starts with the titles its "Show all" page starts with, and the page still gets the group unsorted. */
+    @Test
+    fun groupRows_startLikeTheirShowAllPage() {
+        val dated = (1..200).map { G("d$it", "NEW", (it * 7919L) % 1000 + 1) }
+        val undated = (1..200).map { G("u$it", "OLD", 0) }
+        val partly = listOf(G("p1", "MIX", 0), G("p2", "MIX", 5), G("p3", "MIX", 0), G("p4", "MIX", 9))
+        val groups = linkedMapOf("OLD" to undated, "NEW" to dated, "MIX" to partly)
+        val rows = RecentSortLogic.groupRows(groups) { it.added }
+        assertEquals(listOf("OLD", "NEW", "MIX"), rows.keys.toList())
+        for ((name, list) in groups)
+            assertEquals(name, RecentSortLogic.newestFirst(list) { it.added }.take(RecentSortLogic.ROW_CARDS), rows.getValue(name))
+        assertEquals("u200", rows.getValue("OLD").first().name)
+        assertEquals("p4", rows.getValue("MIX").first().name)
+        assertEquals("u1", groups.getValue("OLD").first().name)
+    }
 }

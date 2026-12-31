@@ -40,7 +40,6 @@ DNS testen¦Test DNS
 Keine Antwort von {0}¦No answer from {0}
 OK: example.com → {0}¦OK: example.com → {0}
 VPN¦VPN
-Verbindet das Gerät über WireGuard mit dem Server deines VPN-Anbieters, auch für den Videostream. Lade bei deinem Anbieter eine WireGuard-Konfigurationsdatei (.conf) herunter und wähle sie hier aus. Der Schlüssel wird verschlüsselt gespeichert und nie angezeigt. Es gibt keinen Kill-Switch: bricht die Verbindung ab, läuft der Verkehr ohne VPN weiter. Ob das VPN auf deinem Gerät läuft, ist nicht geprüft.¦Connects the device through WireGuard to the server of your VPN provider, also for the video stream. Download a WireGuard configuration file (.conf) from your provider and choose it here. The key is stored encrypted and never shown. There is no kill switch: if the connection drops, traffic continues without the VPN. Whether the VPN works on your device has not been verified.
 WireGuard-Datei auswählen¦Choose WireGuard file
 Andere Datei auswählen¦Choose another file
 VPN verbunden¦VPN connected

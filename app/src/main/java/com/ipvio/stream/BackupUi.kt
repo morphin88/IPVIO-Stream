@@ -47,7 +47,11 @@ internal fun BackupFileTab(ctx: Context) {
     var launchedAt by remember { mutableStateOf(0L) }
     var launchedFull by remember { mutableStateOf(false) }
     var launchedLoad by remember { mutableStateOf(false) }
+    // T-668: a new password before a full backup, the password of an encrypted file before its restore
+    var newPassword by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf<String?>(null) }
     fun cancelled() {
+        PendingBackupPassword.value = null
         if (BackupPickerLogic.looksMissing(launchedAt, android.os.SystemClock.elapsedRealtime()))
             backupMsg = if (launchedLoad) BackupPickerLogic.LOAD_MESSAGE else BackupPickerLogic.saveMessage(launchedFull)
     }
@@ -71,23 +75,28 @@ internal fun BackupFileTab(ctx: Context) {
         else scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val txt = Backup.exportText(ctx, true, chosen) ?: return@runCatching false
+                    val password = PendingBackupPassword.value ?: return@runCatching false
+                    val txt = Backup.exportText(ctx, true, chosen, password) ?: return@runCatching false
                     ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(txt.toByteArray(Charsets.UTF_8)) } != null
                 }.getOrDefault(false)
             }
+            PendingBackupPassword.value = null
             backupMsg = if (ok) "Sicherung gespeichert." else "Sicherung fehlgeschlagen."
         }
     }
     val loadFrom = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) cancelled()
         else scope.launch {
-            restoreRun.run({
+            var text: String? = null
+            val code = restoreRun.run({
                 runCatching {
                     val bytes = ctx.contentResolver.openInputStream(uri)?.use { BackupCheckLogic.readLimited(it) } ?: return@runCatching -1
-                    Backup.restoreText(ctx, String(bytes, Charsets.UTF_8))
+                    val t = String(bytes, Charsets.UTF_8)
+                    text = t
+                    Backup.restoreWithStored(ctx, t)
                 }.getOrDefault(-1)
             }) { Profiles.restart(ctx, BackupFlowLogic.NOTE_RESTORED) }
-            backupMsg = "Keine gültige Sicherung gefunden."
+            if (code == Backup.ERR_PASSPHRASE) { locked = text } else { backupMsg = "Keine gültige Sicherung gefunden." }
         }
     }
 
@@ -109,11 +118,7 @@ internal fun BackupFileTab(ctx: Context) {
                 try { saveAs.launch("ipvio_backup.json") }
                 catch (e: Exception) { backupMsg = BackupPickerLogic.saveMessage(false) }
             }
-            PillButton("Sicherung mit Playlists speichern …") {
-                launchedAt = android.os.SystemClock.elapsedRealtime(); launchedFull = true; launchedLoad = false
-                try { saveAsFull.launch("ipvio_backup_full.json") }
-                catch (e: Exception) { backupMsg = BackupPickerLogic.saveMessage(true) }
-            }
+            PillButton("Sicherung mit Playlists speichern …") { newPassword = true }
         }
         Hint("„Speichern unter“ lässt dich den Ort wählen, zum Beispiel Google Drive, Downloads oder einen USB-Stick – so nimmst du die Sicherung auf ein anderes Gerät mit.")
         Hint("Gesichert werden Einstellungen, Favoriten, Verlauf, Weiterschauen und Profile. Playlists und Zugangsdaten sind nur in „Sicherung mit Playlists“ enthalten (die Datei enthält Passwörter, gib sie nicht weiter). Beim Wiederherstellen startet die App neu. Auf einem neuen Gerät geht das gleich beim Hinzufügen der ersten Playlist.")
@@ -135,4 +140,12 @@ internal fun BackupFileTab(ctx: Context) {
     }
     StatusLine(backupMsg, fontSize = 15.sp, modifier = Modifier.widthIn(max = 680.dp))
     UndoRestoreRow(ctx)
+    if (newPassword) NewBackupPasswordDialog({ newPassword = false }) { password ->
+        newPassword = false
+        PendingBackupPassword.value = password
+        launchedAt = android.os.SystemClock.elapsedRealtime(); launchedFull = true; launchedLoad = false
+        try { saveAsFull.launch("ipvio_backup_full.json") }
+        catch (e: Exception) { PendingBackupPassword.value = null; backupMsg = BackupPickerLogic.saveMessage(true) }
+    }
+    locked?.let { t -> RestorePasswordDialog(ctx, t) { locked = null } }
 }

@@ -29,6 +29,17 @@ object RecentSortLogic {
         }.map { items[it] }
     }
 
+    /** Cards a row shows at most; the rest is behind "Show all" ([CardRow]). */
+    const val ROW_CARDS = 60
+
+    /**
+     * T-663: what the row of each group shows: its first [n] titles in the order of the group's "Show all" page ([newestFirst]).
+     * The groups themselves stay in playlist order: the page sorts them itself, and for a list without dates it reads them
+     * from the end, so a sorted list would come out the wrong way round there.
+     */
+    fun <T> groupRows(groups: Map<String, List<T>>, n: Int = ROW_CARDS, added: (T) -> Long): Map<String, List<T>> =
+        groups.mapValues { (_, l) -> newestN(l, n, added) }
+
     // T-246 (#219): undated lists spread over the provider categories (round robin)
     /**
      * The home row "Recently added" (#219). Same as [newestN] when the list has dates. Without any date the list is

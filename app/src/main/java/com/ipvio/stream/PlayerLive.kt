@@ -90,6 +90,11 @@ fun LiveInfoBlock(item: Item?, title: String, number: Int, epg: List<EpgEntry>, 
     }
 }
 
+/** T-725: which show the timeline belongs to and what time its picture is from. Read in here only, it changes every second. */
+@Composable
+internal fun RewoundNote(show: EpgEntry, pos: () -> Long) =
+    Text(raw = true, text = hhmm(show.start + pos() / 1000) + "  ·  " + show.title, color = PT.T2, fontSize = 16.sp, style = TNUM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
 /**
  * Info bar when switching (1.2): across the full width at the bottom edge, soft dark gradient instead of a box.
  * Logo, LIVE, number, channel, quality, running show with time and progress, "Next" on the right.
@@ -167,7 +172,7 @@ fun ChannelOverlay(
     val chanList = remember(chanCat, favItems, liveAll, curList, curList?.ids?.size, groups) {
         when {
             chanCat == FAV_CAT -> favItems
-            chanCat == "ALL" -> liveAll
+            chanCat == LIVE_ALL -> liveAll
             curList != null -> ChannelListLogic.resolve(curList, byId)
             else -> groups[chanCat].orEmpty()
         }
@@ -237,7 +242,7 @@ fun ChannelOverlay(
                         PCatRow(l.name, ChannelListLogic.resolve(l, byId).size, chanCat == k, false, if (chanCat == k) Modifier.focusRequester(catsFocus) else Modifier, null, { onChanCat(k) }, icon = AIcon.Lists, raw = true) { onShowCats(false) }
                     }
                     item {
-                        PCatRow("Alle Sender", liveAll.size, chanCat == "ALL", false, if (chanCat == "ALL") Modifier.focusRequester(catsFocus) else Modifier, null, { onChanCat("ALL") }) { onShowCats(false) }
+                        PCatRow("Alle Sender", liveAll.size, chanCat == LIVE_ALL, false, if (chanCat == LIVE_ALL) Modifier.focusRequester(catsFocus) else Modifier, null, { onChanCat(LIVE_ALL) }) { onShowCats(false) }
                     }
                     items(catNames) { g ->
                         PCatRow(g, groups[g]?.size ?: 0, chanCat == g, g in CatFavs.list, if (chanCat == g) Modifier.focusRequester(catsFocus) else Modifier, { CatFavs.toggle(ctx, g) }, { onChanCat(g) }) { onShowCats(false) }
@@ -258,11 +263,11 @@ fun ChannelOverlay(
         ) {
             IconLabel(
                 when { chanCat == FAV_CAT -> AIcon.Star; curList != null -> AIcon.Lists; else -> null },
-                when { chanCat == FAV_CAT -> "Favoriten"; chanCat == "ALL" -> "Alle Sender"; curList != null -> curList.name; else -> chanCat },
+                when { chanCat == FAV_CAT -> "Favoriten"; chanCat == LIVE_ALL -> "Alle Sender"; curList != null -> curList.name; else -> chanCat },
                 Tok.TextHi, 23.sp, FontWeight.Bold, iconSize = 22.dp, iconTint = if (chanCat == FAV_CAT) PT.Gold else Color.White,
                 raw = curList != null
             )
-            val headerItems = listOf("ALL", FAV_CAT) + myLists.map { ChannelListLogic.key(it) } + favCats
+            val headerItems = listOf(LIVE_ALL, FAV_CAT) + myLists.map { ChannelListLogic.key(it) } + favCats
             val touchList = isTouch()
             LazyRow(Modifier.onFocusChanged { onInHeader(it.hasFocus) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // T-224h (V7): on touch the category column is opened by this pill (a remote opens it with Left)
@@ -270,7 +275,7 @@ fun ChannelOverlay(
                 itemsIndexed(headerItems) { index, name ->
                     val hl = ChannelLists.byKey(name)
                     FilterPill(
-                        if (name == "ALL") "Alle" else if (name == FAV_CAT) "Favoriten" else hl?.name ?: name, chanCat == name,
+                        if (name == LIVE_ALL) "Alle" else if (name == FAV_CAT) "Favoriten" else hl?.name ?: name, chanCat == name,
                         (if (name == chanCat) Modifier.focusRequester(headerFocus) else Modifier).onPreviewKeyEvent { ev ->
                             if (ev.type != KeyEventType.KeyDown) false
                             else if (ev.key == Key.DirectionDown) { runCatching { chanFocus.requestFocus() }; true }

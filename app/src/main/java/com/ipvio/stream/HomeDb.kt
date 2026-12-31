@@ -77,7 +77,11 @@ internal object HomeDb {
     class Lists(
         val topM: List<Item>, val topS: List<Item>, val trend: List<Item>, val newM: List<Item>, val newS: List<Item>,
         val genM: Map<String, List<Item>>? = null, val genS: Map<String, List<Item>>? = null
-    )
+    ) {
+        /** T-663: the cards of the genre rows, newest first ([RecentSortLogic.groupRows]); made once with the lists, in the background. */
+        val genNewM: Map<String, List<Item>> = RecentSortLogic.groupRows(genM.orEmpty()) { it.added }
+        val genNewS: Map<String, List<Item>> = RecentSortLogic.groupRows(genS.orEmpty()) { it.added }
+    }
 
     /** Home row size of "Recently added" (HomeScreen). */
     const val NEW_ROW = 40

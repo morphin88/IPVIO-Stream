@@ -146,6 +146,12 @@ fun HeaderBar(
             }
             Spacer(Modifier.width(dpx(14)))
         }
+        // T-720: a sign, no button: nothing is remembered at the moment
+        if (Incognito.on) {
+            val spoken = Lang.tr("Inkognito-Modus")
+            AppIcon(AIcon.EyeOff, Accent2, Modifier.semantics { contentDescription = spoken }, size = dpx(22))
+            Spacer(Modifier.width(dpx(14)))
+        }
         // Time and date right next to the notification bell (the only clock on screen)
         if (clock) {
             ClockPill()
@@ -244,7 +250,7 @@ private fun NavTab(t: HeaderTab, area: Int, fixedReq: FocusRequester?, choice: F
 }
 
 @Composable
-private fun RoundHeaderButton(icon: AIcon, name: String, modifier: Modifier = Modifier, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
+private fun RoundHeaderButton(icon: AIcon, name: String, modifier: Modifier = Modifier, picture: ProfilePicLogic.Pic? = null, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
     var f by remember { mutableStateOf(false) }
     val focus = focusColors()
     val spoken = Lang.tr(name)
@@ -259,7 +265,8 @@ private fun RoundHeaderButton(icon: AIcon, name: String, modifier: Modifier = Mo
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            AppIcon(icon, if (f) focus.text else Color.White, size = touchIcon(dpx(22)))
+            if (picture != null) ProfilePicture(picture, touchIcon(dpx(36)))   // T-721
+            else AppIcon(icon, if (f) focus.text else Color.White, size = touchIcon(dpx(22)))
             extra()
         }
     }
@@ -390,8 +397,8 @@ private fun PlaylistSwitchButton() {
     }
 }
 
-/** Profile: only a circle with a person icon (round 14, without "Hello, name"). */
+/** Profile: only a circle with a person icon (round 14, without "Hello, name"), or the picture of the profile (T-721). */
 @Composable
 private fun ProfileCircle(onClick: () -> Unit) {
-    RoundHeaderButton(AIcon.Person, "Profile", Modifier.focusRequester(HeaderFocus.profile), onClick = onClick)
+    RoundHeaderButton(AIcon.Person, "Profile", Modifier.focusRequester(HeaderFocus.profile), Profiles.picture(Profiles.active), onClick = onClick)
 }

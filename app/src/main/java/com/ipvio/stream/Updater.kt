@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit
 class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext
+        // T-737: blocked by the kill switch: nothing is loaded and nothing counts as refreshed; the job runs again in an hour
+        if (NetGate.blocked) return Result.success()
         General.init(c)
         AppDns.init(c)
         Config.init(c)

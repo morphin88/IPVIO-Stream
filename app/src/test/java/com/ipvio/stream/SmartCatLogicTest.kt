@@ -160,6 +160,30 @@ class SmartCatLogicTest {
     }
 
     @Test
+    fun theAgeRatingsWaitOnlyForTheFirstPagesAndTheWholeBlocklist() {
+        val block = CollectionRules.ADULT_ANIMATION_LIST
+        val lists = CollectionRules.LISTS.filter { it.key == "slasher" || it.key == block }
+        val st = HashMap<Pair<String, Boolean>, ListState>()
+        fun load(beforeAges: Boolean): List<Step> {
+            val steps = ArrayList<Step>()
+            while (steps.size < 1000) {
+                val s = SmartCatLogic.next(st.values, 0, lists, beforeAges = beforeAges) ?: break
+                steps.add(s)
+                val version = lists.first { it.key == s.key }.version
+                st[s.key to s.isTv] = ListState(s.key, s.isTv, version, s.page, 40, 0)
+            }
+            return steps
+        }
+        val before = load(beforeAges = true)
+        val sides = st.keys.groupBy { it.first }.mapValues { it.value.size }
+        assertEquals(SmartCatLogic.MAX_PAGES * sides.getValue(block), before.count { it.key == block })
+        assertEquals(SmartCatLogic.FIRST_PAGES * sides.getValue("slasher"), before.count { it.key == "slasher" })
+        val after = load(beforeAges = false)
+        assertTrue(after.isNotEmpty())
+        assertTrue(after.all { it.key == "slasher" && it.page > SmartCatLogic.FIRST_PAGES })
+    }
+
+    @Test
     fun shortAndEmptyListsEndEarly() {
         assertEquals(3 * 2, run(emptyList(), 0, total = 2).first.size)
         assertEquals(3, run(emptyList(), 0, total = 0).first.size)

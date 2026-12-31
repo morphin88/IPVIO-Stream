@@ -349,7 +349,10 @@ fun SearchScreen(
     // Programme hits (running shows, sport shows); the result is kept only for the query it was made for
     // T-583: only for other live channels: movies and series added from the portal do not start it again
     val liveList by produceState(emptyList<Item>(), all) { value = withContext(Dispatchers.Default) { SearchCache.live(all, value) } }
-    val progFor by produceState(q to ProgState(emptyList(), emptyList()), q, liveList) {
+    // T-733: also searched again when a new guide is there, unless the cursor is on a hit
+    val inHits = remember { booleanArrayOf(false) }
+    val guideStep by rememberGuideStep { inHits[0] }
+    val progFor by produceState(q to ProgState(emptyList(), emptyList()), q, liveList, guideStep) {
         if (q.length < 2) { value = q to ProgState(emptyList(), emptyList()); return@produceState }
         delay(250)
         value = q to progHits(liveList, q)
@@ -625,7 +628,7 @@ fun SearchScreen(
                     }
                 }
                 // Result rows (scroll below the tiles)
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().onFocusChanged { inHits[0] = it.hasFocus }) {
                 CompositionLocalProvider(LocalSearchFocus provides { focusItem = it }) {
                     LazyColumn(Modifier.returnLevel().fillMaxWidth(), state = state, contentPadding = PaddingValues(bottom = sk(48))) {   // T-228: levels for Right from the sidebar
                 if (fl == 4) item(key = "hubbtn") {
@@ -1155,8 +1158,10 @@ private fun SearchHeroInfo(item: Item?, modifier: Modifier) {
         }
         val m = rememberFullMeta(item, rememberMeta(item))
         // Live channels: what is on right now
-        val epg by produceState(emptyList<EpgEntry>(), item.id) {
-            value = emptyList()
+        val step by rememberGuideStep()   // T-733
+        val stepSeen = remember(item.id) { intArrayOf(step) }
+        val epg by produceState(emptyList<EpgEntry>(), item.id, step) {
+            if (stepSeen[0] == step) value = emptyList() else stepSeen[0] = step
             if (item.kind != Kind.LIVE) return@produceState
             delay(200)
             value = kotlinx.coroutines.withContext(Dispatchers.Default) { Epg.now(item) }

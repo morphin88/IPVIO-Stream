@@ -14,7 +14,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Results for the sports area. Source: the public but unofficial ESPN addresses (site.api.espn.com).
+ * Results for the sports area. Source: the public but unofficial ESPN addresses (see [EspnLogic]).
  * No key needed. The addresses can change without notice: on an error the sports area keeps the last
  * data or shows an error state. Fetched only while the sports area is open (and by the score alerts).
  */
@@ -38,7 +38,9 @@ object SportData {
         /** Field event without home/away (F1 session, golf): [title] and [field] instead of two teams. */
         val solo: Boolean = false, val title: String = "", val field: List<Entrant> = emptyList(),
         /** End of a multi-day event (golf, cricket test), 0 = unknown. */
-        val end: Long = 0L
+        val end: Long = 0L,
+        /** T-711: state of play of a running American football game, null otherwise. */
+        val situation: PlayingFieldLogic.Situation? = null
     ) {
         val groupName: String get() = group.ifBlank { league }
         val key: String get() = "$league|$id"
@@ -264,11 +266,23 @@ object SportData {
                     statusName = type?.optString("name").orEmpty(), clock = st?.optString("displayClock").orEmpty(), period = st?.optInt("period", 0) ?: 0,
                     homeLines = lines(homeC), awayLines = lines(awayC),
                     venue = comp.optJSONObject("venue")?.optString("fullName").orEmpty(),
-                    note = comp.optJSONArray("notes")?.optJSONObject(0)?.optString("headline").orEmpty(), tv = tv
+                    note = comp.optJSONArray("notes")?.optJSONObject(0)?.optString("headline").orEmpty(), tv = tv,
+                    situation = if (l.sport == "nfl") situation(comp) else null
                 ))
             } catch (_: Exception) { }
         }
         return out
+    }
+
+    /** T-711: "situation" of a football game; only with a yard line that can be read. */
+    private fun situation(comp: JSONObject): PlayingFieldLogic.Situation? {
+        val s = comp.optJSONObject("situation") ?: return null
+        val spot = s.optString("possessionText")
+        if (spot.isBlank()) return null
+        return PlayingFieldLogic.Situation(
+            spot, s.optInt("distance", 0), s.optString("possession"), s.optString("downDistanceText"),
+            s.optJSONObject("lastPlay")?.optString("text").orEmpty()
+        )
     }
 
     /** Tennis: events = tournaments, groupings = draws (singles, doubles), competitions = matches. Score = sets won, lines = games per set. */
@@ -431,10 +445,10 @@ object SportData {
     }
 
     private fun urlFor(l: League, ymd: String?): String = when (l.kind) {
-        KIND_CRICKET -> "https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=cricket"
-        KIND_TEAM -> "https://site.api.espn.com/apis/site/v2/sports/${l.path}/scoreboard?dates=$ymd"
+        KIND_CRICKET -> EspnLogic.CRICKET
+        KIND_TEAM -> EspnLogic.scoreboard(l.path, ymd)
         // Tennis, F1, UFC, golf: the scoreboard shows the current events; days are filtered afterwards
-        else -> "https://site.api.espn.com/apis/site/v2/sports/${l.path}/scoreboard"
+        else -> EspnLogic.scoreboard(l.path)
     }
 
     /** Is the game on day [ymd]? Multi-day events (golf, cricket tests) count on every day they cover. */

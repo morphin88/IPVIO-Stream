@@ -8,7 +8,7 @@ import java.net.URLDecoder
  * T-082: playlists edited on the phone. The phone page is opened from the TV ("Edit with phone") and lists all
  * playlists; each one can be renamed, given another main server or backup servers, and get another content mode.
  * Stalker portals are edited with their portal address, MAC address and optional serial number and device IDs.
- * Access uses the four-digit code of [PhoneImport], checked on every step.
+ * Access uses the six-digit code of [PhoneImport], checked on every step.
  */
 object PhoneEditLogic {
     /** Shown when the address of the edit dialog is not valid (German key, see DictT082). */
@@ -61,12 +61,13 @@ object PhoneEditLogic {
     fun field(body: String, key: String): String = pairs(body).firstOrNull { it.first == key }?.second.orEmpty()
 
     /**
-     * Stalker address from the form fields portal, mac, sn, id1, id2 and model (optional ones may be empty).
+     * Stalker address from the form fields portal, mac, sn, id1, id2, model and ids (optional ones may be empty).
+     * T-738: `ids` = [StalkerLogic.IDS_EMPTY] sends empty fields empty; missing or any other value = automatic.
      * Null = portal address or MAC address invalid (same check as the TV add screen, see [StalkerLogic.source]).
      */
     fun stalkerUrl(f: Map<String, String>): String? =
         StalkerLogic.source(
-            f["portal"].orEmpty(), f["mac"].orEmpty(), f["sn"].orEmpty(), f["id1"].orEmpty(), f["id2"].orEmpty(), f["model"].orEmpty()
+            f["portal"].orEmpty(), f["mac"].orEmpty(), f["sn"].orEmpty(), f["id1"].orEmpty(), f["id2"].orEmpty(), f["model"].orEmpty(), StalkerLogic.sendsEmpty(f["ids"])
         )?.encode()
 
     /** Same rule as [HostFailoverLogic] for backup servers: http(s) address with a host, no spaces. */
@@ -113,8 +114,8 @@ p{color:#c8ccd8}
 
     /** First page: the code. */
     fun loginPage(): String = page("Edit playlists",
-        """<form method="post" action="/edit"><p>Enter the four-digit code shown on the TV.</p>
-<input name="code" inputmode="numeric" maxlength="4" placeholder="Code" required><button type="submit">Open</button></form>""")
+        """<form method="post" action="/edit"><p>Enter the six-digit code shown on the TV.</p>
+<input name="code" inputmode="numeric" maxlength="6" placeholder="Code" required><button type="submit">Open</button></form>""")
 
     /** The address part of one row: a Stalker portal has its own fields, other playlists one address field. */
     private fun addressFields(r: Row): String {
@@ -125,8 +126,15 @@ p{color:#c8ccd8}
             "<label>Serial number (optional)</label><input name=\"sn\" value=\"${esc(s.sn)}\">" +
             "<label>Device ID (optional)</label><input name=\"id1\" value=\"${esc(s.id1)}\">" +
             "<label>Device ID 2 (optional)</label><input name=\"id2\" value=\"${esc(s.id2)}\">" +
+            "<label>Empty fields</label><select name=\"ids\">${idsOptions(s.sendEmpty, "Automatic", "Send empty")}</select>" +
+            "<p>Choose \"Send empty\" only if your provider requires it or the login fails otherwise.</p>" +
             "<label>STB model</label><select name=\"model\">${modelOptions(s.model)}</select>"
     }
+
+    /** T-738: the `<option>` list for empty serial number and device IDs. */
+    fun idsOptions(sendEmpty: Boolean, automatic: String, empty: String): String =
+        "<option value=\"\"${if (sendEmpty) "" else " selected"}>${esc(automatic)}</option>" +
+            "<option value=\"${StalkerLogic.IDS_EMPTY}\"${if (sendEmpty) " selected" else ""}>${esc(empty)}</option>"
 
     /** The `<option>` list of the box models (#75, T-186); [selected] is cleaned, so an unknown value selects the default. */
     fun modelOptions(selected: String): String {

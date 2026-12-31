@@ -188,7 +188,7 @@ object RemoteLogic {
         val lang = I18nCore.CODES.getOrElse(li) { "en" }
         val actions = ColourKeyLogic.Action.entries.joinToString(",", "{", "}") { "'" + it.id + "':'" + js(t(it.de, ACTION_EN[it] ?: it.de)) + "'" }
         val icons = ICONS.entries.joinToString(",", "{", "}") { "'" + it.key + "':'" + js(it.value) + "'" }
-        val simple = ColourKeyLogic.SIMPLE.joinToString(",", "[", "]") { "'" + it.id + "'" }
+        val groups = ColourKeyLogic.GROUPS.joinToString(",", "[", "]") { g -> "['" + js(t(g.de, g.en)) + "',[" + g.entries.joinToString(",") { "'$it'" } + "]]" }
         return """<!doctype html><html lang="$lang"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b14">
 <meta name="color-scheme" content="dark light">
@@ -341,19 +341,6 @@ padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;t
 #cd b{display:block;font-size:18px;margin-bottom:8px}#cd small{display:block;color:var(--warn);min-height:18px;margin-bottom:6px}
 #cd input{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--tx);text-align:center;font-size:28px;letter-spacing:8px}
 #cd button{width:100%;height:46px;margin-top:12px;border-radius:999px;border:0;background:var(--tx);color:var(--bg);font-size:16px;font-weight:700}
-/* T-506: the remote tab fits on one screen; short phones get smaller parts */
-.mid,.dpad{max-width:min(248px,31vh)}
-@media (max-height:900px){
-#pr{padding-top:8px}
-.qn{margin:0;gap:4px}.qn button{flex:1 0 auto;height:34px;padding:0 6px;font-size:12px}
-.quick{margin-top:8px}.quick button{width:68px;gap:2px}.quick .lg{width:56px;height:36px}
-.pad{margin:8px 0 6px}.col button{height:46px}.col span{padding:0}
-.trio{margin:0}.rb{width:48px;height:48px}
-h3{display:none}.ck{margin-top:8px}.ck button{gap:2px}.ck i{width:34px;height:34px;font-size:20px}.ck b{font-size:12px;min-height:0}.ck small{display:none}
-.now{margin:8px 0 6px;padding:8px 12px;gap:8px}#nowi{width:40px;height:56px}#nowi.tv{width:52px;height:38px}.now .rb{width:40px;height:40px}#nowe small{-webkit-line-clamp:1}
-#seek{height:28px;margin:0 0 4px}#btns button{height:38px}
-}
-@media (max-height:700px){.qn{flex-wrap:nowrap;overflow-x:auto}.quick small{display:none}.quick .lg{height:30px}.quick{margin-top:6px}.col button{height:32px}.mid,.dpad{max-width:min(220px,26vh)}.rb{width:42px;height:42px}.ck{margin-top:4px}.ck i{width:28px;height:28px}.pad{margin:4px 0 2px}#nowx{display:none}.now{margin:4px 0;padding:6px 10px}#btns button{height:34px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* C18: follow the phone's system theme; dark stays the default, the accent buttons keep their colours */
 @media (prefers-color-scheme: light){
@@ -389,7 +376,7 @@ h3{display:none}.ck{margin-top:8px}.ck button{gap:2px}.ck i{width:34px;height:34
 <div id="toast" role="status"></div>
 <script>
 var L={subS:'${js(t("Untertitel online suchen", "Search subtitles online"))}',subNone:'${js(t("Keine Untertitel gefunden", "No subtitles found"))}',subChanged:'${js(t("Inzwischen läuft ein anderer Titel. Bitte neu suchen.", "Another title is playing now. Please search again."))}',subOk:'${js(t("Untertitel geladen", "Subtitle loaded"))}',trT:'${js(t("Audio & Untertitel", "Audio & Subtitles"))}',trA:'${js(t("Audio", "Audio"))}',trS:'${js(t("Untertitel", "Subtitles"))}',trOff:'${js(t("Aus", "Off"))}',trNoA:'${js(t("Keine Auswahl verfügbar", "No choice available"))}',trNoS:'${js(t("Dieser Stream enthält keine Untertitel.", "This stream has no subtitles."))}',trN:'${js(t("Spur", "Track"))}',next:'${js(t("Danach", "Next"))}',swOn:'${js(t("Wischfläche anzeigen", "Show touchpad"))}',swOff:'${js(t("Steuerkreuz anzeigen", "Show arrow pad"))}',
-code:'${js(t("Code vom Fernseher:", "Code from the TV:"))}',fSort:'${js(t("Sortieren", "Sort"))}',fRel:'${js(t("Beste Treffer", "Best match"))}',fNew:'${js(t("Neueste zuerst", "Newest first"))}',fOld:'${js(t("Älteste zuerst", "Oldest first"))}',fBest:'${js(t("Beste Bewertung", "Top rated"))}',fRate:'${js(t("Bewertung", "Rating"))}',fYear:'${js(t("Jahr", "Year"))}',fCat:'${js(t("Kategorie", "Category"))}',fGenre:'${js(t("Genre", "Genre"))}',fCountry:'${js(t("Land", "Country"))}',fLang:'${js(t("Sprache", "Language"))}',fReset:'${js(t("Filter zurücksetzen", "Reset filters"))}',codeBad:'${js(t("Falscher Code. Gib die 4 Ziffern vom Fernseher ein.", "Wrong code. Enter the 4 digits shown on the TV."))}',lock:'${js(t("Zu viele Fehlversuche. Warte eine Minute.", "Too many attempts. Wait one minute."))}',none:'${js(t("Nichts gefunden.", "Nothing found."))}',hint:'${js(t("Tippe einen Titel ein.", "Type a title."))}',
+code:'${js(t("Code vom Fernseher:", "Code from the TV:"))}',fSort:'${js(t("Sortieren", "Sort"))}',fRel:'${js(t("Beste Treffer", "Best match"))}',fNew:'${js(t("Neueste zuerst", "Newest first"))}',fOld:'${js(t("Älteste zuerst", "Oldest first"))}',fBest:'${js(t("Beste Bewertung", "Top rated"))}',fRate:'${js(t("Bewertung", "Rating"))}',fYear:'${js(t("Jahr", "Year"))}',fCat:'${js(t("Kategorie", "Category"))}',fGenre:'${js(t("Genre", "Genre"))}',fCountry:'${js(t("Land", "Country"))}',fLang:'${js(t("Sprache", "Language"))}',fReset:'${js(t("Filter zurücksetzen", "Reset filters"))}',codeBad:'${js(t("Falscher Code. Gib die 6 Ziffern vom Fernseher ein.", "Wrong code. Enter the 6 digits shown on the TV."))}',lock:'${js(t("Zu viele Fehlversuche. Warte eine Minute.", "Too many attempts. Wait one minute."))}',none:'${js(t("Nichts gefunden.", "Nothing found."))}',hint:'${js(t("Tippe einen Titel ein.", "Type a title."))}',
 cats:'${js(t("Kategorien", "Categories"))}',favs:'${js(t("Meine Favoriten", "My favorites"))}',manage:'${js(t("Kategorien ein-/ausblenden", "Show / hide categories"))}',manageHint:'${js(t("Tippen blendet eine Kategorie am Fernseher ein oder aus.", "Tap to show or hide a category on the TV."))}',hidden:'${js(t("ausgeblendet", "hidden"))}',shown:'${js(t("sichtbar", "visible"))}',mylists:'${js(t("Meine Senderlisten", "My channel lists"))}',imp:'${js(t("Liste importieren (Letterboxd, MyAnimeList, Trakt)", "Import list (Letterboxd, MyAnimeList, Trakt)"))}',impDone:'${js(t("Liste wurde an den Fernseher gesendet", "List sent to the TV"))}',back:'${js(t("Zurück", "Back"))}',season:'${js(t("Staffel", "Season"))}',ep:'${js(t("Folge", "Episode"))}',
 ok:'${js(t("Läuft auf dem Fernseher.", "Playing on the TV."))}',err:'${js(t("Fehler. Ist der Fernseher noch an?", "Error. Is the TV still on?"))}',
 load:'${js(t("Lädt …", "Loading …"))}',
@@ -414,12 +401,12 @@ bg:'${js(t("Die App ist auf dem Fernseher nicht geöffnet.", "The app is not ope
 epsBtn:'${js(t("Folgen", "Episodes"))}',noDesc:'${js(t("Keine Beschreibung vorhanden.", "No description available."))}',hold:'${js(t("Halten", "Hold"))}',stalker:'${js(t("Stalker-Portal und mehr", "Stalker portal and more"))}',keys:'${js(t("API-Schlüssel", "API keys"))}',paused:'${js(t("Pausiert", "Paused"))}',
 unset:'${js(t("Nicht belegt", "Not set"))}',noFn:'${js(t("Diese Taste hat noch keine Funktion. Du kannst ihr jetzt eine zuweisen.", "This key has no function yet. You can assign one now."))}',
 assign:'${js(t("Jetzt zuweisen", "Assign now"))}',press:'${js(t("Drücken", "Press"))}',aChan:'${js(t("Ein Sender …", "A channel …"))}',aCat:'${js(t("Eine Kategorie …", "A category …"))}',
-ckeys:'${js(t("Farbtasten", "Color keys"))}',chcat:'${js(t("Sender und Kategorien", "Channels and categories"))}',
+ckeys:'${js(t("Farbtasten", "Color keys"))}',
 ckHint:'${js(t("Jede Taste kann beim Drücken und beim Halten etwas anderes tun. Gilt auch für Fernbedienungen mit Farbtasten.", "Each key can do one thing on press and another on hold. This also applies to remotes with color keys."))}',
 close:'${js(t("Schließen", "Close"))}',schCh:'${js(t("Sender suchen", "Search channels"))}',mov:'${js(t("Filme", "Movies"))}',ser:'${js(t("Serien", "Series"))}',
 kbNew:'${js(t("Was du hier tippst, ersetzt den Inhalt am Fernseher.", "What you type here replaces the content on the TV."))}',kbGone:'${js(t("Am Fernseher ist inzwischen ein anderes Feld markiert.", "Another field is selected on the TV now."))}',kbOk:'${js(t("Übernommen.", "Applied."))}',
 cRed:'${js(t("Rot", "Red"))}',cGreen:'${js(t("Grün", "Green"))}',cYellow:'${js(t("Gelb", "Yellow"))}',cBlue:'${js(t("Blau", "Blue"))}'};
-var P=$icons,ACT=$actions,SIMPLE=$simple;
+var P=$icons,ACT=$actions,CKG=$groups;
 var code='';try{code=new URLSearchParams(location.search).get('code')||localStorage.getItem('ipvio_code')||sessionStorage.getItem('ipvio_code')||''}catch(e){}
 var kind='m',data={m:[],s:[],l:[]},cat=null,tm=null,seq=0,pane='s',bseq=0,dseq=0;
 var qEl=document.getElementById('q'),list=document.getElementById('list'),toastEl=document.getElementById('toast'),hd=document.getElementById('hd'),pr=document.getElementById('pr');
@@ -429,9 +416,9 @@ var askP=null,askMsg=null;
 function ask(wrong){if(askP){if(wrong&&askMsg)askMsg.textContent=L.codeBad;return askP}
  askP=new Promise(function(res){var o=document.createElement('div');o.id='cd';
   var b=el('div','cb');b.appendChild(el('b',null,L.code));askMsg=el('small',null,wrong?L.codeBad:'');b.appendChild(askMsg);
-  var i=document.createElement('input');i.type='text';i.inputMode='numeric';i.maxLength=4;i.autocomplete='off';i.setAttribute('pattern','[0-9]*');b.appendChild(i);
+  var i=document.createElement('input');i.type='text';i.inputMode='numeric';i.maxLength=6;i.autocomplete='off';i.setAttribute('pattern','[0-9]*');b.appendChild(i);
   var ok=el('button',null,'OK');
-  function go(){var v=i.value.replace(/[^0-9]/g,'');if(v.length<4){askMsg.textContent=L.codeBad;return}
+  function go(){var v=i.value.replace(/[^0-9]/g,'');if(v.length<6){askMsg.textContent=L.codeBad;return}
    code=v;badCode=null;try{sessionStorage.setItem('ipvio_code',v)}catch(e){}document.body.removeChild(o);askP=null;askMsg=null;res()}
   ok.onclick=go;i.onkeydown=function(e){if(e.key=='Enter')go()};b.appendChild(ok);o.appendChild(b);document.body.appendChild(o);i.focus()});
  return askP}
@@ -707,13 +694,18 @@ function ckView(){head(L.ckeys,settings);list.appendChild(el('div','msg',L.ckHin
  var draw=function(){CKC.forEach(function(c){var h0=el('div','ckh');h0.appendChild(el('i','sw '+c));h0.appendChild(el('b',null,CKN[c]));list.appendChild(h0);
   [0,1].forEach(function(h){var r=row(h?L.hold:L.press,ckLabel(CK[c][h])||L.unset,null,function(){ckPick(ckSlot(c,h))});r.appendChild(ic('right'));list.appendChild(r)})})};
  if(CK)draw();else ckeys().then(function(){if(CK&&pane=='u')draw()})}
-function ckPick(slot){var c=CKC[slot>>1],h=slot&1,cur=CK&&CK[c]?CK[c][h]:{v:'none',n:''},cid=cur.v.split(':')[0];
+function ckPick(slot){var c=CKC[slot>>1],h=slot&1,cur=CK&&CK[c]?CK[c][h]:{v:'none',n:''};
  head(CKN[c]+' · '+(h?L.hold:L.press),ckView);
- SIMPLE.forEach(function(id){var r=row(ACT[id],null,null,function(){ckSet(slot,id)});if(cur.v==id)r.appendChild(ic('check'));list.appendChild(r)});
- list.appendChild(el('div','sec',L.chcat));
- [[L.aChan,cid=='ch'?cur.n:null,function(){ckChan(slot)},cid=='ch',true],[L.cMov,null,function(){ckSet(slot,'cats:m')},cur.v=='cats:m'],
-  [L.cSer,null,function(){ckSet(slot,'cats:s')},cur.v=='cats:s'],[L.aCat,cid=='cat'?cur.n:null,function(){ckCat(slot)},cid=='cat',true]].forEach(function(x){
-  var r=row(x[0],x[1],null,x[2]);r.appendChild(ic(x[3]?'check':x[4]?'right':''));list.appendChild(r)})}
+ var g=0;CKG.forEach(function(x,i){if(x[1].some(function(v){return ckIs(cur.v,v)}))g=i});ckGroup(slot,cur,g)}
+function ckIs(v,e){return e.slice(-1)==':'?v.indexOf(e)==0:v==e}
+function ckGroup(slot,cur,g){var old=document.getElementById('ckg');if(old)old.remove();var w=el('div');w.id='ckg';list.appendChild(w);
+ function add(t,s,on,go,fn){var r=row(t,s,null,fn);if(on||go)r.appendChild(ic(on?'check':'right'));w.appendChild(r)}
+ add(ACT.none,null,cur.v=='none',false,function(){ckSet(slot,'none')});
+ var bar=el('div','sub');CKG.forEach(function(x,i){var b=el('button',i==g?'on':null,x[0]);b.onclick=function(){ckGroup(slot,cur,i)};bar.appendChild(b)});w.appendChild(bar);
+ CKG[g][1].forEach(function(v){var on=ckIs(cur.v,v);
+  if(v=='ch:')add(L.aChan,on?cur.n:null,on,true,function(){ckChan(slot)});
+  else if(v=='cat:')add(L.aCat,on?cur.n:null,on,true,function(){ckCat(slot)});
+  else add(v=='cats:m'?L.cMov:v=='cats:s'?L.cSer:ACT[v],null,on,false,function(){ckSet(slot,v)})})}
 function ckChan(slot){head(L.aChan,function(){ckPick(slot)});var f=el('input','fld');f.type='search';f.placeholder=L.schCh;f.autocomplete='off';list.appendChild(f);
  var box=el('div');list.appendChild(box);var sq=0,tmr=null;
  function fill(a,q){box.innerHTML='';if(!a.length){box.appendChild(el('div','msg',q?L.none:L.hint));return}
@@ -845,9 +837,11 @@ kbPoll();
         ColourKeyLogic.Action.SERIES to "Series", ColourKeyLogic.Action.HOME to "Start page",
         ColourKeyLogic.Action.SPORTS to "Sports", ColourKeyLogic.Action.MUTE to "Mute",
         ColourKeyLogic.Action.PHONE to "Phone remote", ColourKeyLogic.Action.SURPRISE to "Surprise me",
+        ColourKeyLogic.Action.INCOGNITO to "Incognito mode on/off",
         ColourKeyLogic.Action.CHANNEL to "A channel …", ColourKeyLogic.Action.CATEGORIES to "Categories",
         ColourKeyLogic.Action.CATEGORY to "A category …",
-        ColourKeyLogic.Action.PLAYER_INFO to "Technical info", ColourKeyLogic.Action.PLAYER_END_TIME to "End time on/off",
+        ColourKeyLogic.Action.PLAYER_INFO to "Technical info (popup)", ColourKeyLogic.Action.PLAYER_INFO_STAY to "Technical info (stays on)",
+        ColourKeyLogic.Action.PLAYER_END_TIME to "End time on/off",
         ColourKeyLogic.Action.PLAYER_SUBS to "Subtitles on/off", ColourKeyLogic.Action.PLAYER_SUB_SEARCH to "Search subtitles online",
         ColourKeyLogic.Action.PLAYER_AUDIO to "Next audio track", ColourKeyLogic.Action.PLAYER_ASPECT to "Change picture format",
         ColourKeyLogic.Action.PLAYER_SLEEP to "Next sleep timer step", ColourKeyLogic.Action.PLAYER_SCORE to "Score overlay settings",

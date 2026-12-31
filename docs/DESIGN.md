@@ -104,7 +104,7 @@ Rules:
 
 ### 2.6 Ready-made designs (T-497)
 
-Settings > "Design and color" > "Ready-made designs" (`Look.DESIGNS`) has two groups. A **colour design** sets colour theme and background. A **complete design** (`ReadyDesignLogic.Full`) sets colour theme, background, style, font, text size and focus look, and may adjust the style's settings (menu, start page, cards). It never touches animations, display size or custom colours.
+Settings > "Design and color" > "Ready-made designs" (`Look.DESIGNS`) has two groups. A **colour design** sets colour theme and background; there are 15 (T-714). A **complete design** (`ReadyDesignLogic.Full`) sets colour theme, background, style, font, text size and focus look, and may adjust the style's settings (menu, start page, cards). It never touches animations, display size or custom colours.
 
 | Design | Colour theme / background | Style | Font, text | Focus |
 |---|---|---|---|---|
@@ -132,6 +132,7 @@ Parts of the key look (all in `KeyLook.kt` unless named). A new page gets it by 
 | No glass (T-398) | every surface is opaque; no translucent capsule or pill anywhere. **Exception (maintainer, 23.12.2026, T-501):** the pill of the header icons is see-through, because the shape and look from before the redesign were preferred. Nothing else, and never a blur | |
 | Header icons (T-501, maintainer, 23.12.2026) | one round pill: see-through (`DS.PillFill`, 3 : 1 for white icons even on a white picture) with a fine light edge (`DS.GlassLine`), no lower key edge, no blur, the same on a weak device. In it reload, notifications, profile and, last, quick settings: white icons, round, filled by the focus look only with the cursor | `HeaderBar`, `QuickSettings(grouped = true)`, `HeaderPillLogic.kt` |
 | Title lists (T-474) | the quick settings button is the last element of the filter row. Detail pages: "Play" (with several languages the "Language" button beside it, T-633), then the black title buttons together, then the blue ones | `BrowseScreen.kt`, `DetailButtonLogic` |
+| Grid of title lists (T-665) | details strip above the posters on TV: title, `HeroMetaLine`, two lines of description, picture at the end fading into `Bg`; fixed height, no focus, follows the cursor after 0.3 s | `GridInfo.kt` |
 | Tabs in the header, "Show all" | each a solid key of its own; "Show all" small and calm | `Modifier.solidKey` |
 | Clock | plain text without a container, with a shade behind the letters (`DS.TextShade`) | `ClockPill` |
 | Menu (sidebar) | no logo; on TV only as wide as the icon and its focus fill | `TouchLayoutLogic.RAIL_TV`, `SidebarWidthLogic` |
@@ -173,6 +174,8 @@ Parts of the key look (all in `KeyLook.kt` unless named). A new page gets it by 
 | Growing row (T-402, T-474) | only the focused episode is big, at once and without animation or zoom; small while Up or Down is held. The list stands still around the cursor (second place) | `EpisodeNavLogic` |
 | Key hint (T-402) | one short line of small text in the top right corner of the series page, TV only, not a button | `KeyHint` |
 | Series in the cinema view (T-496) | the same series page as the full one, fitted to the height under the filter row; the closed strip already has the look of its left column and loads no episodes. No second layout | `DetailScreen(embedded = true, viewHeight = …)`, `DetailTouchLogic.wideSeries` |
+| Layouts of the series page (T-717, maintainer decision, December 2026) | the user chooses between "Two columns" (default), "Classic" and "TIVIM8" (seasons as tabs above the cards, T-723); TV only. Colours, keys, focus and buttons are the same in all three. Full page only, the cinema view opens it | `SeriesLayoutLogic`, `EpisodeCard` |
+| Row of Live TV player buttons (T-716) | one row and one set of icons for the player and the page that arranges them; never copy the row | `LiveKeyRow`, `PlayerButtonIcon`, `PlayerButtonEditor` |
 
 **Button colours (T-401, the maintainer's rule).** A button's colour says what it acts on. Every screen uses these roles (`KeyRole`, `keyRest` in `KeyLook.kt`); no screen picks a button colour of its own.
 
@@ -359,6 +362,8 @@ Chosen mark: **a remote with a round hole and a white play sign**.
 - Monochrome (Android themed icon, small sizes): the body in one colour, the play stays a cut-out shape.
 - In code since T-129: the chosen mark in `res/drawable/ic_brand_mark.png`, `banner.png`, `ic_logo_fg.png`, `ic_logo_mono.png` and the legacy launcher icons, all rendered by `docs/brand/make_assets.py`. The wordmark is not Manrope (no new font): the banner uses Inter Bold.
 
+App icons to choose from (T-740, maintainer, December 2026): the original plus Gold, Platinum, Red, Ice blue and White (the neon emblem in other colours) and Soft and Night. They are used only on the home screen of the device and in the settings list, never as the logo inside the app. Pictures in `docs/brand/icons/`, resources built by `docs/brand/make_launcher_icons.py`.
+
 ## 6. Rules for new code
 
 1. Look for the shared component first (section 7). Do not copy its look into a screen, and do not call `Dialog` or `Popup` directly.
@@ -376,6 +381,7 @@ All files are in `app/src/main/java/com/ipvio/stream/`.
 | Purpose | Use | File |
 |---|---|---|
 | Main action of a page | `HeroButton(…, primary = true)` (`KeyRole.MAIN`) | `HomeParts.kt`, `KeyLook.kt` |
+| Rating of a suggestion (Discover, T-739) | its own row above the other buttons: two large `HeroButton(…, showText = true)` with `AIcon.ThumbUp` / `AIcon.ThumbDown`, in one `KeyGroup` with the row below; Play stays the one accent key | `DiscoverScreen.kt` |
 | Black and blue buttons of a title page | `HeroButton(…, title = true)` (black) or plain `HeroButton` (blue): `KeyButton`, `KeyRole`, `keyRest` | `HomeParts.kt`, `KeyLook.kt` |
 | Buttons in one line that never wraps | `KeyRow` | `KeyLook.kt` |
 | Ordinary button, small button | `PillButton`, `SmallPill` (keys despite the names); a button that removes something passes `danger = true` | `Components.kt` |
@@ -388,12 +394,12 @@ All files are in `app/src/main/java/com/ipvio/stream/`.
 | List of choices (menu); a second action on a row is long OK / long press (`onHold`), named by the line below the list (`hint`) | `OptionPopup`, `OptionRow` | `Dropdown.kt` |
 | Window | `AppDialog` with `WindowCard`, `WindowTitle`, `WindowText`, `WindowButtons`, `rememberStartFocus` | `AppWindow.kt` |
 | Window hosted by a page or the player that brings its own scrim (phone search, TV guide choice, list name) | `PageWindow` (T-601): on TV an `AppDialog` without extra dimming or animation, so the cursor cannot leave it; on touch the content stays in the page | `LiveTab.kt` |
-| Yes / no question | `AskDialog` | `AppWindow.kt` |
+| Yes / no question | `AskDialog`; when "no" is an action of its own, `onDismiss` says what Back does (T-737: Back never chooses it) | `AppWindow.kt` |
 | Menu on an element | `AppPopup` | `AppWindow.kt` |
 | Quick settings of a page | `QuickSettings`, `QuickPanel`; rows decided in `QuickPanelLogic` | `QuickPanel.kt`, `QuickPanelLogic.kt` |
 | Row poster | `RowPosterCard` | `HomeParts.kt` |
 | Other home cards | `PosterTile`, `LandscapeCard`, `ChannelNowCard`, `ChannelDetailCard` | `HomeParts.kt` |
-| Poster card with title, live tile | `PosterCard`, `LiveCard` | `Components.kt` |
+| Poster card with title, live tile | `PosterCard`, `LiveCard`; the live tile has the card style "Colored" (T-682, maintainer, 28.12.2026): a still gradient in the channel's colour (`colorFor` to `Surf2`) on the logo field only, off by default, never a page background or an animation | `Components.kt` |
 | Cards per row (small, normal, large) | `CardSizeLogic.perRow` | `CardSizeLogic.kt` |
 | Channel row | `ChannelRowLines` + `Modifier.edgeProgress`, measures in `ChannelRowLogic` | `LiveTab.kt`, `KeyLook.kt`, `ChannelRowLogic.kt` |
 | Episode row | `EpisodeRow` (private: extend it there) | `DetailScreen.kt` |
@@ -401,7 +407,7 @@ All files are in `app/src/main/java/com/ipvio/stream/`.
 | Input field | `Field` | `Ui.kt` |
 | Setting: switch, selection, chip | `ToggleRow`, `SelectRow`, `ChoiceChip` | `SettingsHub.kt` |
 | Box for a control with its text; group surface | `SettingBox`, `Modifier.settingsPanel` | `SettingBox.kt`, `SettingsTabs.kt` |
-| Setting that changes the look (studio page) | `StudioChoice`, `StudioSwitch`, `StudioLink` | `StudioRows.kt`, `StudioPages.kt`, `AppearanceStudio.kt` |
+| Setting that changes the look (studio page) | `StudioChoice`, `StudioSwitch`, `StudioLink`, `StudioPick` (list one level deeper; with `picture` for the app icons, T-740) | `StudioRows.kt`, `StudioPages.kt`, `AppearanceStudio.kt` |
 | Live rewind bar (player, T-527) | `TimeshiftSection`: the film timeline `PSeekTrack` with a preview, one jump on OK or after a pause | `TimeshiftBar.kt` |
 | Loading | `LoadingCircle`, `LoadingLine`; list reload `ReloadLine`; `KeyLoader` only when adding a playlist | `LoadKeys.kt`, `LoadingOverlay.kt` |
 | Empty page | `EmptyState`; in the Sports Hub `HubEmpty` | `Visuals.kt`, `SportUi.kt` |

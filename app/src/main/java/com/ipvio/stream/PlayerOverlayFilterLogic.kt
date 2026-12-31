@@ -15,7 +15,7 @@ object PlayerOverlayFilterLogic {
     fun catRowIndex(chanCat: String, favKey: String, listKeys: List<String>, catNames: List<String>): Int = when {
         chanCat == favKey -> 0
         chanCat in listKeys -> 1 + listKeys.indexOf(chanCat)
-        chanCat == "ALL" -> 1 + listKeys.size
+        chanCat == LIVE_ALL -> 1 + listKeys.size
         else -> catNames.indexOf(chanCat).let { if (it < 0) 0 else 2 + listKeys.size + it }
     }
 }

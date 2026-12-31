@@ -22,12 +22,16 @@ object PlaybackSummary {
     private var contexts: List<PlaybackSummaryLogic.Ctx> = emptyList()
     private var stats: List<PlaybackSummaryLogic.Stat> = emptyList()
 
-    /** A stream opens ([key] = the item id, only turned into a tag). [providerHost] null = not known. */
-    fun begin(key: String, live: Boolean, providerHost: Boolean?, preview: Boolean = false) {
+    /** T-719: the load control of the main player, for the buffer line of movies. */
+    private var bufferSource = java.lang.ref.WeakReference<OnDemandLoadControl>(null)
+
+    /** A stream opens ([key] = the item id, only turned into a tag). [providerHost] null = not known. [movie]: a movie or episode (T-719). */
+    fun begin(key: String, live: Boolean, providerHost: Boolean?, preview: Boolean = false, movie: Boolean = false) {
         val c = PlaybackSummaryLogic.Ctx(
             PlaybackSummaryLogic.tagOf(key), if (preview) PlaybackSummaryLogic.Kind.PREVIEW else PlaybackSummaryLogic.Kind.MAIN,
             SystemClock.elapsedRealtime(), live, providerHost
         )
+        c.movie = movie
         synchronized(lock) { contexts = PlaybackSummaryLogic.begin(contexts, c) }
     }
 
@@ -62,6 +66,49 @@ object PlaybackSummary {
         })
     }
 
+    /**
+     * T-719: notes for a movie when it is interrupted and when it goes on ([MovieBufferLog]); the line goes out with the
+     * playback's quality line. Only listens. [control] says bitrate, byte limit and how much was buffered.
+     */
+    fun watchBuffer(player: ExoPlayer, control: OnDemandLoadControl) {
+        bufferSource = java.lang.ref.WeakReference(control)
+        player.addAnalyticsListener(object : AnalyticsListener {
+            private var ready = false
+            private var seeking = false
+            private var open: MovieBufferLog? = null
+
+            private fun close(resumed: Boolean) {
+                open?.ended(SystemClock.elapsedRealtime(), resumed)
+                open = null
+            }
+
+            override fun onPositionDiscontinuity(eventTime: AnalyticsListener.EventTime, oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason != Player.DISCONTINUITY_REASON_SEEK && reason != Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) return
+                seeking = true
+                close(resumed = false)
+            }
+
+            override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+                if (state == Player.STATE_BUFFERING && ready && !seeking && player.playWhenReady) {
+                    val c = synchronized(lock) { contexts.lastOrNull() }
+                    if (c != null && c.movie && c.kind == PlaybackSummaryLogic.Kind.MAIN) {
+                        see(c.buffer)
+                        c.buffer.began(SystemClock.elapsedRealtime(), player.totalBufferedDuration)
+                        open = c.buffer
+                    }
+                } else if (state == Player.STATE_READY) {
+                    close(resumed = true)
+                    seeking = false
+                } else if (state != Player.STATE_BUFFERING) close(resumed = false)
+                ready = state == Player.STATE_READY
+            }
+        })
+    }
+
+    private fun see(log: MovieBufferLog) {
+        bufferSource.get()?.let { log.see(it.reportBps, it.reportLimitBytes, it.reportMostUs) }
+    }
+
     private fun onStats(s: PlaybackStats) {
         val elapsed = s.totalElapsedTimeMs
         val start = SystemClock.elapsedRealtime() - elapsed
@@ -72,9 +119,17 @@ object PlaybackSummary {
             c.live, c.providerHost, s.totalPlayTimeMs, if (join < 0L) -1L else join, s.totalRebufferCount, s.totalRebufferTimeMs,
             s.totalDroppedFrames.toInt(), s.meanVideoFormatBitrate.coerceAtLeast(0), c.fps, c.videoDecoder, c.audioDecoder, s.fatalErrorCount
         )
-        if (!PlaybackSummaryLogic.recordable(stat)) return
-        synchronized(lock) { stats = PlaybackSummaryLogic.push(stats, stat) }
-        Diag.note(PlaybackSummaryLogic.line(stat))
+        // T-719: a movie that was interrupted is worth its buffer line even when it hardly played
+        if (!PlaybackSummaryLogic.recordable(stat) && c.buffer.interruptions == 0) { c.buffer.reset(); return }
+        if (PlaybackSummaryLogic.recordable(stat)) {
+            synchronized(lock) { stats = PlaybackSummaryLogic.push(stats, stat) }
+            Diag.note(PlaybackSummaryLogic.line(stat))
+        }
+        if (c.movie) {
+            see(c.buffer)
+            Diag.note(c.buffer.line(SystemClock.elapsedRealtime(), ReadAhead.report(c.startedAt)))
+        }
+        c.buffer.reset()
     }
 
     /** Report value: the summary of the last 20 playbacks. */

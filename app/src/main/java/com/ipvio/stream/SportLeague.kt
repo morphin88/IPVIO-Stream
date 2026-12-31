@@ -149,7 +149,7 @@ object SportStandings {
         val hit = synchronized(cache) { cache[l.path] }
         if (hit != null && now - hit.first < 300_000) return@withContext hit.second
         val o = try {
-            val req = Request.Builder().url("https://site.api.espn.com/apis/v2/sports/${l.path}/standings").header("User-Agent", "IPVIO-Stream").build()
+            val req = Request.Builder().url(EspnLogic.standings(l.path)).header("User-Agent", "IPVIO-Stream").build()
             Net.withTimeouts(8, 12).newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string().orEmpty() else null }
         } catch (_: Exception) { null } ?: return@withContext hit?.second ?: emptyList()
         val g = try { parse(o, l) } catch (_: Exception) { emptyList() }
@@ -166,11 +166,11 @@ object SportLeaders {
     private val cache = HashMap<String, Pair<Long, List<Category>>>()
 
     suspend fun fetch(l: SportData.League): List<Category> = withContext(Dispatchers.IO) {
-        if (l.kind != SportData.KIND_TEAM || !l.espn) return@withContext emptyList()
+        if (l.kind != SportData.KIND_TEAM || !l.espn || !EspnLogic.hasLeaders(l.path)) return@withContext emptyList()
         val now = System.currentTimeMillis()
         val hit = synchronized(cache) { cache[l.path] }
         if (hit != null && now - hit.first < 600_000) return@withContext hit.second
-        val o = J.get("https://site.api.espn.com/apis/site/v2/sports/${l.path}/statistics") ?: return@withContext hit?.second ?: emptyList()
+        val o = J.get(EspnLogic.site(l.path, "statistics")) ?: return@withContext hit?.second ?: emptyList()
         val r = J.objs(o.optJSONArray("stats")).map { c ->
             Category(c.optString("name"), c.optString("displayName"), J.objs(c.optJSONArray("leaders")).take(25).map { x ->
                 val a = x.optJSONObject("athlete")
@@ -235,7 +235,7 @@ object SportTeamData {
             synchronized(cache) { cache[key] = now to d }
             return@withContext d
         }
-        val base = "https://site.api.espn.com/apis/site/v2/sports/${l.path}/teams/${t.id}"
+        val base = EspnLogic.site(l.path, "teams/${t.id}")
         val soccer = l.path.startsWith("soccer/")
         val parts = coroutineScope {
             listOf(base, "$base/schedule", "$base/roster", "$base/statistics", if (soccer) "$base/schedule?fixture=true" else "").map { u ->
@@ -293,7 +293,7 @@ object SportPlayer {
         val now = System.currentTimeMillis()
         synchronized(cache) { cache[key]?.let { if (now - it.first < 600_000) return@withContext it.second } }
         if (!l.espn) return@withContext null
-        val a = J.get("https://site.api.espn.com/apis/common/v3/sports/${l.path}/athletes/$id")?.optJSONObject("athlete") ?: return@withContext null
+        val a = J.get(EspnLogic.athlete(l.path, id))?.optJSONObject("athlete") ?: return@withContext null
         val t = a.optJSONObject("team")
         val facts = listOf(
             "Position" to a.optJSONObject("position")?.optString("displayName").orEmpty(),
@@ -401,7 +401,7 @@ object SportNews {
         val now = System.currentTimeMillis()
         val hit = synchronized(cache) { cache[l.path] }
         if (hit != null && now - hit.first < 600_000) return@withContext hit.second
-        val o = J.get("https://site.api.espn.com/apis/site/v2/sports/${l.path}/news") ?: return@withContext hit?.second ?: emptyList()
+        val o = J.get(EspnLogic.site(l.path, "news")) ?: return@withContext hit?.second ?: emptyList()
         val out = J.objs(o.optJSONArray("articles")).mapNotNull { a ->
             val h = a.optString("headline")
             if (h.isBlank()) return@mapNotNull null

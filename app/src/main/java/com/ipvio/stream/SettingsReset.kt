@@ -28,7 +28,10 @@ object SettingsReset {
         // Settings of this tab that live in their own stores
         when (page) {
             // S14-05: without its key the background falls back to the one of old installs; "Reset" means the default one
-            SettingsResetLogic.DESIGN -> AppSettings.setLook(ctx, Look.accentIdx, Look.custom, Look.DEFAULT_BG, Look.motionChoice, Look.uiScale, Look.custom2)
+            SettingsResetLogic.DESIGN -> {
+                AppSettings.setLook(ctx, Look.accentIdx, Look.custom, Look.DEFAULT_BG, Look.motionChoice, Look.uiScale, Look.custom2)
+                AppIcon.set(ctx, AppIconLogic.DEFAULT.id)   // T-740
+            }
             SettingsResetLogic.GENERAL -> {
                 DevicePerf.set(ctx, DevicePerfLogic.AUTO)
                 resetPhoneOrientation(ctx)
@@ -49,6 +52,9 @@ object SettingsReset {
                 PlaybackPrefs.setFallback(ctx, true)
                 PlaybackPrefs.setProbe(ctx, true)
                 PlaybackPrefs.setTunneling(ctx, false)
+                PlaybackPrefs.setKeepFrame(ctx, true)   // T-676
+                PlaybackPrefs.setReadAhead(ctx, false)   // T-719
+                PlaybackPrefs.setPipHome(ctx, false)   // T-706
                 // T-222: playback tuning back to the defaults (the old behaviour)
                 PlaybackPrefs.setRetryLevel(ctx, PlaybackTuningLogic.NORMAL)
                 PlaybackPrefs.setLiveFallback(ctx, false)
@@ -56,6 +62,7 @@ object SettingsReset {
                 PlaybackPrefs.setFpsAlways(ctx, false)   // T-379f
                 PlaybackPrefs.setHomePreview(ctx, PlaybackPrefs.homePreviewDefault(ctx)) // T-307g: off on a weak device
                 DeadLinks.setHide(ctx, false)
+                DeadLinks.setRetry(ctx, false)   // T-684
             }
             SettingsResetLogic.GENRES -> {
                 IgnoredGroups.init(ctx)
@@ -80,9 +87,17 @@ object SettingsReset {
                 LiveSettings.setUpIsNext(ctx, false)
                 LiveSettings.setGenres(ctx, true)
                 LiveSettings.setGuidePreview(ctx, false)
+                LiveSettings.setCardColors(ctx, false)
+                EventNames.setOn(ctx, false)
+                EventNames.setZone(ctx, 0)
+                ChannelLogos.setMode(ctx, LogoLogic.OFF)
+                ChannelData.setOn(ctx, false)   // T-712: stays on while the parental PIN protects it
                 Reminders.setLead(ctx, DEFAULT_REMINDER_LEAD_MIN)
+                WatchList.setHours(ctx, WatchListLogic.DEFAULT_HOURS)
+                WatchList.setInDesc(ctx, false)
                 PlayerButtonPrefs.reset(ctx)
                 DriveSync.setAutoRecordings(ctx, false)
+                WebDav.setAuto(ctx, false)   // T-710: the folder and login stay
                 resetGuideSwitches(ctx)
             }
         }
@@ -107,6 +122,7 @@ object SettingsReset {
         SportHubPrefs.resetLayout(ctx)   // T-404: order, parts and size of the Sports Hub
         SportHubPrefs.setJump(ctx, true)
         SportHubPrefs.setHideResults(ctx, false)
+        SportHubPrefs.setShowField(ctx, true)
         SportAlerts.resetSettings(ctx)
         DiscoverStore.resetSettings(ctx)
         // Only when changed: both setters also wake the download engine. The storage location is not touched (it moves files).
@@ -121,6 +137,11 @@ object SettingsReset {
     /** The two switches of Live TV for an own TV guide. The guide is read again only when its order changes, as by the switch. */
     private fun resetGuideSwitches(ctx: Context) {
         Xmltv.loadSettings(ctx)
+        if (!EpgShift.on) EpgShift.setOn(ctx, true)
+        if (PublicGuides.countries.isNotEmpty()) {
+            PublicGuides.clear(ctx)
+            Xmltv.start(ctx, PlaylistStore.epgUrls, PlaylistStore.channels, force = true)
+        }
         if (Xmltv.preferGuideLogos) Xmltv.setPreferGuideLogos(ctx, false)
         if (Xmltv.ownFirst) {
             Xmltv.setOwnFirst(ctx, false)

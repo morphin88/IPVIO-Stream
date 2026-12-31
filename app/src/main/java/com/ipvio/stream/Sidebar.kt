@@ -274,7 +274,9 @@ private fun SidebarBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activ
     // T-285g: and not before the first D-pad, OK or Back key since the start: the first focus can land here before the big
     // picture is there, and the bar opened and closed again by itself (the focused entry is still shown filled white)
     // T-388: the menu page of the studio shows the bar open, so the names can be read
-    val opened = (focusIn && StartKeys.pressed && !ViewLive.active) || ViewLive.demo == StudioLogic.Demo.MENU
+    // T-670: not on touch (a box counted as touch is used with a remote; see [TouchLayoutLogic.barOpens])
+    val touch = isTouch()
+    val opened = TouchLayoutLogic.barOpens(focusIn, StartKeys.pressed, ViewLive.active, ViewLive.demo == StudioLogic.Demo.MENU, touch)
     val expanded = opened || SidebarPrefs.labels
     val fm = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -298,7 +300,6 @@ private fun SidebarBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activ
         SidebarPrefs.updateOpenW(SidebarWidthLogic.openWidthDp(longestLabelDp, Design.k).dp)
     }
     val ctx = LocalContext.current
-    val touch = isTouch()
     // T-275e: Discover has its own gate on top of menu_hidden (on: shown; off: hidden, or dimmed with "Off" by the user's
     // choice). Read again when a Discover switch changes, the profile changes or another area opens (e.g. after a key was added).
     val discover = remember(DiscoverGate.version, Profiles.active, tab) { discoverEntry(ctx) }
