@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -467,6 +468,21 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 if (trackList.isEmpty()) BasicText("None reported yet (the list refreshes by itself).", style = DIM)
                 trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack(tp, t.id); trackCurrent = t.id } }
             }
+        }
+    }
+
+    // right click on the picture: the player menu (set again on every change so that it always sees the current state)
+    SideEffect {
+        val v = vlc ?: return@SideEffect
+        v.onContext = { c, x, y ->
+            PlayerMenu.show(v, c, x, y, MenuActions(
+                toggleFull = { setFull(!(WinFullscreen.on || winState.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen)) },
+                stop = { v.stop() },
+                back = { v.stop(); setFull(false); screen = if (openSeries != null) 3 else 1 },
+                loadSubFile = { loadSubFile() },
+                searchSubs = { k -> subSource = k; DesktopPrefs.subSource = k; findSubs() },
+                say = { toast = it }
+            ))
         }
     }
 

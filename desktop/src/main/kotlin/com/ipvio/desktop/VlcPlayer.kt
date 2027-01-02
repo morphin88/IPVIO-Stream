@@ -40,6 +40,8 @@ class VlcPlayer {
 
     /** A click on the picture (the video surface is a Swing component, so Compose does not see it). */
     @Volatile var onClick: () -> Unit = {}
+    /** A right click on the picture (component and position for the menu). */
+    @Volatile var onContext: (java.awt.Component, Int, Int) -> Unit = { _, _, _ -> }
 
     /** Tracks of one kind: "audio", "sub" (subtitles) or "video". */
     fun tracks(kind: String): List<Track> {
@@ -76,6 +78,9 @@ class VlcPlayer {
 
     fun skip(ms: Long) { component.mediaPlayer().controls().skipTime(ms) }
 
+    fun snapshot(f: File): Boolean = component.mediaPlayer().snapshots().save(f)
+    fun rate(): Float = component.mediaPlayer().controls().rate
+    fun setRate(r: Float) { component.mediaPlayer().controls().setRate(r) }
     fun togglePause() { component.mediaPlayer().controls().pause() }
 
     /** "mm:ss / mm:ss" of the running video (only the first part for live TV). */
@@ -89,7 +94,12 @@ class VlcPlayer {
     @Volatile var onState: (String) -> Unit = {}
 
     init {
-        val click = object : java.awt.event.MouseAdapter() { override fun mouseClicked(e: java.awt.event.MouseEvent) { onClick() } }
+        val click = object : java.awt.event.MouseAdapter() {
+            override fun mouseClicked(e: java.awt.event.MouseEvent) { if (!javax.swing.SwingUtilities.isRightMouseButton(e)) onClick() }
+            // the pop-up trigger is on the press on some systems and on the release on others (Windows)
+            override fun mousePressed(e: java.awt.event.MouseEvent) { if (e.isPopupTrigger) onContext(e.component, e.x, e.y) }
+            override fun mouseReleased(e: java.awt.event.MouseEvent) { if (e.isPopupTrigger) onContext(e.component, e.x, e.y) }
+        }
         component.videoSurfaceComponent().addMouseListener(click)
         component.mediaPlayer().events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             override fun opening(mediaPlayer: MediaPlayer) { onState("opening …") }
