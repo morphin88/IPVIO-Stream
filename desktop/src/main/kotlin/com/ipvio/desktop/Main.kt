@@ -184,9 +184,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var optVideo by remember { mutableStateOf<List<VlcPlayer.Track>>(emptyList()) }
     var audioCur by remember { mutableStateOf(-1) }
     var videoCur by remember { mutableStateOf(-1) }
-    fun openTracks(kind: String) {
-        if (trackPanel == kind) { trackPanel = null; return }
-        trackPanel = kind
+    fun loadTracks(kind: String) {
         if (kind == "options") {
             optAudio = runCatching { vlc?.tracks("audio").orEmpty() }.getOrDefault(emptyList())
             optVideo = runCatching { vlc?.tracks("video").orEmpty() }.getOrDefault(emptyList())
@@ -196,6 +194,16 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
         }
         trackList = runCatching { vlc?.tracks(kind).orEmpty() }.getOrDefault(emptyList())
         trackCurrent = runCatching { vlc?.currentTrack(kind) ?: -1 }.getOrDefault(-1)
+    }
+    fun openTracks(kind: String) {
+        if (trackPanel == kind) { trackPanel = null; return }
+        trackPanel = kind
+        loadTracks(kind)
+    }
+    // a live stream reports its audio and subtitle tracks late: while a list is open it is read again every 2 seconds
+    LaunchedEffect(trackPanel, vlc) {
+        val k = trackPanel ?: return@LaunchedEffect
+        while (true) { delay(2000); loadTracks(k) }
     }
     // 0 = add a playlist, 1 = browse (TV app look), 2 = playing, 3 = episodes of a series
     // With a saved list (and "Open the last list at start" on) the app opens at once on the normal screen and the list loads
@@ -421,7 +429,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 BasicText("Subtitles", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                 if (subStatus.isNotEmpty()) BasicText(subStatus, style = DIM)
                 if (subCues.isNotEmpty()) Chip((if (ownSubOn) "✓ " else "") + "Bulgarian text under the picture", ownSubOn) { ownSubOn = !ownSubOn }
-                if (trackList.isEmpty()) BasicText("No subtitle track yet.", style = DIM)
+                if (trackList.none { it.id >= 0 }) BasicText("The stream has no subtitle track of its own (text in the picture is part of the video and cannot be switched off).", style = DIM)
+                if (trackList.none { it.id < 0 }) Chip((if (trackCurrent < 0) "✓ " else "") + "Off", trackCurrent < 0) { vlc?.setTrack("sub", -1); trackCurrent = -1 }
                 trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack("sub", t.id); trackCurrent = t.id } }
                 BasicText("Search online", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                 listOf("auto", "subsbg", "unacs", "sab").forEach { k ->
@@ -454,8 +463,8 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 Chip("↻ Refresh the stream", false) { vlc?.refresh() }
             }
             else -> {
-                BasicText(if (tp == "audio") "Audio track" else "Video track", style = TEXT)
-                if (trackList.isEmpty()) BasicText("None reported yet. Try again in a few seconds.", style = DIM)
+                BasicText(if (tp == "audio") "Audio track" else "Video track", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                if (trackList.isEmpty()) BasicText("None reported yet (the list refreshes by itself).", style = DIM)
                 trackList.forEach { t -> Chip((if (t.id == trackCurrent) "✓ " else "") + t.name, t.id == trackCurrent) { vlc?.setTrack(tp, t.id); trackCurrent = t.id } }
             }
         }
@@ -518,7 +527,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                     { mod -> if (vlc != null) SwingPanel(factory = { vlc.component }, modifier = mod) else BasicText("libVLC was not found.", style = DIM) },
                     {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PlayerPanel(vlc, skipSec, null, null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") }, subStatus)
+                            PlayerPanel(vlc, skipSec, null, null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") }, subStatus, trackPanel == "audio", { openTracks("audio") })
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Chip("■ Stop", false) { vlc?.stop() }
                                 current?.let { c -> Chip(if (c.url in favs) "★ Favorite" else "☆ Favorite", c.url in favs) { toggleFav(c) } }
@@ -592,7 +601,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             if (controlsOn && !pip && (!full || barShown)) {
                 val cur2 = current
                 val live2 = cur2 != null && cur2.kind == Kind.LIVE && ctx.size > 1
-                PlayerPanel(vlc, skipSec, if (live2) ({ step(-1) }) else null, if (live2) ({ step(1) }) else null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") }, subStatus)
+                PlayerPanel(vlc, skipSec, if (live2) ({ step(-1) }) else null, if (live2) ({ step(1) }) else null, trackPanel == "sub", trackPanel == "options", { openTracks("sub") }, { openTracks("options") }, subStatus, trackPanel == "audio", { openTracks("audio") })
             }
         }
         3 -> Column(Modifier.fillMaxSize().background(BG).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -696,7 +705,7 @@ private fun RoundBtn(label: String, size: Int = 46, big: Boolean = false, on: Bo
 
 /** The controls under the picture, like the TV app's player: seek bar with times, previous / back / play / forward / next, subtitles and options. */
 @Composable
-private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNext: (() -> Unit)?, subsOpen: Boolean, optsOpen: Boolean, onSubs: () -> Unit, onOpts: () -> Unit, subInfo: String = "") {
+private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNext: (() -> Unit)?, subsOpen: Boolean, optsOpen: Boolean, onSubs: () -> Unit, onOpts: () -> Unit, subInfo: String = "", audioOpen: Boolean = false, onAudio: () -> Unit = {}) {
     var time by remember { mutableStateOf(0L) }
     var len by remember { mutableStateOf(0L) }
     var playing by remember { mutableStateOf(true) }
@@ -756,6 +765,7 @@ private fun PlayerPanel(vlc: VlcPlayer?, skip: Int, onPrev: (() -> Unit)?, onNex
             }
             RoundBtn("+") { vlc?.let { it.setVolume(it.volume() + 10); if (it.isMuted()) it.toggleMute() } }
             Box(Modifier.width(14.dp))
+            RoundBtn("AUD", on = audioOpen) { onAudio() }
             RoundBtn("CC", on = subsOpen) { onSubs() }
             RoundBtn("⚙", on = optsOpen) { onOpts() }
         }

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Windows app 0.9.15: audio track button, live refresh of the track lists, subtitle "Off", automatic choice of Bulgarian audio or subtitle tracks that the stream carries.
 - Windows app 0.9.14: volume − / + and mute on the player control bar.
 - Windows app 0.9.13: clearer row arrows; draggable scroll bar beside the group, channel and title lists.
 - Windows app 0.9.12: Live TV, Movies and Series start with a numbered list of groups; the search box filters groups first and searches inside a group once it is open.

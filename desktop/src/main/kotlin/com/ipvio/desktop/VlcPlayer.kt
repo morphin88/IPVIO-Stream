@@ -144,7 +144,17 @@ class VlcPlayer {
     fun toggleMute() { component.mediaPlayer().audio().mute() }
     fun isMuted(): Boolean = component.mediaPlayer().audio().isMute
 
-    /** A moment after the start: sound on, a sensible volume and an audio track chosen when none is. */
+    /** True for the name of a Bulgarian track as VLC shows it ("Bulgarian", "[bul]", "BG", "Български"). */
+    fun isBulgarian(name: String): Boolean {
+        val n = name.lowercase()
+        return n.contains("bulgar") || n.contains("българ") || Regex("(^|[^a-z])(bul|bg|bgr)([^a-z]|$)").containsMatchIn(n)
+    }
+
+    /**
+     * A moment after the start: sound on, a sensible volume and an audio track chosen when none is. When the stream carries a
+     * Bulgarian audio track or a Bulgarian subtitle track of its own, that one is chosen (live streams report their tracks late,
+     * so it is tried again a few seconds later; a track that the user chose in between is left alone).
+     */
     private fun ensureAudio() {
         Thread {
             runCatching {
@@ -153,6 +163,19 @@ class VlcPlayer {
                 a.setMute(false)
                 if (a.volume() < 20) a.setVolume(100)
                 if (a.track() < 0) a.trackDescriptions().firstOrNull { it.id() >= 0 }?.let { a.setTrack(it.id()) }
+            }
+            var audioDone = false; var subDone = false
+            for (round in 0 until 3) {
+                runCatching {
+                    Thread.sleep(if (round == 0) 1500L else 3500L)
+                    val mp = component.mediaPlayer()
+                    if (!audioDone) mp.audio().trackDescriptions().firstOrNull { it.id() >= 0 && isBulgarian(it.description().orEmpty()) }?.let {
+                        if (mp.audio().track() != it.id()) mp.audio().setTrack(it.id()); audioDone = true
+                    }
+                    if (!subDone) mp.subpictures().trackDescriptions().firstOrNull { it.id() >= 0 && isBulgarian(it.description().orEmpty()) }?.let {
+                        if (mp.subpictures().track() < 0) mp.subpictures().setTrack(it.id()); subDone = true
+                    }
+                }
             }
         }.start()
     }
