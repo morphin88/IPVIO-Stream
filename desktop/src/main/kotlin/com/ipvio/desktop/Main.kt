@@ -300,6 +300,12 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             status = "Starting $title…"
             val addr = try { StalkerSource.address(url) } catch (e: Exception) { null }
             if (addr == null) { status = "The portal gave no play address. " + StalkerApi.lastDetail; fail("Cannot open \"$title\": " + status); return@launch }
+            // an entry of the provider that only holds the place of an event ("NO EVENT", address http://HOST/) has no stream
+            if (PlaylistLogicDesk.isPlaceholder(addr)) {
+                status = "\"$title\" is only a placeholder of the provider: its address is just \"${addr.trim()}\", so there is no stream to play. It works only when the provider fills in a real address (an event is on)."
+                if (full) screen = 2
+                return@launch
+            }
             // the player page opens at once, so a failure is visible there instead of nothing happening
             if (full) screen = 2
             status = title
