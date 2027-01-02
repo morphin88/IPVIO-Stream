@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Windows app 0.9.20: hardware-decoding and clock switches in the player options.
 - Windows app 0.9.19: clear message for placeholder entries (address "http://HOST/").
 - Windows app 0.9.18: Xtream login tab and a name field on the Add playlist page.
 - Windows app 0.9.17: subtitle downloader in the right-click menu.

@@ -475,6 +475,11 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                     Chip("🔊 +", false) { vlc?.let { it.setVolume(it.volume() + 10) } }
                     Chip("Mute", false) { vlc?.toggleMute() }
                 }
+                BasicText("If a picture freezes or repeats", style = TEXT.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                var hw by remember { mutableStateOf(DesktopPrefs.hwDecode) }
+                var vc by remember { mutableStateOf(DesktopPrefs.vlcClock) }
+                Chip(if (hw) "Hardware decoding: on" else "Hardware decoding: off", hw) { hw = !hw; DesktopPrefs.hwDecode = hw; vlc?.refresh() }
+                Chip(if (vc) "Clock: VLC's own" else "Clock: app default", vc) { vc = !vc; DesktopPrefs.vlcClock = vc; vlc?.refresh() }
                 Chip("↻ Refresh the stream", false) { vlc?.refresh() }
             }
             else -> {

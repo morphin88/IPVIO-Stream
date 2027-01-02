@@ -63,6 +63,14 @@ object DesktopPrefs {
     var autoUpdate: Boolean
         get() = p().getBoolean("auto_update", true)
         set(v) { p().edit().putBoolean("auto_update", v).apply() }
+    /** Hardware video decoding (on by default); off helps with streams that freeze on one picture. */
+    var hwDecode: Boolean
+        get() = p().getBoolean("hw_decode", true)
+        set(v) { p().edit().putBoolean("hw_decode", v).apply() }
+    /** false = the app's live settings (no clock correction); true = VLC's own clock handling, for streams with jumping time stamps. */
+    var vlcClock: Boolean
+        get() = p().getBoolean("vlc_clock", false)
+        set(v) { p().edit().putBoolean("vlc_clock", v).apply() }
     var bgSubs: Boolean
         get() = p().getBoolean("bg_subs", true)
         set(v) { p().edit().putBoolean("bg_subs", v).apply() }

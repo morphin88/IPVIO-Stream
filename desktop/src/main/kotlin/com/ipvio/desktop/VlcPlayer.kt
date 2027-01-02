@@ -137,9 +137,11 @@ class VlcPlayer {
 
     private fun start(url: String, cachingMs: Int) {
         val agent = lastAgent?.let { arrayOf(":http-user-agent=$it") } ?: emptyArray()
+        // the clock options keep live pictures running without correction; with VLC's own clock handling a stream whose time stamps jump is followed
+        val clock = if (DesktopPrefs.vlcClock) emptyArray() else arrayOf(":clock-jitter=0", ":clock-synchro=0")
         component.mediaPlayer().media().play(
             url, *agent, ":network-caching=$cachingMs", ":live-caching=$cachingMs", ":file-caching=$cachingMs",
-            ":subsdec-encoding=UTF-8", ":clock-jitter=0", ":clock-synchro=0", ":http-reconnect=true", ":avcodec-hw=any"
+            ":subsdec-encoding=UTF-8", *clock, ":http-reconnect=true", ":avcodec-hw=" + (if (DesktopPrefs.hwDecode) "any" else "none")
         )
     }
 
