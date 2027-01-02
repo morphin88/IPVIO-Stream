@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Windows app 0.9.18: Xtream login tab and a name field on the Add playlist page.
 - Windows app 0.9.17: subtitle downloader in the right-click menu.
 - Windows app 0.9.16: right-click menu over the picture.
 - Windows app 0.9.15: audio track button, live refresh of the track lists, subtitle "Off", automatic choice of Bulgarian audio or subtitle tracks that the stream carries.

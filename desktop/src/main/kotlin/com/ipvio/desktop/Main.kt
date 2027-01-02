@@ -136,6 +136,10 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
     var mode by remember { mutableStateOf(0) } // 0 = M3U, 1 = Stalker, 2 = saved
     var source by remember { mutableStateOf("") }
     var portal by remember { mutableStateOf("") }
+    var xServer by remember { mutableStateOf("") }
+    var xUser by remember { mutableStateOf("") }
+    var xPass by remember { mutableStateOf("") }
+    var listName by remember { mutableStateOf("") }
     var mac by remember { mutableStateOf("") }
     var sn by remember { mutableStateOf("") }
     var id1 by remember { mutableStateOf("") }
@@ -357,7 +361,11 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
             val src = StalkerLogic.parse(s.value)
             if (src == null) { status = "This saved portal login cannot be read."; editing = null; return }
             portal = src.portal; mac = src.mac; sn = src.sn; id1 = src.id1; id2 = src.id2; mode = 1
+        } else if (s.kind == SavedLists.XTREAM && XtreamLogic.parse(s.value) != null) {
+            val x = XtreamLogic.parse(s.value)!!
+            xServer = x.server; xUser = x.user; xPass = x.pass; mode = 3
         } else { source = s.value; mode = 0 }
+        listName = s.name
         status = "Change the address and press " + (if (mode == 1) "Connect" else "Load") + "; the old one is replaced."
         screen = 0
     }
@@ -646,16 +654,18 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                     BrandMark(Modifier.size(52.dp))
                     Column {
                         BasicText(if (editing != null) "Edit playlist" else "Add playlist", style = TEXT.copy(fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                        BasicText("M3U list or Stalker portal. Your lists are kept protected with your Windows account.", style = DIM)
+                        BasicText("M3U list, Xtream login or Stalker portal. Your lists are kept protected with your Windows account.", style = DIM)
                     }
                 }
                 if (all.isNotEmpty()) Chip("← Back to the list (${all.size} entries)", false) { screen = 1 }
                 Field(tmdb, "TMDB key (optional: pictures and descriptions)") { tmdb = it; Config.save(android.content.Context(), it, "") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("M3U", mode == 0) { mode = 0 }
+                Chip("Xtream", mode == 3) { mode = 3 }
                 Chip("Stalker portal", mode == 1) { mode = 1 }
                 Chip("Saved (${saved.size})", mode == 2) { mode = 2 }
             }
+            if (mode != 2) Field(listName, "Name of the list (optional)") { listName = it }
             when (mode) {
                 0 -> {
                     Field(source, "M3U address or file path") { source = it }
@@ -663,7 +673,7 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         if (source.isNotBlank()) {
                             val s = source.trim()
                             // Only addresses are kept: a file path on this computer is not a login
-                            val login = if (PlaylistSource.isUrl(s)) SavedLists.Saved(SavedLists.nameFor(SavedLists.M3U, s), SavedLists.M3U, s) else null
+                            val login = if (PlaylistSource.isUrl(s)) SavedLists.Saved(listName.trim().ifBlank { SavedLists.nameFor(SavedLists.M3U, s) }, SavedLists.M3U, s) else null
                             load("Loading…", login) { PlaylistSource.load(s) }
                         }
                     }
@@ -679,9 +689,20 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                         if (src == null) status = StalkerSource.problem(portal, mac) ?: "Portal address and MAC address are needed."
                         else {
                             val v = src.encode()
-                            load("Connecting…", SavedLists.Saved(SavedLists.nameFor(SavedLists.STALKER, v), SavedLists.STALKER, v)) { StalkerSource.load(src) { status = english(it) } }
+                            load("Connecting…", SavedLists.Saved(listName.trim().ifBlank { SavedLists.nameFor(SavedLists.STALKER, v) }, SavedLists.STALKER, v)) { StalkerSource.load(src) { status = english(it) } }
                         }
                     }
+                }
+                3 -> {
+                    Field(xServer, "Server (http://host:port)") { xServer = it }
+                    Field(xUser, "User name") { xUser = it }
+                    Field(xPass, "Password") { xPass = it }
+                    Chip(if (busy) "Loading…" else "Load", on = true) {
+                        val u = XtreamLogic.m3uUrl(xServer, xUser, xPass)
+                        if (u == null) status = "Server, user name and password are needed."
+                        else load("Loading…", SavedLists.Saved(listName.trim().ifBlank { SavedLists.nameFor(SavedLists.XTREAM, u) }, SavedLists.XTREAM, u)) { PlaylistSource.load(u) }
+                    }
+                    BasicText("Live channels and movies of the server. Series are not included yet.", style = DIM)
                 }
                 else -> {
                     if (saved.isEmpty()) BasicText("Nothing saved yet. A list you load is kept here (protected with your Windows account).", style = DIM)

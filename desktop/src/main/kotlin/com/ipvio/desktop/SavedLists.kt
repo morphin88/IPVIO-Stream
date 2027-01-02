@@ -16,6 +16,7 @@ object SavedLists {
 
     const val M3U = "m3u"
     const val STALKER = "stalker"
+    const val XTREAM = "xtream"
 
     /** Encrypts and decrypts bytes; the real one is [Dpapi]. */
     interface Protector {
