@@ -100,6 +100,37 @@ object BgSubtitles {
         }
     }
 
+    /** One Bulgarian subtitle of SubsUnacs or Sab.bz that the user can pick by hand. */
+    class Candidate(val hit: SubSearchLogic.Hit, val label: String)
+
+    /** All matches of a title typed by the user (no ranking away, no guessing): the list of the subtitle downloader. */
+    suspend fun search(title: String, year: Int?): Pair<List<Candidate>, String> = withContext(Dispatchers.IO) {
+        val q = SubSearchLogic.query(title, 0, 0, 0, "bg", "en").let { if (year != null && it.year == null) it.copy(year = year) else it }
+        val out = ArrayList<Candidate>()
+        var err = ""
+        for (t in BgSubLogic.titles(q.title).take(3)) {
+            val results = coroutineScope {
+                listOf(BgSubLogic.UNACS to { unacsRows(t, q) }, BgSubLogic.SAB to { sabRows(t, q) }).map { (name, f) ->
+                    async { name to try { f().let { it.first.map(::hit) to it.second } } catch (e: Throwable) { emptyList<SubSearchLogic.Hit>() to errName(e) } }
+                }.awaitAll()
+            }
+            results.forEach { (name, r) -> r.first.forEach { out.add(Candidate(it, siteName(name) + " · " + SubSearchLogic.label(it))) }; r.second?.let { err = siteName(name) + ": " + it } }
+            if (out.isNotEmpty()) break
+        }
+        out.toList() to (if (out.isEmpty()) "Nothing found" + (if (err.isNotEmpty()) " ($err)" else "") else "${out.size} found")
+    }
+
+    /** Downloads the chosen [c] and saves it for the entry [key]. */
+    suspend fun download(c: Candidate, dir: File, key: String): Outcome = withContext(Dispatchers.IO) {
+        try {
+            val (name, data) = bgFile(c.hit, 0, 0)
+            dir.mkdirs()
+            val f = File(dir, localName(key, name))
+            f.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + BgSubLogic.decode(data, true).removePrefix("\uFEFF").toByteArray(Charsets.UTF_8))
+            Outcome(Found(f, c.label), "Bulgarian subtitles: " + c.label)
+        } catch (e: Fail) { Outcome(null, e.message ?: "download failed") } catch (e: Throwable) { Outcome(null, errName(e)) }
+    }
+
     @Volatile private var catalog: Pair<Long, String>? = null
 
     /** The catalog of subsbg.com, kept for an hour (about 230 KB). Null when the site cannot be reached. */

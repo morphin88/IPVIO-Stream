@@ -481,7 +481,13 @@ private fun App(player: Result<VlcPlayer>, winState: androidx.compose.ui.window.
                 back = { v.stop(); setFull(false); screen = if (openSeries != null) 3 else 1 },
                 loadSubFile = { loadSubFile() },
                 searchSubs = { k -> subSource = k; DesktopPrefs.subSource = k; findSubs() },
-                say = { toast = it }
+                say = { toast = it },
+                downloader = {
+                    val cur = current
+                    SubtitleDialog.show(c, cur?.title.orEmpty(), cur?.year, BgSubtitles.defaultDir(), cur?.url.orEmpty()) { f, label ->
+                        attachSub(v, f); subStatus = "Subtitles: found, $label"
+                    }
+                }
             ))
         }
     }
